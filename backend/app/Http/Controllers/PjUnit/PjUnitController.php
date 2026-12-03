@@ -48,7 +48,7 @@ class PjUnitController extends Controller
     /**
      * Konversi input periode ("Oktober 2026" atau "2026-10") menjadi kode "YYYY-MM" dan label "Bulan YYYY"
      */
-    protected function normalizePeriode(?string $input): array
+    protected function parsePeriodeWithLabel(?string $input): array
     {
         $map = [
             'januari' => ['01', 'Januari'], 'februari' => ['02', 'Februari'], 'maret' => ['03', 'Maret'],
@@ -161,7 +161,7 @@ class PjUnitController extends Controller
             'pengajuan_terkini' => [
                 'id' => $pengajuanTerakhir?->id,
                 'nomor_pengajuan' => $pengajuanTerakhir?->nomor_pengajuan ?? 'P1-FTI-2026-10',
-                'periode' => $this->normalizePeriode($pengajuanTerakhir?->periode ?? '2026-10')['label'],
+                'periode' => $this->parsePeriodeWithLabel($pengajuanTerakhir?->periode ?? '2026-10')['label'],
                 'status' => $statusLabel,
                 'diajukan_at' => $pengajuanTerakhir?->diajukan_at?->translatedFormat('j F Y, H.i') . ' WIB' ?? '8 Oktober 2026, 14.20 WIB',
             ],
@@ -178,14 +178,14 @@ class PjUnitController extends Controller
             return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
         }
 
-        $allUnitPegawai = Pegawai::with(['usulanJabatanTerakhir.jabatan.grade'])
+        $allUnitPegawai = Pegawai::with(['jabatan.grade', 'grade'])
             ->where('unit_id', $unit->id)
             ->orderBy('nama')
             ->get()
             ->values()
             ->map(function ($p, $idx) {
-                $usulan = $p->usulanJabatanTerakhir;
-                $kodeGrade = $usulan?->jabatan?->grade?->kode_grade ?? 'Grade 10';
+                // Gunakan relasi langsung jabatan_id dan grade_id dari pegawai
+                $kodeGrade = $p->grade?->kode_grade ?? 'Grade 10';
                 $gradeNum = (int) preg_replace('/\D/', '', $kodeGrade);
 
                 $statusDisplay = $p->status_tugas_belajar === 'tugas_belajar'
@@ -198,17 +198,26 @@ class PjUnitController extends Controller
                     'nip' => $p->NIP,
                     'nama' => $p->nama,
                     'pangkat' => $p->pangkat_golongan ?? 'Penata Tk. I III/d',
-                    'jabatan' => $usulan?->jabatan?->nama_jabatan ?? 'Belum ada',
+                    'jabatan' => $p->jabatan?->nama_jabatan ?? 'Belum ada',
                     'grade' => $gradeNum ?: 10,
                     'kode_grade' => $kodeGrade,
-                    'nilai_jabatan' => (float) ($usulan?->jabatan?->grade?->nilai ?? 0),
+                    'nilai_jabatan' => (float) ($p->grade?->nilai ?? 0),
                     'status' => $statusDisplay,
                     'status_kepegawaian' => $p->status_kepegawaian ?? 'PNS',
                     'status_tugas_belajar' => $p->status_tugas_belajar ?? 'aktif',
-                    'sejak' => $usulan?->tanggal_berlaku
-                        ? Carbon::parse($usulan->tanggal_berlaku)->translatedFormat('j F Y')
-                        : ($p->tmt ? Carbon::parse($p->tmt)->translatedFormat('j F Y') : '1 Januari 2026'),
+                    'sejak' => $p->tmt ? Carbon::parse($p->tmt)->translatedFormat('j F Y') : '1 Januari 2026',
                     'aktif' => (bool) $p->aktif,
+                    // Tambahkan objek lengkap untuk frontend
+                    'jabatanObj' => $p->jabatan ? [
+                        'id' => $p->jabatan->id,
+                        'nama_jabatan' => $p->jabatan->nama_jabatan,
+                        'kode_id' => $p->jabatan->kode_id,
+                    ] : null,
+                    'gradeObj' => $p->grade ? [
+                        'id' => $p->grade->id,
+                        'kode_grade' => $p->grade->kode_grade,
+                        'nilai' => $p->grade->nilai,
+                    ] : null,
                 ];
             });
 
@@ -276,7 +285,7 @@ class PjUnitController extends Controller
             ->orderByDesc('periode')
             ->get()
             ->map(function ($p) {
-                $periodeInfo = $this->normalizePeriode($p->periode);
+                $periodeInfo = $this->parsePeriodeWithLabel($p->periode);
                 $statusRaw = strtolower($p->status ?? 'diajukan');
 
                 $statusLabel = match ($statusRaw) {
@@ -351,7 +360,7 @@ class PjUnitController extends Controller
             return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
         }
 
-        $periodeInfo = $this->normalizePeriode($request->query('periode', $request->query('periode_id', '2026-10')));
+        $periodeInfo = $this->parsePeriodeWithLabel($request->query('periode', $request->query('periode_id', '2026-10')));
         $periodeKode = $periodeInfo['kode'];
         $periodeLabel = $periodeInfo['label'];
 

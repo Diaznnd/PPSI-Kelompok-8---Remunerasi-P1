@@ -4,6 +4,7 @@ export type StatusVerif =
   | "Diverifikasi"
   | "Disetujui"
   | "Diteruskan"
+  | "Ditetapkan"
 
 export type PenandaPegawai =
   | "Jabatan berubah"
@@ -67,6 +68,8 @@ export type PengajuanP1 = {
   diperbarui: string
   riwayat: RiwayatKejadian[]
   pegawai?: PegawaiPengajuan[]
+  sudah_diverifikasi?: boolean
+  bisa_memutuskan?: boolean
 }
 
 export type UsulanJabatan = {

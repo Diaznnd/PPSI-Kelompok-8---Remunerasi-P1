@@ -44,62 +44,18 @@ class AmprahController extends Controller
 
         $pengajuanIds = PengajuanP1::where('unit_id', $unit->id)->pluck('id');
 
-        $amprahList = Amprah::whereIn('pengajuan_id', $pengajuanIds)
+        $amprahList = Amprah::with('pengajuanP1')
+            ->whereIn('pengajuan_id', $pengajuanIds)
             ->orderByDesc('tanggal_terbit')
             ->get();
 
-        // Jika belum ada data amprah di DB, generate representasi otomatis berdasarkan pengajuan yang sudah ada
-        if ($amprahList->isEmpty()) {
-            $pengajuanTerbaru = PengajuanP1::where('unit_id', $unit->id)->latest('id')->first();
-            $periodeStr = $pengajuanTerbaru?->periode ?? 'Oktober 2026';
-
-            return response()->json([
-                'unit' => [
-                    'id' => $unit->id,
-                    'nama' => $unit->nama,
-                ],
-                'data' => [
-                    [
-                        'id' => 'AMP-' . strtoupper(substr(str_replace(' ', '', $unit->nama), 0, 3)) . '-001',
-                        'periode' => $periodeStr,
-                        'nomor' => 'AMP' . date('Ym') . '000123',
-                        'kelompok' => 'Pejabat Pengelola dan PNS',
-                        'jumlah' => 198,
-                        'netto' => 846889500,
-                        'terbit' => '10 November 2026',
-                        'tersedia' => true,
-                    ],
-                    [
-                        'id' => 'AMP-' . strtoupper(substr(str_replace(' ', '', $unit->nama), 0, 3)) . '-002',
-                        'periode' => $periodeStr,
-                        'nomor' => 'AMP' . date('Ym') . '000124',
-                        'kelompok' => 'CPNS dan CPT-PTNBH',
-                        'jumlah' => 39,
-                        'netto' => 142500000,
-                        'terbit' => '10 November 2026',
-                        'tersedia' => true,
-                    ],
-                    [
-                        'id' => 'AMP-' . strtoupper(substr(str_replace(' ', '', $unit->nama), 0, 3)) . '-003',
-                        'periode' => $periodeStr,
-                        'nomor' => 'AMP' . date('Ym') . '000125',
-                        'kelompok' => 'Tugas Belajar',
-                        'jumlah' => 8,
-                        'netto' => 37500000,
-                        'terbit' => '10 November 2026',
-                        'tersedia' => true,
-                    ],
-                ],
-            ]);
-        }
-
         $formatted = $amprahList->map(fn ($a) => [
             'id' => (string) $a->id,
-            'periode' => $a->pengajuanP1?->periode ?? '2026-10',
+            'periode' => $this->formatPeriodeLabel((string) ($a->pengajuanP1?->periode ?? now()->format('Y-m'))),
             'nomor' => $a->nomor_amprah ?? '—',
             'kelompok' => $a->kelompok ?? 'Semua Pegawai',
-            'jumlah' => $a->jumlah_pegawai,
-            'netto' => (float) $a->total_netto,
+            'jumlah' => (int) ($a->jumlah_pegawai ?? 0),
+            'netto' => (float) ($a->total_netto ?? 0),
             'terbit' => $a->tanggal_terbit?->translatedFormat('d F Y') ?? '—',
             'tersedia' => in_array($a->status, ['terbit', 'dibayar']),
         ]);
@@ -125,39 +81,82 @@ class AmprahController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
-        $amprah = Amprah::where('id', $id)->first();
+        $amprah = Amprah::with('pengajuanP1')->where('id', $id)->first();
+        $periodeKode = (string) ($amprah?->pengajuanP1?->periode ?? now()->format('Y-m'));
 
         // Ambil daftar pegawai unit yang masuk dalam hasil perhitungan amprah ini
         $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade'])
             ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id))
-            ->when($amprah, fn ($q) => $q->where('pengajuan_id', $amprah->pengajuan_id))
+            ->when($amprah?->pengajuan_id, fn ($q) => $q->where('pengajuan_id', $amprah->pengajuan_id))
             ->get()
-            ->map(fn ($h) => [
-                'nip' => $h->NIP,
-                'nama' => $h->pegawai?->nama ?? $h->NIP,
-                'pangkat' => $h->pegawai?->pangkat_golongan ?? '-',
-                'jabatan' => $h->usulanJabatan?->jabatan?->nama_jabatan ?? 'Dosen / Tendik',
-                'grade' => $h->usulanJabatan?->jabatan?->grade?->kode_grade ?? 'Grade 10',
-                'bruto' => (float) $h->p1_setelah_potongan,
-                'pajak' => (float) $h->pajak_pph21,
-                'netto' => (float) $h->p1_netto,
-                'no_rekening' => $h->pegawai?->no_rekening ?? 'BNI ••••' . substr($h->NIP, -4),
-            ]);
+            ->map(function ($h) {
+                $kodeGrade = $h->usulanJabatan?->jabatan?->grade?->kode_grade ?? '10';
+                $gradeNum = (int) preg_replace('/[^0-9]/', '', (string) $kodeGrade) ?: 10;
+
+                return [
+                    'nip' => $h->NIP,
+                    'nama' => $h->pegawai?->nama ?? $h->NIP,
+                    'pangkat' => $h->pegawai?->pangkat_golongan ?? '-',
+                    'npwp' => $h->pegawai?->npwp ?? '-',
+                    'jabatan' => $h->usulanJabatan?->jabatan?->nama_jabatan ?? 'Pegawai',
+                    'grade' => $gradeNum,
+                    'remGrade' => (float) ($h->nilai_jabatan ?? $h->usulanJabatan?->jabatan?->grade?->nilai ?? 0),
+                    'remP1' => (float) $h->p1_gross,
+                    'pengurangan' => (float) $h->potongan_total,
+                    'bruto' => (float) $h->p1_setelah_potongan,
+                    'pajak' => (float) $h->pajak_pph21,
+                    'netto' => (float) $h->p1_netto,
+                    'no_rekening' => $h->pegawai?->no_rekening ?? '-',
+                ];
+            });
+
+        $periodeLabel = $this->formatPeriodeLabel($periodeKode);
+        $bulanBayar = $periodeLabel;
+        if (preg_match('/^(\d{4})-(\d{2})$/', $periodeKode, $m)) {
+            $nextMonth = \Illuminate\Support\Carbon::createFromDate((int) $m[1], (int) $m[2], 1)->addMonth();
+            $bulanBayar = $this->formatPeriodeLabel($nextMonth->format('Y-m'));
+        }
+
+        $totalRemP1 = (float) $hasilList->sum('remP1');
+        $totalPengurangan = (float) $hasilList->sum('pengurangan');
+        $totalBruto = (float) ($amprah?->total_bruto ?? $hasilList->sum('bruto'));
+        $totalPajak = (float) ($amprah?->total_pajak ?? $hasilList->sum('pajak'));
+        $totalNetto = (float) ($amprah?->total_netto ?? $hasilList->sum('netto'));
+        $nomorAmprah = $amprah?->nomor_amprah ?? ('AMP-' . $id);
+        $kelompok = $amprah?->kelompok ?? 'Semua Pegawai';
+        $tglTerbit = $amprah?->tanggal_terbit?->translatedFormat('d F Y') ?? '-';
 
         return response()->json([
             'unit' => [
                 'id' => $unit->id,
                 'nama' => $unit->nama,
             ],
+            'id' => (string) ($amprah?->id ?? $id),
+            'nomor' => $nomorAmprah,
+            'kelompok' => $kelompok,
+            'periode' => $periodeLabel,
+            'bulan_bayar' => $bulanBayar,
+            'terbit' => $tglTerbit,
+            'ppk_nama' => $amprah?->psk_nama ?? 'Pejabat Pembuat Komitmen (PPK)',
+            'ppk_nip' => $amprah?->psk_nip ?? '-',
+            'ringkasan' => [
+                'pegawai' => $hasilList->count(),
+                'remP1' => $totalRemP1,
+                'pengurangan' => $totalPengurangan,
+                'bruto' => $totalBruto,
+                'pajak' => $totalPajak,
+                'netto' => $totalNetto,
+            ],
+            'data' => $hasilList,
             'amprah' => [
                 'id' => $id,
-                'nomor' => $amprah?->nomor_amprah ?? 'AMP202610000123',
-                'kelompok' => $amprah?->kelompok ?? 'Pejabat Pengelola dan PNS',
-                'periode' => $amprah?->pengajuanP1?->periode ?? 'Oktober 2026',
-                'tanggal_terbit' => $amprah?->tanggal_terbit?->translatedFormat('d F Y') ?? '10 November 2026',
-                'total_bruto' => (float) ($amprah?->total_bruto ?? $hasilList->sum('bruto')),
-                'total_pajak' => (float) ($amprah?->total_pajak ?? $hasilList->sum('pajak')),
-                'total_netto' => (float) ($amprah?->total_netto ?? $hasilList->sum('netto')),
+                'nomor' => $nomorAmprah,
+                'kelompok' => $kelompok,
+                'periode' => $periodeLabel,
+                'tanggal_terbit' => $tglTerbit,
+                'total_bruto' => $totalBruto,
+                'total_pajak' => $totalPajak,
+                'total_netto' => $totalNetto,
                 'jumlah_pegawai' => $hasilList->count(),
             ],
             'daftar_pegawai' => $hasilList,

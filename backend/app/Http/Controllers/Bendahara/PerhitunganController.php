@@ -52,10 +52,85 @@ class PerhitunganController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
-        $periode = $request->query('periode', '2026-10');
+        $periode = $request->query('periode', now()->format('Y-m'));
 
         $totalPegawai = Pegawai::where('unit_id', $unit->id)->where('aktif', true)->count();
         $presensiReport = PresensiReport::where('unit_id', $unit->id)->where('periode', $periode)->first();
+
+        $pengajuan = PengajuanP1::where('unit_id', $unit->id)
+            ->where('periode', $periode)
+            ->latest('id')
+            ->first();
+
+        $lockedStatuses = [
+            'diajukan', 'diverifikasi', 'terverifikasi',
+            'disahkan', 'netto_ditetapkan', 'amprah_tersedia',
+            'disetujui', 'selesai',
+        ];
+        $statusPengajuan = $pengajuan?->status ?? 'belum_mulai';
+        $isTerkunci = in_array($statusPengajuan, $lockedStatuses, true);
+        $catatanPengembalian = null;
+        if ($statusPengajuan === 'dikembalikan' && $pengajuan) {
+            $riwayatKembali = \App\Models\RiwayatStatus::where('pengajuan_id', $pengajuan->id)
+                ->where('ke_status', 'dikembalikan')
+                ->latest('id')
+                ->first();
+            $catatanPengembalian = $riwayatKembali?->catatan_alasan;
+        }
+
+        $hasilRekap = null;
+        if ($pengajuan) {
+            $hasilRows = HasilPerhitungan::with(['pegawai', 'usulanJabatan.jabatan.grade'])
+                ->where('pengajuan_id', $pengajuan->id)
+                ->orderBy('NIP')
+                ->get();
+
+            if ($hasilRows->isNotEmpty()) {
+                $rekapPegawai = $hasilRows->map(function ($h) {
+                    $jabatan = $h->usulanJabatan?->jabatan;
+                    $kodeGrade = $jabatan?->grade?->kode_grade ?? '-';
+                    $tarifPajak = isset($h->tab_pajak['tarif']) ? (string) $h->tab_pajak['tarif'] : null;
+
+                    return [
+                        'id' => $h->id,
+                        'nip' => $h->NIP,
+                        'nama' => $h->pegawai?->nama ?? $h->NIP,
+                        'golongan' => $h->pegawai?->pangkat_golongan ?? '-',
+                        'status_kepegawaian' => $h->pegawai?->status_kepegawaian ?? 'PNS',
+                        'jabatan' => $jabatan?->nama_jabatan ?? 'Pegawai',
+                        'grade' => $kodeGrade,
+                        'nilai_jabatan' => (float) ($h->nilai_jabatan ?? 0),
+                        'persen_p1' => (float) ($h->persen_p1 ?? 40),
+                        'persen_status' => (float) ($h->persen_status ?? 100),
+                        'p1_gross' => (float) $h->p1_gross,
+                        'hari_kerja' => (int) ($h->hari_kerja ?? 22),
+                        'hari_hadir' => (int) ($h->hari_hadir ?? 0),
+                        'hari_tidak_hadir' => (int) max(0, ($h->hari_kerja ?? 22) - ($h->hari_hadir ?? 0)),
+                        'persen_potongan_hadir' => (float) ($h->persen_potongan_hadir ?? 0),
+                        'potongan_hadir' => (float) ($h->potongan_hadir ?? 0),
+                        'persen_hukdis' => (float) ($h->persen_hukdis ?? 0),
+                        'potongan_hukdis' => (float) ($h->potongan_hukdis ?? 0),
+                        'total_potongan' => (float) $h->potongan_total,
+                        'p1_setelah_potongan' => (float) $h->p1_setelah_potongan,
+                        'tarif_pajak' => $tarifPajak ?? '-',
+                        'pajak_pph21' => (float) $h->pajak_pph21,
+                        'p1_netto' => (float) $h->p1_netto,
+                    ];
+                })->values();
+
+                $hasilRekap = [
+                    'ringkasan' => [
+                        'pegawai' => $rekapPegawai->count(),
+                        'gross' => (float) $rekapPegawai->sum('p1_gross'),
+                        'potongan' => (float) $rekapPegawai->sum('total_potongan'),
+                        'bruto' => (float) $rekapPegawai->sum('p1_setelah_potongan'),
+                        'pajak' => (float) $rekapPegawai->sum('pajak_pph21'),
+                        'netto' => (float) $rekapPegawai->sum('p1_netto'),
+                    ],
+                    'pegawai' => $rekapPegawai,
+                ];
+            }
+        }
 
         // Parameter Pokok dari DB
         $pir = (float) (ParameterRemunerasi::where('kode', 'PIR')->value('nilai') ?? 3000);
@@ -125,12 +200,36 @@ class PerhitunganController extends Controller
                 });
         }
 
+        $bulanIndo = [
+            '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
+            '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
+            '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
+        ];
+        $parts = explode('-', (string) $periode);
+        $periodeLabel = (count($parts) === 2 && isset($bulanIndo[$parts[1]]))
+            ? "{$bulanIndo[$parts[1]]} {$parts[0]}"
+            : $periode;
+
         return response()->json([
             'unit' => [
                 'id' => $unit->id,
                 'nama' => $unit->nama,
             ],
             'periode' => $periode,
+            'periode_label' => $periodeLabel,
+            'pengajuan' => [
+                'id' => $pengajuan?->id,
+                'nomor_pengajuan' => $pengajuan?->nomor_pengajuan,
+                'status' => $statusPengajuan,
+                'sudah_dihitung' => $pengajuan !== null,
+                'dikembalikan' => $statusPengajuan === 'dikembalikan',
+                'catatan_pengembalian' => $catatanPengembalian,
+                'terkunci' => $isTerkunci,
+                'alasan_terkunci' => $isTerkunci
+                    ? 'Perhitungan periode ini telah dikunci (' . str_replace('_', ' ', $statusPengajuan) . ') demi menjaga keutuhan hasil perhitungan.'
+                    : null,
+            ],
+            'hasil_rekap' => $hasilRekap,
             'kesiapan' => [
                 ['label' => 'Presensi lengkap terimpor', 'siap' => $presensiReport !== null && $presensiReport->status === 'valid'],
                 ['label' => 'Persetujuan Rekap Absensi oleh PJ Unit', 'siap' => (bool) ($presensiReport?->siap_perhitungan ?? false)],
@@ -186,7 +285,25 @@ class PerhitunganController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
-        $periode = $request->input('periode', '2026-10');
+        $periode = $request->input('periode', now()->format('Y-m'));
+
+        // VALIDASI: Cegah hitung ulang jika pengajuan periode ini sudah diajukan/diverifikasi/disahkan
+        $existingPengajuan = PengajuanP1::where('unit_id', $unit->id)
+            ->where('periode', $periode)
+            ->latest('id')
+            ->first();
+
+        if ($existingPengajuan && in_array($existingPengajuan->status, [
+            'diajukan', 'diverifikasi', 'terverifikasi',
+            'disahkan', 'netto_ditetapkan', 'amprah_tersedia',
+            'disetujui', 'selesai',
+        ], true)) {
+            return response()->json([
+                'message' => 'Perhitungan P1 periode ini sudah dikunci (' . str_replace('_', ' ', $existingPengajuan->status) . ') demi menjaga keutuhan hasil perhitungan.',
+                'blocked' => true,
+                'reason' => 'locked_submission',
+            ], 409);
+        }
 
         // VALIDASI: Cek apakah presensi sudah di-approve
         $presensiReport = PresensiReport::where('unit_id', $unit->id)
@@ -237,17 +354,47 @@ class PerhitunganController extends Controller
             $pir = (float) (ParameterRemunerasi::where('kode', 'PIR')->value('nilai') ?? 3000);
             $persenP1 = (float) (ParameterRemunerasi::where('kode', 'PERSEN_P1')->value('nilai') ?? 40);
 
-            // Cari atau buat draft pengajuan P1 untuk unit ini pada periode ini
-            $pengajuan = PengajuanP1::firstOrCreate(
-                ['unit_id' => $unit->id, 'periode' => $periode],
-                [
-                    'nomor_pengajuan' => 'P1-' . strtoupper(substr(str_replace(' ', '', $unit->nama), 0, 4)) . '-' . $periode,
-                    'pengajuan_ke' => 1,
+            // Generate nomor pengajuan unik dengan nama unit penuh (tanpa spasi)
+            $unitNama = str_replace(' ', '', $unit->nama); // Contoh: "FakultasTeknologiInformasi"
+            $baseNomor = "P1-{$unitNama}-{$periode}";
+            
+            // Cari pengajuan terakhir dengan prefix yang sama untuk dapat counter
+            $lastPengajuan = PengajuanP1::where('unit_id', $unit->id)
+                ->where('periode', $periode)
+                ->where('nomor_pengajuan', 'like', "{$baseNomor}%")
+                ->orderByDesc('id')
+                ->first();
+            
+            // Tentukan counter berikutnya
+            if ($lastPengajuan && preg_match('/-(\d+)$/', $lastPengajuan->nomor_pengajuan, $matches)) {
+                $counter = (int)$matches[1] + 1;
+            } else {
+                // Hitung berapa kali unit ini sudah buat pengajuan periode ini
+                $counter = PengajuanP1::where('unit_id', $unit->id)
+                    ->where('periode', $periode)
+                    ->count() + 1;
+            }
+            
+            $nomorPengajuan = sprintf('%s-%03d', $baseNomor, $counter);
+
+            // Cari draft pengajuan yang sudah ada untuk periode ini
+            $pengajuan = PengajuanP1::where('unit_id', $unit->id)
+                ->where('periode', $periode)
+                ->where('status', 'draft')
+                ->first();
+
+            // Jika tidak ada draft, buat baru
+            if (!$pengajuan) {
+                $pengajuan = PengajuanP1::create([
+                    'unit_id' => $unit->id,
+                    'periode' => $periode,
+                    'nomor_pengajuan' => $nomorPengajuan,
+                    'pengajuan_ke' => $counter,
                     'status' => 'draft',
                     'bendahara_nama' => $user->nama ?? $user->username,
                     'bendahara_nip' => $user->NIP,
-                ]
-            );
+                ]);
+            }
 
             // Jika status sudah diajukan atau selesai, kembalikan data pratinjau yang ada
             if ($pengajuan->status !== 'draft' && $pengajuan->status !== 'dikembalikan') {
@@ -589,7 +736,7 @@ class PerhitunganController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
-        $periode = $request->query('periode', '2026-10');
+        $periode = $request->query('periode', now()->format('Y-m'));
 
         $pengajuan = PengajuanP1::where('unit_id', $unit->id)
             ->where('periode', $periode)
@@ -687,12 +834,23 @@ class PerhitunganController extends Controller
         $nolCount = $hasilList->where('remNol', true)->count();
         $disiplinCount = $hasilList->where('hukdis', '>', 0)->count();
 
+        $bulanIndo = [
+            '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
+            '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
+            '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
+        ];
+        $parts = explode('-', (string) $periode);
+        $periodeLabel = (count($parts) === 2 && isset($bulanIndo[$parts[1]]))
+            ? "{$bulanIndo[$parts[1]]} {$parts[0]}"
+            : $periode;
+
         return response()->json([
             'unit' => [
                 'id' => $unit->id,
                 'nama' => $unit->nama,
             ],
             'periode' => $periode,
+            'periode_label' => $periodeLabel,
             'pengajuan' => $pengajuan ? [
                 'id' => $pengajuan->id,
                 'nomor' => $pengajuan->nomor_pengajuan,
@@ -726,7 +884,7 @@ class PerhitunganController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
-        $periode = $request->query('periode', '2026-10');
+        $periode = $request->query('periode', now()->format('Y-m'));
 
         $query = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade', 'presensiBulanan'])
             ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id))

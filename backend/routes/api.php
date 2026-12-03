@@ -217,6 +217,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/hitung-pajak/{id}/tetapkan-netto', [UptHitungPajakController::class, 'tetapkanNetto']);
         Route::post('/hitung-pajak/{id}/sahkan', [UptHitungPajakController::class, 'tetapkanNetto']);
         Route::get('/hitung-pajak/{id}/lembar-verifikasi', [UptHitungPajakController::class, 'lembarVerifikasi']);
+        Route::get('/hitung-pajak/{id}/lembar-verifikasi/pdf', [UptHitungPajakController::class, 'exportLembarVerifikasiPdf']);
 
         // Penerbitan Slip P1
         Route::get('/penerbitan-slip', [UptPenerbitanSlipController::class, 'index']);
@@ -240,6 +241,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/master/parameter/{id}', [UptMasterDataController::class, 'updateParameter']);
         
         Route::get('/master/tarif-pajak', [UptMasterDataController::class, 'listTarifPajak']);
+        Route::get('/master/pegawai', [UptMasterDataController::class, 'listPegawai']);
 
         // Manajemen Akun & Hak Akses (RBAC)
         Route::get('/akun', [UptManajemenAkunController::class, 'index']);

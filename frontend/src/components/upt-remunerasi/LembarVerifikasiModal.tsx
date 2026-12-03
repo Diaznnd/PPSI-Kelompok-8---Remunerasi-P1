@@ -50,10 +50,10 @@ export function LembarVerifikasiModal({ open, onOpenChange, data }: Props) {
       maximumFractionDigits: 0,
     }).format(val)
 
-  const namaPejabat = data.pejabat?.nama || "Drs. Imrizal, MM"
-  const nipPejabat = data.pejabat?.nip || "196303071985031009"
+  const namaPejabat = data.pejabat?.nama || "Ketua UPT Remunerasi"
+  const nipPejabat = data.pejabat?.nip || "-"
   const jabatanPejabat = data.pejabat?.jabatan || "Ketua UPT Remunerasi"
-  const kelompok = data.pengajuan.kelompok || "Tenaga Kependidikan"
+  const kelompok = data.pengajuan.kelompok || "Semua Pegawai"
   const tempat = data.titimangsa?.tempat || "Padang"
   const tanggal = data.titimangsa?.tanggal || new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })
 

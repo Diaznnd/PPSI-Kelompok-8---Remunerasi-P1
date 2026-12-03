@@ -53,19 +53,21 @@ class StatusPengajuanController extends Controller
                 $done = 1;
             } elseif ($p->status === 'diajukan') {
                 $done = 2;
-            } elseif ($p->status === 'diverifikasi') {
+            } elseif ($p->status === 'diverifikasi' || $p->status === 'terverifikasi') {
                 $done = 3;
-            } elseif (in_array($p->status, ['disetujui', 'selesai'])) {
+            } elseif (in_array($p->status, ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia', 'netto_ditetapkan'])) {
                 $done = 4;
             }
 
             $riwayatFormatted = $p->riwayatStatus->map(function ($r, $idx) use ($p) {
                 $keputusan = 'Diajukan';
-                if ($r->ke_status === 'disetujui' || $r->ke_status === 'selesai') {
-                    $keputusan = 'Disetujui';
+                if (in_array($r->ke_status, ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia'])) {
+                    $keputusan = 'Disahkan & Amprah Terbit';
+                } elseif ($r->ke_status === 'netto_ditetapkan') {
+                    $keputusan = 'Netto Ditetapkan';
                 } elseif ($r->ke_status === 'dikembalikan') {
                     $keputusan = 'Dikembalikan';
-                } elseif ($r->ke_status === 'diverifikasi') {
+                } elseif (in_array($r->ke_status, ['diverifikasi', 'terverifikasi'])) {
                     $keputusan = 'Diverifikasi';
                 }
 
@@ -80,7 +82,8 @@ class StatusPengajuanController extends Controller
 
             return [
                 'id' => $p->id,
-                'periode' => $p->periode,
+                'periode' => $this->formatPeriodeLabel((string) $p->periode),
+                'periode_kode' => $p->periode,
                 'nomor_pengajuan' => $p->nomor_pengajuan,
                 'status' => $p->status,
                 'done' => $done,

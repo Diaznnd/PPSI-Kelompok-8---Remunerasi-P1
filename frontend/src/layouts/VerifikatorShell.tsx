@@ -30,11 +30,14 @@ export default function VerifikatorShell() {
       .join("")
       .toUpperCase() || "VF"
 
-  const unitNama = akun?.unit_nama || "UPT Remunerasi"
+  // Verifikator dan UPT Remunerasi adalah tim universitas (university-wide)
+  // Tidak terikat pada unit tertentu
+  const unitLabel = "UPT Remunerasi"
 
   return (
     <PortalShell
       home="/verifikator/dashboard"
+      lebar="max-w-full"
       nav={NAV}
       secondaryNav={{
         title: "PORTAL MANDIRI PEGAWAI",
@@ -44,7 +47,7 @@ export default function VerifikatorShell() {
         nama,
         inisial,
         peran: "Verifikator",
-        unit: unitNama,
+        unit: unitLabel,
       }}
       headerLeft={<NavbarTimePhaseIndicator />}
     />

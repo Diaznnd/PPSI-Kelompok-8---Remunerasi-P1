@@ -12,27 +12,23 @@ class SlipController extends Controller
 {
     protected function formatSlipItem(HasilPerhitungan $item, array $profilPegawai, int $idx = 0): array
     {
-        $periodeStr = match ($item->periode) {
-            '2026-10', 'Oktober 2026' => 'Oktober 2026',
-            '2026-09', 'September 2026' => 'September 2026',
-            '2026-08', 'Agustus 2026' => 'Agustus 2026',
-            '2026-07', 'Juli 2026' => 'Juli 2026',
-            default => (str_contains($item->periode ?? '', '-') ? 'Periode ' . $item->periode : ($item->periode ?? 'Oktober 2026')),
-        };
+        $periodeStr = $this->formatPeriodeLabel((string) ($item->periode ?? now()->format('Y-m')));
 
-        $bb = explode('-', (string) $item->periode)[1] ?? '10';
+        $parts = explode('-', (string) $item->periode);
+        $tahun = $parts[0] ?? date('Y');
+        $bb = $parts[1] ?? date('m');
         $idSlip = (string) ($item->periode ?: $item->id);
-        $nomorSlip = 'SLP-P1/2026/' . $bb . '/00' . str_pad((string) (4281 - $idx), 4, '0', STR_PAD_LEFT);
-        $remGrade = (float) ($item->nilai_jabatan ?: 6285000);
-        $persenP1 = (float) ($item->persen_p1 ?: 40);
-        $pengali = (float) ($item->persen_status ?: 100);
-        $remP1 = (float) ($item->p1_pertimbang ?: $item->p1_gross ?: 2514000);
-        $pengurangan = (float) ($item->pengurangan_rp ?: 0);
-        $bruto = (float) ($item->p1_setelah_potongan ?: max(0, $remP1 - $pengurangan));
-        $pph21 = (float) ($item->pajak_pph21 ?: 0);
-        $pphTer = (float) ($item->pajak_ter ?: 0);
-        $netto = (float) ($item->p1_netto ?: max(0, $bruto - $pph21));
-        $totalPersen = (float) ($item->total_persen_potongan ?: 0);
+        $nomorSlip = 'SLP-P1/' . $tahun . '/' . $bb . '/' . str_pad((string) $item->id, 6, '0', STR_PAD_LEFT);
+        $remGrade = (float) ($item->nilai_jabatan ?? 0);
+        $persenP1 = (float) ($item->persen_p1 ?? 40);
+        $pengali = (float) ($item->persen_status ?? 100);
+        $remP1 = (float) ($item->p1_pertimbang ?? $item->p1_gross ?? 0);
+        $pengurangan = (float) ($item->pengurangan_rp ?? 0);
+        $bruto = (float) ($item->p1_setelah_potongan ?? max(0, $remP1 - $pengurangan));
+        $pph21 = (float) ($item->pajak_pph21 ?? 0);
+        $pphTer = (float) ($item->pajak_ter ?? 0);
+        $netto = (float) ($item->p1_netto ?? max(0, $bruto - $pph21));
+        $totalPersen = (float) ($item->total_persen_potongan ?? $item->persen_potongan_hadir ?? 0);
 
         $rawRincian = is_array($item->rincian_potongan) && count($item->rincian_potongan) > 0
             ? $item->rincian_potongan
@@ -167,19 +163,12 @@ class SlipController extends Controller
         $profilData = $profilCtrl->show($request)->getData(true)['profil'] ?? [];
 
         // Optimasi: Hanya ambil kolom yang diperlukan dan eager load relasi
-        $slips = HasilPerhitungan::select([
-                'id', 'NIP', 'periode', 'nilai_jabatan', 'persen_p1', 'persen_status',
-                'p1_pertimbang', 'p1_gross', 'pengurangan_rp', 'p1_setelah_potongan',
-                'pajak_pph21', 'pajak_ter', 'p1_netto', 'rincian_potongan',
-                'total_persen_potongan', 'presensi_bulanan_id', 'usulan_jabatan_id', 'created_at'
-            ])
-            ->with([
-                'presensiBulanan:id,NIP,periode,hari_kerja,hadir,alfa,tidak_hadir,cuti_izin,cuti_sakit,cuti_bersalin_1_2,cuti_bersalin_3,cuti_bersalin_4_plus,cuti_alasan_penting,cuti_besar,cuti_tahunan,s1,s2,s3,s4,s5,s6,pw1,pw2,pw3,pw4,pw5,pw6',
-                'usulanJabatan:id,pegawai_nip,jabatan_id',
-                'usulanJabatan.jabatan:id,nama_jabatan,grade_id',
-                'usulanJabatan.jabatan.grade:id,nama_grade'
+        $slips = HasilPerhitungan::with([
+                'presensiBulanan',
+                'usulanJabatan.jabatan.grade',
             ])
             ->where('NIP', $nip)
+            ->whereNotNull('slip_terbit_at')
             ->orderByDesc('id')
             ->get();
 
@@ -221,8 +210,8 @@ class SlipController extends Controller
 
         // Optimasi: Eager load relasi yang dibutuhkan untuk menghindari N+1 query
         $slip = HasilPerhitungan::with([
-                'pegawai:NIP,nama,no_rekening,nama_bank',
-                'presensiBulanan:id,NIP,periode,hari_kerja,hadir,alfa,tidak_hadir,cuti_izin,cuti_sakit,cuti_bersalin_1_2,cuti_bersalin_3,cuti_bersalin_4_plus,cuti_alasan_penting,cuti_besar,cuti_tahunan,s1,s2,s3,s4,s5,s6,pw1,pw2,pw3,pw4,pw5,pw6'
+                'pegawai',
+                'presensiBulanan',
             ])
             ->where('NIP', $nip)
             ->where(function ($q) use ($id) {
@@ -276,8 +265,8 @@ class SlipController extends Controller
 
         // Optimasi: Eager load relasi yang dibutuhkan untuk PDF generation
         $slip = HasilPerhitungan::with([
-                'pegawai:NIP,nama,no_rekening,nama_bank',
-                'presensiBulanan:id,NIP,periode,hari_kerja,hadir,alfa,tidak_hadir,cuti_izin,cuti_sakit,cuti_bersalin_1_2,cuti_bersalin_3,cuti_bersalin_4_plus,cuti_alasan_penting,cuti_besar,cuti_tahunan,s1,s2,s3,s4,s5,s6,pw1,pw2,pw3,pw4,pw5,pw6'
+                'pegawai',
+                'presensiBulanan',
             ])
             ->where('NIP', $nip)
             ->where(function ($q) use ($id) {
@@ -361,27 +350,27 @@ class SlipController extends Controller
             'pegawai'              => $pegawai,
             'logoBase64'           => $logoBase64,
             'nomorSlip'            => $nomorSlip,
-            'periode'              => $data['Periode'] ?? ($slip->periode ?? 'Oktober 2026'),
+            'periode'              => $data['Periode'] ?? $this->formatPeriodeLabel((string) ($slip->periode ?? now()->format('Y-m'))),
             'nama'                 => $pegawai['Nama'] ?? ($slip->pegawai?->nama ?? 'Pegawai'),
             'nip'                  => $nip,
             'npwp'                 => $pegawai['NPWP'] ?? ($slip->pegawai?->npwp ?? '-'),
             'pangkat'              => $pegawai['Pangkat'] ?? ($slip->pegawai?->pangkat_golongan ?? '-'),
             'jabatan'              => $pegawai['NamaJabatan'] ?? ($slip->usulanJabatan?->jabatan?->nama_jabatan ?? 'Dosen / Tenaga Kependidikan'),
-            'grade'                => $pegawai['KodeGrade'] ?? ($slip->usulanJabatan?->jabatan?->grade?->kode_grade ?? 'Grade 11'),
+            'grade'                => $pegawai['KodeGrade'] ?? ($slip->usulanJabatan?->jabatan?->grade?->kode_grade ?? '-'),
             'unitKerja'            => $pegawai['NamaUnit'] ?? ($slip->pegawai?->unitKerja?->nama ?? 'Universitas Andalas'),
             'statusPegawai'        => $pegawai['StatusPegawai'] ?? ($slip->pegawai?->status_kepegawaian ?? 'PNS'),
             'rekening'             => $rekening,
-            'remGrade'             => number_format((float) ($data['RemunerasiGrade'] ?? 6285000), 0, ',', '.'),
+            'remGrade'             => number_format((float) ($data['RemunerasiGrade'] ?? 0), 0, ',', '.'),
             'persenP1'             => $data['PersenP1'] ?? 40,
             'pengaliStatus'        => $data['PengaliStatus'] ?? 100,
-            'remP1'                => number_format((float) ($data['RemunerasiP1'] ?? 2514000), 0, ',', '.'),
+            'remP1'                => number_format((float) ($data['RemunerasiP1'] ?? 0), 0, ',', '.'),
             'hariKerja'            => $hariKerja,
             'hadir'                => $hadir,
             'tidakHadir'           => $tidakHadir,
             'statusHukdis'         => 'Tidak Ada Hukuman Disiplin',
             'totalPersenPotongan'  => $data['TotalPersenPengurangan'] ?? 0,
             'penguranganKehadiran' => number_format((float) ($data['PenguranganKehadiran'] ?? 0), 0, ',', '.'),
-            'jumlahBruto'          => number_format((float) ($data['JumlahBruto'] ?? 2488860), 0, ',', '.'),
+            'jumlahBruto'          => number_format((float) ($data['JumlahBruto'] ?? 0), 0, ',', '.'),
             'pajakPph21'           => number_format((float) ($data['PajakPPh21'] ?? 0), 0, ',', '.'),
             'pajakTer'             => number_format((float) ($data['PajakTER'] ?? 0), 0, ',', '.'),
             'jumlahNetto'          => number_format($nettoFloat, 0, ',', '.'),

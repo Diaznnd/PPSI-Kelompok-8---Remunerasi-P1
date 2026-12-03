@@ -48,7 +48,7 @@ export default function PengaduanEskalasiPage() {
         nip: item.nip || item.NIP || "-",
         unit: item.unit || item.unit_nama || "-",
         kategori: item.kategori || "Umum",
-        periode: item.periode || "Oktober 2026",
+        periode: item.periode || "-",
         tanggal: item.tanggal || item.created_at || "-",
         status: item.status || "diteruskan",
       }))

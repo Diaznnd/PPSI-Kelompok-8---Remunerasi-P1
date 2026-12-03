@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import {
   AlertTriangle,
   ArrowLeft,
@@ -28,6 +28,7 @@ import {
 } from "@/types/bendahara"
 import { bendaharaService } from "@/services/bendaharaService"
 import { rupiah } from "@/lib/format"
+import { getPeriodeSekarang, kodeKeLabelPeriode } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 
 const TARIF_LABEL = ["TL.1 (0-60m)", "TL.2 (61-75m)", "TL.3 (76-90m)", "TL.4 (91-105m)", "TL.5 (106-120m)", "TL.6 (>120m)"]
@@ -44,6 +45,10 @@ const CUTI: [keyof Presensi, string, string][] = [
 
 export default function HasilPratinjauPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const periodeSekarang = getPeriodeSekarang()
+  const periodeKode = searchParams.get("periode") || periodeSekarang.kode
+  const [periodeLabel, setPeriodeLabel] = useState(() => kodeKeLabelPeriode(periodeKode))
   const [data, setData] = useState<PegawaiP1[]>([])
   const [loading, setLoading] = useState(true)
   const [recalculating, setRecalculating] = useState(false)
@@ -71,8 +76,11 @@ export default function HasilPratinjauPage() {
   const fetchPratinjau = async () => {
     try {
       setLoading(true)
-      const res = await bendaharaService.getPratinjau("2026-10")
+      const res = await bendaharaService.getPratinjau(periodeKode)
 
+      if (res?.periode_label) {
+        setPeriodeLabel(res.periode_label)
+      }
       if (res?.data && res.data.length > 0) {
         setData(res.data)
       } else {
@@ -131,7 +139,7 @@ export default function HasilPratinjauPage() {
     if (!draft || !koreksi) return
     try {
       setLoading(true)
-      await bendaharaService.koreksiPresensi(koreksi, { periode: "2026-10", ...draft })
+      await bendaharaService.koreksiPresensi(koreksi, { periode: periodeKode, ...draft })
       toast.success("Koreksi berhasil disimpan ke basis data. Nilai P1 diperbarui.")
 
       // Update local state with new presensi data
@@ -155,7 +163,7 @@ export default function HasilPratinjauPage() {
     try {
       setRecalculating(true)
       toast.info("Menjalankan kalkulasi ulang perhitungan P1...")
-      await bendaharaService.hitung("2026-10")
+      await bendaharaService.hitung(periodeKode)
       await fetchPratinjau()
       toast.success("Kalkulasi ulang perhitungan P1 selesai.")
     } catch {
@@ -172,12 +180,12 @@ export default function HasilPratinjauPage() {
       toast.info("Menyiapkan dokumen rekapitulasi format resmi...")
       let blob: Blob
       try {
-        blob = await bendaharaService.downloadRekapExcel("2026-10")
+        blob = await bendaharaService.downloadRekapExcel(periodeKode)
       } catch {
         // Fallback pembuatan CSV dengan UTF-8 BOM
         const csvRows: string[][] = [
           ["REKAPITULASI PENGURANGAN REMUNERASI P1 UNIVERSITAS ANDALAS"],
-          ["Unit / Fakultas: Fakultas Teknologi Informasi", "Periode: Oktober 2026"],
+          ["Unit / Fakultas: Fakultas Teknologi Informasi", `Periode: ${periodeLabel}`],
           [],
           [
             "No",
@@ -320,7 +328,7 @@ export default function HasilPratinjauPage() {
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
-      a.download = `Rekapitulasi_Pengurangan_Remunerasi_P1_FTI_2026-10.csv`
+      a.download = `Rekapitulasi_Pengurangan_Remunerasi_P1_${periodeKode}.csv`
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
@@ -376,7 +384,7 @@ export default function HasilPratinjauPage() {
                 <Badge variant="outline" className="border-amber-500/50 bg-amber-50 text-amber-700 dark:bg-amber-950/30">
                   Status: Draft
                 </Badge>
-                <Badge variant="secondary">Periode: Oktober 2026</Badge>
+                <Badge variant="secondary">Periode: {periodeLabel}</Badge>
               </div>
             }
           />
@@ -388,21 +396,23 @@ export default function HasilPratinjauPage() {
                 <Panel
                   key={l}
                   className={cn(
-                    "p-4 transition-shadow hover:shadow-sm",
+                    "min-w-0 p-4 transition-shadow hover:shadow-sm",
                     idx === 3 && "border-primary/40 bg-primary/5",
                     idx === 5 && "border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/20"
                   )}
                 >
-                  <p className="text-[11px] font-medium text-muted-foreground">{l}</p>
+                  <p className="whitespace-nowrap truncate text-[11px] font-medium text-muted-foreground" title={String(l)}>
+                    {l}
+                  </p>
                   <p
                     className={cn(
-                      "mt-1 text-sm font-bold tracking-tight lg:text-base",
+                      "mt-1 whitespace-nowrap text-sm font-bold tracking-tight lg:text-base",
                       idx === 5 && "text-emerald-700 dark:text-emerald-400"
                     )}
                   >
                     {v}
                   </p>
-                  <p className="mt-0.5 text-[10px] text-muted-foreground">{sub}</p>
+                  <p className="mt-0.5 whitespace-nowrap truncate text-[10px] text-muted-foreground">{sub}</p>
                 </Panel>
               ))}
             </div>
@@ -525,7 +535,7 @@ export default function HasilPratinjauPage() {
               <div className="overflow-x-auto rounded-lg border bg-background">
                 {!lengkap ? (
                   /* TABEL STANDAR DENGAN PAJAK & NETTO */
-                  <table className="w-full min-w-[76rem] text-xs">
+                  <table className="w-full min-w-max text-xs [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
                     <thead className="bg-muted/60 text-left text-[11px] font-semibold text-muted-foreground">
                       <tr>
                         <th className="px-3 py-2.5">No</th>
@@ -563,7 +573,7 @@ export default function HasilPratinjauPage() {
                             <td className="px-3 py-3">
                               <span className="font-medium">{p.pangkat}</span>
                             </td>
-                            <td className="px-3 py-3 max-w-56 truncate" title={p.jabatan}>
+                            <td className="px-3 py-3" title={p.jabatan}>
                               {p.jabatan}
                             </td>
                             <td className="px-3 py-3">
@@ -650,7 +660,7 @@ export default function HasilPratinjauPage() {
                   </table>
                 ) : (
                   /* TABEL REKAP LENGKAP FORM.XLSX UPT */
-                  <table className="w-full min-w-[120rem] text-[11px]">
+                  <table className="w-full min-w-max text-[11px] [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
                     <thead className="bg-muted/70 text-left text-muted-foreground">
                       <tr>
                         <th rowSpan={2} className="border-r px-2 py-2 font-medium">No</th>
@@ -780,7 +790,7 @@ export default function HasilPratinjauPage() {
               >
                 Simpan sebagai Draft
               </Button>
-              <Button size="sm" onClick={() => navigate("/bendahara/perhitungan/konfirmasi")} className="gap-1.5">
+              <Button size="sm" onClick={() => navigate(`/bendahara/perhitungan/konfirmasi?periode=${periodeKode}`)} className="gap-1.5">
                 Lanjut ke Konfirmasi Pengajuan <ArrowRight className="size-4" />
               </Button>
             </div>

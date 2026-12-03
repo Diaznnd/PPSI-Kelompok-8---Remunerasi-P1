@@ -1,10 +1,11 @@
 import { api } from "@/lib/api"
+import { getPeriodeSekarang } from "@/lib/periode"
 
 export const uptRemunerasiService = {
   // ==========================================
   // 1. DASHBOARD EKSEKUTIF
   // ==========================================
-  async getDashboard(periode: string = "2026-10") {
+  async getDashboard(periode: string = getPeriodeSekarang().kode) {
     const res = await api.get("/upt-remunerasi/dashboard", { params: { periode } })
     return res.data
   },
@@ -30,7 +31,7 @@ export const uptRemunerasiService = {
   // ==========================================
   // 3. APPROVAL BERTINGKAT & PENETAPAN NETTO
   // ==========================================
-  async getHitungPajakList(periode: string = "2026-10") {
+  async getHitungPajakList(periode: string = getPeriodeSekarang().kode) {
     const res = await api.get("/upt-remunerasi/hitung-pajak", { params: { periode } })
     return res.data
   },
@@ -55,10 +56,17 @@ export const uptRemunerasiService = {
     return res.data
   },
 
+  async exportLembarVerifikasiPdf(id: string) {
+    const res = await api.get(`/upt-remunerasi/hitung-pajak/${id}/lembar-verifikasi/pdf`, {
+      responseType: "blob",
+    })
+    return res.data as Blob
+  },
+
   // ==========================================
   // 4. PENERBITAN SLIP P1
   // ==========================================
-  async getPenerbitanSlipList(periode: string = "2026-10") {
+  async getPenerbitanSlipList(periode: string = getPeriodeSekarang().kode) {
     const res = await api.get("/upt-remunerasi/penerbitan-slip", { params: { periode } })
     return res.data
   },
@@ -71,7 +79,7 @@ export const uptRemunerasiService = {
   // ==========================================
   // 5. AMPRAH UNIVERSITAS
   // ==========================================
-  async getAmprahList(periode: string = "2026-10") {
+  async getAmprahList(periode: string = getPeriodeSekarang().kode) {
     const res = await api.get("/upt-remunerasi/amprah", { params: { periode } })
     return res.data
   },
@@ -131,6 +139,11 @@ export const uptRemunerasiService = {
 
   async getTarifPajak() {
     const res = await api.get("/upt-remunerasi/master/tarif-pajak")
+    return res.data
+  },
+
+  async getMasterPegawai() {
+    const res = await api.get("/upt-remunerasi/master/pegawai")
     return res.data
   },
 
@@ -205,7 +218,7 @@ export const uptRemunerasiService = {
   // ==========================================
   // 10. MONITORING & TRACKING
   // ==========================================
-  async getMonitoringStatus(periode: string = "2026-10") {
+  async getMonitoringStatus(periode: string = getPeriodeSekarang().kode) {
     const res = await api.get("/upt-remunerasi/monitoring/status", { params: { periode } })
     return res.data
   },
@@ -215,12 +228,12 @@ export const uptRemunerasiService = {
     return res.data
   },
 
-  async getKinerjaBendahara(periode: string = "2026-10") {
+  async getKinerjaBendahara(periode: string = getPeriodeSekarang().kode) {
     const res = await api.get("/upt-remunerasi/monitoring/kinerja-bendahara", { params: { periode } })
     return res.data
   },
 
-  async getAlerts(periode: string = "2026-10") {
+  async getAlerts(periode: string = getPeriodeSekarang().kode) {
     const res = await api.get("/upt-remunerasi/monitoring/alerts", { params: { periode } })
     return res.data
   },

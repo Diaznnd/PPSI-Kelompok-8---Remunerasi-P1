@@ -29,61 +29,17 @@ class AmprahUniversitasController extends Controller
     {
         $this->authorizeUpt($request);
 
-        $periode = $request->query('periode', '2026-10');
+        $periode = $this->normalizePeriode($request->query('periode'));
 
         $amprahList = Amprah::with('pengajuanP1.unitKerja')
             ->whereHas('pengajuanP1', fn ($q) => $q->where('periode', $periode))
             ->get();
 
-        if ($amprahList->isEmpty()) {
-            // Baseline standar per kelompok jika belum digenerate
-            $periodeStr = $periode === '2026-10' ? 'Oktober 2026' : $periode;
-            return response()->json([
-                'periode' => $periode,
-                'data' => [
-                    [
-                        'id' => '1',
-                        'periode' => $periodeStr,
-                        'nomor' => 'AMP202610000123',
-                        'kelompok' => 'Pejabat Pengelola dan PNS',
-                        'jumlah' => 198,
-                        'total_bruto' => 980000000,
-                        'total_pajak' => 133110500,
-                        'netto' => 846889500,
-                        'terbit' => '10 November 2026',
-                        'status' => 'terbit',
-                    ],
-                    [
-                        'id' => '2',
-                        'periode' => $periodeStr,
-                        'nomor' => 'AMP202610000124',
-                        'kelompok' => 'CPNS dan CPT-PTNBH',
-                        'jumlah' => 39,
-                        'total_bruto' => 160000000,
-                        'total_pajak' => 17500000,
-                        'netto' => 142500000,
-                        'terbit' => '10 November 2026',
-                        'status' => 'terbit',
-                    ],
-                    [
-                        'id' => '3',
-                        'periode' => $periodeStr,
-                        'nomor' => 'AMP202610000125',
-                        'kelompok' => 'Tugas Belajar',
-                        'jumlah' => 8,
-                        'total_bruto' => 40000000,
-                        'total_pajak' => 2500000,
-                        'netto' => 37500000,
-                        'terbit' => '10 November 2026',
-                        'status' => 'terbit',
-                    ],
-                ],
-            ]);
-        }
-
         $formatted = $amprahList->map(fn ($a) => [
             'id' => (string) $a->id,
-            'periode' => $a->pengajuanP1?->periode ?? $periode,
+            'pengajuan_id' => $a->pengajuan_id,
+            'unit' => $a->pengajuanP1?->unitKerja?->nama ?? 'Universitas',
+            'periode' => $this->formatPeriodeLabel((string) ($a->pengajuanP1?->periode ?? $periode)),
             'nomor' => $a->nomor_amprah ?? '—',
             'kelompok' => $a->kelompok ?? 'Semua Pegawai',
             'jumlah' => $a->jumlah_pegawai,
@@ -113,7 +69,7 @@ class AmprahUniversitasController extends Controller
         ]);
 
         return DB::transaction(function () use ($validated, $request) {
-            $periode = $validated['periode'];
+            $periode = $this->normalizePeriode($validated['periode']);
             $kelompok = $validated['kelompok'];
             $user = $request->user();
 
@@ -183,40 +139,89 @@ class AmprahUniversitasController extends Controller
     {
         $this->authorizeUpt($request);
 
-        $amprah = Amprah::find($id);
+        $amprah = Amprah::with('pengajuanP1.unitKerja')->find($id);
+        $periodeKode = $amprah?->pengajuanP1?->periode ?? now()->format('Y-m');
+        $unitNama = $amprah?->pengajuanP1?->unitKerja?->nama ?? 'Universitas Andalas';
 
         $hasilQuery = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade'])
-            ->where('periode', '2026-10');
+            ->where('periode', $periodeKode);
+
+        if ($amprah?->pengajuan_id) {
+            $hasilQuery->where('pengajuan_id', $amprah->pengajuan_id);
+        }
 
         if ($amprah && $amprah->kelompok === 'Tugas Belajar') {
             $hasilQuery->where('persen_status', 60);
         }
 
-        $daftarPegawai = $hasilQuery->get()->map(fn ($h) => [
-            'nip' => $h->NIP,
-            'nama' => $h->pegawai?->nama ?? $h->NIP,
-            'unit' => $h->pegawai?->unitKerja?->nama ?? '-',
-            'pangkat' => $h->pegawai?->pangkat_golongan ?? '-',
-            'jabatan' => $h->usulanJabatan?->jabatan?->nama_jabatan ?? 'Pegawai',
-            'grade' => $h->usulanJabatan?->jabatan?->grade?->kode_grade ?? 'Grade 10',
-            'bruto' => (float) $h->p1_setelah_potongan,
-            'pajak' => (float) $h->pajak_pph21,
-            'netto' => (float) $h->p1_netto,
-            'rekening' => $h->pegawai?->no_rekening ?? 'BNI ••••' . substr($h->NIP, -4),
-        ]);
+        $daftarPegawai = $hasilQuery->get()->map(function ($h) use ($unitNama) {
+            $kodeGrade = $h->usulanJabatan?->jabatan?->grade?->kode_grade ?? '10';
+            $gradeNum = (int) preg_replace('/[^0-9]/', '', (string) $kodeGrade) ?: 10;
+
+            return [
+                'nip' => $h->NIP,
+                'NIP' => $h->NIP,
+                'nama' => $h->pegawai?->nama ?? $h->NIP,
+                'unit' => $h->pegawai?->unitKerja?->nama ?? $unitNama,
+                'pangkat' => $h->pegawai?->pangkat_golongan ?? '-',
+                'pangkat_golongan' => $h->pegawai?->pangkat_golongan ?? '-',
+                'npwp' => $h->pegawai?->npwp ?? '-',
+                'jabatan' => $h->usulanJabatan?->jabatan?->nama_jabatan ?? 'Pegawai',
+                'nama_jabatan' => $h->usulanJabatan?->jabatan?->nama_jabatan ?? 'Pegawai',
+                'grade' => $gradeNum,
+                'kode_grade' => $kodeGrade,
+                'nilai_grade' => (float) ($h->nilai_jabatan ?? $h->usulanJabatan?->jabatan?->grade?->nilai ?? 0),
+                'p1_gross' => (float) $h->p1_gross,
+                'total_potongan' => (float) $h->potongan_total,
+                'p1_setelah_potongan' => (float) $h->p1_setelah_potongan,
+                'bruto' => (float) $h->p1_setelah_potongan,
+                'pajak' => (float) $h->pajak_pph21,
+                'pajak_ter' => (float) $h->pajak_pph21,
+                'tab_pajak' => 0,
+                'p1_netto' => (float) $h->p1_netto,
+                'netto' => (float) $h->p1_netto,
+                'rekening' => $h->pegawai?->no_rekening ?? '-',
+            ];
+        });
+
+        $periodeLabel = $this->formatPeriodeLabel($periodeKode);
+        $nomorAmprah = $amprah?->nomor_amprah ?? ('AMP-' . $id);
+        $totalBruto = (float) ($amprah?->total_bruto ?? $daftarPegawai->sum('bruto'));
+        $totalPajak = (float) ($amprah?->total_pajak ?? $daftarPegawai->sum('pajak'));
+        $totalNetto = (float) ($amprah?->total_netto ?? $daftarPegawai->sum('netto'));
+
+        $payloadData = [
+            'id' => (string) ($amprah?->id ?? $id),
+            'nomor' => $nomorAmprah,
+            'nomor_amprah' => $nomorAmprah,
+            'kelompok' => $amprah?->kelompok ?? 'Semua Pegawai',
+            'periode' => $periodeLabel,
+            'unit_id' => $amprah?->pengajuanP1?->unit_id ?? 0,
+            'unit_nama' => $unitNama,
+            'status' => $amprah?->status ?? 'terbit',
+            'tanggal_terbit' => $amprah?->tanggal_terbit?->translatedFormat('d F Y') ?? '-',
+            'created_at' => $amprah?->created_at?->toIso8601String() ?? now()->toIso8601String(),
+            'total_bruto' => $totalBruto,
+            'total_pajak' => $totalPajak,
+            'total_netto' => $totalNetto,
+            'jumlah_pegawai' => $daftarPegawai->count(),
+            'pegawai' => $daftarPegawai,
+            'penanggung_jawab' => [
+                'nama' => $amprah?->bendahara_nama ?? 'Bendahara Unit',
+                'nip' => $amprah?->bendahara_nip ?? '-',
+                'jabatan' => 'Bendahara Pengeluaran Pembantu',
+            ],
+            'kepala_upt' => [
+                'nama' => $amprah?->psk_nama ?? ($request->user()?->nama ?? 'Ketua UPT Remunerasi'),
+                'nip' => $amprah?->psk_nip ?? ($request->user()?->NIP ?? '-'),
+                'jabatan' => 'Ketua UPT Remunerasi Universitas Andalas',
+            ],
+        ];
 
         return response()->json([
-            'amprah' => [
-                'id' => $id,
-                'nomor' => $amprah?->nomor_amprah ?? 'AMP202610000123',
-                'kelompok' => $amprah?->kelompok ?? 'Pejabat Pengelola dan PNS',
-                'periode' => 'Oktober 2026',
-                'tanggal_terbit' => $amprah?->tanggal_terbit?->translatedFormat('d F Y') ?? '10 November 2026',
-                'total_bruto' => (float) ($amprah?->total_bruto ?? $daftarPegawai->sum('bruto')),
-                'total_pajak' => (float) ($amprah?->total_pajak ?? $daftarPegawai->sum('pajak')),
-                'total_netto' => (float) ($amprah?->total_netto ?? $daftarPegawai->sum('netto')),
-                'jumlah_pegawai' => $daftarPegawai->count(),
-            ],
+            'status' => 'success',
+            'data' => $payloadData,
+            'amprah' => $payloadData,
             'daftar_pegawai' => $daftarPegawai,
         ]);
     }

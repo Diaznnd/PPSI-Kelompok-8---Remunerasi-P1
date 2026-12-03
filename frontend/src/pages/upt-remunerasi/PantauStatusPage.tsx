@@ -11,7 +11,6 @@ import {
   Button,
   WarningBanner,
   RupiahText,
-  usePeriode,
   type ColumnDef,
   DataTable,
 } from "./components"
@@ -21,35 +20,51 @@ import {
 } from "@/types/upt"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { Badge } from "@/components/ui/badge"
-import { generatePeriodeList } from "@/lib/format"
+import { buatDaftarPeriode, kodeKeLabelPeriode } from "@/lib/periode"
 
-function getStepIndex(status: UPTPengajuan["status"]): number {
-  switch (status) {
+type MonitoringRow = UPTPengajuan & {
+  terakhirDiperbarui?: string
+  riwayat?: Array<{
+    aksi?: string
+    oleh?: string
+    waktu?: string
+    catatan?: string | null
+  }>
+}
+
+function getStepIndex(status?: string | null): number {
+  const s = (status || "").toLowerCase()
+  switch (s) {
     case "amprah_tersedia":
+    case "selesai":
+    case "disetujui":
       return 4
     case "netto_ditetapkan":
+    case "disahkan":
       return 3
     case "terverifikasi":
+    case "diverifikasi":
       return 2
-    default:
+    case "diajukan":
+    case "dikembalikan":
       return 1
+    default:
+      return 0
   }
 }
 
 export default function PantauStatusUPTPage() {
-  const { periode: activePeriode } = usePeriode()
   const [activeTab, setActiveTab] = useState<"pengajuan" | "jabatan">("pengajuan")
   const [periodeFilter, setPeriodeFilter] = useState("semua")
   const [unitFilter, setUnitFilter] = useState("semua")
   const [statusFilter, setStatusFilter] = useState("semua")
-  
-  // Generate period list dynamically
-  const periodeUPT = useMemo(() => generatePeriodeList(12), [])
 
-  const [pengajuanList, setPengajuanList] = useState<UPTPengajuan[]>([])
+  const periodeUPT = useMemo(() => buatDaftarPeriode(12), [])
+
+  const [pengajuanList, setPengajuanList] = useState<MonitoringRow[]>([])
   const [usulanList, setUsulanList] = useState<UsulanJabatanDetailItem[]>([])
 
-  const [selectedPengajuan, setSelectedPengajuan] = useState<UPTPengajuan | null>(null)
+  const [selectedPengajuan, setSelectedPengajuan] = useState<MonitoringRow | null>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   const [selectedUsulan, setSelectedUsulan] = useState<UsulanJabatanDetailItem | null>(null)
@@ -62,11 +77,34 @@ export default function PantauStatusUPTPage() {
           uptRemunerasiService.getMonitoringStatus(periodeFilter),
           uptRemunerasiService.getPenetapanJabatanList(),
         ])
-        if (monitoringRes?.data && Array.isArray(monitoringRes.data)) {
-          setPengajuanList(monitoringRes.data)
-        }
+        const rawMonitoring = Array.isArray(monitoringRes?.monitoring)
+          ? monitoringRes.monitoring
+          : Array.isArray(monitoringRes?.data)
+          ? monitoringRes.data
+          : []
+
+        const mappedMonitoring: MonitoringRow[] = rawMonitoring.map((item: any) => ({
+          id: String(item.id ?? item.pengajuan_id ?? `UNIT-${item.unit_id ?? ""}`),
+          unit: item.unit ?? "-",
+          periode: kodeKeLabelPeriode(String(item.periode ?? "")),
+          bendahara: item.bendahara ?? "Belum Ditugaskan",
+          pegawai: Number(item.jumlah_pegawai ?? item.pegawai ?? 0),
+          total: Number(item.total_bruto ?? item.total ?? 0),
+          netto: Number(item.total_netto ?? item.netto ?? 0),
+          status: item.status ?? "belum_mengajukan",
+          diajukanPada: item.diajukanPada ?? undefined,
+          terakhirDiperbarui: item.terakhir_diperbarui ?? item.diajukanPada ?? "Belum diajukan",
+          catatan: item.catatan ?? undefined,
+          diverifikasiOleh: item.diverifikasiOleh ?? undefined,
+          ditetapkanOleh: item.ditetapkanOleh ?? undefined,
+          riwayat: Array.isArray(item.riwayat) ? item.riwayat : [],
+        }))
+        setPengajuanList(mappedMonitoring)
+
         if (usulanRes?.data && Array.isArray(usulanRes.data)) {
           setUsulanList(usulanRes.data)
+        } else if (Array.isArray(usulanRes)) {
+          setUsulanList(usulanRes)
         }
       } catch (err) {
         console.error("Gagal memuat monitoring:", err)
@@ -79,7 +117,12 @@ export default function PantauStatusUPTPage() {
     return pengajuanList.filter((item) => {
       const matchPeriode = periodeFilter === "semua" || item.periode === periodeFilter
       const matchUnit = unitFilter === "semua" || item.unit === unitFilter
-      const matchStatus = statusFilter === "semua" || item.status === statusFilter
+      const matchStatus =
+        statusFilter === "semua" ||
+        item.status === statusFilter ||
+        (statusFilter === "terverifikasi" && item.status === "diverifikasi") ||
+        (statusFilter === "diverifikasi" && item.status === "terverifikasi") ||
+        (statusFilter === "amprah_tersedia" && ["selesai", "disetujui"].includes(item.status))
       return matchPeriode && matchUnit && matchStatus
     })
   }, [pengajuanList, periodeFilter, unitFilter, statusFilter])
@@ -87,12 +130,18 @@ export default function PantauStatusUPTPage() {
   const filteredUsulan = useMemo(() => {
     return usulanList.filter((item) => {
       const matchUnit = unitFilter === "semua" || item.unit === unitFilter
-      const matchStatus = statusFilter === "semua" || item.status === statusFilter
+      const matchStatus =
+        statusFilter === "semua" ||
+        item.status === statusFilter ||
+        (statusFilter === "terverifikasi" && item.status === "diverifikasi")
       return matchUnit && matchStatus
     })
   }, [usulanList, unitFilter, statusFilter])
 
-  const pengajuanColumns: ColumnDef<UPTPengajuan>[] = [
+  const activePengajuan = selectedPengajuan ?? filteredPengajuan[0] ?? null
+  const stepIdx = getStepIndex(activePengajuan?.status)
+
+  const pengajuanColumns: ColumnDef<MonitoringRow>[] = [
     {
       header: "Unit Kerja",
       cell: (item) => (
@@ -110,13 +159,13 @@ export default function PantauStatusUPTPage() {
     {
       header: "Status",
       cell: (item) => <StatusBadge status={item.status} />,
-      className: "w-36",
+      className: "w-44",
     },
     {
       header: "Terakhir Diperbarui",
       cell: (item) => (
         <span className="text-xs text-muted-foreground">
-          {item.diajukanPada ? `${item.diajukanPada}, 16.05` : "Belum diajukan"}
+          {item.terakhirDiperbarui || (item.diajukanPada ? item.diajukanPada : "Belum diajukan")}
         </span>
       ),
     },
@@ -199,66 +248,79 @@ export default function PantauStatusUPTPage() {
     },
   ]
 
-  const stepIdx = getStepIndex(selectedPengajuan.status)
   const timelineRounds = useMemo(() => {
-    const isReturnedOrResubmitted =
-      selectedPengajuan.status === "dikembalikan" || selectedPengajuan.unit.includes("Kedokteran")
+    if (!selectedPengajuan) return []
+    const riwayatBackend = selectedPengajuan.riwayat ?? []
 
-    const rounds: {
-      judul: string
-      steps: { tahap: string; tanggal: string; jam: string; pelaku: string; catatan: string; done: boolean }[]
-    }[] = []
-
-    if (isReturnedOrResubmitted) {
-      rounds.push({
-        judul: "Pengajuan ke-1",
-        steps: [
-          { tahap: "Diajukan", tanggal: "18 Okt 2026", jam: "10.15", pelaku: selectedPengajuan.bendahara, catatan: "Pengajuan awal P1 Oktober 2026.", done: true },
-          { tahap: "Dikembalikan", tanggal: "19 Okt 2026", jam: "14.20", pelaku: selectedPengajuan.diverifikasiOleh || "Verifikator", catatan: selectedPengajuan.catatan || "Perlu perbaikan data presensi.", done: true },
-        ],
-      })
+    if (riwayatBackend.length > 0) {
+      return [
+        {
+          judul: "Riwayat Status Pengajuan",
+          steps: riwayatBackend.map((r) => ({
+            tahap: String(r.aksi || "-").replace(/_/g, " "),
+            tanggal: r.waktu || "-",
+            jam: "-",
+            pelaku: r.oleh || "Sistem",
+            catatan: r.catatan || "Perubahan status tercatat di sistem.",
+            done: true,
+          })),
+        },
+      ]
     }
 
-    rounds.push({
-      judul: isReturnedOrResubmitted ? "Pengajuan ke-2 (Saat Ini)" : "Pengajuan ke-1",
-      steps: [
-        {
-          tahap: "Diajukan",
-          tanggal: selectedPengajuan.diajukanPada || "-",
-          jam: selectedPengajuan.diajukanPada ? "16.05" : "-",
-          pelaku: selectedPengajuan.bendahara,
-          catatan: "Pengajuan dikirim oleh Bendahara unit.",
-          done: selectedPengajuan.status !== "draft",
-        },
-        {
-          tahap: "Terverifikasi",
-          tanggal: stepIdx >= 2 ? "21 Okt 2026" : "-",
-          jam: stepIdx >= 2 ? "11.20" : "-",
-          pelaku: selectedPengajuan.diverifikasiOleh || "Verifikator Universitas",
-          catatan: stepIdx >= 2 ? "Pemeriksaan kelengkapan dokumen selesai." : "Menunggu proses verifikasi.",
-          done: stepIdx >= 2,
-        },
-        {
-          tahap: "Netto Ditetapkan",
-          tanggal: stepIdx >= 3 ? "23 Okt 2026" : "-",
-          jam: stepIdx >= 3 ? "10.42" : "-",
-          pelaku: selectedPengajuan.ditetapkanOleh || "UPT Remunerasi",
-          catatan: stepIdx >= 3 ? "Pajak & P1 Netto ditetapkan; slip terbit otomatis." : "Menunggu penetapan Netto UPT.",
-          done: stepIdx >= 3,
-        },
-        {
-          tahap: "Amprah Tersedia",
-          tanggal: stepIdx >= 4 ? "24 Okt 2026" : "-",
-          jam: stepIdx >= 4 ? "09.00" : "-",
-          pelaku: "UPT Remunerasi",
-          catatan: stepIdx >= 4 ? "Dokumen amprah siap diunduh Bendahara untuk SAKU." : "Belum disusun.",
-          done: stepIdx >= 4,
-        },
-      ],
-    })
-
-    return rounds
-  }, [selectedPengajuan, stepIdx])
+    const idx = getStepIndex(selectedPengajuan.status)
+    return [
+      {
+        judul: "Tahapan Pengajuan",
+        steps: [
+          {
+            tahap: "Diajukan",
+            tanggal: selectedPengajuan.diajukanPada || "-",
+            jam: "-",
+            pelaku: selectedPengajuan.bendahara || "Bendahara Unit",
+            catatan:
+              idx >= 1
+                ? "Pengajuan dikirim oleh Bendahara unit."
+                : "Belum diajukan oleh Bendahara unit.",
+            done: idx >= 1,
+          },
+          {
+            tahap: "Diverifikasi",
+            tanggal: idx >= 2 ? selectedPengajuan.terakhirDiperbarui || "-" : "-",
+            jam: "-",
+            pelaku: selectedPengajuan.diverifikasiOleh || "Verifikator Universitas",
+            catatan:
+              idx >= 2
+                ? "Pemeriksaan kelengkapan dokumen selesai."
+                : "Menunggu proses verifikasi.",
+            done: idx >= 2,
+          },
+          {
+            tahap: "Netto Ditetapkan",
+            tanggal: idx >= 3 ? selectedPengajuan.terakhirDiperbarui || "-" : "-",
+            jam: "-",
+            pelaku: selectedPengajuan.ditetapkanOleh || "UPT Remunerasi",
+            catatan:
+              idx >= 3
+                ? "Pajak & P1 Netto ditetapkan."
+                : "Menunggu penetapan Netto UPT.",
+            done: idx >= 3,
+          },
+          {
+            tahap: "Amprah Tersedia",
+            tanggal: idx >= 4 ? selectedPengajuan.terakhirDiperbarui || "-" : "-",
+            jam: "-",
+            pelaku: "UPT Remunerasi",
+            catatan:
+              idx >= 4
+                ? "Dokumen amprah siap diunduh Bendahara untuk SAKU."
+                : "Belum disusun.",
+            done: idx >= 4,
+          },
+        ],
+      },
+    ]
+  }, [selectedPengajuan])
 
   return (
     <div className="space-y-6">
@@ -317,7 +379,14 @@ export default function PantauStatusUPTPage() {
             className="h-9 rounded-md border border-input bg-background px-3 text-xs"
           >
             <option value="semua">Semua Unit Kerja</option>
-            {Array.from(new Set(pengajuanList.map((p) => p.unit).concat(usulanList.map((u) => u.unit)).filter(Boolean))).map((u) => (
+            {Array.from(
+              new Set(
+                pengajuanList
+                  .map((p) => p.unit)
+                  .concat(usulanList.map((u) => u.unit))
+                  .filter(Boolean),
+              ),
+            ).map((u) => (
               <option key={u} value={u}>
                 {u}
               </option>
@@ -332,10 +401,11 @@ export default function PantauStatusUPTPage() {
             <option value="semua">Semua Status</option>
             {activeTab === "pengajuan" ? (
               <>
+                <option value="belum_mengajukan">Belum Mengajukan</option>
                 <option value="draft">Draft</option>
                 <option value="diajukan">Menunggu Verifikasi</option>
                 <option value="dikembalikan">Dikembalikan</option>
-                <option value="terverifikasi">Terverifikasi</option>
+                <option value="diverifikasi">Diverifikasi</option>
                 <option value="netto_ditetapkan">Netto Ditetapkan</option>
                 <option value="amprah_tersedia">Amprah Tersedia</option>
               </>
@@ -354,13 +424,16 @@ export default function PantauStatusUPTPage() {
 
       {activeTab === "pengajuan" ? (
         <div className="space-y-4">
-          {filteredPengajuan.length > 0 && (
+          {activePengajuan && (
             <div className="rounded-xl border bg-card p-4">
               <p className="text-xs font-semibold text-muted-foreground mb-2">
-                Tahapan Pengajuan Terpilih: <span className="text-foreground">{selectedPengajuan.unit} ({selectedPengajuan.id})</span>
+                Tahapan Pengajuan Terpilih:{" "}
+                <span className="text-foreground">
+                  {activePengajuan.unit} ({activePengajuan.id})
+                </span>
               </p>
               <Stepper
-                steps={["Diajukan", "Terverifikasi", "Netto Ditetapkan", "Amprah Tersedia"]}
+                steps={["Diajukan", "Diverifikasi", "Netto Ditetapkan", "Amprah Tersedia"]}
                 currentStep={stepIdx}
               />
             </div>
@@ -402,7 +475,9 @@ export default function PantauStatusUPTPage() {
                 { label: "Jumlah Pegawai", value: `${selectedPengajuan.pegawai} orang` },
               ]}
               totalLabel="Total Bruto"
-              totalValue={<RupiahText value={selectedPengajuan.total} className="font-semibold text-emerald-700" />}
+              totalValue={
+                <RupiahText value={selectedPengajuan.total} className="font-semibold text-emerald-700" />
+              }
             />
 
             {selectedPengajuan.catatan && (
@@ -461,8 +536,15 @@ export default function PantauStatusUPTPage() {
           <>
             <DrawerSummaryCard
               items={[
-                { label: "Perubahan Jabatan/Grade", value: `${selectedUsulan.lama} → ${selectedUsulan.baru}`, fullWidth: true },
-                { label: "Jenis Perubahan", value: <span className="capitalize">{selectedUsulan.jenisPerubahan}</span> },
+                {
+                  label: "Perubahan Jabatan/Grade",
+                  value: `${selectedUsulan.lama} → ${selectedUsulan.baru}`,
+                  fullWidth: true,
+                },
+                {
+                  label: "Jenis Perubahan",
+                  value: <span className="capitalize">{selectedUsulan.jenisPerubahan}</span>,
+                },
                 { label: "Berlaku Mulai", value: selectedUsulan.mulai },
               ]}
             />

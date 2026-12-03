@@ -311,6 +311,13 @@ class KepegawaianSeeder extends Seeder
             unset($ps['jabatan_resmi'], $ps['presensi']);
 
             $ps['unit_id'] = $fti->id;
+            
+            // ✅ Set jabatan_id dan grade_id dari master jabatan
+            if (isset($jabatans[$jabNama])) {
+                $ps['jabatan_id'] = $jabatans[$jabNama]->id;
+                $ps['grade_id'] = $jabatans[$jabNama]->kode_id;
+            }
+            
             $pegawai = Pegawai::updateOrCreate(['NIP' => $ps['NIP']], $ps);
 
             // Buat riwayat jabatan resmi yang sudah ditetapkan (hapus riwayat resmi lain agar konsisten dengan L0)

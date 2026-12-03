@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
+import { buatDaftarPeriode, labelKeKodePeriode } from "@/lib/periode"
 import { AlertCircle, CheckCircle2, Clock, RefreshCw, TrendingUp, Users, AlertTriangle } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
@@ -150,9 +151,11 @@ export default function MonitoringStatusPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="2026-10">Oktober 2026</SelectItem>
-              <SelectItem value="2026-11">November 2026</SelectItem>
-              <SelectItem value="2026-12">Desember 2026</SelectItem>
+              {buatDaftarPeriode(6).map((label) => (
+                <SelectItem key={label} value={labelKeKodePeriode(label)}>
+                  {label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Button onClick={loadData} variant="outline" size="icon">

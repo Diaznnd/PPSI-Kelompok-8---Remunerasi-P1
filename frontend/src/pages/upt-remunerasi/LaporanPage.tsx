@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
+import { buatDaftarPeriode, labelKeKodePeriode } from "@/lib/periode"
 import { Download, FileText, TrendingUp, PieChart, DollarSign, Clock, Loader2, AlertCircle } from "lucide-react"
 import { toast } from "sonner"
 
@@ -167,9 +168,11 @@ export default function LaporanPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="2026-10">Oktober 2026</SelectItem>
-                      <SelectItem value="2026-11">November 2026</SelectItem>
-                      <SelectItem value="2026-12">Desember 2026</SelectItem>
+                      {buatDaftarPeriode(6).map((label) => (
+                        <SelectItem key={label} value={labelKeKodePeriode(label)}>
+                          {label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -262,9 +265,11 @@ export default function LaporanPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="2026-10">Oktober 2026</SelectItem>
-                      <SelectItem value="2026-11">November 2026</SelectItem>
-                      <SelectItem value="2026-12">Desember 2026</SelectItem>
+                      {buatDaftarPeriode(6).map((label) => (
+                        <SelectItem key={label} value={labelKeKodePeriode(label)}>
+                          {label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -297,9 +302,11 @@ export default function LaporanPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="2026-10">Oktober 2026</SelectItem>
-                      <SelectItem value="2026-11">November 2026</SelectItem>
-                      <SelectItem value="2026-12">Desember 2026</SelectItem>
+                      {buatDaftarPeriode(6).map((label) => (
+                        <SelectItem key={label} value={labelKeKodePeriode(label)}>
+                          {label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>

@@ -23,17 +23,18 @@ import {
   CardContent,
 } from "./components"
 import { Badge } from "@/components/ui/badge"
+import { useAuth } from "@/context/AuthContext"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { useToast } from "@/hooks/use-toast"
 import { rupiah } from "@/lib/format"
 
 function MiniStepper({ status }: { status: string }) {
   const step =
-    status === "amprah_tersedia"
+    status === "amprah_tersedia" || status === "selesai" || status === "disetujui"
       ? 4
-      : status === "netto_ditetapkan"
+      : status === "netto_ditetapkan" || status === "disahkan"
       ? 3
-      : status === "terverifikasi"
+      : status === "terverifikasi" || status === "diverifikasi"
       ? 2
       : status === "diajukan" || status === "dikembalikan"
       ? 1
@@ -55,7 +56,13 @@ function MiniStepper({ status }: { status: string }) {
 
 export default function BerandaUptRemunerasiPage() {
   const navigate = useNavigate()
+  const { akun } = useAuth()
   const { periode } = usePeriode()
+  const todayLabel = new Date().toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })
   const [statusFilter, setStatusFilter] = useState("semua")
   const [loading, setLoading] = useState(true)
   const [dashboard, setDashboard] = useState<any>(null)
@@ -91,11 +98,21 @@ export default function BerandaUptRemunerasiPage() {
     [dashboard]
   )
   const readyAmprahCount = useMemo(
-    () => (dashboard?.pengajuan_unit || []).filter((p: any) => p.status === "netto_ditetapkan").length,
+    () =>
+      (dashboard?.pengajuan_unit || []).filter((p: any) =>
+        ["amprah_tersedia", "selesai", "disetujui", "disahkan"].includes(p.status)
+      ).length,
     [dashboard]
   )
   const slipBelumTerbitCount = useMemo(
-    () => (dashboard?.pengajuan_unit || []).filter((p: any) => !["selesai", "amprah_tersedia"].includes(p.status)).reduce((acc: number, p: any) => acc + p.pegawai, 0),
+    () =>
+      (dashboard?.pengajuan_unit || [])
+        .filter(
+          (p: any) =>
+            p.status !== "belum_mengajukan" &&
+            !["selesai", "amprah_tersedia", "disahkan", "disetujui"].includes(p.status)
+        )
+        .reduce((acc: number, p: any) => acc + (p.pegawai || 0), 0),
     [dashboard]
   )
   const eskalasiCount = useMemo(
@@ -116,9 +133,9 @@ export default function BerandaUptRemunerasiPage() {
       to: "/upt-remunerasi/hitung",
     },
     {
-      label: "Amprah Siap Disusun",
+      label: "Amprah Terbit",
       value: readyAmprahCount,
-      sub: "Netto Ditetapkan",
+      sub: "Siap dicairkan unit",
       icon: FileText,
       to: "/upt-remunerasi/amprah",
     },
@@ -147,9 +164,13 @@ export default function BerandaUptRemunerasiPage() {
 
   const filteredUnits = useMemo(() => {
     if (!dashboard?.pengajuan_unit) return []
-    return dashboard.pengajuan_unit.filter(
-      (p: any) => statusFilter === "semua" || p.status === statusFilter
-    )
+    return dashboard.pengajuan_unit.filter((p: any) => {
+      if (statusFilter === "semua") return true
+      if (statusFilter === "terverifikasi") {
+        return p.status === "terverifikasi" || p.status === "diverifikasi"
+      }
+      return p.status === statusFilter
+    })
   }, [statusFilter, dashboard])
 
   const perluTindakan = useMemo(() => {
@@ -157,18 +178,23 @@ export default function BerandaUptRemunerasiPage() {
     const items: { id: string; unit: string; tugas: string; tanggal: string; status: string; to: string }[] = []
 
     dashboard.pengajuan_unit
-      .filter((p: any) => p.status === "terverifikasi" || p.status === "netto_ditetapkan")
+      .filter(
+        (p: any) =>
+          p.status === "terverifikasi" ||
+          p.status === "diverifikasi" ||
+          p.status === "netto_ditetapkan",
+      )
       .forEach((p: any) => {
+        const isVerif = p.status === "terverifikasi" || p.status === "diverifikasi"
         items.push({
           id: p.id,
           unit: p.unit,
-          tugas: p.status === "terverifikasi" ? "Hitung Pajak & P1 Netto" : "Susun Amprah Pembayaran",
+          tugas: isVerif ? "Hitung Pajak & P1 Netto" : "Susun Amprah Pembayaran",
           tanggal: p.diajukan_pada || "-",
           status: p.status,
-          to:
-            p.status === "terverifikasi"
-              ? `/upt-remunerasi/hitung/${encodeURIComponent(p.id)}`
-              : `/upt-remunerasi/amprah/${encodeURIComponent(p.id)}`,
+          to: isVerif
+            ? `/upt-remunerasi/hitung/${encodeURIComponent(p.id)}`
+            : `/upt-remunerasi/amprah/${encodeURIComponent(p.id)}`,
         })
       })
 
@@ -204,7 +230,7 @@ export default function BerandaUptRemunerasiPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Selamat datang, Dewi Anggraini"
+        title={`Selamat datang, ${akun?.nama || "Admin UPT Remunerasi"}`}
         subtitle={`Ringkasan operasional dan tugas UPT Remunerasi untuk periode ${periode}.`}
       />
 
@@ -215,7 +241,7 @@ export default function BerandaUptRemunerasiPage() {
           </div>
           <div>
             <p className="text-sm font-bold text-foreground">
-              Periode Aktif: {periode} • <span className="text-primary">Hari ini: 15 Nov 2026</span>
+              Periode Aktif: {periode} • <span className="text-primary">Hari ini: {todayLabel}</span>
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">
               Pantau jadwal tahapan siklus pembayaran bulanan (Pedoman Tabel 5.1).
@@ -224,15 +250,41 @@ export default function BerandaUptRemunerasiPage() {
         </div>
 
         <div className="flex flex-wrap gap-2 text-xs">
-          <span className="rounded-lg border bg-card px-3 py-1.5 text-muted-foreground">
-            1–5: Rekap Absensi
-          </span>
-          <span className="rounded-lg border border-primary bg-primary text-primary-foreground px-3 py-1.5 font-semibold shadow-xs">
-            6–8: SK Penetapan (Berjalan)
-          </span>
-          <span className="rounded-lg border bg-card px-3 py-1.5 text-muted-foreground">
-            9–13: Pencairan SAKU
-          </span>
+          {(() => {
+            const tgl = new Date().getDate()
+            const phase = tgl <= 5 ? 1 : tgl <= 8 ? 2 : 3
+            return (
+              <>
+                <span
+                  className={
+                    phase === 1
+                      ? "rounded-lg border border-primary bg-primary text-primary-foreground px-3 py-1.5 font-semibold shadow-xs"
+                      : "rounded-lg border bg-card px-3 py-1.5 text-muted-foreground"
+                  }
+                >
+                  1–5: Rekap Absensi{phase === 1 ? " (Berjalan)" : ""}
+                </span>
+                <span
+                  className={
+                    phase === 2
+                      ? "rounded-lg border border-primary bg-primary text-primary-foreground px-3 py-1.5 font-semibold shadow-xs"
+                      : "rounded-lg border bg-card px-3 py-1.5 text-muted-foreground"
+                  }
+                >
+                  6–8: SK Penetapan{phase === 2 ? " (Berjalan)" : ""}
+                </span>
+                <span
+                  className={
+                    phase === 3
+                      ? "rounded-lg border border-primary bg-primary text-primary-foreground px-3 py-1.5 font-semibold shadow-xs"
+                      : "rounded-lg border bg-card px-3 py-1.5 text-muted-foreground"
+                  }
+                >
+                  9–13: Pencairan SAKU{phase === 3 ? " (Berjalan)" : ""}
+                </span>
+              </>
+            )
+          })()}
         </div>
       </div>
 
@@ -274,23 +326,27 @@ export default function BerandaUptRemunerasiPage() {
               </div>
             </div>
             <div className="mt-6 flex h-56 items-end gap-4 sm:gap-6 border-b px-2 overflow-x-auto">
-              {(dashboard?.pengajuan_unit || []).slice(0, 7).map((unit: any) => {
-                const value = unit.netto || 0
-                const heightPct = Math.max(12, Math.round((value / 600_000_000) * 100))
-                return (
-                  <div key={unit.unit_id} className="flex flex-1 min-w-[54px] flex-col items-center justify-end gap-2">
-                    <span className="text-[10px] font-semibold text-muted-foreground whitespace-nowrap">
-                      {Math.round(value / 1_000_000)} jt
-                    </span>
-                    <div
-                      className="w-full max-w-[36px] rounded-t-md bg-primary transition-all hover:bg-primary/80"
-                      style={{ height: `${heightPct}%` }}
-                      title={`${unit.unit}: ${rupiah(value)}`}
-                    />
-                    <span className="text-[11px] font-medium text-muted-foreground truncate max-w-[54px]">{unit.unit}</span>
-                  </div>
-                )
-              })}
+              {(() => {
+                const units = (dashboard?.pengajuan_unit || []).slice(0, 7)
+                const maxVal = Math.max(1, ...units.map((u: any) => u.netto || 0))
+                return units.map((unit: any) => {
+                  const value = unit.netto || 0
+                  const heightPct = value > 0 ? Math.max(12, Math.round((value / maxVal) * 100)) : 8
+                  return (
+                    <div key={unit.unit_id} className="flex flex-1 min-w-[54px] flex-col items-center justify-end gap-2">
+                      <span className="text-[10px] font-semibold text-muted-foreground whitespace-nowrap">
+                        {Math.round(value / 1_000_000)} jt
+                      </span>
+                      <div
+                        className="w-full max-w-[36px] rounded-t-md bg-primary transition-all hover:bg-primary/80"
+                        style={{ height: `${heightPct}%` }}
+                        title={`${unit.unit}: ${rupiah(value)}`}
+                      />
+                      <span className="text-[11px] font-medium text-muted-foreground truncate max-w-[54px]">{unit.unit}</span>
+                    </div>
+                  )
+                })
+              })()}
             </div>
           </CardContent>
         </Card>
@@ -337,10 +393,12 @@ export default function BerandaUptRemunerasiPage() {
                 className="h-8 rounded-md border border-input bg-background px-2.5 text-xs"
               >
                 <option value="semua">Semua Status</option>
-                <option value="draft">Draft (Belum Mengajukan)</option>
+                <option value="belum_mengajukan">Belum Mengajukan</option>
+                <option value="draft">Draft</option>
                 <option value="diajukan">Menunggu Verifikasi</option>
                 <option value="dikembalikan">Dikembalikan</option>
                 <option value="terverifikasi">Terverifikasi</option>
+                <option value="disahkan">Disahkan UPT</option>
                 <option value="netto_ditetapkan">Netto Ditetapkan</option>
                 <option value="amprah_tersedia">Amprah Tersedia</option>
               </select>
@@ -378,7 +436,7 @@ export default function BerandaUptRemunerasiPage() {
                         </td>
                         <td className="p-2.5"><StatusBadge status={u.status} /></td>
                         <td className="p-2.5"><MiniStepper status={u.status} /></td>
-                        <td className="p-2.5 text-muted-foreground">{u.diajukanPada || "-"}</td>
+                        <td className="p-2.5 text-muted-foreground">{u.diajukan_pada || u.diajukanPada || "-"}</td>
                       </tr>
                     ))
                   )}

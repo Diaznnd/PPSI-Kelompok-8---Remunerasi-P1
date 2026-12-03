@@ -82,6 +82,7 @@ export default function DetailUsulanPage() {
   const { id } = useParams()
   const { usulan, pegawai } = useKepeg()
   const [apiUsulan, setApiUsulan] = useState<any | null>(null)
+  const [riwayatJabatan, setRiwayatJabatan] = useState<any[]>([])
   const [dok, setDok] = useState<Dok | null>(null)
   const [ulang, setUlang] = useState(false)
 
@@ -108,6 +109,11 @@ export default function DetailUsulanPage() {
           catatanKembali: res.catatan_verifikator || res.catatanKembali,
           jejak: res.jejak || [],
         })
+        
+        // Set riwayat jabatan dari response backend
+        if (res.riwayat_jabatan && Array.isArray(res.riwayat_jabatan)) {
+          setRiwayatJabatan(res.riwayat_jabatan)
+        }
       }
     } catch {
       // fallback to local store
@@ -195,8 +201,36 @@ export default function DetailUsulanPage() {
             <table className="w-full text-xs">
               <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground"><tr>{["Jabatan", "Grade", "Mulai berlaku", "Berakhir", "Keterangan"].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
               <tbody>
-                <tr className="border-t"><td className="px-4 py-3">{peg?.jabatan || u.lama.jabatan}</td><td className="px-4 py-3">Grade {peg?.grade || u.lama.grade}</td><td className="px-4 py-3">1 Januari 2022</td><td className="px-4 py-3 text-muted-foreground">Sekarang</td><td className="px-4 py-3"><Badge variant="outline" className="border-emerald-200 bg-emerald-100 text-emerald-800">Berlaku</Badge></td></tr>
-                <tr className="border-t"><td className="px-4 py-3">Asisten Ahli</td><td className="px-4 py-3">Grade 9</td><td className="px-4 py-3">1 Maret 2018</td><td className="px-4 py-3">31 Desember 2021</td><td className="px-4 py-3"><Badge variant="secondary">Riwayat lama</Badge></td></tr>
+                {riwayatJabatan.length > 0 ? (
+                  riwayatJabatan.map((r, idx) => (
+                    <tr key={r.id || idx} className="border-t">
+                      <td className="px-4 py-3">{r.jabatan}</td>
+                      <td className="px-4 py-3">{r.grade}</td>
+                      <td className="px-4 py-3">{r.mulai_berlaku}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{r.berakhir}</td>
+                      <td className="px-4 py-3">
+                        <Badge 
+                          variant={r.status === "Berlaku" ? "outline" : "secondary"} 
+                          className={r.status === "Berlaku" ? "border-emerald-200 bg-emerald-100 text-emerald-800" : ""}
+                        >
+                          {r.status}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr className="border-t">
+                    <td className="px-4 py-3">{peg?.jabatan || u.lama.jabatan}</td>
+                    <td className="px-4 py-3">Grade {peg?.grade || u.lama.grade}</td>
+                    <td className="px-4 py-3">-</td>
+                    <td className="px-4 py-3 text-muted-foreground">Sekarang</td>
+                    <td className="px-4 py-3">
+                      <Badge variant="outline" className="border-emerald-200 bg-emerald-100 text-emerald-800">
+                        Berlaku
+                      </Badge>
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </Panel>

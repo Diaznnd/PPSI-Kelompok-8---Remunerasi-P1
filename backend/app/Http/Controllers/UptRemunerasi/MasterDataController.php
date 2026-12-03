@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Grade;
 use App\Models\Jabatan;
 use App\Models\ParameterRemunerasi;
+use App\Models\Pegawai;
 use App\Models\TarifPajak;
 use App\Models\UnitKerja;
 use Illuminate\Http\JsonResponse;
@@ -200,5 +201,45 @@ class MasterDataController extends Controller
             ]);
 
         return response()->json(['data' => $tarifPajak]);
+    }
+
+    // ==========================================
+    // 5. DIREKTORI PEGAWAI (READ-ONLY LINTAS UNIT)
+    // ==========================================
+    public function listPegawai(Request $request): JsonResponse
+    {
+        $this->authorizeUpt($request);
+
+        $pegawai = Pegawai::with(['unitKerja', 'usulanJabatanTerakhir.jabatan.grade'])
+            ->orderBy('nama')
+            ->get()
+            ->map(function ($p) {
+                $jabatanModel = $p->usulanJabatanTerakhir?->jabatan;
+                $kodeGrade = $jabatanModel?->grade?->kode_grade ?? '-';
+                $gradeNum = (int) preg_replace('/[^0-9]/', '', (string) $kodeGrade);
+
+                return [
+                    'id' => (string) $p->NIP,
+                    'nip' => $p->NIP,
+                    'nama' => $p->nama,
+                    'unit' => $p->unitKerja?->nama ?? '-',
+                    'unit_id' => $p->unit_id,
+                    'statusPegawai' => $p->status_kepegawaian ?? $p->jenis ?? 'PNS',
+                    'jabatan' => $jabatanModel?->nama_jabatan ?? '-',
+                    'grade' => $gradeNum ?: $kodeGrade,
+                    'kodeGrade' => $kodeGrade,
+                    'pangkat' => $p->pangkat_golongan ?? '-',
+                    'npwp' => $p->npwp ?? '-',
+                    'noRekening' => $p->no_rekening ?? '-',
+                    'statusAktif' => $p->aktif ? 'aktif' : 'nonaktif',
+                    'berlakuSejak' => $p->tmt?->translatedFormat('d M Y') ?? $p->created_at?->translatedFormat('d M Y') ?? '-',
+                ];
+            });
+
+        return response()->json([
+            'success' => true,
+            'total' => $pegawai->count(),
+            'data' => $pegawai,
+        ]);
     }
 }

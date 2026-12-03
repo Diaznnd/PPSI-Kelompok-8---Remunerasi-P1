@@ -87,7 +87,7 @@ export default function AmprahDetailPage() {
             <dt>Unit/Fakultas</dt><dd className="font-semibold">{unitNama}</dd>
             <dt>Nomor / Tanggal</dt><dd className="font-semibold">{amprah.nomor} / {amprah.terbit}</dd>
             <dt>Judul</dt><dd className="font-semibold">Pembayaran Remunerasi (P1) Bagi {amprah.kelompok} Bulan {amprah.periode} {unitNama} Universitas Andalas</dd>
-            <dt>Periode</dt><dd className="font-semibold">{amprah.periode} • Dibayarkan {amprah.bulan_bayar || "November 2026"}</dd>
+            <dt>Periode</dt><dd className="font-semibold">{amprah.periode}{amprah.bulan_bayar ? ` • Dibayarkan ${amprah.bulan_bayar}` : ""}</dd>
           </dl>
 
           <p className="mb-1 mt-5 text-xs font-semibold">DETAIL PEMBAYARAN</p>
@@ -127,8 +127,8 @@ export default function AmprahDetailPage() {
             <p>Mengetahui/Setuju Bayar,</p>
             <p className="font-bold">Pejabat Pembuat Komitmen (PPK)</p>
             <p>Belanja Operasional Rutin, Remunerasi</p>
-            <p className="mt-14 font-bold underline">{amprah.ppk_nama || "Dr. Fajar Pranata, M.Si."}</p>
-            <p>NIP {amprah.ppk_nip || "197701012006041001"}</p>
+            <p className="mt-14 font-bold underline">{amprah.ppk_nama || "Pejabat Pembuat Komitmen (PPK)"}</p>
+            <p>NIP {amprah.ppk_nip || "-"}</p>
             <p className="mt-1 text-[9px] text-gray-500">Pejabat penandatangan diatur oleh UPT Remunerasi.</p>
           </div>
           <p className="mt-6 border-t pt-2 text-[9px] text-gray-500">Amprah menjadi dasar pencairan. Sistem tidak mentransfer dana.</p>

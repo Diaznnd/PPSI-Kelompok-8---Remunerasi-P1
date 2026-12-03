@@ -46,18 +46,27 @@ class ManajemenAkunController extends Controller
             $pegawai = Pegawai::with('unitKerja')->where('NIP', $acc->NIP)->first();
 
             $peranUtama = is_object($acc->peran) ? $acc->peran->value : (string) $acc->peran;
+            $firstRoleUnit = $acc->roleUnits->first();
 
             return [
                 'id' => $acc->id,
+                'pegawai_id' => $acc->NIP ?? $acc->id,
                 'username' => $acc->username,
                 'NIP' => $acc->NIP,
                 'nama' => $pegawai?->nama ?? $acc->username,
                 'email' => $acc->username . '@unand.ac.id',
+                'peran' => $peranUtama,
                 'peran_utama' => $peranUtama,
                 'unit_asal' => $pegawai?->unitKerja?->nama ?? '-',
-                'unit_id' => $pegawai?->unit_id,
+                'unit_id' => $firstRoleUnit?->unit_id ?? $pegawai?->unit_id,
+                'unit' => [
+                    'id' => $firstRoleUnit?->unit_id ?? $pegawai?->unit_id,
+                    'nama' => $firstRoleUnit?->unitKerja?->nama ?? $pegawai?->unitKerja?->nama ?? 'Universitas',
+                ],
+                'pegawai' => $pegawai ? ['NIP' => $pegawai->NIP, 'nama' => $pegawai->nama, 'aktif' => $pegawai->aktif] : null,
                 'aktif' => $acc->aktif,
                 'daftar_peran' => $acc->daftar_peran,
+                'created_at' => $acc->created_at?->toIso8601String(),
                 'role_units' => $acc->roleUnits->map(fn ($ru) => [
                     'id' => $ru->id,
                     'peran' => $ru->peran,
@@ -69,6 +78,7 @@ class ManajemenAkunController extends Controller
         });
 
         return response()->json([
+            'success' => true,
             'total' => $list->count(),
             'data' => $list,
         ]);

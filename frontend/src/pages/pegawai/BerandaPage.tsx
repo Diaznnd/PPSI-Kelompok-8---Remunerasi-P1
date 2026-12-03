@@ -119,7 +119,9 @@ export default function BerandaPage() {
           <Info className="mt-0.5 size-4 shrink-0" />
           <div>
             <p className="font-semibold">Informasi pembayaran P1</p>
-            <p className="mt-1 text-xs">P1 periode Oktober 2026 dibayarkan pada November 2026.</p>
+            <p className="mt-1 text-xs">
+              Pembayaran P1 periode {slip?.Periode || periode} diproses pada bulan berikutnya setelah amprah dan slip resmi diterbitkan oleh UPT Remunerasi.
+            </p>
             <p className="text-xs">Perubahan jabatan atau grade berlaku mengikuti ketentuan Surat Pernyataan Melaksanakan Tugas.</p>
           </div>
         </div>

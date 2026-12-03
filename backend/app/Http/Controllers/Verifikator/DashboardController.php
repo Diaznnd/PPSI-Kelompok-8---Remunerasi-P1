@@ -13,22 +13,14 @@ use Illuminate\Support\Carbon;
 class DashboardController extends Controller
 {
     /**
-     * Dapatkan unit_id jika verifikator memiliki lingkup penugasan unit tertentu.
-     * Jika null, berarti verifikator universitas (melihat semua unit).
+     * PERBAIKAN ARSITEKTUR: Verifikator dan UPT Remunerasi adalah tim universitas
+     * yang menerima dan memverifikasi SEMUA pengajuan dari seluruh unit/fakultas.
+     * Method ini SELALU return null agar tidak ada filter unit.
      */
     protected function getVerifikatorUnitId(Request $request): ?int
     {
-        $user = $request->user();
-        if (!$user) {
-            return null;
-        }
-
-        $roleUnit = RoleUnit::where('role_id', $user->id)
-            ->where('peran', 'verifikator')
-            ->where('aktif', true)
-            ->first();
-
-        return $roleUnit?->unit_id;
+        // Verifikator bersifat university-wide, tidak terikat pada satu unit
+        return null;
     }
 
     /**
@@ -50,27 +42,44 @@ class DashboardController extends Controller
             $usulanQuery->where('unit_id', $unitId);
         }
 
-        // Statistik
-        $pengajuanMenunggu = (clone $pengajuanQuery)->where('status', 'diajukan')->count();
+        // Statistik - Logic diperbaiki untuk menampilkan data real
+        // Pengajuan menunggu: hanya yang belum pernah diverifikasi
+        $pengajuanMenunggu = (clone $pengajuanQuery)
+            ->where(function ($q) {
+                $q->where('status', 'diajukan')
+                  ->orWhere(function ($sq) {
+                      $sq->whereIn('status', ['draft'])
+                         ->whereDoesntHave('riwayatStatus', fn($r) => $r->where('ke_status', 'diverifikasi'));
+                  });
+            })
+            ->count();
         $usulanMenunggu = (clone $usulanQuery)->where('status', 'diajukan')->count();
 
         $pengajuanDikembalikan = (clone $pengajuanQuery)->where('status', 'dikembalikan')->count();
         $usulanDikembalikan = (clone $usulanQuery)->where('status', 'dikembalikan')->count();
         $totalDikembalikan = $pengajuanDikembalikan + $usulanDikembalikan;
 
-        $pengajuanDisetujui = (clone $pengajuanQuery)->whereIn('status', ['diverifikasi', 'disetujui', 'selesai'])->count();
+        // Pengajuan disetujui: yang ada riwayat diverifikasi (sudah diproses verifikator)
+        $pengajuanDisetujui = (clone $pengajuanQuery)
+            ->whereHas('riwayatStatus', fn($r) => $r->where('ke_status', 'diverifikasi'))
+            ->count();
         $usulanDisetujui = (clone $usulanQuery)->whereIn('status', ['diverifikasi', 'disetujui_verifikator', 'ditetapkan'])->count();
         $totalDisetujui = $pengajuanDisetujui + $usulanDisetujui;
 
-        // Antrean Pengajuan P1 (yang masih berstatus diajukan)
+        // Antrean Pengajuan P1 - tampilkan SEMUA pengajuan terbaru (untuk histori)
         $antreanPengajuan = (clone $pengajuanQuery)
-            ->where('status', 'diajukan')
-            ->orderBy('diajukan_at', 'asc')
+            ->orderByDesc('diajukan_at')
+            ->orderByDesc('created_at')
+            ->take(10) // Ambil 10 terbaru
             ->get()
             ->map(function ($p) {
                 $tglMasuk = $p->diajukan_at ?? $p->created_at ?? Carbon::now();
                 $hari = max(1, (int) Carbon::parse($tglMasuk)->diffInDays(Carbon::now()));
                 $nomor = $p->nomor_pengajuan ?: sprintf('P1-2026-09-%03d', $p->id);
+                
+                // Tentukan status untuk display
+                $sudahDiverifikasi = $p->riwayatStatus()->where('ke_status', 'diverifikasi')->exists();
+                $statusDisplay = $sudahDiverifikasi ? 'Sudah Diverifikasi' : 'Menunggu Verifikasi';
 
                 return [
                     'key' => (string) $p->id,
@@ -81,6 +90,8 @@ class DashboardController extends Controller
                     'periode' => $p->periode ?? 'Oktober 2026',
                     'masuk' => Carbon::parse($tglMasuk)->translatedFormat('d F Y'),
                     'hari' => $hari,
+                    'status_verifikasi' => $statusDisplay,
+                    'sudah_diverifikasi' => $sudahDiverifikasi,
                     'to' => "/verifikator/pengajuan/{$p->id}",
                     'tanggal_diajukan' => Carbon::parse($tglMasuk)->toIso8601String(),
                 ];

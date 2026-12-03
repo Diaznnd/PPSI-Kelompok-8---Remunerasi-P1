@@ -1,207 +1,686 @@
-import { useMemo, useState } from "react"
-import { Link, useNavigate, useParams } from "react-router-dom"
-import { AlertTriangle, ArrowLeft, CheckCircle2, GitCompareArrows, RotateCcw, SearchX, ShieldAlert, XCircle } from "lucide-react"
-import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Field, PageHeading, Panel } from "@/components/pegawai/shared"
-import { BilahAksi, StatusVerifBadge, Tag, TextArea } from "@/components/verifikator/shared"
-import { KembalikanDialog, SetujuiDialog } from "@/components/verifikator/KeputusanDialog"
-import { DAFTAR_PERIKSA, RINGKASAN_VALIDASI, type KategoriValidasi, type PegawaiPengajuan } from "@/types/verifikator"
-import { putuskan, usePengajuan } from "@/data/store-verifikator"
-import { rupiah } from "@/lib/format"
-import { cn } from "@/lib/utils"
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, CheckCircle2, FileText, RotateCcw, Search } from "lucide-react";
+import { putuskan, usePengajuan } from "@/data/store-verifikator";
+import { StatusVerifBadge, Tag, TH } from "@/components/verifikator/shared";
+import { PageHeading, Panel } from "@/components/pegawai/shared";
+import { rupiah } from "@/lib/format";
+import { kodeKeLabelPeriode } from "@/lib/periode";
+import { verifikatorService } from "@/services/verifikatorService";
+import type { PegawaiPengajuan, PengajuanVerifikasi } from "@/types/verifikator";
 
-const IKON_VALIDASI: Record<KategoriValidasi, typeof AlertTriangle> = {
-  kehadiran: AlertTriangle, hukdis: ShieldAlert, jabatan: GitCompareArrows, syarat: XCircle, tidakWajar: SearchX,
-}
+type RingkasanItem = {
+  key: string;
+  label: string;
+  jumlah: number;
+};
 
-export default function PemeriksaanPengajuanPage() {
-  const { id } = useParams()
-  const navigate = useNavigate()
-  const p = usePengajuan().find((x) => x.id === id)
+type DetailPengajuan = PengajuanVerifikasi & {
+  nomor_pengajuan?: string;
+  bisa_memutuskan?: boolean;
+  ringkasan_validasi?: RingkasanItem[];
+};
 
-  const [filter, setFilter] = useState<KategoriValidasi | null>(null)
-  const [rincian, setRincian] = useState<PegawaiPengajuan | null>(null)
-  const [catatan, setCatatan] = useState<Record<string, string>>({})
-  const [draft, setDraft] = useState("")
-  const [periksa, setPeriksa] = useState<Record<string, boolean>>(() => Object.fromEntries(DAFTAR_PERIKSA.map((d) => [d.id, d.awal])))
-  const [dlgSetuju, setDlgSetuju] = useState(false)
-  const [dlgKembali, setDlgKembali] = useState(false)
+const formatPeriode = (periode: string) =>
+  /^\d{4}-\d{2}$/.test(periode) ? kodeKeLabelPeriode(periode) : periode;
 
-  const pegawaiList: PegawaiPengajuan[] = p?.pegawai ?? []
-  const rows = useMemo(() => (filter ? pegawaiList.filter((x) => x.kategori.includes(filter)) : pegawaiList), [filter, pegawaiList])
+export function PemeriksaanPengajuanPage() {
+  const { id } = useParams<{ id: string }>();
+  const list = usePengajuan();
+  const [detail, setDetail] = useState<DetailPengajuan | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  if (!p) return <Panel>Pengajuan tidak ditemukan. <Link to="/verifikator/pengajuan" className="text-primary hover:underline">Kembali ke daftar</Link></Panel>
+  const [tab, setTab] = useState<string>("semua");
+  const [searchPegawai, setSearchPegawai] = useState("");
+  const [checks, setChecks] = useState<Record<string, boolean>>({});
+  const [detailPegawai, setDetailPegawai] = useState<PegawaiPengajuan | null>(null);
+  const [aksiModal, setAksiModal] = useState<"verifikasi" | "kembalikan" | null>(null);
+  const [alasan, setAlasan] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const bisaMemutuskan = p.status === "Diajukan"
-  const bukaRincian = (x: PegawaiPengajuan) => { setRincian(x); setDraft(catatan[x.nip] ?? "") }
-  const totalPotRincian = rincian ? rincian.potongan.reduce((s, x) => s + x.nominal, 0) : 0
+  const loadDetail = useCallback(async () => {
+    if (!id) return;
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await verifikatorService.getPengajuanDetail(id);
+      setDetail(data as DetailPengajuan);
+      const initialChecks: Record<string, boolean> = {};
+      if (Array.isArray(data?.daftar_periksa)) {
+        for (const c of data.daftar_periksa) {
+          initialChecks[c.id] = Boolean(c.checked);
+        }
+      }
+      setChecks(initialChecks);
+    } catch {
+      setLoadError("Gagal memuat detail pengajuan dari server.");
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void loadDetail();
+  }, [loadDetail]);
+
+  const fallbackSummary = list.find((item) => item.id === id);
+  const p = detail ?? fallbackSummary;
+
+  const pegawaiList = useMemo<PegawaiPengajuan[]>(
+    () => (Array.isArray(detail?.pegawai) ? detail.pegawai : p?.pegawai ?? []),
+    [detail, p],
+  );
+
+  const ringkasanValidasi = useMemo<RingkasanItem[]>(() => {
+    if (Array.isArray(detail?.ringkasan_validasi) && detail.ringkasan_validasi.length > 0) {
+      return detail.ringkasan_validasi;
+    }
+    return [
+      {
+        key: "hadir-penuh",
+        label: "Hadir Penuh",
+        jumlah: pegawaiList.filter(
+          (pg) => pg.potKehadiran === "0%" && pg.setelahPotongan > 0,
+        ).length,
+      },
+      {
+        key: "potongan-hadir",
+        label: "Potongan Kehadiran",
+        jumlah: pegawaiList.filter((pg) => pg.potKehadiran !== "0%").length,
+      },
+      {
+        key: "hukdis",
+        label: "Hukuman Disiplin",
+        jumlah: pegawaiList.filter((pg) => pg.potHukdis !== "0%").length,
+      },
+      {
+        key: "nol",
+        label: "P1 Rp 0",
+        jumlah: pegawaiList.filter((pg) => pg.setelahPotongan === 0).length,
+      },
+      {
+        key: "non-pns",
+        label: "Non-PNS / Kontrak",
+        jumlah: pegawaiList.filter((pg) => (pg.kategori ?? []).includes("non-pns")).length,
+      },
+    ];
+  }, [detail, pegawaiList]);
+
+  const pegawaiFiltered = useMemo(() => {
+    const q = searchPegawai.trim().toLowerCase();
+    return pegawaiList.filter((pg) => {
+      if (tab !== "semua" && !(pg.kategori ?? []).includes(tab as PegawaiPengajuan["kategori"][number])) {
+        return false;
+      }
+      if (q) {
+        const match =
+          (pg.nama ?? "").toLowerCase().includes(q) ||
+          (pg.nip ?? "").toLowerCase().includes(q) ||
+          (pg.jabatan ?? "").toLowerCase().includes(q) ||
+          (pg.grade ?? "").toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      return true;
+    });
+  }, [pegawaiList, tab, searchPegawai]);
+
+  if (loading && !p) {
+    return (
+      <div className="space-y-4">
+        <Link
+          to="/verifikator/pengajuan"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Kembali ke Daftar Pengajuan
+        </Link>
+        <Panel>
+          <p className="py-10 text-center text-sm text-slate-500">
+            Memuat rincian pemeriksaan pengajuan P1...
+          </p>
+        </Panel>
+      </div>
+    );
+  }
+
+  if (!p) {
+    return (
+      <div className="space-y-4">
+        <Link
+          to="/verifikator/pengajuan"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Kembali ke Daftar Pengajuan
+        </Link>
+        <Panel>
+          <p className="text-sm text-rose-600">
+            {loadError ?? `Pengajuan dengan ID "${id}" tidak ditemukan.`}
+          </p>
+        </Panel>
+      </div>
+    );
+  }
+
+  const daftarPeriksa = p.daftar_periksa ?? [];
+  const allChecked =
+    daftarPeriksa.length === 0 || daftarPeriksa.every((c) => Boolean(checks[c.id]));
+  const bisaMemutuskan =
+    detail?.bisa_memutuskan ?? p.status === "Diajukan";
+
+  const handlePutuskan = async () => {
+    if (!aksiModal || !p) return;
+    setSubmitting(true);
+    try {
+      await putuskan({
+        jenis: "pengajuan",
+        id: p.id,
+        status: aksiModal === "verifikasi" ? "Diverifikasi" : "Dikembalikan",
+        alasan: aksiModal === "kembalikan" ? alasan.trim() : undefined,
+      });
+      setAksiModal(null);
+      setAlasan("");
+      await loadDetail();
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
-    <>
-      <Link to="/verifikator/pengajuan" className="mb-3 inline-flex items-center gap-1 text-xs text-primary hover:underline"><ArrowLeft className="size-3" /> Kembali Pemeriksaan Pengajuan P1</Link>
-      <PageHeading title="Pemeriksaan Pengajuan P1" desc={`${p.id} • ${p.unit}`} action={<StatusVerifBadge status={p.status} />} />
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Link
+            to="/verifikator/pengajuan"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Kembali ke Daftar Pengajuan
+          </Link>
+          {!bisaMemutuskan && p.status !== "Diajukan" && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-emerald-600 bg-emerald-50 px-3 py-1 text-xs font-bold uppercase tracking-wide text-emerald-800">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Terverifikasi
+            </span>
+          )}
+        </div>
+        <StatusVerifBadge status={p.status} />
+      </div>
 
-      <div className="space-y-6">
-        <Panel className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Unit" value={p.unit} />
-          <Field label="Periode" value={p.periode} />
-          <Field label="Bendahara pengaju" value={p.bendahara} />
-          <Field label="Tanggal diajukan" value={p.waktuDiajukan} />
-          <Field label="Jumlah pegawai" value={`${p.jumlahPegawai} pegawai`} />
-          <Field label="Total P1 Gross" value={rupiah(p.totalGross)} />
-          <Field label="Total potongan" value={rupiah(p.totalPotongan)} />
-          <Field label="Total P1 Setelah Potongan" value={rupiah(p.totalSetelah)} />
-        </Panel>
+      <PageHeading
+        title={`Pemeriksaan Pengajuan ${p.nomor_pengajuan ?? p.id}`}
+        description={`${p.unit} • Periode ${formatPeriode(p.periode)} • Diajukan oleh ${p.bendahara} (${p.waktuDiajukan})`}
+      />
 
-        <section>
-          <h2 className="font-semibold">Ringkasan Validasi Otomatis</h2>
-          <p className="mb-3 text-xs text-muted-foreground">Klik kartu untuk menyaring rincian pegawai.</p>
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {RINGKASAN_VALIDASI.map(({ key, label, jumlah }) => {
-              const Icon = IKON_VALIDASI[key]
-              const aktif = filter === key
-              return (
-                <button
-                  key={key}
-                  onClick={() => setFilter(aktif ? null : key)}
-                  aria-pressed={aktif}
-                  className={cn("flex items-center gap-3 rounded-xl border bg-card p-4 text-left transition-colors hover:bg-primary/5", aktif && "border-primary bg-primary/5 ring-1 ring-primary")}
-                >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon className="size-4" /></span>
-                  <span>
-                    <span className="block text-lg font-bold leading-tight">{jumlah}</span>
-                    <span className="block text-[10px] text-muted-foreground">{label}</span>
-                  </span>
-                </button>
-              )
-            })}
+      {/* Alert untuk pengajuan yang sudah diverifikasi */}
+      {!bisaMemutuskan && p.status !== "Diajukan" && (
+        <div className="rounded-xl border-2 border-emerald-200 bg-emerald-50 px-6 py-4 shadow-sm">
+          <div className="flex items-start gap-4">
+            <div className="rounded-full bg-emerald-100 p-2">
+              <CheckCircle2 className="h-6 w-6 text-emerald-700" />
+            </div>
+            <div className="flex-1">
+              <h3 className="text-base font-bold text-emerald-900">
+                Pengajuan Ini Sudah Diverifikasi
+              </h3>
+              <p className="mt-1 text-sm text-emerald-800">
+                Pengajuan ini telah melalui proses verifikasi dan berstatus{" "}
+                <strong>"{p.status}"</strong>. Data ditampilkan hanya untuk keperluan audit dan
+                pemantauan. Tidak ada aksi verifikasi yang dapat dilakukan pada pengajuan ini.
+              </p>
+              {p.riwayat && p.riwayat.length > 0 && (
+                <div className="mt-3 rounded-lg border border-emerald-200 bg-white px-3 py-2">
+                  <p className="text-xs font-semibold text-emerald-800">Riwayat Terakhir:</p>
+                  {p.riwayat.slice(-2).map((r, i) => (
+                    <p key={i} className="mt-1 text-xs text-emerald-700">
+                      • <span className="font-medium">{r.aksi}</span> oleh {r.oleh} pada {r.waktu}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        </section>
+        </div>
+      )}
 
-        <Panel className="p-0">
-          <div className="border-b p-5">
-            <h2 className="font-semibold">Rincian Per Pegawai</h2>
-            <p className="text-xs text-muted-foreground">{rows.length} dari {p.jumlahPegawai} pegawai ditampilkan.{filter && <button onClick={() => setFilter(null)} className="ml-2 font-semibold text-primary hover:underline">Hapus filter</button>}</p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[64rem] text-xs">
-              <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
-                <tr>{["NIP / Nama", "Jabatan / Grade", "Status", "Hari Kerja", "Tidak Hadir", "Pot. Kehadiran", "Pot. Hukdis", "P1 Gross", "Setelah Potongan", "Penanda", "Aksi"].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr>
-              </thead>
-              <tbody>
-                {rows.length === 0 && <tr><td colSpan={11} className="py-10 text-center text-muted-foreground">Tidak ada pegawai pada kategori ini.</td></tr>}
-                {rows.map((x) => (
-                  <tr key={x.nip} className="border-t odd:bg-muted/20">
-                    <td className="px-4 py-4"><p className="font-bold">{x.nama}</p><p className="text-[10px] text-muted-foreground">{x.nip}</p></td>
-                    <td className="px-4 py-4"><p className="font-bold">{x.jabatan}</p><p className="text-[10px] text-muted-foreground">Grade {x.grade}</p></td>
-                    <td className="px-4 py-4">{x.status}</td>
-                    <td className="px-4 py-4">{x.hariKerja}</td>
-                    <td className="px-4 py-4">{x.tidakHadir}</td>
-                    <td className="px-4 py-4">{x.potKehadiran}</td>
-                    <td className="px-4 py-4">{x.potHukdis}</td>
-                    <td className="px-4 py-4">{rupiah(x.gross)}</td>
-                    <td className="px-4 py-4 font-bold">{rupiah(x.setelahPotongan)}</td>
-                    <td className="px-4 py-4">{x.penanda && <Tag>{x.penanda}</Tag>}</td>
-                    <td className="px-4 py-4"><button onClick={() => bukaRincian(x)} className="font-semibold text-primary hover:underline">Rincian</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Panel>
+      {loadError && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {loadError}
+        </div>
+      )}
 
-        <Panel className="flex flex-wrap items-start gap-x-8 gap-y-3 p-5">
-          <div className="max-w-52">
-            <h2 className="font-semibold">Daftar Periksa Pendamping</h2>
-            <p className="text-[11px] text-muted-foreground">Pastikan seluruh pemeriksaan telah dilakukan sebelum mengambil keputusan.</p>
-          </div>
-          {DAFTAR_PERIKSA.map((d) => (
-            <label key={d.id} className="flex max-w-40 cursor-pointer items-start gap-2 text-xs">
-              <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={periksa[d.id]} onChange={(e) => setPeriksa((s) => ({ ...s, [d.id]: e.target.checked }))} disabled={!bisaMemutuskan} />
-              {d.label}
-            </label>
+      {/* Ringkasan Nominal */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500">Jumlah Pegawai</p>
+          <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">
+            {p.jumlahPegawai} <span className="text-sm font-medium text-slate-500">orang</span>
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500">Total Remunerasi Gross</p>
+          <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">
+            {rupiah(p.totalGross)}
+          </p>
+        </div>
+        <div className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 shadow-sm">
+          <p className="text-xs font-semibold text-rose-700">Total Potongan</p>
+          <p className="mt-1.5 text-2xl font-bold tabular-nums text-rose-700">
+            {p.totalPotongan > 0 ? `-${rupiah(p.totalPotongan)}` : rupiah(0)}
+          </p>
+        </div>
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 shadow-sm">
+          <p className="text-xs font-semibold text-emerald-800">Total Setelah Potongan</p>
+          <p className="mt-1.5 text-2xl font-bold tabular-nums text-emerald-900">
+            {rupiah(p.totalSetelah)}
+          </p>
+        </div>
+      </div>
+
+      {/* Ringkasan Validasi Otomatis */}
+      <Panel>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-bold text-slate-900">Ringkasan Validasi Data Pegawai</h2>
+          <span className="text-xs text-slate-500">Klik kartu untuk memfilter tabel</span>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <button
+            type="button"
+            onClick={() => setTab("semua")}
+            className={`rounded-xl border p-3 text-left transition ${
+              tab === "semua"
+                ? "border-emerald-600 bg-emerald-50/60 ring-1 ring-emerald-600"
+                : "border-slate-200 bg-white hover:bg-slate-50"
+            }`}
+          >
+            <p className="text-xs font-medium text-slate-500">Semua Pegawai</p>
+            <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">
+              {pegawaiList.length}
+            </p>
+          </button>
+
+          {ringkasanValidasi.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() => setTab(r.key)}
+              className={`rounded-xl border p-3 text-left transition ${
+                tab === r.key
+                  ? "border-emerald-600 bg-emerald-50/60 ring-1 ring-emerald-600"
+                  : "border-slate-200 bg-white hover:bg-slate-50"
+              }`}
+            >
+              <p className="text-xs font-medium text-slate-500">{r.label}</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">{r.jumlah}</p>
+            </button>
           ))}
+        </div>
+      </Panel>
+
+      {/* Tabel Rincian Per Pegawai */}
+      <Panel padding="p-0" className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">Rincian Per Pegawai</h2>
+            <p className="text-xs text-slate-500">
+              Menampilkan {pegawaiFiltered.length} dari {pegawaiList.length} pegawai
+            </p>
+          </div>
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchPegawai}
+              onChange={(e) => setSearchPegawai(e.target.value)}
+              placeholder="Cari nama, NIP, jabatan, grade..."
+              className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+            />
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-max border-collapse text-left text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+            <thead className="border-b border-slate-200 bg-slate-50/80">
+              <tr>
+                <TH>No</TH>
+                <TH>Pegawai</TH>
+                <TH>Golongan</TH>
+                <TH>Jabatan</TH>
+                <TH>Grade</TH>
+                <th className="px-4 py-3 text-right font-medium">Hari Kerja</th>
+                <th className="px-4 py-3 text-right font-medium">Tidak Hadir</th>
+                <th className="px-4 py-3 text-right font-medium">Pot. Hadir</th>
+                <th className="px-4 py-3 text-right font-medium">Pot. Hukdis</th>
+                <th className="px-4 py-3 text-right font-medium">P1 Gross</th>
+                <th className="px-4 py-3 text-right font-medium">Setelah Potongan</th>
+                <TH>Penanda</TH>
+                <th className="px-4 py-3 text-right font-medium">Kalkulasi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td colSpan={13} className="px-4 py-10 text-center text-sm text-slate-500">
+                    Memuat rincian pegawai...
+                  </td>
+                </tr>
+              ) : pegawaiFiltered.length === 0 ? (
+                <tr>
+                  <td colSpan={13} className="px-4 py-10 text-center text-sm text-slate-500">
+                    Tidak ada data pegawai yang cocok dengan filter.
+                  </td>
+                </tr>
+              ) : (
+                pegawaiFiltered.map((pg, idx) => (
+                  <tr key={pg.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="px-4 py-3 text-xs tabular-nums text-slate-500">{idx + 1}</td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-slate-900">{pg.nama}</p>
+                      <p className="font-mono text-xs text-slate-500">{pg.nip}</p>
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">{pg.gol}</td>
+                    <td className="px-4 py-3 text-slate-700">{pg.jabatan}</td>
+                    <td className="px-4 py-3 font-medium text-slate-800">{pg.grade}</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-slate-700">
+                      {pg.hariKerja} hari
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-slate-700">
+                      {pg.tidakHadir} hari
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-amber-700">
+                      {pg.potKehadiran}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-rose-700">
+                      {pg.potHukdis}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-slate-800">
+                      {rupiah(pg.gross)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-emerald-700">
+                      {rupiah(pg.setelahPotongan)}
+                    </td>
+                    <td className="px-4 py-3">
+                      {(pg.penanda ?? []).length > 0 ? (
+                        <div className="flex items-center gap-1.5">
+                          {(pg.penanda ?? []).map((tag) => (
+                            <Tag
+                              key={tag}
+                              warna={
+                                tag.toLowerCase().includes("hukdis") ||
+                                tag.toLowerCase().includes("0")
+                                  ? "red"
+                                  : "orange"
+                              }
+                            >
+                              {tag}
+                            </Tag>
+                          ))}
+                        </div>
+                      ) : (
+                        <Tag warna="sky">Normal</Tag>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setDetailPegawai(pg)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        Detail
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+
+      {/* Daftar Periksa & Keputusan */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Panel className={`lg:col-span-2 ${!bisaMemutuskan ? "relative overflow-hidden" : ""}`}>
+          {/* Watermark untuk pengajuan yang sudah diverifikasi */}
+          {!bisaMemutuskan && p.status !== "Diajukan" && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="rotate-[-15deg] select-none text-6xl font-black uppercase tracking-wider text-emerald-600/10 sm:text-8xl">
+                Terverifikasi
+              </div>
+            </div>
+          )}
+          
+          <h2 className="text-sm font-bold text-slate-900">Daftar Periksa Verifikator</h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Pastikan seluruh poin berikut telah diperiksa sebelum mengesahkan pengajuan.
+          </p>
+          <div className="mt-4 space-y-2.5">
+            {daftarPeriksa.length === 0 ? (
+              <p className="text-xs text-slate-500">Tidak ada daftar periksa tambahan.</p>
+            ) : (
+              daftarPeriksa.map((item) => (
+                <label
+                  key={item.id}
+                  className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(checks[item.id])}
+                    disabled={!bisaMemutuskan}
+                    onChange={(e) =>
+                      setChecks((prev) => ({ ...prev, [item.id]: e.target.checked }))
+                    }
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                  />
+                  <span className="text-sm text-slate-700">{item.label}</span>
+                </label>
+              ))
+            )}
+          </div>
+        </Panel>
+
+        <Panel>
+          <h2 className="text-sm font-bold text-slate-900">Keputusan Verifikasi</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Sahkan pengajuan jika seluruh data sudah sesuai, atau kembalikan ke Bendahara unit
+            beserta catatan perbaikan.
+          </p>
+
+          {bisaMemutuskan ? (
+            <div className="mt-5 space-y-2.5">
+              <button
+                type="button"
+                disabled={!allChecked || submitting}
+                onClick={() => setAksiModal("verifikasi")}
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Sahkan Verifikasi
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setAksiModal("kembalikan")}
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+              >
+                <RotateCcw className="h-4 w-4" />
+                Kembalikan ke Bendahara
+              </button>
+              {!allChecked && (
+                <p className="text-xs text-amber-700">
+                  Centang seluruh daftar periksa terlebih dahulu untuk mengesahkan.
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="mt-4 rounded-xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-100/50 p-5">
+              <div className="flex items-start gap-3">
+                <div className="rounded-full bg-emerald-100 p-1.5">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-700" />
+                </div>
+                <div>
+                  <p className="font-bold text-emerald-900">Status: {p.status}</p>
+                  <p className="mt-1 text-xs text-emerald-800">
+                    Pengajuan ini sudah melalui proses verifikasi dan tidak dapat diubah lagi.
+                    Data ditampilkan untuk keperluan <strong>pemantauan dan audit</strong>.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {p.riwayat && p.riwayat.length > 0 && (
+            <div className="mt-6 border-t border-slate-200 pt-4">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                Riwayat Status
+              </h3>
+              <ul className="mt-3 space-y-2.5">
+                {p.riwayat.map((r, i) => (
+                  <li key={i} className="text-xs">
+                    <p className="font-semibold text-slate-800">{r.aksi}</p>
+                    <p className="text-slate-500">
+                      {r.oleh} • {r.waktu}
+                    </p>
+                    {r.catatan && (
+                      <p className="mt-0.5 rounded bg-slate-100 px-2 py-1 text-slate-700">
+                        {r.catatan}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Panel>
       </div>
 
-      <BilahAksi>
-        <Button variant="ghost" onClick={() => navigate("/verifikator/pengajuan")}><ArrowLeft /> Kembali ke Daftar</Button>
-        {bisaMemutuskan ? (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="border-destructive text-destructive hover:bg-destructive/10" onClick={() => setDlgKembali(true)}><RotateCcw /> Kembalikan untuk Perbaikan</Button>
-            <Button onClick={() => setDlgSetuju(true)}><CheckCircle2 /> Setujui dan Teruskan ke UPT Remunerasi</Button>
-          </div>
-        ) : (
-          <p className="flex items-center gap-2 text-xs text-muted-foreground"><CheckCircle2 className="size-4 text-primary" /> Keputusan sudah tercatat ({p.status}) dan tidak dapat diubah.</p>
-        )}
-      </BilahAksi>
-
-      <SetujuiDialog
-        open={dlgSetuju}
-        onOpenChange={setDlgSetuju}
-        deskripsi={`Pengajuan P1 untuk ${p.jumlahPegawai} pegawai senilai ${rupiah(p.totalSetelah)} akan diteruskan ke UPT Remunerasi.`}
-        onKonfirmasi={() => { putuskan({ jenis: "pengajuan", id: p.id, status: "Diverifikasi" }); toast.success("Pengajuan disetujui dan diteruskan ke UPT Remunerasi.") }}
-      />
-      <KembalikanDialog
-        open={dlgKembali}
-        onOpenChange={setDlgKembali}
-        onKembalikan={(alasan) => { putuskan({ jenis: "pengajuan", id: p.id, status: "Dikembalikan", alasan }); toast.success("Pengajuan berhasil dikembalikan kepada Bendahara.") }}
-      />
-
-      <Sheet open={!!rincian} onOpenChange={(o) => !o && setRincian(null)}>
-        <SheetContent className="overflow-y-auto sm:max-w-lg!">
-          {rincian && (
-            <>
-              <SheetHeader className="border-b">
-                <p className="text-[10px] font-semibold tracking-wide text-primary">RINCIAN PEGAWAI</p>
-                <SheetTitle className="text-lg">{rincian.nama}</SheetTitle>
-                <SheetDescription>{rincian.nip}</SheetDescription>
-              </SheetHeader>
-              <div className="space-y-5 px-4 text-xs">
-                <section>
-                  <h3 className="mb-2 font-semibold">Langkah Perhitungan</h3>
-                  <dl className="divide-y rounded-lg border">
-                    {[
-                      ["Nilai Jabatan", rincian.nilaiJabatan.toLocaleString("id-ID")],
-                      ["PIR", rupiah(rincian.pir)],
-                      ["Porsi P1", `${rincian.porsi}%`],
-                      [`Pengali status ${rincian.status}`, `${rincian.pengali}%`],
-                      ["P1 Gross", rupiah(rincian.gross)],
-                      ...rincian.potongan.map((x) => [x.label, rupiah(x.nominal)]),
-                      ["Total Potongan", rupiah(totalPotRincian)],
-                    ].map(([l, v]) => (
-                      <div key={l} className="flex justify-between gap-3 px-3 py-2"><dt className="text-muted-foreground">{l}</dt><dd className="font-semibold">{v}</dd></div>
-                    ))}
-                    <div className="flex justify-between gap-3 bg-primary/10 px-3 py-2 font-bold"><dt>P1 Setelah Potongan</dt><dd>{rupiah(rincian.setelahPotongan)}</dd></div>
-                  </dl>
-                </section>
-                {rincian.riwayatJabatan && (
-                  <section>
-                    <h3 className="mb-2 font-semibold">Riwayat Jabatan Periode Ini</h3>
-                    <div className="rounded-lg bg-primary/5 p-3"><p className="font-semibold">{rincian.riwayatJabatan.judul}</p><p className="text-[11px] text-muted-foreground">{rincian.riwayatJabatan.ket}</p></div>
-                  </section>
-                )}
-                {rincian.catatanBendahara && (
-                  <section>
-                    <h3 className="mb-2 font-semibold">Catatan Koreksi Bendahara</h3>
-                    <p className="rounded-lg border-l-4 border-primary bg-primary/5 p-3">{rincian.catatanBendahara}</p>
-                  </section>
-                )}
-                <section>
-                  <h3 className="mb-2 font-semibold">Catatan Verifikator untuk Pegawai Ini <span className="font-normal text-muted-foreground">(opsional)</span></h3>
-                  <TextArea placeholder="Tambahkan catatan pemeriksaan..." value={draft} onChange={(e) => setDraft(e.target.value)} />
-                </section>
+      {/* Modal Detail Kalkulasi Pegawai */}
+      {detailPegawai && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">{detailPegawai.nama}</h3>
+                <p className="font-mono text-xs text-slate-500">{detailPegawai.nip}</p>
               </div>
-              <SheetFooter className="flex-row justify-end border-t">
-                <Button variant="outline" className="border-primary text-primary" onClick={() => setRincian(null)}>Tutup</Button>
-                <Button onClick={() => { setCatatan((c) => ({ ...c, [rincian.nip]: draft })); setRincian(null); toast.success("Catatan pemeriksaan disimpan.") }}>Simpan Catatan</Button>
-              </SheetFooter>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
-    </>
-  )
+              <button
+                type="button"
+                onClick={() => setDetailPegawai(null)}
+                className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100"
+              >
+                Tutup
+              </button>
+            </div>
+            <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <dt className="text-xs text-slate-500">Jabatan / Grade</dt>
+                <dd className="font-medium text-slate-900">
+                  {detailPegawai.jabatan} ({detailPegawai.grade})
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Nilai Jabatan</dt>
+                <dd className="font-medium tabular-nums text-slate-900">
+                  {rupiah(detailPegawai.nilaiJabatan)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">PIR</dt>
+                <dd className="font-medium tabular-nums text-slate-900">
+                  {rupiah(detailPegawai.pir)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Porsi P1 / Pengali Status</dt>
+                <dd className="font-medium tabular-nums text-slate-900">
+                  {detailPegawai.porsi}% / {detailPegawai.pengali}%
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Potongan Kehadiran</dt>
+                <dd className="font-medium text-amber-700">{detailPegawai.potKehadiran}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Potongan Hukdis</dt>
+                <dd className="font-medium text-rose-700">{detailPegawai.potHukdis}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">P1 Gross</dt>
+                <dd className="font-semibold tabular-nums text-slate-900">
+                  {rupiah(detailPegawai.gross)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">P1 Setelah Potongan</dt>
+                <dd className="font-bold tabular-nums text-emerald-700">
+                  {rupiah(detailPegawai.setelahPotongan)}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Keputusan */}
+      {aksiModal !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-base font-bold text-slate-900">
+              {aksiModal === "verifikasi"
+                ? "Sahkan Verifikasi Pengajuan P1?"
+                : "Kembalikan Pengajuan ke Bendahara?"}
+            </h3>
+            <p className="mt-1.5 text-sm text-slate-600">
+              {aksiModal === "verifikasi"
+                ? `Pengajuan ${p.nomor_pengajuan ?? p.id} dari ${p.unit} dengan total ${rupiah(
+                    p.totalSetelah,
+                  )} akan ditandai sebagai Diverifikasi.`
+                : "Tuliskan alasan pengembalian agar Bendahara unit dapat melakukan perbaikan."}
+            </p>
+            {aksiModal === "kembalikan" && (
+              <textarea
+                rows={3}
+                value={alasan}
+                onChange={(e) => setAlasan(e.target.value)}
+                placeholder="Contoh: Terdapat ketidaksesuaian jumlah hari tidak hadir pada 2 pegawai..."
+                className="mt-3 w-full rounded-lg border border-slate-200 p-2.5 text-sm text-slate-800 focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
+              />
+            )}
+            <div className="mt-5 flex justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                  setAksiModal(null);
+                  setAlasan("");
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={submitting || (aksiModal === "kembalikan" && alasan.trim().length === 0)}
+                onClick={() => void handlePutuskan()}
+                className={`rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50 ${
+                  aksiModal === "verifikasi"
+                    ? "bg-emerald-700 hover:bg-emerald-800"
+                    : "bg-rose-600 hover:bg-rose-700"
+                }`}
+              >
+                {submitting
+                  ? "Memproses..."
+                  : aksiModal === "verifikasi"
+                    ? "Ya, Sahkan Verifikasi"
+                    : "Kembalikan Pengajuan"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
+
+export default PemeriksaanPengajuanPage;

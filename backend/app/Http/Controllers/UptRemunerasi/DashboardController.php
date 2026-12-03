@@ -32,7 +32,7 @@ class DashboardController extends Controller
     {
         $this->authorizeUpt($request);
 
-        $periode = $request->query('periode', '2026-10');
+        $periode = $this->normalizePeriode($request->query('periode'));
 
         $totalUnit = UnitKerja::where('aktif', true)->count();
 
@@ -42,7 +42,7 @@ class DashboardController extends Controller
             ->get();
 
         $menungguHitungPajak = $pengajuanList->filter(fn ($p) => in_array($p->status, ['diverifikasi', 'terverifikasi']))->count();
-        $selesaiHitungPajak = $pengajuanList->filter(fn ($p) => in_array($p->status, ['disetujui', 'selesai', 'netto_ditetapkan']))->count();
+        $selesaiHitungPajak = $pengajuanList->filter(fn ($p) => in_array($p->status, ['disetujui', 'selesai', 'netto_ditetapkan', 'disahkan', 'amprah_tersedia']))->count();
 
         // Usulan jabatan & grade yang menunggu penetapan resmi
         $menungguPenetapanJabatan = UsulanJabatan::whereIn('status', ['diverifikasi', 'terverifikasi'])->count();
@@ -63,13 +63,6 @@ class DashboardController extends Controller
         $totalNetto = (float) (clone $hasilQuery)->sum('p1_netto');
         $totalPajak = (float) (clone $hasilQuery)->sum('pajak_pph21');
 
-        if ($totalBruto === 0.0 && $totalUnit > 0) {
-            // Baseline universitas jika DB seeder hanya memuat unit contoh
-            $totalBruto = 4587650000;
-            $totalNetto = 4175345000;
-            $totalPajak = 412305000;
-        }
-
         // Format daftar status pengajuan per unit
         $daftarUnitKerja = UnitKerja::where('aktif', true)->get()->map(function ($unit) use ($pengajuanList, $periode) {
             $p = $pengajuanList->firstWhere('unit_id', $unit->id);
@@ -78,7 +71,7 @@ class DashboardController extends Controller
             $step = 0;
             if ($status === 'diajukan') $step = 1;
             elseif (in_array($status, ['diverifikasi', 'terverifikasi'])) $step = 2;
-            elseif ($status === 'netto_ditetapkan') $step = 3;
+            elseif (in_array($status, ['netto_ditetapkan', 'disahkan'])) $step = 3;
             elseif (in_array($status, ['disetujui', 'selesai', 'amprah_tersedia'])) $step = 4;
 
             return [

@@ -50,40 +50,29 @@ class RekapitulasiController extends Controller
             return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
         }
 
-        $periode = $request->query('periode', 'Oktober 2026');
-        $periodeId = $request->query('periode_id', '2026-10');
-        if (stripos($periode, 'september') !== false) {
-            $periodeId = '2026-09';
-        } elseif (stripos($periode, 'agustus') !== false) {
-            $periodeId = '2026-08';
-        }
+        $periodeInput = $request->query('periode_id') ?? $request->query('periode');
+        $periodeId = $this->normalizePeriode($periodeInput);
+        $periode = $this->formatPeriodeLabel($periodeId);
 
         $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade'])
             ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id)->where('aktif', true))
             ->where('periode', $periodeId)
             ->get();
 
-        if ($hasilList->isEmpty()) {
-            $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade'])
-                ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id)->where('aktif', true))
-                ->where('periode', '2026-10')
-                ->get();
-        }
-
         $rows = $hasilList->map(function ($h) {
             $jabatan = $h->usulanJabatan?->jabatan;
             $kodeGrade = $jabatan?->grade?->kode_grade ?? 'Grade 10';
             $gradeNum = (int) preg_replace('/\D/', '', $kodeGrade);
-            $potongDisiplin = round(((float) $h->p1_pertimbang * (float) $h->persen_hukdis) / 100);
+            $potongDisiplin = (float) ($h->potongan_hukdis ?? round(((float) $h->p1_pertimbang * (float) $h->persen_hukdis) / 100));
 
             return [
                 'nip' => $h->NIP,
                 'nama' => $h->pegawai?->nama ?? $h->NIP,
-                'jabatan' => $jabatan?->nama_jabatan ?? 'Dosen / Tendik',
+                'jabatan' => $jabatan?->nama_jabatan ?? 'Pegawai',
                 'grade' => $gradeNum ?: $kodeGrade,
                 'remGrade' => (float) $h->nilai_jabatan,
-                'remP1' => (float) $h->p1_pertimbang,
-                'pengurangan' => (float) $h->pengurangan_rp + $potongDisiplin,
+                'remP1' => (float) ($h->p1_gross ?? $h->p1_pertimbang ?? 0),
+                'pengurangan' => (float) ($h->potongan_total ?? ($h->pengurangan_rp + $potongDisiplin)),
                 'bruto' => (float) $h->p1_setelah_potongan,
                 'pajak' => (float) $h->pajak_pph21,
                 'netto' => (float) $h->p1_netto,
@@ -97,26 +86,48 @@ class RekapitulasiController extends Controller
         $totalPajak = (float) $rows->sum('pajak');
         $totalNetto = (float) $rows->sum('netto');
 
-        if ($totalPegawai === 0) {
-            $totalPegawai = 245;
-            $totalRemP1 = 1164800000;
-            $totalPengurangan = 36350000;
-            $totalBruto = 1128450000;
-            $totalPajak = 101560500;
-            $totalNetto = 1026889500;
+        // Tren bulanan 6 bulan terakhir dari data real di database
+        $namaBulanSingkat = [
+            '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
+            '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu',
+            '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des',
+        ];
+        $bulanBruto = [];
+        $now = now()->startOfMonth();
+        for ($i = 5; $i >= 0; $i--) {
+            $d = (clone $now)->subMonths($i);
+            $kodeB = $d->format('Y-m');
+            $brutoB = (float) HasilPerhitungan::whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id))
+                ->where('periode', $kodeB)
+                ->sum('p1_setelah_potongan');
+            $bulanBruto[] = [
+                $namaBulanSingkat[$d->format('m')] ?? $d->format('m'),
+                round($brutoB / 1000000, 2),
+            ];
         }
 
-        $bulanBruto = [
-            ['Jan', 1020], ['Feb', 1050], ['Mar', 1075], ['Apr', 1090], ['Mei', 1115],
-            ['Jun', 1100], ['Jul', 1140], ['Agu', 1150], ['Sep', 1120], ['Okt', round($totalBruto / 1000000, 2)],
-        ];
+        // Komposisi potongan real dari hasil perhitungan periode ini
+        $totalPotHadir = (float) $hasilList->sum('potongan_hadir');
+        $totalPotHukdis = (float) $hasilList->sum('potongan_hukdis');
+        $totalPotStatus = max(0, $totalPengurangan - $totalPotHadir - $totalPotHukdis);
+        $sumPotKomp = $totalPotHadir + $totalPotHukdis + $totalPotStatus;
 
-        $komposisi = [
-            ['label' => 'Ketidakhadiran', 'persen' => 52, 'warna' => '#14532d'],
-            ['label' => 'Keterlambatan', 'persen' => 21, 'warna' => '#2e8b57'],
-            ['label' => 'Pulang Sebelum Waktunya', 'persen' => 9, 'warna' => '#8fc1a3'],
-            ['label' => 'Disiplin', 'persen' => 18, 'warna' => '#d9701c'],
-        ];
+        if ($sumPotKomp > 0) {
+            $pctHadir = (int) round(($totalPotHadir / $sumPotKomp) * 100);
+            $pctHukdis = (int) round(($totalPotHukdis / $sumPotKomp) * 100);
+            $pctStatus = max(0, 100 - $pctHadir - $pctHukdis);
+            $komposisi = [
+                ['label' => 'Kehadiran & Ketidakhadiran', 'persen' => $pctHadir, 'warna' => '#14532d'],
+                ['label' => 'Hukuman Disiplin', 'persen' => $pctHukdis, 'warna' => '#d9701c'],
+                ['label' => 'Status Kepegawaian', 'persen' => $pctStatus, 'warna' => '#2e8b57'],
+            ];
+        } else {
+            $komposisi = [
+                ['label' => 'Kehadiran & Ketidakhadiran', 'persen' => 0, 'warna' => '#14532d'],
+                ['label' => 'Hukuman Disiplin', 'persen' => 0, 'warna' => '#d9701c'],
+                ['label' => 'Status Kepegawaian', 'persen' => 0, 'warna' => '#2e8b57'],
+            ];
+        }
 
         return response()->json([
             'unit' => [

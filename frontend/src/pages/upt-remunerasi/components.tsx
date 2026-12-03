@@ -28,6 +28,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { rupiah } from "@/lib/format"
+import { getPeriodeSekarang } from "@/lib/periode"
 
 const legacyStatusClass: Record<string, string> = {
   Menunggu: "border-amber-200 bg-amber-100 text-amber-800",
@@ -92,7 +93,7 @@ type PeriodeContextType = {
 }
 
 export const PeriodeContext = createContext<PeriodeContextType>({
-  periode: "Oktober 2026",
+  periode: getPeriodeSekarang().label,
   setPeriode: () => { },
 })
 

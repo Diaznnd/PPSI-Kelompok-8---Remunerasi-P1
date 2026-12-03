@@ -17,23 +17,18 @@ import {
   type UPTPengajuan,
 } from "@/types/upt"
 import { rupiah } from "@/lib/format"
+import { buatDaftarPeriode, kodeKeLabelPeriode } from "@/lib/periode"
 import { Badge } from "@/components/ui/badge"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { toast } from "sonner"
 
-const TREN_BULANAN = [
-  { bulan: "Mei 2026", netto: 4_120_000_000 },
-  { bulan: "Jun 2026", netto: 4_185_500_000 },
-  { bulan: "Jul 2026", netto: 4_210_300_000 },
-  { bulan: "Agu 2026", netto: 4_290_800_000 },
-  { bulan: "Sep 2026", netto: 4_345_100_000 },
-  { bulan: "Okt 2026", netto: 4_026_380_500 },
-]
+type TrenItem = { bulan: string; netto: number }
 
 export default function RekapitulasiUPTPage() {
   const { periode } = usePeriode()
   const [loading, setLoading] = useState(true)
   const [pengajuanData, setPengajuanData] = useState<UPTPengajuan[]>([])
+  const [trenBulanan, setTrenBulanan] = useState<TrenItem[]>([])
   const [activeTab, setActiveTab] = useState<"periode" | "tahunan">("periode")
   const [selectedUnit, setSelectedUnit] = useState<UPTPengajuan | null>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
@@ -49,19 +44,39 @@ export default function RekapitulasiUPTPage() {
       setLoading(true)
       const res = await uptRemunerasiService.getLaporanRekapitulasi(periode)
       
+      const rawList = Array.isArray(res?.per_unit)
+        ? res.per_unit
+        : Array.isArray(res?.data?.unit_list)
+        ? res.data.unit_list
+        : []
+
       // Map API response
-      const mapped: UPTPengajuan[] = (res.data?.unit_list || []).map((item: any) => ({
-        id: item.id || item.pengajuan_id || "-",
+      const mapped: UPTPengajuan[] = rawList.map((item: any) => ({
+        id: String(item.id || item.pengajuan_id || item.unit_id || "-"),
         unit: item.unit || item.unit_nama || "-",
-        periode: periode,
-        pegawai: item.pegawai || item.jumlah_pegawai || 0,
-        total: item.total || item.p1_gross || 0,
-        netto: item.netto || item.p1_netto || 0,
+        periode: item.periode || periode,
+        pegawai: Number(item.pegawai ?? item.jumlah_pegawai ?? 0),
+        total: Number(item.total_remunerasi ?? item.total_bruto ?? item.total ?? item.p1_gross ?? 0),
+        netto: Number(item.total_netto ?? item.netto ?? item.p1_netto ?? 0),
         status: item.status || "draft",
         diajukanPada: item.diajukan_pada || item.created_at || "-",
       }))
       
       setPengajuanData(mapped)
+      if (Array.isArray(res.data?.tren_bulanan) && res.data.tren_bulanan.length > 0) {
+        setTrenBulanan(res.data.tren_bulanan)
+      } else {
+        const totalNettoPeriode = mapped.reduce((s, p) => s + p.netto, 0)
+        setTrenBulanan(
+          buatDaftarPeriode(6)
+            .slice()
+            .reverse()
+            .map((label) => ({
+              bulan: label,
+              netto: label === kodeKeLabelPeriode(periode) ? totalNettoPeriode : 0,
+            })),
+        )
+      }
     } catch (error: any) {
       console.error("Error loading rekapitulasi:", error)
       toast.error("Gagal memuat data rekapitulasi")
@@ -81,7 +96,12 @@ export default function RekapitulasiUPTPage() {
     return { totalPegawai, totalGross, totalPengurangan, totalBruto, totalPajak, totalNetto }
   }, [pengajuanData])
 
-  const maxTrenNetto = Math.max(...TREN_BULANAN.map((t) => t.netto))
+  const maxTrenNetto = Math.max(1, ...trenBulanan.map((t) => t.netto))
+  const todayFormatted = new Date().toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  })
 
   const printArea = (
     <div className="space-y-6 text-xs text-slate-900">
@@ -146,7 +166,7 @@ export default function RekapitulasiUPTPage() {
         </div>
         <div className="space-y-12">
           <div>
-            <p>{dokumenConfigInitial.kotaTandaTangan}, 24 Oktober 2026</p>
+            <p>{dokumenConfigInitial.kotaTandaTangan}, {todayFormatted}</p>
             <p className="font-semibold">{dokumenConfigInitial.kepalaUpt.jabatan}</p>
           </div>
           <div>
@@ -327,7 +347,7 @@ export default function RekapitulasiUPTPage() {
               <BarChart3 className="size-4 text-primary" /> Tren Realisasi P1 Netto Bulanan (2026)
             </div>
             <div className="space-y-3">
-              {TREN_BULANAN.map((row) => {
+              {trenBulanan.map((row) => {
                 const widthPct = Math.round((row.netto / maxTrenNetto) * 100)
                 return (
                   <div key={row.bulan} className="grid grid-cols-[6rem_1fr_10rem] items-center gap-3 text-xs">

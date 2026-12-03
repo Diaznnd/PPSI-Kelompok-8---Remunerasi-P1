@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { AlertTriangle, BarChart3, CheckCircle2, Clock, FileSpreadsheet, Loader2, Search, ShieldAlert, XCircle } from "lucide-react"
+import { AlertTriangle, BarChart3, CheckCircle2, Clock, FileSpreadsheet, Loader2, Lock, Search, ShieldAlert, XCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { bendaharaService } from "@/services/bendaharaService"
 import { rupiah } from "@/lib/format"
+import { buatDaftarPeriode, getPeriodeSekarang, labelKeKodePeriode } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 import {
   CUTI_TARIF,
@@ -38,20 +39,28 @@ interface GradeItem {
 export default function PersiapanPerhitunganPage() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
-  const [periode, setPeriode] = useState("Oktober 2026")
+  const [periode, setPeriode] = useState(getPeriodeSekarang().label)
   const [jalan, setJalan] = useState(false)
   const [kesiapanData, setKesiapanData] = useState<any>(null)
   const [cariAbsensi, setCariAbsensi] = useState("")
-  const [periodeList] = useState(["Oktober 2026", "September 2026", "Agustus 2026"])
+  const [rekapLengkap, setRekapLengkap] = useState(true)
+  const [periodeList] = useState(() => buatDaftarPeriode(6))
 
-  const periodeId = periode === "Oktober 2026" ? "2026-10" : periode === "September 2026" ? "2026-09" : "2026-08"
+  const periodeId = labelKeKodePeriode(periode)
 
   useEffect(() => {
     const fetchKesiapan = async () => {
       try {
         setLoading(true)
         const res = await bendaharaService.getKesiapan(periodeId)
-        if (res) setKesiapanData(res)
+        if (res) {
+          if (res?.pengajuan?.dikembalikan) {
+            toast.info("Pengajuan dikembalikan Verifikator. Membuka hasil pratinjau untuk perbaikan.")
+            navigate(`/bendahara/perhitungan/hasil?periode=${periodeId}`, { replace: true })
+            return
+          }
+          setKesiapanData(res)
+        }
       } catch (error) {
         console.error("Error fetching kesiapan:", error)
         toast.error("Gagal memuat data kesiapan")
@@ -60,7 +69,16 @@ export default function PersiapanPerhitunganPage() {
       }
     }
     fetchKesiapan()
-  }, [periodeId])
+  }, [periodeId, navigate])
+
+  const pengajuanInfo = kesiapanData?.pengajuan
+  const statusPengajuan: string = pengajuanInfo?.status || "belum_mulai"
+  const isTerkunci: boolean = Boolean(pengajuanInfo?.terkunci)
+  const alasanTerkunci: string =
+    pengajuanInfo?.alasan_terkunci ||
+    "Perhitungan periode ini telah dikunci demi menjaga keutuhan hasil perhitungan."
+  const hasilRekap = kesiapanData?.hasil_rekap
+  const rekapPegawai: any[] = Array.isArray(hasilRekap?.pegawai) ? hasilRekap.pegawai : []
 
   const presensiStatus = kesiapanData?.presensi_status
   const statusApproval: string = presensiStatus?.status_approval || (kesiapanData?.kesiapan?.find((c: any) => c.label?.includes("PJ Unit"))?.siap ? "disetujui" : "belum_ada")
@@ -85,7 +103,7 @@ export default function PersiapanPerhitunganPage() {
     try {
       await bendaharaService.hitung(periodeId)
       toast.success("Perhitungan P1 berhasil diproses dari basis data.")
-      setTimeout(() => navigate("/bendahara/perhitungan/hasil"), 500)
+      setTimeout(() => navigate(`/bendahara/perhitungan/hasil?periode=${periodeId}`), 500)
     } catch (error: any) {
       console.error("Error running hitung:", error)
       toast.error(error?.response?.data?.message || "Gagal menjalankan perhitungan")
@@ -492,7 +510,13 @@ export default function PersiapanPerhitunganPage() {
             </Panel>
 
             <div className="flex flex-col items-end gap-2 pt-2">
-              {!siapHitung && (
+              {isTerkunci && (
+                <div className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300 font-medium bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2 rounded-md border border-amber-200 dark:border-amber-900/50">
+                  <Lock className="size-4 shrink-0" />
+                  <span>{alasanTerkunci}</span>
+                </div>
+              )}
+              {!isTerkunci && !siapHitung && (
                 <div className="flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400 font-medium bg-rose-50 dark:bg-rose-950/40 px-3 py-1.5 rounded-md border border-rose-200 dark:border-rose-900/50">
                   <ShieldAlert className="size-4 shrink-0" />
                   <span>
@@ -504,11 +528,181 @@ export default function PersiapanPerhitunganPage() {
                   </span>
                 </div>
               )}
-              <Button onClick={jalankan} disabled={jalan || !siapHitung} className={cn("gap-2", !siapHitung && "opacity-60 cursor-not-allowed")}>
-                {jalan ? <Loader2 className="size-4 animate-spin" /> : <BarChart3 className="size-4" />}
-                {jalan ? "Memproses Perhitungan P1..." : "Jalankan Perhitungan P1"}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {pengajuanInfo?.sudah_dihitung && !isTerkunci && (
+                  <Button
+                    variant="outline"
+                    onClick={() => navigate(`/bendahara/perhitungan/hasil?periode=${periodeId}`)}
+                    className="gap-2"
+                  >
+                    Lanjutkan Pratinjau Draft
+                  </Button>
+                )}
+                <Button
+                  onClick={jalankan}
+                  disabled={jalan || !siapHitung || isTerkunci}
+                  title={isTerkunci ? alasanTerkunci : undefined}
+                  className={cn("gap-2", (!siapHitung || isTerkunci) && "opacity-60 cursor-not-allowed")}
+                >
+                  {jalan ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : isTerkunci ? (
+                    <Lock className="size-4" />
+                  ) : (
+                    <BarChart3 className="size-4" />
+                  )}
+                  {jalan
+                    ? "Memproses Perhitungan P1..."
+                    : isTerkunci
+                    ? "Perhitungan Dikunci"
+                    : "Jalankan Perhitungan P1"}
+                </Button>
+              </div>
             </div>
+
+            {isTerkunci && hasilRekap && (
+              <Panel className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-semibold text-sm">
+                      Rekapitulasi Hasil Perhitungan P1 ({periode})
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Status pengajuan:{" "}
+                      <span className="font-semibold uppercase text-foreground">
+                        {statusPengajuan.replace(/_/g, " ")}
+                      </span>{" "}
+                      • Data dikunci demi menjaga keutuhan hasil perhitungan.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant={rekapLengkap ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setRekapLengkap((v) => !v)}
+                      className="text-xs"
+                    >
+                      {rekapLengkap ? "Mode Kolom Lengkap (Aktif)" : "Tampilkan Kolom Lengkap"}
+                    </Button>
+                    <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 gap-1">
+                      <Lock className="size-3" /> Terkunci ({pengajuanInfo?.nomor_pengajuan || "-"})
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 text-xs">
+                  <div className="rounded-lg border p-3">
+                    <p className="text-muted-foreground">Total Pegawai</p>
+                    <p className="mt-1 text-base font-bold">{hasilRekap.ringkasan?.pegawai ?? 0} org</p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-muted-foreground">P1 Gross (40%)</p>
+                    <p className="mt-1 text-base font-bold">{rupiah(hasilRekap.ringkasan?.gross ?? 0)}</p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-muted-foreground">Total Potongan</p>
+                    <p className="mt-1 text-base font-bold text-rose-700">
+                      -{rupiah(hasilRekap.ringkasan?.potongan ?? 0)}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-muted-foreground">Jumlah Bruto</p>
+                    <p className="mt-1 text-base font-bold">{rupiah(hasilRekap.ringkasan?.bruto ?? 0)}</p>
+                  </div>
+                  <div className="rounded-lg border p-3">
+                    <p className="text-muted-foreground">Total PPh 21</p>
+                    <p className="mt-1 text-base font-bold text-amber-700">
+                      -{rupiah(hasilRekap.ringkasan?.pajak ?? 0)}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+                    <p className="text-emerald-800 font-medium">Total P1 Netto</p>
+                    <p className="mt-1 text-base font-bold text-emerald-700">
+                      {rupiah(hasilRekap.ringkasan?.netto ?? 0)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-lg border">
+                  <table className="w-full min-w-max border-collapse text-xs [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+                    <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2.5 font-medium">No</th>
+                        <th className="px-3 py-2.5 font-medium">Pegawai</th>
+                        {rekapLengkap && <th className="px-3 py-2.5 font-medium">Pangkat / Gol</th>}
+                        {rekapLengkap && <th className="px-3 py-2.5 font-medium">Status</th>}
+                        <th className="px-3 py-2.5 font-medium">Jabatan / Grade</th>
+                        {rekapLengkap && <th className="px-3 py-2.5 text-right font-medium">Nilai Grade</th>}
+                        {rekapLengkap && <th className="px-3 py-2.5 text-right font-medium">Pengali</th>}
+                        <th className="px-3 py-2.5 text-right font-medium">P1 Gross</th>
+                        {rekapLengkap && <th className="px-3 py-2.5 text-right font-medium">Hadir / HK</th>}
+                        {rekapLengkap && <th className="px-3 py-2.5 text-right font-medium">Pot. Hadir</th>}
+                        {rekapLengkap && <th className="px-3 py-2.5 text-right font-medium">Pot. Hukdis</th>}
+                        <th className="px-3 py-2.5 text-right font-medium">Total Potongan</th>
+                        <th className="px-3 py-2.5 text-right font-medium">Bruto</th>
+                        {rekapLengkap && <th className="px-3 py-2.5 text-right font-medium">Tarif PPh</th>}
+                        <th className="px-3 py-2.5 text-right font-medium">PPh 21</th>
+                        <th className="px-3 py-2.5 text-right font-medium">P1 Netto</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {rekapPegawai.map((row, idx) => (
+                        <tr key={row.id || row.nip} className="hover:bg-muted/20">
+                          <td className="px-3 py-2 text-muted-foreground">{idx + 1}</td>
+                          <td className="px-3 py-2">
+                            <p className="font-semibold text-foreground">{row.nama}</p>
+                            <p className="font-mono text-[11px] text-muted-foreground">{row.nip}</p>
+                          </td>
+                          {rekapLengkap && <td className="px-3 py-2">{row.golongan || "-"}</td>}
+                          {rekapLengkap && <td className="px-3 py-2">{row.status_kepegawaian || "-"}</td>}
+                          <td className="px-3 py-2 text-muted-foreground">
+                            {row.jabatan} ({row.grade})
+                          </td>
+                          {rekapLengkap && (
+                            <td className="px-3 py-2 text-right tabular-nums">{rupiah(row.nilai_jabatan || 0)}</td>
+                          )}
+                          {rekapLengkap && (
+                            <td className="px-3 py-2 text-right tabular-nums">{row.persen_status ?? 100}%</td>
+                          )}
+                          <td className="px-3 py-2 text-right tabular-nums">{rupiah(row.p1_gross)}</td>
+                          {rekapLengkap && (
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              {row.hari_hadir ?? 0} / {row.hari_kerja ?? 22}
+                            </td>
+                          )}
+                          {rekapLengkap && (
+                            <td className="px-3 py-2 text-right tabular-nums text-rose-700">
+                              {row.potongan_hadir > 0 ? `-${rupiah(row.potongan_hadir)}` : rupiah(0)}
+                            </td>
+                          )}
+                          {rekapLengkap && (
+                            <td className="px-3 py-2 text-right tabular-nums text-rose-700">
+                              {row.potongan_hukdis > 0 ? `-${rupiah(row.potongan_hukdis)}` : rupiah(0)}
+                            </td>
+                          )}
+                          <td className="px-3 py-2 text-right tabular-nums text-rose-700">
+                            {row.total_potongan > 0 ? `-${rupiah(row.total_potongan)}` : rupiah(0)}
+                          </td>
+                          <td className="px-3 py-2 text-right tabular-nums font-medium">
+                            {rupiah(row.p1_setelah_potongan)}
+                          </td>
+                          {rekapLengkap && (
+                            <td className="px-3 py-2 text-right tabular-nums">{row.tarif_pajak || "-"}</td>
+                          )}
+                          <td className="px-3 py-2 text-right tabular-nums text-amber-700">
+                            {row.pajak_pph21 > 0 ? `-${rupiah(row.pajak_pph21)}` : rupiah(0)}
+                          </td>
+                          <td className="px-3 py-2 text-right tabular-nums font-bold text-emerald-700">
+                            {rupiah(row.p1_netto)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Panel>
+            )}
           </div>
         </>
       )}

@@ -13,16 +13,10 @@ import { REKAP_CUTI, hitungPresensi, statusHukuman, type BarisPresensi } from "@
 import { persenStr } from "@/types/bendahara"
 import { imporPresensi, koreksiPresensi, useKepeg } from "@/data/store-kepegawaian"
 import { kepegawaianService } from "@/services/kepegawaianService"
+import { buatDaftarPeriode } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 
-const DAFTAR_PERIODE = [
-  "Oktober 2026",
-  "September 2026",
-  "Agustus 2026",
-  "Juli 2026",
-  "Juni 2026",
-  "Mei 2026"
-]
+const DAFTAR_PERIODE = buatDaftarPeriode(6)
 
 const warnaStatus: Record<string, string> = {
   Valid: "border-emerald-200 bg-emerald-100 text-emerald-800",
@@ -114,8 +108,8 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
   )
 }
 
-function ImporDialog({ onClose, onSelesai }: { onClose: () => void; onSelesai: () => void }) {
-  const [periode, setPeriode] = useState("")
+function ImporDialog({ defaultPeriode, onClose, onSelesai }: { defaultPeriode: string; onClose: () => void; onSelesai: (periodeTerpilih: string) => void }) {
+  const [periode, setPeriode] = useState(defaultPeriode || DAFTAR_PERIODE[0])
   const [berkas, setBerkas] = useState<string | null>(null)
   const [fileObj, setFileObj] = useState<File | undefined>(undefined)
   const [saving, setSaving] = useState(false)
@@ -131,7 +125,7 @@ function ImporDialog({ onClose, onSelesai }: { onClose: () => void; onSelesai: (
       })
       imporPresensi(periode, berkas)
       toast.success(res?.message || "Import presensi berhasil.")
-      onSelesai()
+      onSelesai(periode)
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.response?.data?.errors?.file?.[0]
       if (msg) {
@@ -139,7 +133,7 @@ function ImporDialog({ onClose, onSelesai }: { onClose: () => void; onSelesai: (
       } else {
         imporPresensi(periode, berkas)
         toast.success("Import berhasil (mode lokal).")
-        onSelesai()
+        onSelesai(periode)
       }
     } finally {
       setSaving(false)
@@ -151,7 +145,7 @@ function ImporDialog({ onClose, onSelesai }: { onClose: () => void; onSelesai: (
       <DialogContent className="sm:max-w-xl!">
         <DialogHeader><DialogTitle>Import Rekap Presensi & Cuti/Izin</DialogTitle></DialogHeader>
         <div className="space-y-4">
-          <Bidang label="Periode *">
+          <Bidang label="Periode *" hint={`Maksimal hingga bulan berjalan (${DAFTAR_PERIODE[0]})`}>
             <Select value={periode} onValueChange={setPeriode}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
               <SelectContent>{DAFTAR_PERIODE.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent></Select>
           </Bidang>
@@ -176,7 +170,9 @@ function ImporDialog({ onClose, onSelesai }: { onClose: () => void; onSelesai: (
 export default function PresensiCutiPage() {
   const s = useKepeg()
   const { periode: periodeDefault } = usePeriodeKepeg()
-  const [periode, setPeriode] = useState(periodeDefault || "Oktober 2026")
+  const [periode, setPeriode] = useState(
+    DAFTAR_PERIODE.includes(periodeDefault) ? periodeDefault : DAFTAR_PERIODE[0]
+  )
   const [tab, setTab] = useState<"data" | "cuti" | "impor">("data")
   const [q, setQ] = useState("")
   const [status, setStatus] = useState("semua")
@@ -349,6 +345,7 @@ export default function PresensiCutiPage() {
           <div className="h-1.5 rounded-full bg-primary/20 overflow-hidden">
             <div className={cn(
               "h-full rounded-full transition-all",
+              !(Boolean(reportIdAktif) || Number(statusImporAktif.pegawai) > 0) ? "w-0" :
               statusApproval === "disetujui" ? "bg-emerald-600 w-full" :
               statusApproval === "ditolak" ? "bg-red-600 w-1/3" :
               statusApproval === "menunggu_approval" ? "bg-amber-500 w-2/3" :
@@ -494,7 +491,21 @@ export default function PresensiCutiPage() {
       </div>
 
       {koreksi && <KoreksiDialog baris={koreksi.baris} periode={periode} reportId={reportIdAktif} isBarisGagal={koreksi.isGagal} onClose={() => setKoreksi(null)} onSuccess={fetchPresensi} />}
-      {impor && <ImporDialog onClose={() => setImpor(false)} onSelesai={() => { setImpor(false); setTab("impor"); fetchPresensi() }} />}
+      {impor && (
+        <ImporDialog
+          defaultPeriode={periode}
+          onClose={() => setImpor(false)}
+          onSelesai={(periodeTerpilih) => {
+            setImpor(false)
+            setTab("impor")
+            if (periodeTerpilih !== periode) {
+              setPeriode(periodeTerpilih)
+            } else {
+              fetchPresensi()
+            }
+          }}
+        />
+      )}
     </>
   )
 }

@@ -29,32 +29,79 @@ class PenerbitanSlipController extends Controller
     {
         $this->authorizeUpt($request);
 
-        $periode = $request->query('periode', '2026-10');
+        $periodeParam = $request->query('periode');
+        $isSemua = $periodeParam && strtolower(trim((string) $periodeParam)) === 'semua';
+        $periode = $isSemua ? 'semua' : $this->normalizePeriode($periodeParam);
 
-        $list = PengajuanP1::with('unitKerja')
-            ->where('periode', $periode)
+        $query = PengajuanP1::with('unitKerja');
+        if (!$isSemua) {
+            $query->where('periode', $periode);
+        }
+
+        $list = $query
+            ->latest('id')
             ->get()
             ->map(function ($p) {
-                $hasilQuery = HasilPerhitungan::where('pengajuan_id', $p->id);
-                $totalPegawai = (clone $hasilQuery)->count();
-                $slipTerbitCount = (clone $hasilQuery)->whereNotNull('slip_terbit_at')->count();
+                $hasilList = HasilPerhitungan::with(['pegawai', 'usulanJabatan.jabatan.grade'])
+                    ->where('pengajuan_id', $p->id)
+                    ->get();
+                $totalPegawai = $hasilList->count();
+                $slipTerbitCount = $hasilList->whereNotNull('slip_terbit_at')->count();
 
                 $statusSlip = 'belum_terbit';
-                if ($slipTerbitCount > 0 && $slipTerbitCount >= $totalPegawai) {
+                if ($totalPegawai > 0 && $slipTerbitCount >= $totalPegawai) {
                     $statusSlip = 'terbit';
                 } elseif ($slipTerbitCount > 0) {
-                    $statusSlip = 'sebagian';
+                    $statusSlip = 'gagal_sebagian';
                 }
 
+                $pegawaiList = $hasilList->map(function ($h) {
+                    $kodeGrade = $h->usulanJabatan?->jabatan?->grade?->kode_grade ?? '10';
+                    $gradeNum = (int) preg_replace('/[^0-9]/', '', (string) $kodeGrade) ?: 10;
+                    $rek = $h->pegawai?->no_rekening;
+                    $rekMasked = $rek ? ('•••• ' . substr($rek, -4)) : ('•••• ' . substr($h->NIP, -4));
+
+                    return [
+                        'nip' => $h->NIP,
+                        'NIP' => $h->NIP,
+                        'nama' => $h->pegawai?->nama ?? $h->NIP,
+                        'grade' => $gradeNum,
+                        'jabatan' => $h->usulanJabatan?->jabatan?->nama_jabatan ?? 'Pegawai',
+                        'status_kepegawaian' => $h->pegawai?->status_kepegawaian ?? 'PNS',
+                        'pengali_status' => (int) round((float) ($h->persen_status ?? 100)),
+                        'p1_bruto' => (float) $h->p1_gross,
+                        'p1_setelah_potongan' => (float) $h->p1_setelah_potongan,
+                        'pajak' => (float) $h->pajak_pph21,
+                        'pajak_ter' => (float) $h->pajak_pph21,
+                        'tab_pajak' => 0,
+                        'tarif_pajak_persen' => isset($h->tab_pajak['tarif']) ? (float) $h->tab_pajak['tarif'] : 5,
+                        'p1_netto' => (float) $h->p1_netto,
+                        'slip_terbit' => $h->slip_terbit_at !== null,
+                        'slip_gagal' => false,
+                        'rekening_masked' => $rekMasked,
+                        'nilai_jabatan' => (float) ($h->nilai_jabatan ?? 0),
+                        'remun_per_jabatan' => (float) ($h->p1_pertimbang ?? $h->p1_gross ?? 0),
+                        'rincian_kehadiran' => $h->rincian_potongan ?? [],
+                        'rincian_hukdis' => $h->potongan_hukdis > 0 ? 'Potongan hukuman disiplin' : 'Tidak ada hukuman disiplin',
+                        'potongan_hukdis' => (float) ($h->potongan_hukdis ?? 0),
+                    ];
+                })->values();
+
                 return [
-                    'pengajuan_id' => $p->id,
+                    'id' => (string) $p->id,
+                    'pengajuan_id' => (string) $p->id,
+                    'nomor_pengajuan' => $p->nomor_pengajuan ?? ('P1-' . $p->id),
                     'unit_id' => $p->unit_id,
                     'unit' => $p->unitKerja?->nama ?? 'Unit',
-                    'periode' => $p->periode,
+                    'periode' => $this->formatPeriodeLabel((string) $p->periode),
+                    'status' => $p->status,
+                    'pegawai' => $totalPegawai,
                     'total_pegawai' => $totalPegawai,
                     'slip_terbit' => $slipTerbitCount,
+                    'slip_terbit_count' => $slipTerbitCount,
                     'status_slip' => $statusSlip,
-                    'siap_terbit' => in_array($p->status, ['netto_ditetapkan', 'disetujui', 'disahkan', 'selesai']),
+                    'siap_terbit' => in_array($p->status, ['netto_ditetapkan', 'disetujui', 'disahkan', 'amprah_tersedia', 'selesai']),
+                    'pegawai_list' => $pegawaiList,
                 ];
             });
 

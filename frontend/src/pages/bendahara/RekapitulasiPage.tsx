@@ -9,13 +9,14 @@ import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { bendaharaService } from "@/services/bendaharaService"
 import { pjUnitService } from "@/services/pjUnitService"
 import { rupiah } from "@/lib/format"
+import { buatDaftarPeriode, getPeriodeSekarang } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 
 export default function RekapitulasiPage() {
   const { akun } = useAuth()
   const [loading, setLoading] = useState(true)
-  const [periode, setPeriode] = useState("Oktober 2026")
-  const [periodeList] = useState(["Oktober 2026", "September 2026", "Agustus 2026", "Juli 2026", "Juni 2026", "Mei 2026"])
+  const [periode, setPeriode] = useState(getPeriodeSekarang().label)
+  const [periodeList] = useState(() => buatDaftarPeriode(6))
   const [tab, setTab] = useState<"periode" | "tahunan">("periode")
   const [cari, setCari] = useState("")
   const [ringkasan, setRingkasan] = useState<any>({
@@ -215,8 +216,8 @@ export default function RekapitulasiPage() {
               <div className="flex flex-wrap items-center gap-2 border-b pb-3">
                 {(
                   [
-                    ["periode", "📊 Data Per Periode", Calendar],
-                    ["tahunan", "📈 Tren Tahunan", TrendingUp],
+                    ["periode", "Data Per Periode", Calendar],
+                    ["tahunan", "Tren Tahunan", TrendingUp],
                   ] as const
                 ).map(([k, l, Icon]) => (
                   <button

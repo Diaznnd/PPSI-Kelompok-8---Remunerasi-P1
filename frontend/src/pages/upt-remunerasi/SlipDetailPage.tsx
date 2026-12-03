@@ -77,11 +77,10 @@ export default function SlipDetailPage() {
   const fetchSlipDetail = async () => {
     try {
       setLoading(true)
-      // Extract periode from ID or use current month
-      const currentPeriode = new Date().toISOString().slice(0, 7)
-      const res = await uptRemunerasiService.getPenerbitanSlipList(currentPeriode)
-      
-      const found = res.data.find((p: any) => p.id === decodedId || p.pengajuan_id === decodedId)
+      const res = await uptRemunerasiService.getPenerbitanSlipList("semua")
+      const found = (res.data || []).find(
+        (p: any) => String(p.id) === decodedId || String(p.pengajuan_id) === decodedId
+      )
       
       if (found) {
         setPengajuan(found)
@@ -126,7 +125,12 @@ export default function SlipDetailPage() {
     }
   }
 
-  const isNettoDitetapkan = pengajuan?.status === "netto_ditetapkan" || pengajuan?.status === "amprah_tersedia"
+  const isNettoDitetapkan =
+    pengajuan?.status === "netto_ditetapkan" ||
+    pengajuan?.status === "amprah_tersedia" ||
+    pengajuan?.status === "disahkan" ||
+    pengajuan?.status === "disetujui" ||
+    pengajuan?.status === "selesai"
   const gagalCount = rows.filter((r) => r.statusSlip === "gagal").length
   const terbitCount = rows.filter((r) => r.statusSlip === "terbit").length
 

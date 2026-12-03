@@ -29,11 +29,11 @@ class LaporanController extends Controller
         $this->authorizeUpt($request);
 
         $validated = $request->validate([
-            'periode' => 'required|string|regex:/^\d{4}-\d{2}$/',
+            'periode' => 'nullable|string',
             'format' => 'nullable|string|in:json,excel,pdf',
         ]);
 
-        $periode = $validated['periode'];
+        $periode = $this->normalizePeriode($validated['periode'] ?? $request->query('periode'));
         
         // Ambil semua pengajuan periode ini
         $pengajuanList = PengajuanP1::with(['unitKerja'])
@@ -43,18 +43,23 @@ class LaporanController extends Controller
         // Rekapitulasi per unit
         $rekapPerUnit = $pengajuanList->map(function ($pengajuan) {
             $hasilList = HasilPerhitungan::where('pengajuan_id', $pengajuan->id)->get();
-            
+
             return [
+                'id' => (string) $pengajuan->id,
+                'pengajuan_id' => $pengajuan->id,
+                'nomor_pengajuan' => $pengajuan->nomor_pengajuan ?? ('P1-' . $pengajuan->id),
                 'unit_id' => $pengajuan->unit_id,
-                'unit' => $pengajuan->unitKerja->nama,
-                'jenis_unit' => $pengajuan->unitKerja->jenis,
+                'unit' => $pengajuan->unitKerja?->nama ?? 'Unit',
+                'jenis_unit' => $pengajuan->unitKerja?->jenis ?? '-',
+                'periode' => $this->formatPeriodeLabel((string) $pengajuan->periode),
                 'jumlah_pegawai' => $hasilList->count(),
-                'total_remunerasi' => (float) $pengajuan->total_remunerasi,
-                'total_pengurangan' => (float) $pengajuan->total_pengurangan,
+                'total_remunerasi' => (float) ($pengajuan->total_remunerasi ?? $hasilList->sum('p1_gross')),
+                'total_pengurangan' => (float) ($pengajuan->total_pengurangan ?? $hasilList->sum('potongan_total')),
                 'total_bruto' => (float) $pengajuan->total_bruto,
                 'total_pajak' => (float) $hasilList->sum('pajak_pph21'),
                 'total_netto' => (float) $hasilList->sum('p1_netto'),
                 'status' => $pengajuan->status,
+                'diajukan_pada' => $pengajuan->diajukan_at?->translatedFormat('d F Y') ?? '-',
                 'tanggal_pengajuan' => $pengajuan->diajukan_at?->format('Y-m-d H:i:s'),
             ];
         });

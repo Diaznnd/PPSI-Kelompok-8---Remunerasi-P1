@@ -11,7 +11,7 @@ import {
 } from "./components"
 import { Badge } from "@/components/ui/badge"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
-import { generatePeriodeList } from "@/lib/format"
+import { buatDaftarPeriode, kodeKeLabelPeriode } from "@/lib/periode"
 
 type SlipBatchStatus = "terbit" | "gagal_sebagian" | "belum_terbit"
 
@@ -22,27 +22,28 @@ function deriveSlipRow(item: any): {
   total: number
   slipStatus: SlipBatchStatus
 } {
-  const nettoSiap = item.status === "netto_ditetapkan" || item.status === "amprah_tersedia"
+  const total = Number(item.pegawai ?? item.total_pegawai ?? 0)
+  const terbit = Number(item.slip_terbit_count ?? item.slip_terbit ?? 0)
+  const nettoSiap =
+    Boolean(item.siap_terbit) ||
+    ["netto_ditetapkan", "amprah_tersedia", "disahkan", "disetujui", "selesai"].includes(item.status)
   if (!nettoSiap) {
     return {
       nettoSiap: false,
       terbit: 0,
       gagal: 0,
-      total: item.pegawai,
+      total,
       slipStatus: "belum_terbit",
     }
   }
-  // Check if any slip published
-  const terbit = item.slip_terbit_count || 0
-  const total = item.pegawai
-  const gagal = total - terbit
-  
+  const gagal = Math.max(0, total - terbit)
+
   return {
     nettoSiap: true,
     terbit,
     gagal,
     total,
-    slipStatus: terbit === total ? "terbit" : gagal > 0 ? "gagal_sebagian" : "belum_terbit",
+    slipStatus: total > 0 && terbit >= total ? "terbit" : terbit > 0 ? "gagal_sebagian" : "belum_terbit",
   }
 }
 
@@ -54,9 +55,9 @@ export default function SlipP1Page() {
   const [unitFilter, setUnitFilter] = useState("semua")
   const [statusFilter, setStatusFilter] = useState("semua")
   const [search, setSearch] = useState("")
-  
+
   // Generate period list dynamically
-  const periodeUPT = useMemo(() => generatePeriodeList(12), [])
+  const periodeUPT = useMemo(() => buatDaftarPeriode(12), [])
 
   useEffect(() => {
     fetchPenerbitan()
@@ -65,10 +66,15 @@ export default function SlipP1Page() {
   const fetchPenerbitan = async () => {
     try {
       setLoading(true)
-      const periode = periodeFilter === "semua" ? activePeriode : periodeFilter
-      const res = await uptRemunerasiService.getPenerbitanSlipList(periode)
-      
-      setPengajuanList(res.data || [])
+      const res = await uptRemunerasiService.getPenerbitanSlipList(periodeFilter || activePeriode)
+      const list = Array.isArray(res?.data) ? res.data : []
+      setPengajuanList(
+        list.map((item: any) => ({
+          ...item,
+          periode: kodeKeLabelPeriode(String(item.periode ?? "")),
+          pegawai: Number(item.pegawai ?? item.total_pegawai ?? 0),
+        })),
+      )
     } catch (error) {
       console.error("Error fetching penerbitan slip:", error)
       toast.error("Gagal memuat data slip.")

@@ -36,17 +36,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
+import { buatDaftarPeriode } from "@/lib/periode"
 import type { NotifikasiItem } from "@/types/upt"
 import { PeriodeContext } from "@/pages/upt-remunerasi/components"
 
-const PERIODE_UPT_LIST = [
-  "Oktober 2026",
-  "September 2026",
-  "Agustus 2026",
-  "Juli 2026",
-  "Juni 2026",
-  "Mei 2026",
-]
+const PERIODE_UPT_LIST = buatDaftarPeriode(6)
 
 export const NAV_UPT: { to: string; label: string; icon: LucideIcon; grup: string }[] = [
   { to: "/upt-remunerasi/dashboard", label: "Beranda UPT", icon: Gauge, grup: "MENU UTAMA" },
@@ -94,11 +88,13 @@ export default function UptRemunerasiShell() {
       .join("")
       .toUpperCase() || "UR"
 
+  // UPT Remunerasi adalah tim universitas (university-wide)
+  // Tidak terikat pada unit tertentu
   const user = {
     nama,
     inisial,
     peran: "UPT Remunerasi",
-    unit: akun?.unit_nama || "UPT Remunerasi",
+    unit: "UPT Remunerasi",
   }
 
   const unreadCount = notifikasi.filter((n) => !n.dibaca).length

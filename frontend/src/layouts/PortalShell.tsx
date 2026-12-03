@@ -11,13 +11,13 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
+import { getPeriodeSekarang } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 
-export type NavItem = { to: string; label: string; icon: LucideIcon; grup?: string; group?: string }
 export type NavItem = { to: string; label: string; icon: LucideIcon; grup?: string; group?: string }
 
 type Props = {
@@ -50,7 +50,6 @@ export default function PortalShell({
 
   // kelompokkan menu berurutan berdasarkan `grup` / `group`
   const kelompok = nav.reduce<{ judul: string; item: NavItem[] }[]>((acc, n) => {
-    const judul = n.grup ?? n.group ?? "MENU UTAMA"
     const judul = n.grup ?? n.group ?? "MENU UTAMA"
     const akhir = acc[acc.length - 1]
     if (akhir && akhir.judul === judul) akhir.item.push(n)
@@ -196,8 +195,10 @@ export default function PortalShell({
         {!collapsed && (
           <div className="m-3 shrink-0 rounded-lg bg-primary/5 p-3">
             <p className="text-[11px] text-muted-foreground">Periode aktif</p>
-            <p className="text-sm font-bold">Oktober 2026</p>
-            <p className="text-[11px] text-muted-foreground">31 hari kalender</p>
+            <p className="text-sm font-bold">{getPeriodeSekarang().label}</p>
+            <p className="text-[11px] text-muted-foreground">
+              {new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate()} hari kalender
+            </p>
           </div>
         )}
       </aside>

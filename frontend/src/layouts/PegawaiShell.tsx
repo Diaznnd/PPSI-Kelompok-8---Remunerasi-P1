@@ -4,8 +4,9 @@ import { useAuth } from "@/context/AuthContext"
 import PortalShell from "@/layouts/PortalShell"
 import { labelPeran, prefixPeran } from "@/lib/peran"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
+import { getPeriodeSekarang } from "@/lib/periode"
 
-const PERIODE_AKTIF = "Oktober 2026"
+const PERIODE_AKTIF = getPeriodeSekarang().label
 
 const NAV = [
   { to: "/pegawai/dashboard", label: "Beranda", icon: Gauge },
