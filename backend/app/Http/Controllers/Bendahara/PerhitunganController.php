@@ -350,9 +350,32 @@ class PerhitunganController extends Controller
 
         /** @var JsonResponse $response */
         $response = DB::transaction(function () use ($unit, $periode, $user): JsonResponse {
-            // Ambil parameter resmi dari database
-            $pir = (float) (ParameterRemunerasi::where('kode', 'PIR')->value('nilai') ?? 3000);
-            $persenP1 = (float) (ParameterRemunerasi::where('kode', 'PERSEN_P1')->value('nilai') ?? 40);
+            // Ambil seluruh parameter resmi dari database (tanpa hardcode)
+            $paramMap = ParameterRemunerasi::pluck('nilai', 'kode');
+            $pir = (float) ($paramMap['PIR'] ?? 3000);
+            $persenP1 = (float) ($paramMap['PERSEN_P1'] ?? 40);
+            $tarifTL = [
+                (float) ($paramMap['TARIF_TL_1'] ?? 0.25),
+                (float) ($paramMap['TARIF_TL_2'] ?? 0.50),
+                (float) ($paramMap['TARIF_TL_3'] ?? 1.00),
+                (float) ($paramMap['TARIF_TL_4'] ?? 1.50),
+                (float) ($paramMap['TARIF_TL_5'] ?? 2.00),
+                (float) ($paramMap['TARIF_TL_6'] ?? 2.50),
+            ];
+            $tarifPSW = [
+                (float) ($paramMap['TARIF_PSW_1'] ?? 0.25),
+                (float) ($paramMap['TARIF_PSW_2'] ?? 0.50),
+                (float) ($paramMap['TARIF_PSW_3'] ?? 1.00),
+                (float) ($paramMap['TARIF_PSW_4'] ?? 1.50),
+                (float) ($paramMap['TARIF_PSW_5'] ?? 2.00),
+                (float) ($paramMap['TARIF_PSW_6'] ?? 2.50),
+            ];
+            $batasKetidakhadiranMax = (float) ($paramMap['BATAS_KETIDAKHADIRAN_MAX'] ?? 50);
+            $persenStatusCpns = (float) ($paramMap['PERSEN_STATUS_CPNS'] ?? 80);
+            $persenStatusTubel = (float) ($paramMap['PERSEN_STATUS_TUBEL'] ?? 60);
+            $potHukdisSedang = (float) ($paramMap['POTONGAN_HUKDIS_SEDANG'] ?? 25);
+            $potHukdisBerat = (float) ($paramMap['POTONGAN_HUKDIS_BERAT'] ?? 100);
+            $syaratSkpMin = (float) ($paramMap['SYARAT_SKP_MIN'] ?? 50);
 
             // Generate nomor pengajuan unik dengan nama unit penuh (tanpa spasi)
             $unitNama = str_replace(' ', '', $unit->nama); // Contoh: "FakultasTeknologiInformasi"
@@ -473,52 +496,51 @@ class PerhitunganController extends Controller
                     (float) ($presensi?->pw6 ?? 0),
                 ];
 
-                $tarifTL = [0.25, 0.5, 1.0, 1.5, 2.0, 2.5];
                 $persenTL = 0;
                 foreach ($tlCount as $i => $cnt) {
                     $persenTL += $cnt * $tarifTL[$i];
                 }
                 $persenPSW = 0;
                 foreach ($pswCount as $i => $cnt) {
-                    $persenPSW += $cnt * $tarifTL[$i];
+                    $persenPSW += $cnt * $tarifPSW[$i];
                 }
 
-                $persenCuti = ($cutiSakit * 1.0)
-                    + ($cutiBersalin12 * 1.0)
-                    + ($cutiBersalin3 * 2.0)
-                    + ($cutiBersalin4 * 3.0)
-                    + ($cutiPenting * 3.0)
-                    + ($cutiBesar * 1.5)
-                    + ($alfa * 5.0);
+                $persenCuti = ($cutiSakit * (float) ($paramMap['POTONGAN_CUTI_SAKIT'] ?? 1.0))
+                    + ($cutiBersalin12 * (float) ($paramMap['POTONGAN_CUTI_BERSALIN_1_2'] ?? 1.0))
+                    + ($cutiBersalin3 * (float) ($paramMap['POTONGAN_CUTI_BERSALIN_3'] ?? 2.0))
+                    + ($cutiBersalin4 * (float) ($paramMap['POTONGAN_CUTI_BERSALIN_4_PLUS'] ?? 3.0))
+                    + ($cutiPenting * (float) ($paramMap['POTONGAN_CUTI_ALASAN_PENTING'] ?? 3.0))
+                    + ($cutiBesar * (float) ($paramMap['POTONGAN_CUTI_BESAR'] ?? 1.5))
+                    + ($alfa * (float) ($paramMap['POTONGAN_ALFA'] ?? 5.0));
 
                 // Total Persen Pengurangan Kehadiran
                 $persenPotongHadir = $persenTL + $persenPSW + $persenCuti;
 
-                // Cek Aturan Fisik 50%
+                // Cek Aturan Fisik > batas maksimal (default 50%)
                 $totalFisik = $cutiSakit + $cutiBersalin12 + $cutiBersalin3 + $cutiBersalin4 + $cutiPenting + $cutiBesar + $alfa;
                 $persenFisik = ($hariKerja > 0) ? ($totalFisik / $hariKerja) * 100 : 0;
-                $remNol = $persenFisik > 50;
-                $alasanNol = $remNol ? 'Ketidakhadiran fisik di atas 50% hari kerja (' . round($persenFisik, 1) . '%)' : null;
+                $remNol = $persenFisik > $batasKetidakhadiranMax;
+                $alasanNol = $remNol ? "Ketidakhadiran fisik di atas {$batasKetidakhadiranMax}% hari kerja (" . round($persenFisik, 1) . '%)' : null;
 
                 $penguranganHadirRp = round(($p1Gross * $persenPotongHadir) / 100);
 
-                // Faktor Khusus: CPNS (pengurangan 20%) & Tugas Belajar (pengurangan 25%)
+                // Faktor Khusus: CPNS & Tugas Belajar dari ParameterRemunerasi
                 $statusPeg = strtoupper(trim((string) ($p->status_kepegawaian ?? '')));
                 $isCpns = in_array($statusPeg, ['CPNS', 'CPT-PTNBH']) || str_contains($statusPeg, 'CPNS');
-                $cpnsPersen = $isCpns ? 20.0 : 0.0;
-                $cpnsRp = $isCpns ? round(($p1Gross * 20) / 100) : 0;
+                $cpnsPersen = $isCpns ? max(0.0, 100.0 - $persenStatusCpns) : 0.0;
+                $cpnsRp = $isCpns ? round(($p1Gross * $cpnsPersen) / 100) : 0;
 
                 $isTubel = ($p->status_tugas_belajar === 'tugas_belajar'
                     || stripos($statusPeg, 'TUGAS BELAJAR') !== false
                     || stripos($statusPeg, 'TUBEL') !== false);
-                $tubelPersen = $isTubel ? 25.0 : 0.0;
-                $tubelRp = $isTubel ? round(($p1Gross * 25) / 100) : 0;
+                $tubelPersen = $isTubel ? max(0.0, 100.0 - $persenStatusTubel) : 0.0;
+                $tubelRp = $isTubel ? round(($p1Gross * $tubelPersen) / 100) : 0;
 
                 $deskripsiStatus = 'PNS (100%)';
                 if ($isTubel) {
-                    $deskripsiStatus = 'Tugas Belajar (Pengurangan 25%)';
+                    $deskripsiStatus = "Tugas Belajar ({$persenStatusTubel}% / Potongan {$tubelPersen}%)";
                 } elseif ($isCpns) {
-                    $deskripsiStatus = ($p->status_kepegawaian ?: 'CPNS') . ' (Pengurangan 20%)';
+                    $deskripsiStatus = ($p->status_kepegawaian ?: 'CPNS') . " ({$persenStatusCpns}% / Potongan {$cpnsPersen}%)";
                 }
 
                 // Penyetaraan Penilaian SKP / Kinerja / Perilaku Individu (Sheet FORM.xlsx)
@@ -565,9 +587,9 @@ class PerhitunganController extends Controller
                 $skpPenguranganPersen = max(0.0, 100.0 - $skpCapaian);
                 $skpPenguranganRp = round(($p1Gross * $skpPenguranganPersen) / 100);
 
-                if ($skpCapaian === 0.0 && $skpNilai < 50) {
+                if ($skpCapaian === 0.0 && $skpNilai < $syaratSkpMin) {
                     $remNol = true;
-                    $alasanNol = $alasanNol ?: 'Capaian SKP di bawah 50% (tidak memenuhi syarat bayar)';
+                    $alasanNol = $alasanNol ?: "Capaian SKP di bawah {$syaratSkpMin}% (tidak memenuhi syarat bayar)";
                 }
 
                 // Potongan Hukuman Disiplin
@@ -585,11 +607,11 @@ class PerhitunganController extends Controller
                 if ($hukdis) {
                     $tingkatLower = strtolower($hukdis->tingkat ?? '');
                     if ($tingkatLower === 'sedang') {
-                        $persenHukdis = 25;
+                        $persenHukdis = $potHukdisSedang;
                     } elseif ($tingkatLower === 'berat') {
-                        $persenHukdis = 100;
+                        $persenHukdis = $potHukdisBerat;
                         $remNol = true;
-                        $alasanNol = $alasanNol ?: 'Hukuman Disiplin Tingkat Berat (Potongan 100%)';
+                        $alasanNol = $alasanNol ?: "Hukuman Disiplin Tingkat Berat (Potongan {$potHukdisBerat}%)";
                     }
                 }
                 $potonganDisiplinRp = round(($p1Gross * $persenHukdis) / 100);

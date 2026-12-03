@@ -401,25 +401,33 @@ export function PemeriksaanPengajuanPage() {
                       {rupiah(pg.setelahPotongan)}
                     </td>
                     <td className="px-4 py-3">
-                      {(pg.penanda ?? []).length > 0 ? (
-                        <div className="flex items-center gap-1.5">
-                          {(pg.penanda ?? []).map((tag) => (
-                            <Tag
-                              key={tag}
-                              warna={
-                                tag.toLowerCase().includes("hukdis") ||
-                                tag.toLowerCase().includes("0")
-                                  ? "red"
-                                  : "orange"
-                              }
-                            >
-                              {tag}
-                            </Tag>
-                          ))}
-                        </div>
-                      ) : (
-                        <Tag warna="sky">Normal</Tag>
-                      )}
+                      {(() => {
+                        const penandaList = Array.isArray(pg.penanda)
+                          ? pg.penanda
+                          : pg.penanda
+                            ? [pg.penanda]
+                            : []
+                        return penandaList.length > 0 ? (
+                          <div className="flex items-center gap-1.5">
+                            {penandaList.map((tag) => (
+                              <Tag
+                                key={tag}
+                                warna={
+                                  tag.toLowerCase().includes("hukdis") ||
+                                  tag.toLowerCase().includes("0") ||
+                                  tag.toLowerCase().includes("tidak layak")
+                                    ? "red"
+                                    : "orange"
+                                }
+                              >
+                                {tag}
+                              </Tag>
+                            ))}
+                          </div>
+                        ) : (
+                          <Tag warna="sky">Normal</Tag>
+                        )
+                      })()}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button

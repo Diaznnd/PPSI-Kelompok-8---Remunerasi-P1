@@ -190,6 +190,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/usulan/{id}/verifikasi', [VerifikatorJabatanController::class, 'setujui']);
         Route::post('/jabatan/{id}/kembalikan', [VerifikatorJabatanController::class, 'kembalikan']);
         Route::post('/usulan/{id}/kembalikan', [VerifikatorJabatanController::class, 'kembalikan']);
+        Route::get('/dokumen/{dokumenId}', [VerifikatorJabatanController::class, 'previewDokumen']);
 
         // FR-25: Memantau Status Pengajuan P1
         Route::get('/status', [VerifikatorPantauStatusController::class, 'index']);
@@ -210,6 +211,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/penetapan-jabatan', [UptPenetapanJabatanController::class, 'index']);
         Route::get('/penetapan-jabatan/{id}', [UptPenetapanJabatanController::class, 'show']);
         Route::post('/penetapan-jabatan/{id}/tetapkan', [UptPenetapanJabatanController::class, 'tetapkan']);
+        Route::get('/dokumen/{dokumenId}', [UptPenetapanJabatanController::class, 'previewDokumen']);
 
         // Approval Bertingkat Pengajuan & Penetapan Netto
         Route::get('/hitung-pajak', [UptHitungPajakController::class, 'index']);
@@ -246,6 +248,8 @@ Route::middleware('auth:sanctum')->group(function () {
         // Manajemen Akun & Hak Akses (RBAC)
         Route::get('/akun', [UptManajemenAkunController::class, 'index']);
         Route::post('/akun', [UptManajemenAkunController::class, 'store']);
+        Route::post('/akun/penugasan-unit', [UptManajemenAkunController::class, 'assignUnitRole']);
+        Route::post('/akun/penugasan-sistem', [UptManajemenAkunController::class, 'manageSystemRole']);
         Route::put('/akun/{id}', [UptManajemenAkunController::class, 'update']);
         Route::patch('/akun/{id}/status', [UptManajemenAkunController::class, 'toggleStatus']);
         Route::post('/akun/{id}/reset-password', [UptManajemenAkunController::class, 'resetPassword']);

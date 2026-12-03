@@ -21,6 +21,8 @@ class Pegawai extends Model
         'NIP',
         'unit_id',
         'jabatan_id',
+        'jabatan_fungsional_id',
+        'jabatan_struktural_id',
         'grade_id',
         'nama',
         'email',
@@ -56,6 +58,16 @@ class Pegawai extends Model
     public function jabatan(): BelongsTo
     {
         return $this->belongsTo(Jabatan::class, 'jabatan_id');
+    }
+
+    public function jabatanFungsional(): BelongsTo
+    {
+        return $this->belongsTo(Jabatan::class, 'jabatan_fungsional_id');
+    }
+
+    public function jabatanStruktural(): BelongsTo
+    {
+        return $this->belongsTo(Jabatan::class, 'jabatan_struktural_id');
     }
 
     public function grade(): BelongsTo

@@ -80,15 +80,18 @@ class PengaduanEskalasiController extends Controller
         return response()->json([
             'pengaduan' => [
                 'id' => $pengaduan->id,
+                'nomor_tiket' => sprintf('ADU-%s-%04d', ($pengaduan->diajukan_at ?? $pengaduan->created_at ?? now())->format('Y'), $pengaduan->id),
                 'nip' => $pengaduan->NIP,
                 'nama' => $pengaduan->pegawai?->nama,
                 'unit' => $pengaduan->unitKerja?->nama,
                 'kategori' => $pengaduan->kategori,
                 'judul' => $pengaduan->judul,
                 'uraian' => $pengaduan->uraian,
+                'lampiran_nama' => $pengaduan->lampiran_path ? basename($pengaduan->lampiran_path) : null,
+                'lampiran_url' => $pengaduan->lampiran_path ? url('/storage/' . $pengaduan->lampiran_path) : null,
                 'status' => $pengaduan->status,
                 'periode' => $pengaduan->periode,
-                'diajukan_pada' => $pengaduan->diajukan_at?->translatedFormat('d F Y, H.i'),
+                'diajukan_pada' => $pengaduan->diajukan_at?->translatedFormat('d F Y, H.i') ?? $pengaduan->created_at?->translatedFormat('d F Y, H.i'),
             ],
             'tanggapan' => $tanggapanList,
         ]);

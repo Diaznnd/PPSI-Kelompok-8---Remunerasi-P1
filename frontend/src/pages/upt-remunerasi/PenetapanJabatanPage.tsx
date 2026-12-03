@@ -31,18 +31,25 @@ export default function PenetapanJabatanPage() {
       const res = await uptRemunerasiService.getPenetapanJabatanList()
       
       // Map API response to frontend format
-      const mappedData = res.data.map((u: any) => ({
-        id: u.nomor_usulan || u.id,
-        nip: u.NIP,
-        pegawai: u.pegawai.nama,
-        unit: u.unit_nama,
-        lama: `${u.jabatan_lama.nama} (${u.jabatan_lama.grade})`,
-        baru: `${u.jabatan_baru.nama} (${u.jabatan_baru.grade})`,
-        mulai: u.tanggal_berlaku,
-        diajukan: u.diajukan_at,
-        status: u.status,
-        rawId: u.id,
-      }))
+      const list = Array.isArray(res?.data) ? res.data : []
+      const mappedData = list.map((u: any) => {
+        const jabatanLamaNama = typeof u.jabatan_lama === "object" ? u.jabatan_lama?.nama : u.jabatan_lama
+        const gradeLama = typeof u.jabatan_lama === "object" ? u.jabatan_lama?.grade : "-"
+        const jabatanBaruNama = typeof u.jabatan_baru === "object" ? u.jabatan_baru?.nama : u.jabatan_baru
+        const gradeBaru = typeof u.jabatan_baru === "object" ? u.jabatan_baru?.grade : (u.grade_baru ?? "-")
+        return {
+          id: u.nomor_usulan || String(u.id),
+          nip: u.nip || u.NIP || "-",
+          pegawai: u.nama || u.pegawai?.nama || u.nip || u.NIP || "-",
+          unit: u.unit || u.unit_nama || "-",
+          lama: jabatanLamaNama && jabatanLamaNama !== "-" ? `${jabatanLamaNama} (${gradeLama})` : "-",
+          baru: jabatanBaruNama ? `${jabatanBaruNama} (${gradeBaru})` : "-",
+          mulai: u.tanggal_berlaku || "-",
+          diajukan: u.diajukan_pada || u.diajukan_at || "-",
+          status: u.status,
+          rawId: u.id,
+        }
+      })
       
       setUsulanList(mappedData)
     } catch (error) {
@@ -55,13 +62,13 @@ export default function PenetapanJabatanPage() {
   }
 
   const menungguCount = useMemo(
-    () => usulanList.filter((u) => u.status === "terverifikasi").length,
+    () => usulanList.filter((u) => u.status === "diverifikasi" || u.status === "terverifikasi").length,
     [usulanList]
   )
 
   const filteredData = useMemo(() => {
     return usulanList.filter((item) => {
-      if (activeTab === "menunggu" && item.status !== "terverifikasi") return false
+      if (activeTab === "menunggu" && item.status !== "diverifikasi" && item.status !== "terverifikasi") return false
 
       const q = search.toLowerCase().trim()
       const matchSearch =
@@ -122,7 +129,7 @@ export default function PenetapanJabatanPage() {
     {
       header: "Aksi",
       cell: (item) => {
-        const isTerverifikasi = item.status === "terverifikasi"
+        const isTerverifikasi = item.status === "diverifikasi" || item.status === "terverifikasi"
         return (
           <Button
             asChild

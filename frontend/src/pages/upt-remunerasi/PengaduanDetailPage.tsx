@@ -48,10 +48,13 @@ export default function PengaduanDetailPage() {
     try {
       setLoading(true)
       const res = await uptRemunerasiService.getPengaduanEskalasiDetail(id!)
-      
-      setPengaduan(res.data)
-      setStatus(res.data.status || "diteruskan")
-      setSavedTanggapan(res.data.tanggapan || "")
+      const detail = res?.data ?? res?.pengaduan ?? null
+      const tanggapanList = Array.isArray(res?.tanggapan) ? res.tanggapan : []
+      const jawabanAkhir = tanggapanList.find((t: any) => t.tipe === "jawaban")?.isi || detail?.tanggapan || ""
+
+      setPengaduan(detail ? { ...detail, tanggapan_list: tanggapanList } : null)
+      setStatus(detail?.status || "diteruskan")
+      setSavedTanggapan(jawabanAkhir)
     } catch (error: any) {
       console.error("Error loading pengaduan detail:", error)
       toast.error("Gagal memuat detail pengaduan")
@@ -128,9 +131,12 @@ export default function PengaduanDetailPage() {
     nip: pengaduan.nip || pengaduan.NIP || "-",
     unit: pengaduan.unit || pengaduan.unit_nama || "-",
     kategori: pengaduan.kategori || "Umum",
-    tanggal: pengaduan.tanggal || pengaduan.created_at || "-",
+    periode: pengaduan.periode || "-",
+    tanggal: pengaduan.tanggal || pengaduan.diajukan_pada || pengaduan.created_at || "-",
     judul: pengaduan.judul || "Detail Pengaduan",
-    keterangan: pengaduan.isi || pengaduan.keterangan || "Tidak ada keterangan",
+    keterangan: pengaduan.isi || pengaduan.uraian || pengaduan.keterangan || "Tidak ada keterangan",
+    lampiranNama: pengaduan.lampiran_nama || null,
+    lampiranUrl: pengaduan.lampiran_url || null,
     tanggapan: pengaduan.tanggapan || null,
     status: pengaduan.status || "diteruskan",
   }
@@ -167,7 +173,7 @@ export default function PengaduanDetailPage() {
               <div>
                 <h3 className="font-semibold text-lg">{baseData.judul || "Detail Pengaduan"}</h3>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Diajukan pada {baseData.tanggal} • Periode Oktober 2026
+                  Diajukan pada {baseData.tanggal} • Periode {baseData.periode}
                 </p>
               </div>
 
@@ -189,20 +195,26 @@ export default function PengaduanDetailPage() {
 
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-muted-foreground uppercase">Lampiran Bukti Pendukung</p>
-                <div className="flex items-center justify-between rounded-lg border p-3 text-xs bg-card">
-                  <span className="flex items-center gap-2 font-medium">
-                    <Paperclip className="size-4 text-primary" />
-                    Lampiran_{baseData.id}_Bukti_Pendukung.pdf
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 text-xs"
-                    onClick={() => toast.info(`Membuka pratinjau Lampiran_${baseData.id}_Bukti_Pendukung.pdf`)}
-                  >
-                    Lihat Berkas
-                  </Button>
-                </div>
+                {baseData.lampiranNama ? (
+                  <div className="flex items-center justify-between rounded-lg border p-3 text-xs bg-card">
+                    <span className="flex items-center gap-2 font-medium">
+                      <Paperclip className="size-4 text-primary" />
+                      {baseData.lampiranNama}
+                    </span>
+                    {baseData.lampiranUrl && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs"
+                        onClick={() => window.open(baseData.lampiranUrl!, "_blank", "noopener,noreferrer")}
+                      >
+                        Lihat Berkas
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Tidak ada berkas lampiran yang diunggah.</p>
+                )}
               </div>
 
               {isSelesai ? (

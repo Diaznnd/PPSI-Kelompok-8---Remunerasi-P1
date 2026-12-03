@@ -63,11 +63,8 @@ return new class extends Migration
             }
         }
         
-        // Step 3: Make columns NOT NULL
-        Schema::table('pegawai', function (Blueprint $table) {
-            $table->foreignId('jabatan_id')->nullable(false)->change();
-            $table->foreignId('grade_id')->nullable(false)->change();
-        });
+        // Kolom jabatan_id dan grade_id tetap nullable agar pegawai baru dapat ditambahkan
+        // sebelum usulan jabatan/grade (FR-04) ditetapkan oleh UPT Remunerasi.
 
         
     }

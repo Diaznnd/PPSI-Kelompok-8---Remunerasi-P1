@@ -101,11 +101,33 @@ export default function PantauStatusUPTPage() {
         }))
         setPengajuanList(mappedMonitoring)
 
-        if (usulanRes?.data && Array.isArray(usulanRes.data)) {
-          setUsulanList(usulanRes.data)
-        } else if (Array.isArray(usulanRes)) {
-          setUsulanList(usulanRes)
-        }
+        const rawUsulan = Array.isArray(usulanRes?.data)
+          ? usulanRes.data
+          : Array.isArray(usulanRes)
+          ? usulanRes
+          : []
+
+        const mappedUsulan: UsulanJabatanDetailItem[] = rawUsulan.map((u: any) => {
+          const jLama = typeof u.jabatan_lama === "object" ? u.jabatan_lama?.nama : u.jabatan_lama
+          const gLama = typeof u.jabatan_lama === "object" ? u.jabatan_lama?.grade : "-"
+          const jBaru = typeof u.jabatan_baru === "object" ? u.jabatan_baru?.nama : u.jabatan_baru
+          const gBaru = typeof u.jabatan_baru === "object" ? u.jabatan_baru?.grade : (u.grade_baru ?? "-")
+          return {
+            id: u.nomor_usulan || String(u.id),
+            nip: u.nip || u.NIP || "-",
+            pegawai: u.nama || u.pegawai?.nama || u.nip || "-",
+            unit: u.unit || u.unit_nama || "-",
+            lama: jLama && jLama !== "-" ? `${jLama} (${gLama})` : "-",
+            baru: jBaru ? `${jBaru} (${gBaru})` : "-",
+            mulai: u.tanggal_berlaku || "-",
+            status: u.status,
+            diajukanOleh: u.diajukan_oleh || "Bidang Kepegawaian",
+            tanggalPengajuan: u.diajukan_pada || "-",
+            sk: "-",
+            jenisPerubahan: (u.jenis_perubahan || "-").replace(/_/g, " "),
+          } as UsulanJabatanDetailItem
+        })
+        setUsulanList(mappedUsulan)
       } catch (err) {
         console.error("Gagal memuat monitoring:", err)
       }
@@ -560,7 +582,9 @@ export default function PantauStatusUPTPage() {
                   {
                     tahap: "Terverifikasi",
                     status:
-                      selectedUsulan.status === "terverifikasi" || selectedUsulan.status === "ditetapkan"
+                      selectedUsulan.status === "diverifikasi" ||
+                      selectedUsulan.status === "terverifikasi" ||
+                      selectedUsulan.status === "ditetapkan"
                         ? "selesai"
                         : "berjalan",
                     pelaku: "Verifikator Universitas",
@@ -571,7 +595,7 @@ export default function PantauStatusUPTPage() {
                     status:
                       selectedUsulan.status === "ditetapkan"
                         ? "selesai"
-                        : selectedUsulan.status === "terverifikasi"
+                        : selectedUsulan.status === "diverifikasi" || selectedUsulan.status === "terverifikasi"
                         ? "berjalan"
                         : "belum",
                     pelaku: "UPT Remunerasi",

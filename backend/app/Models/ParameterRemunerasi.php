@@ -13,12 +13,16 @@ class ParameterRemunerasi extends Model
 
     protected $fillable = [
         'kode',
+        'nama',
         'kategori',
         'nilai',
+        'satuan',
+        'keterangan',
         'batas_min',
         'batas_maks',
         'berlaku_mulai',
         'berlaku_sampai',
+        'dasar_hukum',
     ];
 
     protected function casts(): array

@@ -115,7 +115,7 @@ export default function SlipP1Page() {
     <div className="space-y-6">
       <PageHeader
         title="Slip P1 Pegawai"
-        subtitle="Pantau status penerbitan slip P1 otomatis per unit dan terbitkan ulang apabila terdapat kegagalan."
+        subtitle="Pantau daftar dan status slip P1 pegawai per unit yang otomatis terbit setelah Netto ditetapkan."
       />
 
       <div className="rounded-xl border bg-card p-4">

@@ -19,7 +19,6 @@ import {
   Sheet as SheetIcon,
   ShieldCheck,
   Table2,
-  User,
   Users,
   type LucideIcon,
 } from "lucide-react"
@@ -68,8 +67,6 @@ export const NAV_UPT: { to: string; label: string; icon: LucideIcon; grup: strin
   { to: "/upt-remunerasi/akun", label: "Akun & Hak Akses", icon: ShieldCheck, grup: "SISTEM & KEAMANAN" },
   { to: "/upt-remunerasi/audit", label: "Jejak Audit", icon: ClipboardList, grup: "SISTEM & KEAMANAN" },
   { to: "/upt-remunerasi/notifikasi", label: "Notifikasi Sistem", icon: Bell, grup: "SISTEM & KEAMANAN" },
-
-  { to: "/upt-remunerasi/akun-saya", label: "Profil & Kata Sandi", icon: User, grup: "AKUN" },
 ]
 
 export default function UptRemunerasiShell() {
@@ -114,6 +111,7 @@ export default function UptRemunerasiShell() {
         home="/upt-remunerasi/dashboard"
         nav={NAV_UPT}
         user={user}
+        profileUrl="/upt-remunerasi/akun-saya"
         lebar="max-w-[1500px]"
         outletContext={{ periode, setPeriode }}
         headerLeft={<NavbarTimePhaseIndicator />}
