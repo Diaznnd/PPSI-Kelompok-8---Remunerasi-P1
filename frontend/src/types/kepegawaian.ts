@@ -69,12 +69,35 @@ export const KATEGORI_ADU = [
 ]
 export const TINGKAT_HUKUMAN = { Ringan: 0, Sedang: 25, Berat: 100 } as const
 export type TingkatHukuman = keyof typeof TINGKAT_HUKUMAN
+
+export type OpsiJenisHukuman = {
+  label: string
+  durasiBulan: number | null
+  permanen?: boolean
+}
+
+export const JENIS_HUKUMAN_BY_TINGKAT: Record<TingkatHukuman, OpsiJenisHukuman[]> = {
+  Ringan: [
+    { label: "Teguran lisan", durasiBulan: null },
+    { label: "Teguran tertulis", durasiBulan: null },
+    { label: "Pernyataan tidak puas secara tertulis", durasiBulan: null },
+  ],
+  Sedang: [
+    { label: "Pemotongan tunjangan kinerja/P1 sebesar 25% selama 6 bulan", durasiBulan: 6 },
+    { label: "Pemotongan tunjangan kinerja/P1 sebesar 25% selama 9 bulan", durasiBulan: 9 },
+    { label: "Pemotongan tunjangan kinerja/P1 sebesar 25% selama 12 bulan", durasiBulan: 12 },
+  ],
+  Berat: [
+    { label: "Penurunan jabatan setingkat lebih rendah selama 12 bulan", durasiBulan: 12 },
+    { label: "Pembebasan dari jabatannya menjadi jabatan pelaksana selama 12 bulan", durasiBulan: 12 },
+    { label: "Pemberhentian dengan hormat tidak atas permintaan sendiri sebagai PNS", durasiBulan: null, permanen: true },
+  ],
+}
+
 export const JENIS_HUKUMAN = [
-  "Teguran lisan",
-  "Teguran tertulis",
-  "Pernyataan tidak puas secara tertulis",
-  "Pemotongan tunjangan kinerja 25% selama 6 bulan",
-  "Penundaan kenaikan pangkat",
+  ...JENIS_HUKUMAN_BY_TINGKAT.Ringan.map((x) => x.label),
+  ...JENIS_HUKUMAN_BY_TINGKAT.Sedang.map((x) => x.label),
+  ...JENIS_HUKUMAN_BY_TINGKAT.Berat.map((x) => x.label),
 ]
 
 export const inisial = (nama: string) =>
@@ -191,8 +214,9 @@ export const statusHukuman = (hOrMulai: any, tglSelesai?: string): StatusHukuman
   const mulai = typeof hOrMulai === "string" ? hOrMulai : (hOrMulai?.mulai || hOrMulai?.tglMulai || "")
   const berakhir = typeof hOrMulai === "string" ? (tglSelesai || "") : (hOrMulai?.berakhir || hOrMulai?.tglSelesai || "")
   const now = new Date().toISOString().split("T")[0]
-  if (!mulai || !berakhir) return "Berakhir"
+  if (!mulai) return "Berakhir"
   if (now < mulai) return "Akan berlaku"
+  if (!berakhir) return "Aktif"
   if (now > berakhir) return "Berakhir"
   return "Aktif"
 }
@@ -200,10 +224,11 @@ export const statusHukuman = (hOrMulai: any, tglSelesai?: string): StatusHukuman
 export const progresHukuman = (hOrMulai: any, tglSelesai?: string) => {
   const mulai = typeof hOrMulai === "string" ? hOrMulai : (hOrMulai?.mulai || hOrMulai?.tglMulai || "")
   const berakhir = typeof hOrMulai === "string" ? (tglSelesai || "") : (hOrMulai?.berakhir || hOrMulai?.tglSelesai || "")
-  if (!mulai || !berakhir) return 0
-  const total = hariInklusif(mulai, berakhir)
+  if (!mulai) return 0
   const now = new Date().toISOString().split("T")[0]
   if (now < mulai) return 0
+  if (!berakhir) return 1
+  const total = hariInklusif(mulai, berakhir)
   if (now > berakhir) return 1
   const berlalu = hariInklusif(mulai, now)
   return Math.min(1, Math.max(0, berlalu / (total || 1)))

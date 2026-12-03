@@ -1,5 +1,5 @@
 import { useState, useEffect, type ReactNode } from "react"
-import { Link, useNavigate, useParams } from "react-router-dom"
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, ChevronDown, ChevronUp, Download, MessageSquare, Printer } from "lucide-react"
 import { toast } from "sonner"
 import { Field, Panel } from "@/components/pegawai/shared"
@@ -85,6 +85,9 @@ function TabelKomponenPengurangan({
 }
 
 export default function SlipSayaDetailPage() {
+  const { pathname } = useLocation()
+  const seg = pathname.split("/")[1]
+  const basePath = ["kepegawaian", "bendahara", "verifikator", "pj-unit", "upt-remunerasi"].includes(seg) ? `/${seg}` : "/upt-remunerasi"
   const { id } = useParams()
   const navigate = useNavigate()
   const { akun } = useAuth()
@@ -142,7 +145,7 @@ export default function SlipSayaDetailPage() {
       <Panel>
         <p className="text-sm text-foreground">Slip P1 tidak ditemukan.</p>
         <Button asChild variant="outline" className="mt-4">
-          <Link to="/upt-remunerasi/slip-saya">Kembali</Link>
+          <Link to={`${basePath}/slip-saya`}>Kembali</Link>
         </Button>
       </Panel>
     )
@@ -163,7 +166,7 @@ export default function SlipSayaDetailPage() {
     <div className="space-y-6">
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2 text-muted-foreground">
-          <Link to="/upt-remunerasi/slip-saya">
+          <Link to={`${basePath}/slip-saya`}>
             <ArrowLeft className="mr-1.5 size-4" />
             Kembali
           </Link>
@@ -190,7 +193,7 @@ export default function SlipSayaDetailPage() {
               <Button
                 size="sm"
                 onClick={() =>
-                  navigate("/upt-remunerasi/pengaduan-saya/baru", {
+                  navigate(`${basePath}/pengaduan-saya/baru`, {
                     state: { periode: slip.periode, kategori: "Slip P1" },
                   })
                 }

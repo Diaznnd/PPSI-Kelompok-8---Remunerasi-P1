@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from "react"
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { Panel } from "@/components/pegawai/shared"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -8,6 +8,9 @@ import { pegawaiService } from "@/services/pegawaiService"
 import { SayaChip } from "./SayaChip"
 
 export default function SlipSayaPage() {
+  const { pathname } = useLocation()
+  const seg = pathname.split("/")[1]
+  const basePath = ["kepegawaian", "bendahara", "verifikator", "pj-unit", "upt-remunerasi"].includes(seg) ? `/${seg}` : "/upt-remunerasi"
   const [tahunFilter, setTahunFilter] = useState("semua")
   const [slips, setSlips] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -108,7 +111,7 @@ export default function SlipSayaPage() {
                       <TableCell className="pr-6 text-right">
                         {!isBelum && (
                           <Link
-                            to={`/upt-remunerasi/slip-saya/${s.id}`}
+                            to={`${basePath}/slip-saya/${s.id}`}
                             className="text-sm font-semibold text-primary hover:underline"
                           >
                             Lihat Detail

@@ -11,6 +11,14 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StatusPegawaiController extends Controller
 {
@@ -46,7 +54,7 @@ class StatusPegawaiController extends Controller
         // ✅ Ambil jabatan & grade langsung dari pegawai (relasi baru)
         $jabatan = $p->jabatan;
         $grade = $p->grade;
-        
+
         $jabatanNama = $jabatan?->nama_jabatan ?? '-';
         $kodeGrade = $grade?->kode_grade ?? '-';
         $nilaiGrade = (float) ($grade?->nilai ?? 0);
@@ -76,7 +84,7 @@ class StatusPegawaiController extends Controller
             'aktif' => (bool) $p->aktif,
             'alasan_nonaktif' => $p->alasan_nonaktif,
             'alasanNonaktif' => $p->alasan_nonaktif,
-            
+
             // ✅ Jabatan & Grade objects (relasi lengkap: aktif, fungsional, struktural)
             'jabatan_id' => $p->jabatan_id,
             'jabatan_fungsional_id' => $p->jabatan_fungsional_id ?? $p->jabatan_id,
@@ -110,7 +118,7 @@ class StatusPegawaiController extends Controller
                 'kode_grade' => $grade->kode_grade,
                 'nilai' => (float) $grade->nilai,
             ] : null,
-            
+
             // Backward compatibility
             'jabatan_nama' => $jabatanNama,
             'grade_kode' => $kodeGrade,
@@ -119,9 +127,9 @@ class StatusPegawaiController extends Controller
     }
 
     /**
-     * FR-03 (L1): Dapatkan daftar pegawai pada unit kerja kepegawaian (Isolasi Unit Kerja)
+     * Bangun query pegawai terfilter sesuai isolasi unit kerja kepegawaian
      */
-    public function index(Request $request): JsonResponse
+    protected function buildFilteredPegawaiQuery(Request $request)
     {
         $roleUnit = $this->getKepegawaianRoleUnit($request);
         $unitId = $roleUnit?->unit_id ?? $request->user()?->pegawai?->unit_id;
@@ -163,12 +171,333 @@ class StatusPegawaiController extends Controller
             $query->where('status_tugas_belajar', $request->query('status_tugas_belajar'));
         }
 
+        return [$query, $roleUnit];
+    }
+
+    /**
+     * FR-03 (L1): Dapatkan daftar pegawai pada unit kerja kepegawaian (Isolasi Unit Kerja)
+     */
+    public function index(Request $request): JsonResponse
+    {
+        [$query, $roleUnit] = $this->buildFilteredPegawaiQuery($request);
+
         $pegawaiList = $query->orderBy('nama')->get()->map(fn($p) => $this->formatPegawai($p));
 
         return response()->json([
             'unit_kerja' => $roleUnit?->unitKerja?->nama ?? ($request->user()?->pegawai?->unitKerja?->nama ?? 'Fakultas Teknologi Informasi'),
             'total' => $pegawaiList->count(),
             'data' => $pegawaiList,
+        ]);
+    }
+
+    /**
+     * Ekspor daftar pegawai unit kerja ke format Excel (.xlsx) berlogo & kop resmi UNAND
+     */
+    public function exportExcel(Request $request): StreamedResponse
+    {
+        [$query, $roleUnit] = $this->buildFilteredPegawaiQuery($request);
+        $pegawaiList = $query->orderBy('nama')->get()->map(fn($p) => $this->formatPegawai($p));
+
+        $user = $request->user();
+        $unitNama = $roleUnit?->unitKerja?->nama
+            ?? $user?->pegawai?->unitKerja?->nama
+            ?? 'Fakultas Teknologi Informasi';
+        $namaPencetak = $user?->pegawai?->nama ?? $user?->nama ?? $user?->username ?? 'Admin Kepegawaian';
+        $nipPencetak = $user?->NIP ?? '-';
+        $tanggalCetak = Carbon::now()->locale('id')->translatedFormat('d F Y, H:i') . ' WIB';
+        $tanggalSurat = Carbon::now()->locale('id')->translatedFormat('d F Y');
+
+        $filterParts = [];
+        if ($request->filled('jenis') && $request->query('jenis') !== 'semua') {
+            $filterParts[] = 'Jenis: ' . $request->query('jenis');
+        }
+        if ($request->filled('status') && $request->query('status') !== 'semua') {
+            $filterParts[] = 'Status: ' . $request->query('status');
+        }
+        if ($request->filled('aktif') && $request->query('aktif') !== 'semua') {
+            $filterParts[] = 'Keaktifan: ' . ucfirst((string) $request->query('aktif'));
+        }
+        if ($request->filled('q')) {
+            $filterParts[] = 'Cari: "' . $request->query('q') . '"';
+        }
+        $filterKeterangan = count($filterParts) > 0 ? implode(' | ', $filterParts) : 'Semua Data';
+
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->getProperties()
+            ->setCreator('SIREMUN-P1 Universitas Andalas')
+            ->setTitle('Data Pegawai - ' . $unitNama)
+            ->setSubject('Ekspor Data Pegawai Unit Kerja');
+
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Data Pegawai');
+        $sheet->setShowGridlines(true);
+
+        // Lebar kolom (A - J)
+        $colWidths = [
+            'A' => 6,
+            'B' => 23,
+            'C' => 30,
+            'D' => 28,
+            'E' => 22,
+            'F' => 20,
+            'G' => 12,
+            'H' => 28,
+            'I' => 13,
+            'J' => 16,
+        ];
+        foreach ($colWidths as $col => $width) {
+            $sheet->getColumnDimension($col)->setWidth($width);
+        }
+
+        // Logo UNAND di kolom A1:A5
+        $logoPath = public_path('images/logo_unand.png');
+        if (!file_exists($logoPath)) {
+            $logoPath = public_path('logo_unand.png');
+        }
+        if (file_exists($logoPath)) {
+            $drawing = new Drawing();
+            $drawing->setName('Logo Universitas Andalas');
+            $drawing->setDescription('Logo Universitas Andalas');
+            $drawing->setPath($logoPath);
+            $drawing->setHeight(74);
+            $drawing->setCoordinates('A1');
+            $drawing->setOffsetX(6);
+            $drawing->setOffsetY(4);
+            $drawing->setWorksheet($sheet);
+        }
+
+        // Kop Resmi Universitas Andalas (B1:J5)
+        $kopBaris = [
+            1 => ['KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI', 10, false, '1F2937', 16],
+            2 => ['UNIVERSITAS ANDALAS', 14, true, '065F46', 20],
+            3 => ['SISTEM REMUNERASI P1 (SIREMUN-P1) — KEPEGAWAIAN ' . strtoupper($unitNama), 10, true, '111827', 17],
+            4 => ['Gedung Rektorat, Limau Manis Padang Kode Pos 25163 • Telepon: 0751-71181, 71175, 71086, 71087, 71699', 8.5, false, '4B5563', 14],
+            5 => ['Faksimile: 0751-71085 • Website: www.unand.ac.id • e-mail: sekretariatrektor@unand.ac.id', 8.5, false, '4B5563', 15],
+        ];
+
+        foreach ($kopBaris as $row => [$text, $size, $bold, $color, $height]) {
+            $sheet->mergeCells("B{$row}:J{$row}");
+            $sheet->setCellValue("B{$row}", $text);
+            $sheet->getRowDimension($row)->setRowHeight($height);
+            $sheet->getStyle("B{$row}")->applyFromArray([
+                'font' => [
+                    'name' => 'Calibri',
+                    'size' => $size,
+                    'bold' => $bold,
+                    'color' => ['rgb' => $color],
+                ],
+                'alignment' => [
+                    'horizontal' => Alignment::HORIZONTAL_CENTER,
+                    'vertical' => Alignment::VERTICAL_CENTER,
+                ],
+            ]);
+        }
+
+        // Garis pembatas kop surat
+        $sheet->getStyle('A5:J5')->getBorders()->getBottom()
+            ->setBorderStyle(Border::BORDER_MEDIUM)
+            ->getColor()->setRGB('065F46');
+        $sheet->getRowDimension(6)->setRowHeight(8);
+
+        // Judul Dokumen
+        $sheet->mergeCells('A7:J7');
+        $sheet->setCellValue('A7', 'DAFTAR DATA PEGAWAI UNIT KERJA');
+        $sheet->getRowDimension(7)->setRowHeight(22);
+        $sheet->getStyle('A7')->applyFromArray([
+            'font' => ['name' => 'Calibri', 'size' => 12, 'bold' => true, 'color' => ['rgb' => '065F46']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+
+        // Keterangan Metadata Dokumen (Baris 8 - 10)
+        $metaRows = [
+            8 => ['Unit Kerja', $unitNama, 'Tanggal Ekspor', $tanggalCetak],
+            9 => ['Dicetak Oleh', "{$namaPencetak} (NIP. {$nipPencetak})", 'Filter Aktif', $filterKeterangan],
+            10 => ['Jumlah Data', $pegawaiList->count() . ' Pegawai', 'Sumber Data', 'SIREMUN-P1 UNAND'],
+        ];
+        foreach ($metaRows as $r => [$lbl1, $val1, $lbl2, $val2]) {
+            $sheet->getRowDimension($r)->setRowHeight(17);
+            $sheet->mergeCells("A{$r}:B{$r}");
+            $sheet->mergeCells("C{$r}:F{$r}");
+            $sheet->mergeCells("G{$r}:H{$r}");
+            $sheet->mergeCells("I{$r}:J{$r}");
+
+            $sheet->setCellValue("A{$r}", $lbl1);
+            $sheet->setCellValue("C{$r}", ': ' . $val1);
+            $sheet->setCellValue("G{$r}", $lbl2);
+            $sheet->setCellValue("I{$r}", ': ' . $val2);
+
+            $sheet->getStyle("A{$r}:B{$r}")->getFont()->setBold(true)->setSize(9.5);
+            $sheet->getStyle("G{$r}:H{$r}")->getFont()->setBold(true)->setSize(9.5);
+            $sheet->getStyle("C{$r}:F{$r}")->getFont()->setSize(9.5);
+            $sheet->getStyle("I{$r}:J{$r}")->getFont()->setSize(9.5);
+            $sheet->getStyle("A{$r}:J{$r}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+        }
+
+        $sheet->getRowDimension(11)->setRowHeight(8);
+
+        // Header Tabel (Baris 12)
+        $headers = [
+            'A' => 'No',
+            'B' => 'NIP',
+            'C' => 'Nama Lengkap',
+            'D' => 'Email',
+            'E' => 'Jenis Pegawai',
+            'F' => 'Status Kepegawaian',
+            'G' => 'Golongan',
+            'H' => 'Jabatan Berlaku',
+            'I' => 'Grade',
+            'J' => 'Status Aktif',
+        ];
+        $headerRow = 12;
+        $sheet->getRowDimension($headerRow)->setRowHeight(26);
+        foreach ($headers as $col => $title) {
+            $sheet->setCellValue("{$col}{$headerRow}", $title);
+        }
+        $sheet->getStyle("A{$headerRow}:J{$headerRow}")->applyFromArray([
+            'font' => [
+                'name' => 'Calibri',
+                'size' => 10,
+                'bold' => true,
+                'color' => ['rgb' => 'FFFFFF'],
+            ],
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => '065F46'],
+            ],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+                'wrapText' => true,
+            ],
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => Border::BORDER_THIN,
+                    'color' => ['rgb' => '044E3B'],
+                ],
+            ],
+        ]);
+
+        // Freeze header agar tetap terlihat saat di-scroll
+        $sheet->freezePane('A13');
+
+        // Isi Data Pegawai
+        $row = 13;
+        $totalAktif = 0;
+        $totalNonaktif = 0;
+        $totalTubel = 0;
+
+        foreach ($pegawaiList as $idx => $p) {
+            $isAktif = (bool) ($p['aktif'] ?? false);
+            $isTubel = ($p['status_tugas_belajar'] ?? 'aktif') === 'tugas_belajar';
+            if ($isAktif) {
+                $totalAktif++;
+            } else {
+                $totalNonaktif++;
+            }
+            if ($isTubel) {
+                $totalTubel++;
+            }
+
+            $statusKepegawaian = $p['status_kepegawaian'] ?? '-';
+            if ($isTubel) {
+                $statusKepegawaian .= ' (Tubel 60%)';
+            }
+
+            $sheet->getRowDimension($row)->setRowHeight(20);
+            $sheet->setCellValue("A{$row}", $idx + 1);
+            $sheet->setCellValueExplicit("B{$row}", (string) ($p['NIP'] ?? '-'), DataType::TYPE_STRING);
+            $sheet->setCellValue("C{$row}", $p['nama'] ?? '-');
+            $sheet->setCellValue("D{$row}", $p['email'] ?? '-');
+            $sheet->setCellValue("E{$row}", $p['jenis'] ?? '-');
+            $sheet->setCellValue("F{$row}", $statusKepegawaian);
+            $sheet->setCellValue("G{$row}", $p['pangkat_golongan'] ?? '-');
+            $sheet->setCellValue("H{$row}", $p['jabatan_nama'] ?? '-');
+            $sheet->setCellValue("I{$row}", $p['grade_kode'] ?? '-');
+            $sheet->setCellValue("J{$row}", $isAktif ? 'Aktif' : 'Nonaktif');
+
+            $bgColor = ($idx % 2 === 1) ? 'F9FAFB' : 'FFFFFF';
+            $sheet->getStyle("A{$row}:J{$row}")->applyFromArray([
+                'font' => ['name' => 'Calibri', 'size' => 9.5, 'color' => ['rgb' => '111827']],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $bgColor]],
+                'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+                'borders' => [
+                    'allBorders' => [
+                        'borderStyle' => Border::BORDER_THIN,
+                        'color' => ['rgb' => 'D1D5DB'],
+                    ],
+                ],
+            ]);
+
+            foreach (['A', 'B', 'G', 'I', 'J'] as $centerCol) {
+                $sheet->getStyle("{$centerCol}{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            }
+
+            // Warna badge teks status aktif/nonaktif
+            $sheet->getStyle("J{$row}")->getFont()->setBold(true)->getColor()
+                ->setRGB($isAktif ? '065F46' : '991B1B');
+
+            $row++;
+        }
+
+        if ($pegawaiList->isEmpty()) {
+            $sheet->mergeCells("A{$row}:J{$row}");
+            $sheet->setCellValue("A{$row}", 'Tidak ada data pegawai yang sesuai dengan filter.');
+            $sheet->getRowDimension($row)->setRowHeight(24);
+            $sheet->getStyle("A{$row}:J{$row}")->applyFromArray([
+                'font' => ['italic' => true, 'color' => ['rgb' => '6B7280']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'D1D5DB']]],
+            ]);
+            $row++;
+        }
+
+        // Baris Ringkasan
+        $sheet->mergeCells("A{$row}:J{$row}");
+        $sheet->setCellValue(
+            "A{$row}",
+            "Ringkasan: Total {$pegawaiList->count()} Pegawai  |  Aktif: {$totalAktif}  |  Nonaktif: {$totalNonaktif}  |  Tugas Belajar: {$totalTubel}"
+        );
+        $sheet->getRowDimension($row)->setRowHeight(22);
+        $sheet->getStyle("A{$row}:J{$row}")->applyFromArray([
+            'font' => ['name' => 'Calibri', 'size' => 9.5, 'bold' => true, 'color' => ['rgb' => '065F46']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'ECFDF5']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT, 'vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'A7F3D0']]],
+        ]);
+
+        // Blok Tanda Tangan Resmi
+        $ttdRow = $row + 2;
+        $sheet->mergeCells("H{$ttdRow}:J{$ttdRow}");
+        $sheet->setCellValue("H{$ttdRow}", "Padang, {$tanggalSurat}");
+        $sheet->mergeCells('H' . ($ttdRow + 1) . ':J' . ($ttdRow + 1));
+        $sheet->setCellValue('H' . ($ttdRow + 1), "Kepegawaian {$unitNama}");
+        $sheet->mergeCells('H' . ($ttdRow + 5) . ':J' . ($ttdRow + 5));
+        $sheet->setCellValue('H' . ($ttdRow + 5), $namaPencetak);
+        $sheet->mergeCells('H' . ($ttdRow + 6) . ':J' . ($ttdRow + 6));
+        $sheet->setCellValue('H' . ($ttdRow + 6), "NIP. {$nipPencetak}");
+
+        $sheet->getStyle("H{$ttdRow}:J" . ($ttdRow + 6))->applyFromArray([
+            'font' => ['name' => 'Calibri', 'size' => 9.5],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+        ]);
+        $sheet->getStyle('H' . ($ttdRow + 5))->getFont()->setBold(true)->setUnderline(true);
+
+        // Pengaturan cetak Landscape A4 agar rapi saat di-print
+        $sheet->getPageSetup()
+            ->setOrientation(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE)
+            ->setPaperSize(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A4)
+            ->setFitToWidth(1)
+            ->setFitToHeight(0);
+
+        $slugUnit = preg_replace('/[^a-zA-Z0-9]+/', '_', strtolower($unitNama));
+        $filename = "Data_Pegawai_{$slugUnit}_" . date('Ymd_His') . '.xlsx';
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'max-age=0',
         ]);
     }
 

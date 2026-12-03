@@ -5,6 +5,7 @@ namespace App\Http\Controllers\UptRemunerasi;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\ParameterRemunerasi;
+use App\Services\PeriodeLockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -260,6 +261,40 @@ class KonfigurasiController extends Controller
             'message' => 'Backup konfigurasi berhasil dibuat.',
             'backup_key' => $backupKey,
             'backup' => $backup,
+        ]);
+    }
+
+    /**
+     * Kunci atau buka kunci periode pembayaran P1 oleh UPT Remunerasi
+     */
+    public function kunciPeriode(Request $request, PeriodeLockService $periodeLock): JsonResponse
+    {
+        $this->authorizeUpt($request);
+
+        $validated = $request->validate([
+            'periode' => 'required|string|regex:/^\d{4}-\d{2}$/',
+            'aksi' => 'required|string|in:kunci,buka',
+        ]);
+
+        $statusBaru = $periodeLock->setOverride($validated['periode'], $validated['aksi']);
+
+        AuditLog::create([
+            'NIP' => $request->user()->NIP,
+            'aksi' => $validated['aksi'] === 'buka' ? 'Buka Kunci Periode P1' : 'Kunci Periode P1',
+            'objek_type' => 'Periode',
+            'objek_id' => null,
+            'nilai_sesudah' => $statusBaru,
+            'alasan' => $validated['aksi'] === 'buka'
+                ? "UPT Remunerasi membuka kembali kunci periode {$validated['periode']}"
+                : "UPT Remunerasi mengunci periode {$validated['periode']}",
+            'dicatat_at' => Carbon::now(),
+        ]);
+
+        return response()->json([
+            'message' => $validated['aksi'] === 'buka'
+                ? "Kunci periode {$statusBaru['label']} berhasil dibuka kembali."
+                : "Periode {$statusBaru['label']} berhasil dikunci.",
+            'data' => $statusBaru,
         ]);
     }
 

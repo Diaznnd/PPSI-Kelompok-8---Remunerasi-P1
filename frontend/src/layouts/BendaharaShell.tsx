@@ -12,9 +12,9 @@ const NAV_BENDAHARA = [
 ]
 
 const NAV_PORTAL_PEGAWAI = [
-  { to: "/pegawai/slip", label: "Slip P1 Saya", icon: FileText },
-  { to: "/pegawai/pengaduan", label: "Pengaduan Saya", icon: MessageSquare },
-  { to: "/pegawai/dashboard", label: "Portal Pegawai", icon: LayoutGrid },
+  { to: "/bendahara/slip-saya", label: "Slip P1 Saya", icon: FileText },
+  { to: "/bendahara/pengaduan-saya", label: "Pengaduan Saya", icon: MessageSquare },
+  { to: "/bendahara/beranda-saya", label: "Portal Pegawai", icon: LayoutGrid },
 ]
 
 export default function BendaharaShell() {
@@ -42,6 +42,7 @@ export default function BendaharaShell() {
         items: NAV_PORTAL_PEGAWAI,
       }}
       headerLeft={<NavbarTimePhaseIndicator />}
+      profileUrl="/bendahara/akun-saya"
       user={{
         nama,
         inisial,

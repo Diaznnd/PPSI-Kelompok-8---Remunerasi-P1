@@ -53,6 +53,7 @@ export default function PegawaiShell() {
       }}
       lebar="max-w-7xl"
       outletContext={{ periode }}
+      profileUrl="/pegawai/akun-saya"
       headerLeft={<NavbarTimePhaseIndicator />}
     />
   )

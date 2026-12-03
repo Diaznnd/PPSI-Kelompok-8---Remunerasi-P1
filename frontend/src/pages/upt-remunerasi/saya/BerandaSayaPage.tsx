@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { ArrowRight, Info, MessageSquare, Receipt, User } from "lucide-react"
 import { Field, Panel, PanelTitle } from "@/components/pegawai/shared"
 import { Badge } from "@/components/ui/badge"
@@ -19,6 +19,9 @@ import { useAuth } from "@/context/AuthContext"
 import { SayaChip } from "./SayaChip"
 
 export default function BerandaSayaPage() {
+  const { pathname } = useLocation()
+  const seg = pathname.split("/")[1]
+  const basePath = ["kepegawaian", "bendahara", "verifikator", "pj-unit", "upt-remunerasi"].includes(seg) ? `/${seg}` : "/upt-remunerasi"
   const { akun: user } = useAuth()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -73,7 +76,7 @@ export default function BerandaSayaPage() {
       className: "text-right",
       cell: (row) => (
         <Link
-          to={`/upt-remunerasi/slip-saya/${row.id}`}
+          to={`${basePath}/slip-saya/${row.id}`}
           className="text-sm font-semibold text-primary hover:underline"
         >
           Lihat Slip
@@ -164,7 +167,7 @@ export default function BerandaSayaPage() {
           <div className="flex justify-end">
             {slipTerbaru ? (
               <Button asChild>
-                <Link to={`/upt-remunerasi/slip-saya/${slipTerbaru.id}`}>
+                <Link to={`${basePath}/slip-saya/${slipTerbaru.id}`}>
                   Lihat Slip <ArrowRight className="ml-2 size-4" />
                 </Link>
               </Button>
@@ -203,7 +206,7 @@ export default function BerandaSayaPage() {
           </div>
           <div className="flex justify-end">
             <Button asChild variant="outline">
-              <Link to="/upt-remunerasi/pengaduan-saya">
+              <Link to={`${basePath}/pengaduan-saya`}>
                 Lihat Pengaduan <ArrowRight className="ml-2 size-4" />
               </Link>
             </Button>
@@ -221,7 +224,7 @@ export default function BerandaSayaPage() {
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-foreground">3 Slip P1 Terakhir</h2>
-          <Link to="/upt-remunerasi/slip-saya" className="text-sm font-medium text-primary hover:underline">
+          <Link to={`${basePath}/slip-saya`} className="text-sm font-medium text-primary hover:underline">
             Lihat Semua Slip
           </Link>
         </div>

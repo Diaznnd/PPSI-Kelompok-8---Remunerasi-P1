@@ -25,10 +25,13 @@ interface LampiranDraft {
 }
 
 export default function PengaduanSayaBaruPage() {
+  const { pathname } = useLocation()
+  const seg = pathname.split("/")[1]
+  const basePath = ["kepegawaian", "bendahara", "verifikator", "pj-unit", "upt-remunerasi"].includes(seg) ? `/${seg}` : "/upt-remunerasi"
   const navigate = useNavigate()
   const location = useLocation()
   const navState = (location.state as { periode?: string; kategori?: KategoriPengaduanSaya } | null) ?? null
-  
+
   // Generate period list dynamically
   const periodeUPT = useMemo(() => generatePeriodeList(12), [])
 
@@ -116,7 +119,7 @@ export default function PengaduanSayaBaruPage() {
     if (isDirty) {
       setConfirmBatalOpen(true)
     } else {
-      navigate("/upt-remunerasi/pengaduan-saya")
+      navigate(`${basePath}/pengaduan-saya`)
     }
   }
 
@@ -138,10 +141,10 @@ export default function PengaduanSayaBaruPage() {
             <p className="mt-1 font-mono text-lg font-bold text-primary">{submittedNomor}</p>
           </div>
           <div className="flex flex-wrap justify-center gap-2 pt-2">
-            <Button variant="outline" onClick={() => navigate("/upt-remunerasi/pengaduan-saya")}>
+            <Button variant="outline" onClick={() => navigate(`${basePath}/pengaduan-saya`)}>
               Kembali ke Daftar
             </Button>
-            <Button onClick={() => navigate(`/upt-remunerasi/pengaduan-saya/${submittedNomor}`)}>
+            <Button onClick={() => navigate(`${basePath}/pengaduan-saya/${submittedNomor}`)}>
               Lihat Pengaduan
             </Button>
           </div>
@@ -154,7 +157,7 @@ export default function PengaduanSayaBaruPage() {
     <div className="space-y-6">
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2 text-muted-foreground">
-          <Link to="/upt-remunerasi/pengaduan-saya">
+          <Link to={`${basePath}/pengaduan-saya`}>
             <ArrowLeft className="mr-1.5 size-4" />
             Kembali ke Daftar Pengaduan
           </Link>
@@ -231,9 +234,8 @@ export default function PengaduanSayaBaruPage() {
                   Uraian Pengaduan <span className="text-rose-600">*</span>
                 </label>
                 <span
-                  className={`text-xs ${
-                    uraian.trim().length < 20 ? "text-muted-foreground" : "text-emerald-700 font-medium"
-                  }`}
+                  className={`text-xs ${uraian.trim().length < 20 ? "text-muted-foreground" : "text-emerald-700 font-medium"
+                    }`}
                 >
                   {uraian.trim().length} / min. 20 karakter
                 </span>
@@ -338,7 +340,7 @@ export default function PengaduanSayaBaruPage() {
         confirmText="Ya, Tinggalkan Halaman"
         cancelText="Lanjutkan Mengisi"
         danger
-        onConfirm={() => navigate("/upt-remunerasi/pengaduan-saya")}
+        onConfirm={() => navigate(`${basePath}/pengaduan-saya`)}
       />
     </div>
   )

@@ -77,6 +77,16 @@ export const kepegawaianService = {
   },
 
   /**
+   * Ekspor daftar pegawai unit kerja ke file Excel (.xlsx) berlogo & kop resmi UNAND
+   */
+  async exportPegawaiExcel(params?: { q?: string; jenis?: string; status?: string; aktif?: string; status_tugas_belajar?: string }) {
+    return api.get("/kepegawaian/pegawai/export", {
+      params,
+      responseType: "blob",
+    })
+  },
+
+  /**
    * L1 (FR-03): Menambah pegawai baru (tolak NIP ganda & tolak set jabatan/grade langsung)
    */
   async createPegawai(payload: PegawaiCreateUpdatePayload) {
@@ -150,6 +160,20 @@ export const kepegawaianService = {
 
   async getPresensiList(params?: { periode?: string; q?: string; status?: string }) {
     return this.getPresensi(params)
+  },
+
+  async exportPresensiExcel(params?: { periode?: string; q?: string; status?: string }) {
+    return api.get("/kepegawaian/presensi/export-excel", {
+      params,
+      responseType: "blob",
+    })
+  },
+
+  async cetakPresensiPdf(params?: { periode?: string; q?: string; status?: string }) {
+    return api.get("/kepegawaian/presensi/cetak-pdf", {
+      params,
+      responseType: "blob",
+    })
   },
 
   async tambahHukuman(payload: any) {

@@ -17,9 +17,9 @@ const NAV: NavItem[] = [
 ]
 
 const NAV_PORTAL_PEGAWAI = [
-  { to: "/pegawai/slip", label: "Slip P1 Saya", icon: FileText },
-  { to: "/pegawai/pengaduan", label: "Pengaduan Saya", icon: MessageSquare },
-  { to: "/pegawai/dashboard", label: "Portal Pegawai", icon: LayoutGrid },
+  { to: "/kepegawaian/slip-saya", label: "Slip P1 Saya", icon: FileText },
+  { to: "/kepegawaian/pengaduan-saya", label: "Pengaduan Saya", icon: MessageSquare },
+  { to: "/kepegawaian/beranda-saya", label: "Portal Pegawai", icon: LayoutGrid },
 ]
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -50,6 +50,7 @@ export default function KepegawaianShell() {
         items: NAV_PORTAL_PEGAWAI,
       }}
       outletContext={{ periode }}
+      profileUrl="/kepegawaian/akun-saya"
       headerLeft={<NavbarTimePhaseIndicator />}
       user={{
         nama,
