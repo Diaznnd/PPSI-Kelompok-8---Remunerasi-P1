@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Search,
-  Layers,
   Info,
   Loader2,
 } from "lucide-react"
@@ -13,7 +12,6 @@ import { toast } from "sonner"
 import {
   PageHeader,
   WarningBanner,
-  ConfirmDialog,
   FormDialog,
   Button,
   Input,
@@ -50,8 +48,6 @@ export default function AmprahPage() {
   const [selectedPeriode, setSelectedPeriode] = useState(activePeriode || "")
   const [selectedJenis, setSelectedJenis] = useState<"Reguler" | "Insentif Bulan ke-13" | "THR Kinerja">("Reguler")
   const [submitting, setSubmitting] = useState(false)
-
-  const [isSusunSemuaOpen, setIsSusunSemuaOpen] = useState(false)
 
   useEffect(() => {
     loadAmprahList()
@@ -120,16 +116,6 @@ export default function AmprahPage() {
   const unitOptions = useMemo(() => Array.from(new Set(records.map((r) => r.pengajuan.unit))), [records])
   const periodeOptions = useMemo(() => Array.from(new Set(records.map((r) => r.pengajuan.periode))), [records])
 
-  const readyUnits = useMemo(
-    () =>
-      records.filter(
-        (r) =>
-          r.pengajuan.status === "netto_ditetapkan" &&
-          r.amprahStatus === "Belum Disusun"
-      ),
-    [records]
-  )
-
   const targetRecord = useMemo(
     () =>
       records.find(
@@ -175,31 +161,6 @@ export default function AmprahPage() {
     }
   }
 
-  const handleSusunSemua = async () => {
-    const count = readyUnits.length
-    if (count === 0) return
-    
-    setSubmitting(true)
-    try {
-      // Generate amprah for all ready units
-      await uptRemunerasiService.generateAmprah({
-        periode: activePeriode,
-        kelompok: "Reguler",
-      })
-      
-      toast.success(`${count} amprah unit yang siap berhasil disusun secara massal.`)
-      setIsSusunSemuaOpen(false)
-      
-      // Reload data
-      await loadAmprahList()
-    } catch (error: any) {
-      console.error("Error generate amprah batch:", error)
-      toast.error(error.response?.data?.message || "Gagal menyusun amprah massal")
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
   if (loading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
@@ -214,20 +175,9 @@ export default function AmprahPage() {
         title="Amprah Pembayaran P1"
         subtitle="Daftar amprah per unit dan periode. Amprah dapat disusun setelah P1 Netto ditetapkan."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-2"
-              disabled={readyUnits.length === 0}
-              onClick={() => setIsSusunSemuaOpen(true)}
-            >
-              <Layers className="size-4" /> Susun Semua yang Siap ({readyUnits.length})
-            </Button>
-            <Button size="sm" className="gap-2" onClick={() => setIsSusunOpen(true)}>
-              <Plus className="size-4" /> Susun Amprah
-            </Button>
-          </div>
+          <Button size="sm" className="gap-2" onClick={() => setIsSusunOpen(true)}>
+            <Plus className="size-4" /> Susun Amprah
+          </Button>
         }
       />
 
@@ -446,26 +396,6 @@ export default function AmprahPage() {
           </div>
         </div>
       </FormDialog>
-
-      <ConfirmDialog
-        open={isSusunSemuaOpen}
-        onOpenChange={setIsSusunSemuaOpen}
-        title="Susun Semua Amprah yang Siap"
-        description={`Terdapat ${readyUnits.length} unit yang sudah berstatus Netto Ditetapkan dan siap disusun amprahnya.`}
-        summary={
-          <ul className="space-y-1 text-xs">
-            {readyUnits.map((r) => (
-              <li key={r.pengajuan.id} className="flex justify-between">
-                <span>{r.pengajuan.unit}</span>
-                <span className="font-semibold">{rupiah(r.pengajuan.netto)}</span>
-              </li>
-            ))}
-          </ul>
-        }
-        confirmText={`Susun ${readyUnits.length} Amprah`}
-        onConfirm={handleSusunSemua}
-        disabled={submitting}
-      />
     </div>
   )
 }

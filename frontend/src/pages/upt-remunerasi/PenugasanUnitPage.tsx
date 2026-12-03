@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import {
   Users,
   ShieldCheck,
@@ -10,9 +10,11 @@ import {
   ArrowRight,
   UserPlus,
   UserCog,
+  Loader2,
 } from "lucide-react"
 import { toast } from "sonner"
 import AnggotaUptTab from "./AnggotaUptTab"
+import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import {
   PageHeader,
   WarningBanner,
@@ -28,11 +30,6 @@ import {
   type ColumnDef,
 } from "./components"
 import {
-  penugasanUnitListInitial,
-  personilNonUnitList,
-  daftarPegawai,
-  anggotaUptInitial,
-  auditUPT,
   type PenugasanUnitDetail,
   type PenugasanPejabat,
   type PersonilNonUnit,
@@ -40,10 +37,22 @@ import {
 } from "@/types/upt"
 import { Badge } from "@/components/ui/badge"
 
+interface PegawaiOption {
+  id: string
+  nip: string
+  nama: string
+  unit: string
+  statusAktif: StatusEntitas
+}
+
 export function PenugasanPeranSection() {
   const [activeTab, setActiveTab] = useState<"unit" | "verifikator" | "anggota_upt">("unit")
-  const [unitList, setUnitList] = useState<PenugasanUnitDetail[]>(penugasanUnitListInitial)
-  const [nonUnitList, setNonUnitList] = useState<PersonilNonUnit[]>(personilNonUnitList)
+  const [unitList, setUnitList] = useState<PenugasanUnitDetail[]>([])
+  const [nonUnitList, setNonUnitList] = useState<PersonilNonUnit[]>([])
+  const [pegawaiList, setPegawaiList] = useState<PegawaiOption[]>([])
+  const [uptNips, setUptNips] = useState<Set<string>>(new Set())
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
   const [searchUnit, setSearchUnit] = useState("")
 
   const [isHistoryDrawerOpen, setIsHistoryDrawerOpen] = useState(false)
@@ -66,6 +75,101 @@ export function PenugasanPeranSection() {
   const [nonUnitTanggalMulai, setNonUnitTanggalMulai] = useState("2026-11-01")
   const [nonUnitLingkup, setNonUnitLingkup] = useState("")
   const [nonUnitError, setNonUnitError] = useState("")
+
+  const loadData = async () => {
+    try {
+      setLoading(true)
+      const [unitRes, akunRes, pegRes] = await Promise.all([
+        uptRemunerasiService.getMasterUnits(),
+        uptRemunerasiService.getAkunList(),
+        uptRemunerasiService.getMasterPegawai(),
+      ])
+
+      const rawUnits = Array.isArray(unitRes?.data) ? unitRes.data : []
+      const rawAkuns = Array.isArray(akunRes?.data) ? akunRes.data : []
+      const rawPegawai = Array.isArray(pegRes?.data) ? pegRes.data : []
+
+      setPegawaiList(
+        rawPegawai.map((p: any) => ({
+          id: String(p.id || p.nip),
+          nip: String(p.nip),
+          nama: p.nama,
+          unit: p.unit || "-",
+          statusAktif: (p.statusAktif === "aktif" ? "aktif" : "nonaktif") as StatusEntitas,
+        }))
+      )
+
+      const mappedUnits: PenugasanUnitDetail[] = rawUnits.map((u: any) => {
+        const findPejabat = (roleKey: string): PenugasanPejabat | null => {
+          const acc = rawAkuns.find((a: any) =>
+            a.aktif &&
+            a.role_units?.some(
+              (ru: any) => ru.peran === roleKey && Number(ru.unit_id) === Number(u.id) && ru.aktif
+            )
+          )
+          if (!acc) return null
+          return {
+            nama: acc.nama || acc.username,
+            nip: acc.NIP || "-",
+            sejak: acc.created_at?.split("T")[0] || "-",
+            nomorSk: "SK Aktif",
+          }
+        }
+
+        return {
+          id: String(u.id),
+          unitKode: u.kode || `UNIT-${u.id}`,
+          unitNama: u.nama,
+          unitTipe: u.jenis || "Unit Kerja",
+          bendahara: findPejabat("bendahara"),
+          kepegawaian: findPejabat("kepegawaian"),
+          penanggungJawab: findPejabat("penanggung_jawab"),
+          riwayat: [],
+        }
+      })
+      setUnitList(mappedUnits)
+
+      const verifikators: PersonilNonUnit[] = rawAkuns
+        .filter(
+          (a: any) =>
+            a.peran === "verifikator" ||
+            a.role_units?.some((ru: any) => ru.peran === "verifikator" && ru.aktif)
+        )
+        .map((a: any) => ({
+          id: String(a.id),
+          nama: a.nama || a.username,
+          nip: a.NIP || "-",
+          peran: "Verifikator",
+          nomorSk: "SK Aktif",
+          sejak: a.created_at?.split("T")[0] || "-",
+          status: (a.aktif ? "aktif" : "nonaktif") as StatusEntitas,
+          lingkup: "Seluruh Unit Universitas",
+        }))
+      setNonUnitList(verifikators)
+
+      const uptSet = new Set<string>(
+        rawAkuns
+          .filter(
+            (a: any) =>
+              a.aktif &&
+              (a.peran === "upt_remunerasi" ||
+                a.role_units?.some((ru: any) => ru.peran === "upt_remunerasi" && ru.aktif))
+          )
+          .map((a: any) => String(a.NIP || ""))
+          .filter(Boolean)
+      )
+      setUptNips(uptSet)
+    } catch (err) {
+      console.error("Error loading penugasan data:", err)
+      toast.error("Gagal memuat data penugasan peran.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
 
   const filteredUnitList = useMemo(() => {
     return unitList.filter((u) =>
@@ -92,7 +196,7 @@ export function PenugasanPeranSection() {
     setIsAssignDialogOpen(true)
   }
 
-  const handleSaveUnitAssignment = () => {
+  const handleSaveUnitAssignment = async () => {
     if (!selectedUnitForAssign) return
 
     if (!newPegawaiNip) {
@@ -110,7 +214,7 @@ export function PenugasanPeranSection() {
       return
     }
 
-    const selectedPegawai = daftarPegawai.find((p) => p.nip === newPegawaiNip)
+    const selectedPegawai = pegawaiList.find((p) => p.nip === newPegawaiNip)
     if (!selectedPegawai) {
       setAssignError("Data pegawai tidak valid.")
       return
@@ -128,6 +232,13 @@ export function PenugasanPeranSection() {
       }
     }
 
+    const roleCode =
+      selectedRoleForAssign === "bendahara"
+        ? "bendahara"
+        : selectedRoleForAssign === "kepegawaian"
+        ? "kepegawaian"
+        : "penanggung_jawab"
+
     const roleName =
       selectedRoleForAssign === "bendahara"
         ? "Bendahara Unit"
@@ -135,62 +246,28 @@ export function PenugasanPeranSection() {
         ? "Bidang Kepegawaian Unit"
         : "Penanggung Jawab Remunerasi Unit"
 
-    const newPejabat: PenugasanPejabat = {
-      nama: selectedPegawai.nama,
-      nip: selectedPegawai.nip,
-      sejak: newTanggalMulai,
-      nomorSk: newNomorSk.trim(),
-    }
-
-    setUnitList((prev) =>
-      prev.map((u) => {
-        if (u.id === selectedUnitForAssign.id) {
-          const oldPejabat = u[selectedRoleForAssign]
-          const updatedRiwayat = [...u.riwayat]
-
-          if (oldPejabat) {
-            updatedRiwayat.unshift({
-              peran: roleName,
-              namaLama: oldPejabat.nama,
-              namaBaru: newPejabat.nama,
-              tanggalMulai: newPejabat.sejak,
-              tanggalSelesai: "Kemarin",
-              nomorSk: newPejabat.nomorSk,
-              catatan: newCatatan.trim() || "Pergantian pejabat unit kerja",
-            })
-          }
-
-          return {
-            ...u,
-            [selectedRoleForAssign]: newPejabat,
-            riwayat: updatedRiwayat,
-          }
-        }
-        return u
+    try {
+      setSaving(true)
+      await uptRemunerasiService.assignUnitRole({
+        unit_id: Number(selectedUnitForAssign.id),
+        peran: roleCode,
+        nip: selectedPegawai.nip,
+        nomor_sk: newNomorSk.trim(),
+        catatan: newCatatan.trim() || undefined,
       })
-    )
-
-    auditUPT.unshift({
-      id: `AUD-${Date.now().toString().slice(-4)}`,
-      waktu: "15 Nov 2026, 22:15",
-      tanggal: "2026-11-15",
-      pelaku: "Dewi Anggraini, S.Kom., M.T.",
-      peran: "UPT Remunerasi",
-      unit: selectedUnitForAssign.unitNama,
-      aksi: "Ubah Peran",
-      objek: newPejabat.nama,
-      detail: `Penugasan ${roleName} pada ${selectedUnitForAssign.unitNama} kepada ${newPejabat.nama} (${newPejabat.nomorSk})`,
-      hasil: "Berhasil",
-      alasan: newCatatan.trim() || undefined,
-    })
-
-    setIsAssignDialogOpen(false)
-    toast.success(
-      `Penugasan ${roleName} untuk ${selectedUnitForAssign.unitNama} berhasil disimpan atas nama ${newPejabat.nama}.`
-    )
+      await loadData()
+      setIsAssignDialogOpen(false)
+      toast.success(
+        `Penugasan ${roleName} untuk ${selectedUnitForAssign.unitNama} berhasil disimpan atas nama ${selectedPegawai.nama}.`
+      )
+    } catch (error: any) {
+      setAssignError(error.response?.data?.message || "Gagal menyimpan penugasan pejabat.")
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const handleSaveNonUnit = () => {
+  const handleSaveNonUnit = async () => {
     if (!nonUnitPegawaiNip) {
       setNonUnitError("Pilih pegawai terlebih dahulu.")
       return
@@ -200,7 +277,7 @@ export function PenugasanPeranSection() {
       return
     }
 
-    const selectedPeg = daftarPegawai.find((p) => p.nip === nonUnitPegawaiNip)
+    const selectedPeg = pegawaiList.find((p) => p.nip === nonUnitPegawaiNip)
     if (!selectedPeg) {
       setNonUnitError("Pegawai tidak ditemukan.")
       return
@@ -213,40 +290,30 @@ export function PenugasanPeranSection() {
       )
       return
     }
-    const isUptAdmin = anggotaUptInitial.some((u) => u.nip === selectedPeg.nip && u.status === "aktif")
-    if (isUptAdmin) {
+    if (uptNips.has(selectedPeg.nip)) {
       setNonUnitError(
         "Anggota Admin UPT Remunerasi tidak boleh merangkap sebagai Verifikator demi pemisahan tugas."
       )
       return
     }
 
-    const newPersonil: PersonilNonUnit = {
-      id: `V-${String(nonUnitList.length + 1).padStart(2, "0")}`,
-      nama: selectedPeg.nama,
-      nip: selectedPeg.nip,
-      peran: "Verifikator",
-      nomorSk: nonUnitNomorSk.trim(),
-      sejak: nonUnitTanggalMulai,
-      status: "aktif",
-      lingkup: nonUnitLingkup.trim() || "Seluruh Unit Universitas",
+    try {
+      setSaving(true)
+      await uptRemunerasiService.manageSystemRole({
+        peran: "verifikator",
+        aksi: "assign",
+        nip: selectedPeg.nip,
+        nomor_sk: nonUnitNomorSk.trim(),
+        alasan: nonUnitLingkup.trim() || "Penugasan Tim Verifikator Universitas",
+      })
+      await loadData()
+      setIsNonUnitDialogOpen(false)
+      toast.success(`Personil Verifikator (${selectedPeg.nama}) berhasil ditugaskan.`)
+    } catch (error: any) {
+      setNonUnitError(error.response?.data?.message || "Gagal menugaskan verifikator.")
+    } finally {
+      setSaving(false)
     }
-
-    setNonUnitList((prev) => [newPersonil, ...prev])
-    auditUPT.unshift({
-      id: `AUD-${Date.now().toString().slice(-4)}`,
-      waktu: "15 Nov 2026, 22:15",
-      tanggal: "2026-11-15",
-      pelaku: "Dewi Anggraini, S.Kom., M.T.",
-      peran: "UPT Remunerasi",
-      unit: "Universitas",
-      aksi: "Ubah Peran",
-      objek: newPersonil.nama,
-      detail: `Penugasan Tim Verifikator (${newPersonil.lingkup}) kepada ${newPersonil.nama} (${newPersonil.nomorSk})`,
-      hasil: "Berhasil",
-    })
-    setIsNonUnitDialogOpen(false)
-    toast.success(`Personil Verifikator (${newPersonil.nama}) berhasil ditugaskan.`)
   }
 
   const nonUnitColumns: ColumnDef<PersonilNonUnit>[] = [
@@ -294,35 +361,39 @@ export function PenugasanPeranSection() {
         <Button
           variant="ghost"
           size="sm"
+          disabled={saving}
           className="h-8 text-xs text-rose-600 hover:bg-rose-50"
-          onClick={() => {
-            setNonUnitList((prev) =>
-              prev.map((nu) =>
-                nu.id === item.id
-                  ? { ...nu, status: (nu.status === "aktif" ? "nonaktif" : "aktif") as StatusEntitas }
-                  : nu
-              )
-            )
-            auditUPT.unshift({
-              id: `AUD-${Date.now().toString().slice(-4)}`,
-              waktu: "15 Nov 2026, 22:15",
-              tanggal: "2026-11-15",
-              pelaku: "Dewi Anggraini, S.Kom., M.T.",
-              peran: "UPT Remunerasi",
-              unit: "Universitas",
-              aksi: "Ubah Peran",
-              objek: item.nama,
-              detail: `${item.status === "aktif" ? "Menonaktifkan" : "Mengaktifkan"} penugasan Verifikator ${item.nama}`,
-              hasil: "Berhasil",
-            })
-            toast.success(`Status penugasan ${item.nama} telah diubah.`)
+          onClick={async () => {
+            try {
+              setSaving(true)
+              await uptRemunerasiService.manageSystemRole({
+                peran: "verifikator",
+                aksi: "revoke",
+                nip: item.nip,
+                alasan: "Pencabutan peran Verifikator melalui manajemen penugasan",
+              })
+              await loadData()
+              toast.success(`Peran Verifikator untuk ${item.nama} berhasil dicabut.`)
+            } catch (err: any) {
+              toast.error(err.response?.data?.message || "Gagal mencabut peran Verifikator.")
+            } finally {
+              setSaving(false)
+            }
           }}
         >
-          {item.status === "aktif" ? "Nonaktifkan" : "Aktifkan"}
+          Cabut Peran
         </Button>
       ),
     },
   ]
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="size-8 animate-spin text-primary" />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -611,7 +682,7 @@ export function PenugasanPeranSection() {
                 <div>
                   <p className="text-[11px] text-amber-700">Akan Digantikan Oleh:</p>
                   <p className="font-semibold">
-                    {daftarPegawai.find((p) => p.nip === newPegawaiNip)?.nama || "(Pilih pegawai di bawah)"}
+                    {pegawaiList.find((p) => p.nip === newPegawaiNip)?.nama || "(Pilih pegawai di bawah)"}
                   </p>
                   <p className="text-[10px] font-mono">{newPegawaiNip || "-"}</p>
                 </div>
@@ -636,7 +707,7 @@ export function PenugasanPeranSection() {
               className="mt-1 w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
             >
               <option value="">-- Pilih Pegawai dari Direktori --</option>
-              {daftarPegawai
+              {pegawaiList
                 .filter((p) => p.statusAktif === "aktif")
                 .map((p) => (
                   <option key={p.id} value={p.nip}>
@@ -725,7 +796,7 @@ export function PenugasanPeranSection() {
               className="mt-1 w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
             >
               <option value="">-- Pilih Pegawai --</option>
-              {daftarPegawai
+              {pegawaiList
                 .filter((p) => p.statusAktif === "aktif")
                 .map((p) => (
                   <option key={p.id} value={p.nip}>

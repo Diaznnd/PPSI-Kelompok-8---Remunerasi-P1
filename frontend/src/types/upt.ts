@@ -27,6 +27,7 @@ export type UPTStatus =
 export type UsulanJabatanStatus =
   | "diajukan"
   | "dikembalikan"
+  | "diverifikasi"
   | "terverifikasi"
   | "ditetapkan"
   | "ditolak"
@@ -69,6 +70,8 @@ export type TipeUnit =
   | "Fakultas"
   | "Pascasarjana"
   | "Bidang Rektorat"
+  | "Direktorat"
+  | "Kantor"
   | "UPT"
   | "Lembaga"
   | "SPI"

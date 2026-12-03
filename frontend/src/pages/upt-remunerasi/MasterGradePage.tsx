@@ -32,20 +32,20 @@ import { Label } from "@/components/ui/label"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { toast } from "sonner"
 
-const KATEGORI_JABATAN_OPTIONS: KategoriJabatan[] = [
+const KATEGORI_JABATAN_OPTIONS: string[] = [
   "Pejabat Pengelola Dosen",
   "Pejabat Pengelola Tendik",
   "Dosen Fungsional",
   "Dokter",
-  "Tendik Fungsional",
-  "Tendik Pelaksana",
+  "Tendik Fungsional & Pelaksana",
 ]
 
 export default function MasterGradePage() {
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<"grade" | "jabatan">("grade")
 
-  const [gradeData, setGradeData] = useState<MasterGradeItem[]>([])
+  const [gradeData, setGradeData] = useState<(MasterGradeItem & { id?: number })[]>([])
+  const [pirAktif, setPirAktif] = useState<number>(PIR_DEFAULT)
   const [searchGrade, setSearchGrade] = useState("")
   const [selectedGradeHistory, setSelectedGradeHistory] = useState<MasterGradeItem | null>(null)
 
@@ -83,24 +83,38 @@ export default function MasterGradePage() {
     try {
       setLoading(true)
       const gradesRes = await uptRemunerasiService.getMasterGrades()
-      
-      // Map grades
-      const mappedGrades: MasterGradeItem[] = (gradesRes.data || []).map((item: any) => ({
-        grade: item.grade || 1,
-        kode: `G-${String(item.grade).padStart(2, "0")}`,
-        minPoin: item.min_poin || 0,
-        maxPoin: item.max_poin || 0,
-        meanPoin: item.mean_poin || item.nilai || 0,
-        nilaiJabatan: (item.nilai || 0) * PIR_DEFAULT,
-        p1Gross: Math.round((item.nilai || 0) * PIR_DEFAULT * PERSENTASE_P1_DEFAULT),
-        berlakuSejak: item.berlaku_sejak || "2026-01-01",
-        dasarHukum: item.dasar_hukum || "Peraturan Rektor No. 2/2026",
-        status: item.aktif === false ? "nonaktif" : "aktif",
-        riwayat: item.riwayat || [],
+      const pir = Number(gradesRes?.pir || PIR_DEFAULT)
+      setPirAktif(pir)
+
+      const mappedGrades: (MasterGradeItem & { id?: number })[] = (gradesRes.data || []).map((item: any) => {
+        const nilaiRp = Number(item.nilai_rupiah ?? item.nilai ?? 0)
+        const p1Rp = Number(item.p1_gross ?? Math.round(nilaiRp * PERSENTASE_P1_DEFAULT))
+        return {
+          id: item.id,
+          grade: Number(item.grade || 1),
+          kode: item.kode_grade || `Grade ${item.grade || 1}`,
+          minPoin: Number(item.min_poin || 0),
+          maxPoin: Number(item.max_poin || 0),
+          meanPoin: Number(item.mean_poin || 0),
+          nilaiJabatan: nilaiRp,
+          p1Gross: p1Rp,
+          berlakuSejak: item.berlaku_sejak || "2026-01-01",
+          dasarHukum: item.dasar_hukum || "Peraturan Rektor No. 2/2026",
+          status: item.aktif === false ? "nonaktif" : "aktif",
+          riwayat: item.riwayat || [],
+        }
+      })
+
+      const mappedJabatan: JabatanMasterItem[] = (gradesRes.jabatan_list || []).map((j: any) => ({
+        id: String(j.id),
+        nama: j.nama,
+        kategori: j.kategori,
+        grade: Number(j.grade || 0),
+        status: j.status || "aktif",
       }))
-      
+
       setGradeData(mappedGrades)
-      // setJabatanData will be populated when jabatan endpoint is ready
+      setJabatanData(mappedJabatan)
     } catch (error: any) {
       console.error("Error loading master data:", error)
       toast.error("Gagal memuat data master")
@@ -146,7 +160,8 @@ export default function MasterGradePage() {
 
     setSubmitting(true)
     try {
-      await uptRemunerasiService.updateGrade(editingGrade.grade, formNilaiBerlaku)
+      const targetId = (editingGrade as any).id ?? editingGrade.grade
+      await uptRemunerasiService.updateGrade(targetId, formNilaiBerlaku * pirAktif)
       
       toast.success(`Grade ${editingGrade.grade} berhasil diperbarui.`)
       setGradeFormOpen(false)

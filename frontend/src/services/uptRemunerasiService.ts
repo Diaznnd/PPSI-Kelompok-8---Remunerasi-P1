@@ -189,6 +189,28 @@ export const uptRemunerasiService = {
     return res.data
   },
 
+  async assignUnitRole(payload: {
+    unit_id: number
+    peran: "bendahara" | "kepegawaian" | "penanggung_jawab"
+    nip: string
+    nomor_sk?: string
+    catatan?: string
+  }) {
+    const res = await api.post("/upt-remunerasi/akun/penugasan-unit", payload)
+    return res.data
+  },
+
+  async manageSystemRole(payload: {
+    peran: "verifikator" | "upt_remunerasi"
+    aksi: "assign" | "revoke"
+    nip: string
+    nomor_sk?: string
+    alasan?: string
+  }) {
+    const res = await api.post("/upt-remunerasi/akun/penugasan-sistem", payload)
+    return res.data
+  },
+
   // ==========================================
   // 8. PENGADUAN ESKALASI
   // ==========================================

@@ -5,6 +5,8 @@ import {
   Unlock,
   ChevronRight,
   Search,
+  CheckCircle2,
+  Loader2,
 } from "lucide-react"
 import {
   PageHeader,
@@ -67,6 +69,7 @@ const rupiah = (n: number) =>
 export default function PeriodePembayaranPage() {
   const [periodeList, setPeriodeList] = useState<PeriodeDetailItem[]>([])
   const [selectedPeriode, setSelectedPeriode] = useState<PeriodeDetailItem | null>(null)
+  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
 
   const [openNewPeriodDialog, setOpenNewPeriodDialog] = useState(false)
@@ -85,15 +88,17 @@ export default function PeriodePembayaranPage() {
   }, [])
 
   const loadPeriodeList = async () => {
+    setLoading(true)
     try {
       const res = await uptRemunerasiService.getKonfigurasi()
-      
+      const periodeAktif = res?.periode_aktif || res?.data?.periode_aktif || ""
+
       const periods: PeriodeDetailItem[] = []
       const now = new Date()
       for (let i = 0; i < 12; i++) {
         const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
         const periode = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
-        const isAktif = res.data?.periode_aktif === periode
+        const isAktif = periodeAktif ? periodeAktif === periode : i === 0
         const bulanNama = NAMA_BULAN[d.getMonth()]
         
         periods.push({
@@ -150,6 +155,8 @@ export default function PeriodePembayaranPage() {
     } catch (error) {
       console.error("Error loading periode:", error)
       toast.error("Gagal memuat daftar periode")
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -262,6 +269,14 @@ export default function PeriodePembayaranPage() {
     setPeriodeList((prev) => prev.map((p) => (p.kode === updated.kode ? updated : p)))
     setEditingTahapanIndex(null)
     Toast.success("Jadwal tahapan berhasil diperbarui.")
+  }
+
+  if (loading || !selectedPeriode) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    )
   }
 
   return (

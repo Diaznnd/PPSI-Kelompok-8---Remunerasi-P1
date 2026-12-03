@@ -25,6 +25,8 @@ const TIPE_OPTIONS: TipeUnit[] = [
   "Fakultas",
   "Pascasarjana",
   "Bidang Rektorat",
+  "Direktorat",
+  "Kantor",
   "UPT",
   "Lembaga",
   "SPI",
@@ -69,7 +71,7 @@ export default function UnitKerjaPage() {
         induk: item.induk || item.unit_induk || "-",
         pimpinan: item.pimpinan || "Belum Ditugaskan",
         bendahara: item.bendahara || "Belum Ditugaskan",
-        aktif: item.aktif || item.jumlah_pegawai || 0,
+        aktif: Number(item.jumlah_pegawai ?? 0),
         status: item.aktif === false || item.status === "nonaktif" ? "nonaktif" : "aktif",
       }))
       
@@ -121,8 +123,8 @@ export default function UnitKerjaPage() {
 
   const handleSave = async () => {
     setFormError(null)
-    if (!formKode.trim() || !formNama.trim() || !formPimpinan.trim()) {
-      setFormError("Semua kolom bertanda bintang (*) wajib diisi.")
+    if (!formKode.trim() || !formNama.trim()) {
+      setFormError("Kode unit dan nama unit kerja wajib diisi.")
       return
     }
 
@@ -144,19 +146,18 @@ export default function UnitKerjaPage() {
 
     setSubmitting(true)
     try {
+      const payload: any = {
+        kode: formKode.trim().toUpperCase(),
+        nama: formNama.trim(),
+        jenis: formTipe,
+        induk: formInduk === "-" ? "Universitas Andalas" : formInduk,
+        aktif: true,
+      }
       if (editingItem) {
-        await uptRemunerasiService.updateUnit(editingItem.id, {
-          nama: formNama.trim(),
-          jenis: formTipe,
-          aktif: true,
-        })
+        await uptRemunerasiService.updateUnit(editingItem.id, payload)
         toast.success(`Unit kerja ${formNama} berhasil diperbarui.`)
       } else {
-        await uptRemunerasiService.storeUnit({
-          nama: formNama.trim(),
-          jenis: formTipe,
-          aktif: true,
-        })
+        await uptRemunerasiService.storeUnit(payload)
         toast.success(`Unit kerja ${formNama} berhasil ditambahkan.`)
       }
 
@@ -267,9 +268,25 @@ export default function UnitKerjaPage() {
   ]
 
   const hierarchyGroups = useMemo(() => {
-    const rootUnits = data.filter((u) => u.induk === "-")
-    const childUnits = data.filter((u) => u.induk !== "-")
-    return { rootUnits, childUnits }
+    const order = [
+      "Sekretaris Universitas",
+      "Wakil Rektor I",
+      "Wakil Rektor II",
+      "Wakil Rektor III",
+      "Wakil Rektor IV",
+      "Universitas Andalas",
+    ]
+    const grouped: Record<string, UnitKerjaItem[]> = {}
+    data.forEach((u) => {
+      const key = u.induk && u.induk !== "-" ? u.induk : "Universitas Andalas"
+      if (!grouped[key]) grouped[key] = []
+      grouped[key].push(u)
+    })
+    return Object.entries(grouped).sort(([a], [b]) => {
+      const ia = order.indexOf(a)
+      const ib = order.indexOf(b)
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
+    })
   }, [data])
 
   if (loading) {
@@ -354,89 +371,56 @@ export default function UnitKerjaPage() {
             Struktur Hierarki Organisasi Universitas Andalas
           </div>
 
-          <div className="space-y-4">
-            <div className="rounded-xl border bg-muted/20 p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-xs">
-                    UNAND
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-sm">Rektorat Universitas Andalas (Induk)</h4>
-                    <p className="text-xs text-muted-foreground">Pusat Administrasi & Bidang Rektorat</p>
+          <div className="space-y-6">
+            {hierarchyGroups.map(([indukNama, units]) => (
+              <div key={indukNama} className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                      <Building2 className="size-4" />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-sm">{indukNama}</h4>
+                      <p className="text-xs text-muted-foreground">{units.length} unit kerja di bawah koordinasi</p>
+                    </div>
                   </div>
                 </div>
-                <span className="text-xs font-medium text-primary">
-                  {data.filter((u) => u.induk === "Rektorat").length} Bidang Bawahan
-                </span>
-              </div>
 
-              <div className="mt-4 grid gap-3 pl-6 border-l-2 border-primary/30 sm:grid-cols-2">
-                {data
-                  .filter((u) => u.induk === "Rektorat")
-                  .map((bidang) => (
+                <div className="grid gap-3 pl-4 border-l-2 border-primary/30 sm:grid-cols-2 lg:grid-cols-3">
+                  {units.map((unit) => (
                     <div
-                      key={bidang.id}
-                      className="flex items-center justify-between rounded-lg border bg-background p-3 shadow-xs"
+                      key={unit.id}
+                      className="flex flex-col justify-between rounded-lg border bg-background p-3.5 shadow-xs"
                     >
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold">
-                            {bidang.kode}
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary">
+                            {unit.kode}
                           </span>
-                          <span className="font-semibold text-xs">{bidang.nama}</span>
+                          <StatusBadge status={unit.status} />
                         </div>
-                        <p className="mt-1 text-[11px] text-muted-foreground">Pimpinan: {bidang.pimpinan}</p>
+                        <h4 className="mt-2 font-semibold text-xs leading-tight">{unit.nama}</h4>
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          {unit.tipe} • Pimpinan: {unit.pimpinan}
+                        </p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <StatusBadge status={bidang.status} />
+
+                      <div className="mt-3 flex items-center justify-between border-t pt-2 text-[11px]">
+                        <span className="text-muted-foreground">{unit.aktif} Pegawai Aktif</span>
                         <Button
-                          variant="ghost"
+                          variant="link"
                           size="sm"
-                          className="h-7 px-2 text-xs"
-                          onClick={() => handleOpenEdit(bidang)}
+                          className="h-auto p-0 text-[11px] font-medium text-primary"
+                          onClick={() => handleOpenEdit(unit)}
                         >
-                          Ubah
+                          Ubah Detail
                         </Button>
                       </div>
                     </div>
                   ))}
+                </div>
               </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {hierarchyGroups.rootUnits
-                .filter((u) => u.tipe !== "Bidang Rektorat")
-                .map((unit) => (
-                  <div
-                    key={unit.id}
-                    className="flex flex-col justify-between rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 shadow-xs"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-xs font-bold text-primary">
-                          {unit.kode}
-                        </span>
-                        <StatusBadge status={unit.status} />
-                      </div>
-                      <h4 className="mt-2 font-semibold text-sm leading-tight">{unit.nama}</h4>
-                      <p className="mt-1 text-xs text-muted-foreground">Pimpinan: {unit.pimpinan}</p>
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between border-t pt-2 text-xs">
-                      <span className="text-muted-foreground">{unit.aktif} Pegawai Aktif</span>
-                      <Button
-                        variant="link"
-                        size="sm"
-                        className="h-auto p-0 text-xs font-medium text-primary"
-                        onClick={() => handleOpenEdit(unit)}
-                      >
-                        Ubah Detail
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-            </div>
+            ))}
           </div>
         </div>
       )}
@@ -525,8 +509,12 @@ export default function UnitKerjaPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="-">- (Tingkat Universitas Langsung)</SelectItem>
-                <SelectItem value="Rektorat">Rektorat Universitas Andalas</SelectItem>
+                <SelectItem value="Universitas Andalas">Universitas Andalas (Langsung)</SelectItem>
+                <SelectItem value="Sekretaris Universitas">Sekretaris Universitas</SelectItem>
+                <SelectItem value="Wakil Rektor I">Wakil Rektor I</SelectItem>
+                <SelectItem value="Wakil Rektor II">Wakil Rektor II</SelectItem>
+                <SelectItem value="Wakil Rektor III">Wakil Rektor III</SelectItem>
+                <SelectItem value="Wakil Rektor IV">Wakil Rektor IV</SelectItem>
               </SelectContent>
             </Select>
           </div>
