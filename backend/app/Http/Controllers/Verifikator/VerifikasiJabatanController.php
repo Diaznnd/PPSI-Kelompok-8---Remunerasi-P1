@@ -19,21 +19,14 @@ use Illuminate\Support\Facades\DB;
 class VerifikasiJabatanController extends Controller
 {
     /**
-     * Dapatkan batasan unit_id jika verifikator memiliki lingkup penugasan unit tertentu.
+     * PERBAIKAN ARSITEKTUR: Verifikator dan UPT Remunerasi adalah tim universitas
+     * yang menerima dan memverifikasi SEMUA pengajuan dari seluruh unit/fakultas.
+     * Method ini SELALU return null agar tidak ada filter unit.
      */
     protected function getVerifikatorUnitId(Request $request): ?int
     {
-        $user = $request->user();
-        if (!$user) {
-            return null;
-        }
-
-        $roleUnit = RoleUnit::where('role_id', $user->id)
-            ->where('peran', 'verifikator')
-            ->where('aktif', true)
-            ->first();
-
-        return $roleUnit?->unit_id;
+        // Verifikator bersifat university-wide, tidak terikat pada satu unit
+        return null;
     }
 
     /**
@@ -74,6 +67,7 @@ class VerifikasiJabatanController extends Controller
 
     /**
      * Format status ke bentuk TitleCase untuk frontend
+     * "Ditetapkan" = status final (usulan sudah ditetapkan oleh UPT)
      */
     protected function formatStatus(?string $status): string
     {
@@ -81,7 +75,7 @@ class VerifikasiJabatanController extends Controller
         return match ($st) {
             'diverifikasi', 'terverifikasi', 'disetujui_verifikator' => 'Diverifikasi',
             'dikembalikan', 'ditolak' => 'Dikembalikan',
-            'ditetapkan', 'disetujui' => 'Disetujui',
+            'ditetapkan', 'disetujui' => 'Ditetapkan',
             default => 'Diajukan',
         };
     }

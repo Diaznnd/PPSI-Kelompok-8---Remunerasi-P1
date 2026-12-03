@@ -35,6 +35,7 @@ export default function BendaharaShell() {
   return (
     <PortalShell
       home="/bendahara/dashboard"
+      lebar="max-w-full"
       nav={NAV_BENDAHARA}
       secondaryNav={{
         title: "PORTAL MANDIRI PEGAWAI",

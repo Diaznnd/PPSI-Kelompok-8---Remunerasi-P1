@@ -1,0 +1,447 @@
+import { useEffect, useMemo, useState } from "react"
+import { Link, useParams } from "react-router-dom"
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  FileSpreadsheet,
+  Loader2,
+  Search,
+  User,
+  XCircle,
+} from "lucide-react"
+import { toast } from "sonner"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { pjUnitService } from "@/services/pjUnitService"
+
+interface DetailBaris {
+  nip: string
+  nama: string
+  hadir: number
+  sakit: number
+  izin: number
+  cuti: number
+  alfa: number
+  dinas_luar: number
+  terlambat: number
+  pulang_cepat: number
+}
+
+interface PresensiReportDetail {
+  id: number
+  periode: string
+  masa_file: string
+  nama_file?: string
+  unit: { id: number; kode: string; nama: string }
+  uploader: { nip: string; nama: string }
+  status: string
+  status_approval: "draft" | "menunggu_approval" | "disetujui" | "ditolak"
+  jumlah_valid: number
+  jumlah_gagal: number
+  dimpor_at: string
+  approved_by?: { nip: string; nama: string } | null
+  approved_at?: string | null
+  catatan_approval?: string | null
+  alasan_penolakan?: string | null
+  can_be_approved: boolean
+  detail_presensi: DetailBaris[]
+}
+
+export default function ApprovalPresensiDetailPage() {
+  const { id } = useParams()
+  const [loading, setLoading] = useState(true)
+  const [report, setReport] = useState<PresensiReportDetail | null>(null)
+  const [cari, setCari] = useState("")
+  const [approveOpen, setApproveOpen] = useState(false)
+  const [rejectOpen, setRejectOpen] = useState(false)
+  const [catatan, setCatatan] = useState("")
+  const [alasan, setAlasan] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+
+  const loadDetail = async () => {
+    if (!id) return
+    try {
+      setLoading(true)
+      const res = await pjUnitService.getApprovalPresensiDetail(id)
+      setReport(res.data)
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Gagal memuat detail rekap absensi")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadDetail()
+  }, [id])
+
+  const filteredDetail = useMemo(() => {
+    const list = report?.detail_presensi || []
+    const q = cari.trim().toLowerCase()
+    if (!q) return list
+    return list.filter(
+      (row) =>
+        row.nama.toLowerCase().includes(q) ||
+        row.nip.toLowerCase().includes(q)
+    )
+  }, [report, cari])
+
+  const handleApprove = async () => {
+    if (!report) return
+    try {
+      setSubmitting(true)
+      await pjUnitService.approvePresensi(report.id, { catatan })
+      toast.success("Rekap absensi berhasil disetujui")
+      setApproveOpen(false)
+      await loadDetail()
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Gagal menyetujui rekap absensi")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleReject = async () => {
+    if (!report) return
+    if (!alasan.trim()) {
+      toast.error("Alasan penolakan wajib diisi")
+      return
+    }
+    try {
+      setSubmitting(true)
+      await pjUnitService.rejectPresensi(report.id, { alasan })
+      toast.success("Rekap absensi ditolak")
+      setRejectOpen(false)
+      await loadDetail()
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Gagal menolak rekap absensi")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const getStatusBadge = (status: string) => {
+    const map: Record<string, { label: string; className: string; icon: any }> = {
+      menunggu_approval: {
+        label: "Menunggu Approval",
+        className: "border-amber-300 bg-amber-100 text-amber-800",
+        icon: Clock,
+      },
+      disetujui: {
+        label: "Disetujui",
+        className: "border-emerald-300 bg-emerald-100 text-emerald-800",
+        icon: CheckCircle2,
+      },
+      ditolak: {
+        label: "Ditolak",
+        className: "border-red-300 bg-red-100 text-red-800",
+        icon: XCircle,
+      },
+      draft: {
+        label: "Draft",
+        className: "border-slate-300 bg-slate-100 text-slate-800",
+        icon: AlertTriangle,
+      },
+    }
+    const cfg = map[status] || map.draft
+    const Icon = cfg.icon
+    return (
+      <Badge variant="outline" className={`gap-1 ${cfg.className}`}>
+        <Icon className="size-3.5" />
+        {cfg.label}
+      </Badge>
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-16">
+        <Loader2 className="size-8 animate-spin text-primary" />
+        <span className="ml-3 text-sm text-muted-foreground">Memuat detail berkas presensi...</span>
+      </div>
+    )
+  }
+
+  if (!report) {
+    return (
+      <div className="space-y-4 p-6">
+        <Link to="/pj-unit/approval-presensi" className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline">
+          <ArrowLeft className="size-3.5" /> Kembali ke Approval Rekap Absensi
+        </Link>
+        <Card>
+          <CardContent className="p-10 text-center text-sm text-muted-foreground">
+            Data rekap absensi tidak ditemukan atau Anda tidak memiliki akses ke berkas ini.
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6 pb-10">
+      <Link to="/pj-unit/approval-presensi" className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline">
+        <ArrowLeft className="size-3.5" /> Kembali ke Daftar Approval Absensi
+      </Link>
+
+      {/* Header Berkas + Tombol Aksi Langsung */}
+      <Card className="border-primary/20 shadow-xs">
+        <CardContent className="p-6 space-y-5">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-xl font-bold tracking-tight">
+                  Detail Rekap Absensi — {report.masa_file || report.periode}
+                </h1>
+                {getStatusBadge(report.status_approval)}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {report.unit?.nama} • Kode Periode: <span className="font-mono font-medium">{report.periode}</span>
+              </p>
+            </div>
+
+            {report.can_be_approved && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Button
+                  variant="destructive"
+                  onClick={() => {
+                    setAlasan("")
+                    setRejectOpen(true)
+                  }}
+                >
+                  <XCircle className="mr-1.5 size-4" />
+                  Tolak Berkas
+                </Button>
+                <Button
+                  onClick={() => {
+                    setCatatan("")
+                    setApproveOpen(true)
+                  }}
+                >
+                  <CheckCircle2 className="mr-1.5 size-4" />
+                  Setujui Rekap Absensi
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Metadata Berkas */}
+          <div className="grid gap-4 border-t pt-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="flex items-start gap-2.5">
+              <FileSpreadsheet className="mt-0.5 size-4 shrink-0 text-primary" />
+              <div className="text-xs">
+                <p className="text-muted-foreground">Berkas Unggahan</p>
+                <p className="font-semibold break-all">{report.nama_file || `presensi_${report.periode}.csv`}</p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <User className="mt-0.5 size-4 shrink-0 text-primary" />
+              <div className="text-xs">
+                <p className="text-muted-foreground">Diupload Oleh</p>
+                <p className="font-semibold">{report.uploader?.nama || "-"}</p>
+                <p className="font-mono text-[10px] text-muted-foreground">{report.uploader?.nip}</p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <Calendar className="mt-0.5 size-4 shrink-0 text-primary" />
+              <div className="text-xs">
+                <p className="text-muted-foreground">Waktu Unggah</p>
+                <p className="font-semibold">
+                  {report.dimpor_at ? new Date(report.dimpor_at).toLocaleString("id-ID") : "-"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+              <div className="text-xs">
+                <p className="text-muted-foreground">Kelengkapan Baris</p>
+                <p className="font-semibold">
+                  <span className="text-emerald-600">{report.jumlah_valid} Valid</span> •{" "}
+                  <span className="text-rose-600">{report.jumlah_gagal} Gagal</span>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {report.catatan_approval && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-900">
+              <span className="font-semibold">Catatan Persetujuan: </span>
+              {report.catatan_approval}
+            </div>
+          )}
+
+          {report.alasan_penolakan && (
+            <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 text-xs text-red-900">
+              <span className="font-semibold">Alasan Penolakan: </span>
+              {report.alasan_penolakan}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Tabel Detail Kehadiran Pegawai */}
+      <Card>
+        <CardContent className="p-0">
+          <div className="flex flex-col gap-3 border-b p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold">Rincian Kehadiran Pegawai ({filteredDetail.length} orang)</h2>
+              <p className="text-xs text-muted-foreground">
+                Rekapitulasi kehadiran per pegawai yang akan digunakan Bendahara untuk perhitungan P1.
+              </p>
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+              <Input
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+                placeholder="Cari NIP atau nama pegawai..."
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[48rem] text-xs">
+              <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">NIP / Nama Pegawai</th>
+                  <th className="px-3 py-3 text-center font-semibold">Hadir</th>
+                  <th className="px-3 py-3 text-center font-semibold">Sakit</th>
+                  <th className="px-3 py-3 text-center font-semibold">Izin</th>
+                  <th className="px-3 py-3 text-center font-semibold">Cuti</th>
+                  <th className="px-3 py-3 text-center font-semibold">Alfa</th>
+                  <th className="px-3 py-3 text-center font-semibold">Terlambat</th>
+                  <th className="px-3 py-3 text-center font-semibold">Pulang Cepat</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {filteredDetail.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-10 text-center text-muted-foreground">
+                      Tidak ada baris presensi yang cocok.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredDetail.map((row) => (
+                    <tr key={row.nip} className="hover:bg-muted/30">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-foreground">{row.nama}</p>
+                        <p className="font-mono text-[10px] text-muted-foreground">{row.nip}</p>
+                      </td>
+                      <td className="px-3 py-3 text-center font-semibold text-emerald-700">{row.hadir}</td>
+                      <td className="px-3 py-3 text-center">{row.sakit}</td>
+                      <td className="px-3 py-3 text-center">{row.izin}</td>
+                      <td className="px-3 py-3 text-center">{row.cuti}</td>
+                      <td className="px-3 py-3 text-center font-medium text-rose-600">{row.alfa}</td>
+                      <td className="px-3 py-3 text-center">{row.terlambat}</td>
+                      <td className="px-3 py-3 text-center">{row.pulang_cepat}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Dialog Setuju */}
+      <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader className="items-center text-center">
+            <div className="mb-1 flex size-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+              <CheckCircle2 className="size-6" />
+            </div>
+            <DialogTitle>Setujui Rekap Absensi</DialogTitle>
+            <DialogDescription>
+              Persetujuan ini mengizinkan Bendahara untuk memproses kalkulasi P1 pada periode terkait.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-lg border bg-muted/40 p-3.5 text-xs space-y-1.5">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Periode</span>
+              <span className="font-semibold">{report.masa_file || report.periode}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Unit Kerja</span>
+              <span className="font-semibold">{report.unit?.nama}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Data Pegawai Valid</span>
+              <span className="font-semibold text-emerald-700">{report.jumlah_valid} Pegawai</span>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="catatan-detail">Catatan Persetujuan (Opsional)</Label>
+            <Textarea
+              id="catatan-detail"
+              value={catatan}
+              onChange={(e) => setCatatan(e.target.value)}
+              placeholder="Tambahkan catatan jika diperlukan..."
+              rows={3}
+            />
+          </div>
+          <DialogFooter className="gap-2 sm:justify-end">
+            <Button variant="outline" onClick={() => setApproveOpen(false)} disabled={submitting}>
+              Batal
+            </Button>
+            <Button onClick={handleApprove} disabled={submitting} className="bg-emerald-700 hover:bg-emerald-800 text-white">
+              {submitting ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <CheckCircle2 className="mr-1.5 size-4" />}
+              {submitting ? "Menyimpan..." : "Ya, Setujui Rekap"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Tolak */}
+      <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader className="items-center text-center">
+            <div className="mb-1 flex size-12 items-center justify-center rounded-full bg-rose-100 text-rose-700">
+              <XCircle className="size-6" />
+            </div>
+            <DialogTitle>Tolak Rekap Absensi</DialogTitle>
+            <DialogDescription>
+              Tuliskan alasan penolakan agar Bidang Kepegawaian dapat memperbaiki dan mengunggah ulang berkas.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="alasan-detail">Alasan Penolakan *</Label>
+            <Textarea
+              id="alasan-detail"
+              value={alasan}
+              onChange={(e) => setAlasan(e.target.value)}
+              placeholder="Contoh: Terdapat data ketidakhadiran yang belum sesuai surat izin..."
+              rows={3}
+            />
+          </div>
+          <DialogFooter className="gap-2 sm:justify-end">
+            <Button variant="outline" onClick={() => setRejectOpen(false)} disabled={submitting}>
+              Batal
+            </Button>
+            <Button variant="destructive" onClick={handleReject} disabled={submitting || !alasan.trim()}>
+              {submitting ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <XCircle className="mr-1.5 size-4" />}
+              {submitting ? "Menyimpan..." : "Tolak Berkas"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

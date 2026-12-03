@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react"
+import { useNavigate } from "react-router-dom"
 import { CheckCircle2, XCircle, Eye, Clock, AlertTriangle, FileCheck, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -59,16 +60,17 @@ interface PresensiReport {
 }
 
 export default function ApprovalPresensiPage() {
+  const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [reports, setReports] = useState<PresensiReport[]>([])
   const [selectedReport, setSelectedReport] = useState<PresensiReport | null>(null)
-  const [detailModalOpen, setDetailModalOpen] = useState(false)
   const [approveModalOpen, setApproveModalOpen] = useState(false)
   const [rejectModalOpen, setRejectModalOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   
   const [periodeFilter, setPeriodeFilter] = useState("semua")
-  const [statusFilter, setStatusFilter] = useState<string>("menunggu_approval")
+  const [statusFilter, setStatusFilter] = useState<string>("semua")
+  const [apiStats, setApiStats] = useState<{ menunggu: number; disetujui: number; ditolak: number; total: number } | null>(null)
   
   const [catatan, setCatatan] = useState("")
   const [alasan, setAlasan] = useState("")
@@ -88,6 +90,7 @@ export default function ApprovalPresensiPage() {
       
       const res = await pjUnitService.getApprovalPresensiList(params)
       setReports(res.data || [])
+      if (res.stats) setApiStats(res.stats)
     } catch (error: any) {
       console.error("Failed to load reports:", error)
       toast.error(error.response?.data?.message || "Gagal memuat data rekap absensi")
@@ -96,14 +99,8 @@ export default function ApprovalPresensiPage() {
     }
   }
 
-  const handleViewDetail = async (report: PresensiReport) => {
-    try {
-      const res = await pjUnitService.getApprovalPresensiDetail(report.id)
-      setSelectedReport(res.data)
-      setDetailModalOpen(true)
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Gagal memuat detail")
-    }
+  const handleViewDetail = (report: PresensiReport) => {
+    navigate(`/pj-unit/approval-presensi/${report.id}`)
   }
 
   const handleOpenApprove = (report: PresensiReport) => {
@@ -179,12 +176,13 @@ export default function ApprovalPresensiPage() {
   }, [reports])
 
   const stats = useMemo(() => {
+    if (apiStats) return apiStats
     const menunggu = reports.filter(r => r.status_approval === "menunggu_approval").length
     const disetujui = reports.filter(r => r.status_approval === "disetujui").length
     const ditolak = reports.filter(r => r.status_approval === "ditolak").length
-    
+
     return { menunggu, disetujui, ditolak, total: reports.length }
-  }, [reports])
+  }, [reports, apiStats])
 
   return (
     <div className="space-y-6 p-6">
@@ -380,132 +378,52 @@ export default function ApprovalPresensiPage() {
         </Card>
       )}
 
-      {/* Detail Modal */}
-      <Dialog open={detailModalOpen} onOpenChange={setDetailModalOpen}>
-        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Detail Rekap Absensi</DialogTitle>
-            <DialogDescription>
-              {selectedReport?.masa_file} - {selectedReport?.unit.nama}
-            </DialogDescription>
-          </DialogHeader>
-          
-          {selectedReport && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-xs text-muted-foreground">Status Approval</Label>
-                  <div className="mt-1">{getStatusBadge(selectedReport.status_approval)}</div>
-                </div>
-                
-                <div>
-                  <Label className="text-xs text-muted-foreground">Diupload Oleh</Label>
-                  <div className="mt-1 text-sm">{selectedReport.uploader.nama}</div>
-                </div>
-                
-                {selectedReport.approved_by && (
-                  <>
-                    <div>
-                      <Label className="text-xs text-muted-foreground">Disetujui/Ditolak Oleh</Label>
-                      <div className="mt-1 text-sm">{selectedReport.approved_by.nama}</div>
-                    </div>
-                    
-                    <div>
-                      <Label className="text-xs text-muted-foreground">Tanggal</Label>
-                      <div className="mt-1 text-sm">
-                        {selectedReport.approved_at && new Date(selectedReport.approved_at).toLocaleString("id-ID")}
-                      </div>
-                    </div>
-                  </>
-                )}
-                
-                {selectedReport.catatan_approval && (
-                  <div className="col-span-2">
-                    <Label className="text-xs text-muted-foreground">Catatan</Label>
-                    <div className="mt-1 text-sm p-3 bg-muted rounded">{selectedReport.catatan_approval}</div>
-                  </div>
-                )}
-                
-                {selectedReport.alasan_penolakan && (
-                  <div className="col-span-2">
-                    <Label className="text-xs text-muted-foreground">Alasan Penolakan</Label>
-                    <div className="mt-1 text-sm p-3 bg-red-50 text-red-900 rounded">{selectedReport.alasan_penolakan}</div>
-                  </div>
-                )}
-              </div>
-              
-              {selectedReport.detail_presensi && selectedReport.detail_presensi.length > 0 && (
-                <div>
-                  <Label className="text-sm font-semibold mb-2 block">Detail Presensi Pegawai</Label>
-                  <div className="border rounded max-h-96 overflow-y-auto">
-                    <table className="w-full text-sm">
-                      <thead className="bg-muted sticky top-0">
-                        <tr>
-                          <th className="text-left p-2">NIP</th>
-                          <th className="text-left p-2">Nama</th>
-                          <th className="text-center p-2">Hadir</th>
-                          <th className="text-center p-2">Sakit</th>
-                          <th className="text-center p-2">Izin</th>
-                          <th className="text-center p-2">Cuti</th>
-                          <th className="text-center p-2">Alfa</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {selectedReport.detail_presensi.map((p) => (
-                          <tr key={p.nip} className="border-t">
-                            <td className="p-2 font-mono text-xs">{p.nip}</td>
-                            <td className="p-2">{p.nama}</td>
-                            <td className="p-2 text-center">{p.hadir}</td>
-                            <td className="p-2 text-center">{p.sakit}</td>
-                            <td className="p-2 text-center">{p.izin}</td>
-                            <td className="p-2 text-center">{p.cuti}</td>
-                            <td className="p-2 text-center">{p.alfa}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-          
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDetailModalOpen(false)}>
-              Tutup
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       {/* Approve Modal */}
       <Dialog open={approveModalOpen} onOpenChange={setApproveModalOpen}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader className="items-center text-center">
+            <div className="mb-1 flex size-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+              <CheckCircle2 className="size-6" />
+            </div>
             <DialogTitle>Setujui Rekap Absensi</DialogTitle>
             <DialogDescription>
-              Apakah Anda yakin ingin menyetujui rekap absensi periode {selectedReport?.masa_file}?
+              Persetujuan ini mengizinkan Bendahara untuk memproses kalkulasi P1 pada periode terkait.
             </DialogDescription>
           </DialogHeader>
-          
-          <div className="space-y-4">
-            <div>
-              <Label>Catatan (Opsional)</Label>
-              <Textarea
-                value={catatan}
-                onChange={(e) => setCatatan(e.target.value)}
-                placeholder="Tambahkan catatan jika diperlukan..."
-                rows={3}
-                className="mt-1"
-              />
+
+          {selectedReport && (
+            <div className="rounded-lg border bg-muted/40 p-3.5 text-xs space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Periode</span>
+                <span className="font-semibold">{selectedReport.masa_file || selectedReport.periode}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Unit Kerja</span>
+                <span className="font-semibold">{selectedReport.unit?.nama}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Data Pegawai Valid</span>
+                <span className="font-semibold text-emerald-700">{selectedReport.jumlah_valid} Pegawai</span>
+              </div>
             </div>
+          )}
+
+          <div className="space-y-2">
+            <Label htmlFor="catatan-approve-list">Catatan Persetujuan (Opsional)</Label>
+            <Textarea
+              id="catatan-approve-list"
+              value={catatan}
+              onChange={(e) => setCatatan(e.target.value)}
+              placeholder="Tambahkan catatan jika diperlukan..."
+              rows={3}
+            />
           </div>
-          
-          <DialogFooter>
+
+          <DialogFooter className="gap-2 sm:justify-end">
             <Button variant="outline" onClick={() => setApproveModalOpen(false)} disabled={submitting}>
               Batal
             </Button>
-            <Button onClick={handleApprove} disabled={submitting}>
+            <Button onClick={handleApprove} disabled={submitting} className="bg-emerald-700 hover:bg-emerald-800 text-white">
               {submitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin mr-2" />
@@ -514,7 +432,7 @@ export default function ApprovalPresensiPage() {
               ) : (
                 <>
                   <CheckCircle2 className="size-4 mr-2" />
-                  Setujui
+                  Ya, Setujui Rekap
                 </>
               )}
             </Button>
@@ -524,28 +442,29 @@ export default function ApprovalPresensiPage() {
 
       {/* Reject Modal */}
       <Dialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader className="items-center text-center">
+            <div className="mb-1 flex size-12 items-center justify-center rounded-full bg-rose-100 text-rose-700">
+              <XCircle className="size-6" />
+            </div>
             <DialogTitle>Tolak Rekap Absensi</DialogTitle>
             <DialogDescription>
-              Berikan alasan penolakan untuk rekap absensi periode {selectedReport?.masa_file}
+              Rekap absensi akan dikembalikan ke Bidang Kepegawaian untuk diperbaiki.
             </DialogDescription>
           </DialogHeader>
-          
-          <div className="space-y-4">
-            <div>
-              <Label>Alasan Penolakan *</Label>
-              <Textarea
-                value={alasan}
-                onChange={(e) => setAlasan(e.target.value)}
-                placeholder="Jelaskan alasan penolakan..."
-                rows={4}
-                className="mt-1"
-              />
-            </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="alasan-reject-list">Alasan Penolakan *</Label>
+            <Textarea
+              id="alasan-reject-list"
+              value={alasan}
+              onChange={(e) => setAlasan(e.target.value)}
+              placeholder="Jelaskan alasan penolakan..."
+              rows={4}
+            />
           </div>
-          
-          <DialogFooter>
+
+          <DialogFooter className="gap-2 sm:justify-end">
             <Button variant="outline" onClick={() => setRejectModalOpen(false)} disabled={submitting}>
               Batal
             </Button>
@@ -558,7 +477,7 @@ export default function ApprovalPresensiPage() {
               ) : (
                 <>
                   <XCircle className="size-4 mr-2" />
-                  Tolak
+                  Tolak Berkas
                 </>
               )}
             </Button>

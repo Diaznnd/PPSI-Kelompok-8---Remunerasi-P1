@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Pegawai;
 use App\Models\PresensiReport;
+use App\Models\RoleUnit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,39 +14,53 @@ use Illuminate\Support\Facades\DB;
 
 class ApprovalPresensiController extends Controller
 {
+    protected function resolvePjUnitAndPegawai(Request $request): array
+    {
+        $user = $request->user() ?: Auth::user();
+        $pegawai = $user?->NIP ? Pegawai::where('NIP', $user->NIP)->first() : null;
+        $roleUnitId = $user
+            ? RoleUnit::where('role_id', $user->id)
+                ->where('peran', 'penanggung_jawab')
+                ->where('aktif', true)
+                ->value('unit_id')
+            : null;
+        $unitId = $roleUnitId ?? $pegawai?->unit_id;
+
+        return [$user, $pegawai, $unitId ? (int) $unitId : null];
+    }
+
     /**
      * Get list of attendance reports waiting for approval by this unit head
      */
     public function index(Request $request): JsonResponse
     {
-        $user = $request->user() ?: Auth::user();
-        $pegawai = Pegawai::where('NIP', $user->NIP)->first();
+        [, $pegawai, $unitId] = $this->resolvePjUnitAndPegawai($request);
 
-        if (!$pegawai) {
-            return response()->json(['message' => 'Data pegawai tidak ditemukan'], 404);
-        }
-
-        // Get unit where this pegawai is penanggung jawab
-        $unitId = $pegawai->unit_id;
-
-        if (!$unitId) {
+        if (!$pegawai || !$unitId) {
             return response()->json(['message' => 'Anda belum ditugaskan sebagai penanggung jawab unit'], 403);
         }
+
+        $baseQuery = PresensiReport::where('unit_id', $unitId)
+            ->where('status', 'valid');
+
+        $stats = [
+            'menunggu' => (clone $baseQuery)->where('status_approval', 'menunggu_approval')->count(),
+            'disetujui' => (clone $baseQuery)->where('status_approval', 'disetujui')->count(),
+            'ditolak' => (clone $baseQuery)->where('status_approval', 'ditolak')->count(),
+            'total' => (clone $baseQuery)->count(),
+        ];
 
         $query = PresensiReport::with(['unitKerja', 'pegawai', 'approver'])
             ->where('unit_id', $unitId)
             ->where('status', 'valid');
 
         // Filter by approval status
-        if ($request->has('status_approval')) {
+        if ($request->filled('status_approval') && $request->status_approval !== 'semua') {
             $query->where('status_approval', $request->status_approval);
-        } else {
-            // Default: show only waiting for approval
-            $query->where('status_approval', 'menunggu_approval');
         }
 
         // Filter by period
-        if ($request->has('periode')) {
+        if ($request->filled('periode') && $request->periode !== 'semua') {
             $query->where('periode', $request->periode);
         }
 
@@ -79,7 +94,10 @@ class ApprovalPresensiController extends Controller
             'can_be_approved' => $r->canBeApproved(),
         ]);
 
-        return response()->json(['data' => $data]);
+        return response()->json([
+            'data' => $data,
+            'stats' => $stats,
+        ]);
     }
 
     /**
@@ -87,18 +105,17 @@ class ApprovalPresensiController extends Controller
      */
     public function show(Request $request, $id): JsonResponse
     {
-        $user = $request->user() ?: Auth::user();
-        $pegawai = Pegawai::where('NIP', $user->NIP)->first();
+        [, $pegawai, $unitId] = $this->resolvePjUnitAndPegawai($request);
 
-        if (!$pegawai) {
-            return response()->json(['message' => 'Data pegawai tidak ditemukan'], 404);
+        if (!$pegawai || !$unitId) {
+            return response()->json(['message' => 'Anda belum ditugaskan sebagai penanggung jawab unit'], 403);
         }
 
         $report = PresensiReport::with(['unitKerja', 'pegawai', 'approver', 'presensiBulanan.pegawai'])
             ->findOrFail($id);
 
         // Check if user is penanggung jawab of this unit
-        if ($report->unit_id !== $pegawai->unit_id) {
+        if ((int) $report->unit_id !== $unitId) {
             return response()->json(['message' => 'Anda tidak berwenang melihat laporan ini'], 403);
         }
 
@@ -106,6 +123,7 @@ class ApprovalPresensiController extends Controller
             'id' => $report->id,
             'periode' => $report->periode,
             'masa_file' => $report->masa_file,
+            'nama_file' => $report->nama_file,
             'unit' => [
                 'id' => $report->unitKerja?->id ?? 0,
                 'kode' => 'UNIT-' . ($report->unitKerja?->id ?? 0),
@@ -150,7 +168,9 @@ class ApprovalPresensiController extends Controller
             }),
         ];
 
-        return response()->json(['data' => $data]);
+        return response()->json([
+            'data' => $data,
+        ]);
     }
 
     /**
@@ -162,17 +182,16 @@ class ApprovalPresensiController extends Controller
             'catatan' => 'nullable|string|max:500',
         ]);
 
-        $user = $request->user() ?: Auth::user();
-        $pegawai = Pegawai::where('NIP', $user->NIP)->first();
+        [, $pegawai, $unitId] = $this->resolvePjUnitAndPegawai($request);
 
-        if (!$pegawai) {
-            return response()->json(['message' => 'Data pegawai tidak ditemukan'], 404);
+        if (!$pegawai || !$unitId) {
+            return response()->json(['message' => 'Anda belum ditugaskan sebagai penanggung jawab unit'], 403);
         }
 
         $report = PresensiReport::findOrFail($id);
 
         // Check if user is penanggung jawab of this unit
-        if ($report->unit_id !== $pegawai->unit_id) {
+        if ((int) $report->unit_id !== $unitId) {
             return response()->json(['message' => 'Anda tidak berwenang menyetujui laporan ini'], 403);
         }
 
@@ -231,17 +250,16 @@ class ApprovalPresensiController extends Controller
             'alasan' => 'required|string|max:500',
         ]);
 
-        $user = $request->user() ?: Auth::user();
-        $pegawai = Pegawai::where('NIP', $user->NIP)->first();
+        [, $pegawai, $unitId] = $this->resolvePjUnitAndPegawai($request);
 
-        if (!$pegawai) {
-            return response()->json(['message' => 'Data pegawai tidak ditemukan'], 404);
+        if (!$pegawai || !$unitId) {
+            return response()->json(['message' => 'Anda belum ditugaskan sebagai penanggung jawab unit'], 403);
         }
 
         $report = PresensiReport::findOrFail($id);
 
         // Check if user is penanggung jawab of this unit
-        if ($report->unit_id !== $pegawai->unit_id) {
+        if ((int) $report->unit_id !== $unitId) {
             return response()->json(['message' => 'Anda tidak berwenang menolak laporan ini'], 403);
         }
 

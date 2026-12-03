@@ -9,17 +9,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { IconBox, PageHeading, Panel } from "@/components/pegawai/shared"
 import { cn } from "@/lib/utils"
 import { pegawaiService } from "@/services/pegawaiService"
+import { buatDaftarPeriode, getPeriodeSekarang } from "@/lib/periode"
 
 // Constants
-const DAFTAR_PERIODE = [
-  "Oktober 2026",
-  "September 2026",
-  "Agustus 2026",
-  "Juli 2026",
-  "Juni 2026",
-  "Mei 2026"
-]
-const PERIODE_AKTIF = "Oktober 2026"
+const DAFTAR_PERIODE = buatDaftarPeriode(6)
+const PERIODE_AKTIF = getPeriodeSekarang().label
 const KATEGORI_PENGADUAN = [
   "Kesalahan data pribadi",
   "Kesalahan perhitungan",

@@ -3,8 +3,9 @@ import { Building2, CalendarCheck, FileText, Gavel, House, LayoutGrid, MessageSq
 import { useAuth } from "@/context/AuthContext"
 import PortalShell, { type NavItem } from "@/layouts/PortalShell"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
+import { getPeriodeSekarang } from "@/lib/periode"
 
-const PERIODE_AKTIF = "Oktober 2026"
+const PERIODE_AKTIF = getPeriodeSekarang().label
 
 const NAV: NavItem[] = [
   { to: "/kepegawaian/dashboard", label: "Beranda", icon: House },

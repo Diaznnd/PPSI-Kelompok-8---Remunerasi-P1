@@ -9,12 +9,13 @@ import { menuByRole } from "./menu-by-role"
 import { labelPeran } from "@/lib/peran"
 import { Button } from "@/components/ui/button"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
+import { getPeriodeSekarang } from "@/lib/periode"
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
 
-const PERIODE_AKTIF_APP = "Oktober 2026"
+const PERIODE_AKTIF_APP = getPeriodeSekarang().label
 
 // Map label menu ke ikon Lucide
 const menuIcon: Record<string, React.ReactNode> = {

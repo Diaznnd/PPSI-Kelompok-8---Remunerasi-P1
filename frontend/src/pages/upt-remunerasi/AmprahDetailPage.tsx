@@ -106,47 +106,53 @@ export default function AmprahDetailPage() {
     try {
       setLoading(true)
       const res = await uptRemunerasiService.getAmprahDetail(id)
-      
+      const raw = res.data || res.amprah
+      const pegawaiRaw = raw?.pegawai || res.daftar_pegawai || []
+
+      if (!raw) {
+        throw new Error("Data amprah kosong")
+      }
+
       // Map API response to component format
       const detail: AmprahDetail = {
-        id: res.data.id,
-        nomor: res.data.nomor_amprah || `AMP/P1/${res.data.periode}/${res.data.unit_nama}/001`,
-        periode: res.data.periode,
-        unit_id: res.data.unit_id,
-        unit_nama: res.data.unit_nama,
-        kelompok: res.data.kelompok || "Reguler",
-        status: res.data.status,
-        tanggal_terbit: res.data.created_at || new Date().toISOString(),
-        pegawai: (res.data.pegawai || []).map((p: any, idx: number) => ({
+        id: String(raw.id),
+        nomor: raw.nomor_amprah || raw.nomor || `AMP-${raw.id}`,
+        periode: raw.periode,
+        unit_id: raw.unit_id || 0,
+        unit_nama: raw.unit_nama || "Universitas Andalas",
+        kelompok: raw.kelompok || "Semua Pegawai",
+        status: raw.status || "terbit",
+        tanggal_terbit: raw.tanggal_terbit || raw.created_at || "-",
+        pegawai: pegawaiRaw.map((p: any, idx: number) => ({
           no: idx + 1,
           nama: p.nama,
           nip: p.NIP || p.nip,
-          golongan: p.pangkat_golongan || p.golongan || "-",
+          golongan: p.pangkat_golongan || p.golongan || p.pangkat || "-",
           npwp: p.npwp || "-",
           jabatan: p.nama_jabatan || p.jabatan || "-",
-          unitKerja: res.data.unit_nama,
-          grade: p.grade || 0,
-          nilaiGrade: p.nilai_grade || 0,
-          remunerasiP1: p.p1_gross || p.remunerasi_p1 || 0,
-          penguranganKehadiran: p.total_potongan || p.pengurangan_kehadiran || 0,
-          jumlahBruto: p.p1_setelah_potongan || p.jumlah_bruto || 0,
-          pajak: p.pajak || 0,
-          pajakTer: p.pajak_ter || p.pajak || 0,
-          tabPajak: p.tab_pajak || 0,
-          jumlahNetto: p.p1_netto || p.jumlah_netto || 0,
+          unitKerja: p.unit || raw.unit_nama || "-",
+          grade: Number(p.grade || 0),
+          nilaiGrade: Number(p.nilai_grade || 0),
+          remunerasiP1: Number(p.p1_gross || p.remunerasi_p1 || 0),
+          penguranganKehadiran: Number(p.total_potongan || p.pengurangan_kehadiran || 0),
+          jumlahBruto: Number(p.p1_setelah_potongan || p.jumlah_bruto || p.bruto || 0),
+          pajak: Number(p.pajak || 0),
+          pajakTer: Number(p.pajak_ter || p.pajak || 0),
+          tabPajak: Number(p.tab_pajak || 0),
+          jumlahNetto: Number(p.p1_netto || p.jumlah_netto || p.netto || 0),
         })),
-        total_bruto: res.data.total_bruto || 0,
-        total_pajak: res.data.total_pajak || 0,
-        total_netto: res.data.total_netto || 0,
-        penanggung_jawab: res.data.penanggung_jawab || {
-          nama: "Dr. Ahmad Syafrizal, M.T.",
-          nip: "196805121994031002",
-          jabatan: "Kepala Bagian Keuangan",
+        total_bruto: Number(raw.total_bruto || 0),
+        total_pajak: Number(raw.total_pajak || 0),
+        total_netto: Number(raw.total_netto || 0),
+        penanggung_jawab: raw.penanggung_jawab || {
+          nama: "Bendahara Unit",
+          nip: "-",
+          jabatan: "Bendahara Pengeluaran Pembantu",
         },
-        kepala_upt: res.data.kepala_upt || {
-          nama: "Prof. Dr. Ir. Hendri Sutrisno, M.Sc.",
-          nip: "196512081991031004",
-          jabatan: "Kepala UPT Remunerasi",
+        kepala_upt: raw.kepala_upt || {
+          nama: "Ketua UPT Remunerasi",
+          nip: "-",
+          jabatan: "Ketua UPT Remunerasi Universitas Andalas",
         },
       }
 
@@ -467,11 +473,11 @@ export default function AmprahDetailPage() {
             periode: amprah.periode,
             jumlah_penerima: rows.length,
             jumlah_kotor: totals.jumlahBruto,
-            kelompok: amprah.kelompok || "Tenaga Kependidikan",
+            kelompok: amprah.kelompok || "Semua Pegawai",
           },
           pejabat: {
-            nama: amprah.kepala_upt?.nama || "Drs. Imrizal, MM",
-            nip: amprah.kepala_upt?.nip || "196303071985031009",
+            nama: amprah.kepala_upt?.nama || amprah.psk_nama || "Ketua UPT Remunerasi",
+            nip: amprah.kepala_upt?.nip || amprah.psk_nip || "-",
             jabatan: amprah.kepala_upt?.jabatan || "Ketua UPT Remunerasi",
           },
         }}

@@ -39,7 +39,6 @@ import {
 import { rupiah } from "@/lib/format"
 import { Badge } from "@/components/ui/badge"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
-import { LembarVerifikasiModal } from "@/components/upt-remunerasi/LembarVerifikasiModal"
 
 type ValidationFilterKey =
   | "semua"
@@ -55,9 +54,14 @@ export default function HitungPajakDetailPage() {
   const decodedId = decodeURIComponent(id ?? "")
   const [pengajuan, setPengajuan] = useState<any>(null)
 
-  const [status, setStatus] = useState<UPTStatus>("terverifikasi")
-  const isAlreadyFinal = status === "netto_ditetapkan" || status === "amprah_tersedia"
-  const isReadyToProcess = status === "terverifikasi"
+  const [status, setStatus] = useState<string>("diverifikasi")
+  const isAlreadyFinal =
+    status === "disahkan" ||
+    status === "netto_ditetapkan" ||
+    status === "amprah_tersedia" ||
+    status === "disetujui" ||
+    status === "selesai"
+  const isReadyToProcess = status === "terverifikasi" || status === "diverifikasi"
 
   const [loading, setLoading] = useState(true)
   const [isCalculated, setIsCalculated] = useState<boolean>(isAlreadyFinal)
@@ -70,7 +74,6 @@ export default function HitungPajakDetailPage() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   const [isConfirmTetapkanOpen, setIsConfirmTetapkanOpen] = useState(false)
-  const [isLembarVerifOpen, setIsLembarVerifOpen] = useState(false)
 
   const [isKoreksiOpen, setIsKoreksiOpen] = useState(false)
   const [koreksiTarget, setKoreksiTarget] = useState<PegawaiHitungP1Item | null>(null)
@@ -89,7 +92,17 @@ export default function HitungPajakDetailPage() {
         
         if (pengajuanData) {
           setPengajuan(pengajuanData)
-          setStatus(pengajuanData.status || "terverifikasi")
+          const st = pengajuanData.status || "diverifikasi"
+          setStatus(st)
+          const hasDihitung = (Array.isArray(pegawaiRaw) ? pegawaiRaw : []).some(
+            (p: any) => p.status_hitung === "Dihitung"
+          )
+          if (
+            hasDihitung ||
+            ["disahkan", "netto_ditetapkan", "amprah_tersedia", "disetujui", "selesai"].includes(st)
+          ) {
+            setIsCalculated(true)
+          }
           const mappedPegawai: PegawaiHitungP1Item[] = (Array.isArray(pegawaiRaw) ? pegawaiRaw : []).map((p: any) => ({
             id: String(p.id || p.nip),
             nama: p.nama,
@@ -137,27 +150,6 @@ export default function HitungPajakDetailPage() {
     }
   }, [decodedId])
 
-  if (loading) {
-    return (
-      <div className="flex min-h-[400px] items-center justify-center">
-        <Loader2 className="size-8 animate-spin text-primary" />
-      </div>
-    )
-  }
-
-  if (!pengajuan) {
-    return <EmptyHint text="Pengajuan tidak ditemukan di database." />
-  }
-
-  const currentStep =
-    status === "amprah_tersedia"
-      ? 4
-      : status === "netto_ditetapkan"
-      ? 3
-      : status === "terverifikasi"
-      ? 2
-      : 1
-
   const totals = useMemo(() => {
     const gross = pegawaiList.reduce((s, p) => s + p.p1Gross, 0)
     const potongan = pegawaiList.reduce((s, p) => s + p.totalPotongan, 0)
@@ -183,6 +175,27 @@ export default function HitungPajakDetailPage() {
     return pegawaiList.filter((p) => p.flags[activeFilter])
   }, [pegawaiList, activeFilter])
 
+  if (loading) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center">
+        <Loader2 className="size-8 animate-spin text-primary" />
+      </div>
+    )
+  }
+
+  if (!pengajuan) {
+    return <EmptyHint text="Pengajuan tidak ditemukan di database." />
+  }
+
+  const currentStep =
+    status === "amprah_tersedia" || status === "selesai" || status === "disetujui"
+      ? 4
+      : status === "netto_ditetapkan" || status === "disahkan"
+      ? 3
+      : status === "terverifikasi" || status === "diverifikasi"
+      ? 2
+      : 1
+
   const handleHitungPreview = () => {
     setHitungError(null)
     setIsCalculated(true)
@@ -197,10 +210,10 @@ export default function HitungPajakDetailPage() {
       })
 
       if (response.success || response.message) {
-        setStatus("netto_ditetapkan")
+        setStatus("amprah_tersedia")
         setIsConfirmTetapkanOpen(false)
-        setIsLembarVerifOpen(true)
-        toast.success("Pengajuan P1 disahkan! Lembar Verifikasi resmi diterbitkan dan Slip P1 Netto otomatis dirilis ke pegawai.")
+        toast.success("Pengajuan P1 disahkan! Slip P1 Netto dan dokumen Amprah resmi otomatis diterbitkan.")
+        navigate(`/upt-remunerasi/hitung/${encodeURIComponent(decodedId)}/lembar-verifikasi`)
       } else {
         toast.error(response.message || "Gagal menetapkan netto.")
       }
@@ -290,7 +303,11 @@ export default function HitungPajakDetailPage() {
     },
     {
       header: "Grade",
-      cell: (item) => <Badge variant="outline" className="text-[11px] font-mono">G{item.grade}</Badge>,
+      cell: (item) => (
+        <Badge variant="outline" className="text-[11px] font-mono">
+          {String(item.grade || "-").startsWith("G") ? item.grade : `G${item.grade}`}
+        </Badge>
+      ),
       className: "w-16",
     },
     {
@@ -452,7 +469,7 @@ export default function HitungPajakDetailPage() {
                 variant="outline"
                 size="sm"
                 className="gap-1.5"
-                onClick={() => setIsLembarVerifOpen(true)}
+                onClick={() => navigate(`/upt-remunerasi/hitung/${encodeURIComponent(decodedId)}/lembar-verifikasi`)}
               >
                 <FileText className="size-4" /> Lembar Verifikasi Resmi
               </Button>
@@ -794,26 +811,6 @@ export default function HitungPajakDetailPage() {
           </>
         )}
       </DetailDrawer>
-
-      <LembarVerifikasiModal
-        open={isLembarVerifOpen}
-        onOpenChange={setIsLembarVerifOpen}
-        data={{
-          pengajuan: {
-            nomor_pengajuan: pengajuan.id || pengajuan.nomor,
-            unit: pengajuan.unit,
-            periode: pengajuan.periode,
-            jumlah_penerima: pegawaiList.length,
-            jumlah_kotor: totals.setelahPotongan || totals.gross,
-            kelompok: "Tenaga Kependidikan",
-          },
-          pejabat: {
-            nama: "Drs. Imrizal, MM",
-            nip: "196303071985031009",
-            jabatan: "Ketua UPT Remunerasi",
-          },
-        }}
-      />
         </>
       )}
     </div>

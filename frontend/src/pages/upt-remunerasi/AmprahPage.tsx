@@ -47,7 +47,7 @@ export default function AmprahPage() {
 
   const [isSusunOpen, setIsSusunOpen] = useState(false)
   const [selectedUnit, setSelectedUnit] = useState("")
-  const [selectedPeriode, setSelectedPeriode] = useState(activePeriode || "Oktober 2026")
+  const [selectedPeriode, setSelectedPeriode] = useState(activePeriode || "")
   const [selectedJenis, setSelectedJenis] = useState<"Reguler" | "Insentif Bulan ke-13" | "THR Kinerja">("Reguler")
   const [submitting, setSubmitting] = useState(false)
 
@@ -64,23 +64,28 @@ export default function AmprahPage() {
       
       // Map API response
       const mapped: AmprahRecord[] = (res.data || []).map((item: any, idx: number) => {
-        const tersedia = item.status === "amprah_tersedia" || item.amprah_status === "tersedia"
+        const tersedia =
+          item.status === "terbit" ||
+          item.status === "dibayar" ||
+          item.status === "amprah_tersedia" ||
+          item.amprah_status === "tersedia"
         return {
           pengajuan: {
-            id: item.id || item.pengajuan_id,
-            unit: item.unit || item.unit_nama,
+            id: String(item.id || item.pengajuan_id),
+            unit: item.unit || item.unit_nama || "Universitas",
             periode: item.periode || activePeriode,
-            pegawai: item.pegawai || item.jumlah_pegawai || 0,
-            total: item.total || item.p1_gross || 0,
-            netto: item.netto || item.p1_netto || 0,
-            status: item.status || "draft",
-            diajukanPada: item.diajukan_pada || "-",
+            pegawai: Number(item.jumlah ?? item.pegawai ?? item.jumlah_pegawai ?? 0),
+            total: Number(item.total_bruto ?? item.total ?? item.p1_gross ?? 0),
+            netto: Number(item.netto ?? item.total_netto ?? item.p1_netto ?? 0),
+            status: tersedia ? "amprah_tersedia" : item.status || "draft",
+            diajukanPada: item.terbit || item.diajukan_pada || "-",
           } as UPTPengajuan,
-          nomorAmprah: item.nomor_amprah || (tersedia
-            ? `AMP/P1/2026/${activePeriode}/${String(idx + 1).padStart(3, "0")}`
-            : `AMP/2026/${String(idx + 1).padStart(3, "0")}`),
+          nomorAmprah:
+            item.nomor ||
+            item.nomor_amprah ||
+            `AMP-${String(item.id || idx + 1)}`,
           amprahStatus: tersedia ? "Tersedia" : "Belum Disusun",
-          jenisAmprah: item.jenis_amprah || "Reguler",
+          jenisAmprah: item.kelompok || item.jenis_amprah || "Reguler",
         }
       })
       

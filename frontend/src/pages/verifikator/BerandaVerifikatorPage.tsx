@@ -1,11 +1,23 @@
 import { Link } from "react-router-dom"
-import { CalendarDays, CheckCircle2, ChevronRight, FileCheck2, GitCompareArrows, History, ListChecks, RotateCcw, type LucideIcon } from "lucide-react"
-import { toast } from "sonner"
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  FileCheck2,
+  GitCompareArrows,
+  History,
+  ListChecks,
+  RotateCcw,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { PageHeading, Panel, PanelTitle } from "@/components/pegawai/shared"
+import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { Tag } from "@/components/verifikator/shared"
-import { resetDemo, usePengajuan, useStatistik, useUsulan } from "@/data/store-verifikator"
+import { usePengajuan, useStatistik, useUsulan } from "@/data/store-verifikator"
+import { getPeriodeSekarang } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 
 const PINTASAN: [string, string, LucideIcon][] = [
@@ -19,96 +31,293 @@ export default function BerandaVerifikatorPage() {
   const pengajuan = usePengajuan()
   const usulan = useUsulan()
   const st = useStatistik()
+  const periodeAktif = getPeriodeSekarang()
 
-  // Kartu ringkasan: angka dasar dikurangi/ditambah keputusan yang sudah diambil
-  const KARTU: [string, string, LucideIcon][] = [
-    ["Pengajuan P1 Menunggu", String(12 - st.pengajuan), FileCheck2],
-    ["Usulan Perubahan Jabatan Menunggu", String(7 - st.usulan), GitCompareArrows],
-    ["Dikembalikan", String(4 + st.dikembalikan), RotateCcw],
-    ["Disetujui Bulan Ini", String(28 + st.disetujui), CheckCircle2],
-  ]
+  // Filter pengajuan yang benar-benar menunggu verifikasi
+  const p1Menunggu = pengajuan.filter((p) => {
+    if ('sudah_diverifikasi' in p) {
+      return !p.sudah_diverifikasi && p.status !== "Dikembalikan";
+    }
+    return p.status === "Diajukan";
+  });
+  
+  const p1Dikembalikan = pengajuan.filter((p) => p.status === "Dikembalikan");
+  const p1Disetujui = pengajuan.filter((p) => {
+    if ('sudah_diverifikasi' in p) {
+      return p.sudah_diverifikasi === true;
+    }
+    return p.status === "Diverifikasi" || p.status === "Disetujui";
+  });
+  
+  const usulanMenunggu = usulan.filter((u) => u.status === "Diajukan");
+  const usulanDikembalikan = usulan.filter((u) => u.status === "Dikembalikan");
+  const usulanDisetujui = usulan.filter((u) => 
+    u.status === "Diverifikasi" || u.status === "Disetujui"
+  );
 
-  // Antrean: yang masih menunggu keputusan verifikator
+  const jumlahP1Menunggu = st.pengajuan_menunggu ?? p1Menunggu.length;
+  const jumlahUsulanMenunggu = st.usulan_menunggu ?? usulanMenunggu.length;
+  const totalMenunggu = jumlahP1Menunggu + jumlahUsulanMenunggu;
+
   const ANTREAN = [
-    ...pengajuan.filter((p) => p.status === "Diajukan").map((p) => ({ key: p.id, jenis: "Pengajuan P1", unit: p.unit, masuk: p.tanggalDiajukan, hari: 3, to: `/verifikator/pengajuan/${p.id}` })),
-    ...usulan.filter((u) => u.status === "Diajukan").map((u) => ({ key: u.id, jenis: "Perubahan Jabatan", unit: u.unit, masuk: u.diajukan, hari: 2, to: `/verifikator/jabatan/${u.id}` })),
+    ...p1Menunggu.map((p) => ({
+      key: `p1-${p.id}`,
+      jenis: "Pengajuan P1",
+      unit: p.unit,
+      periode: p.periode || periodeAktif.label,
+      masuk: p.tanggalDiajukan || "-",
+      to: `/verifikator/pengajuan/${p.id}`,
+    })),
+    ...usulanMenunggu.map((u) => ({
+      key: `usl-${u.id}`,
+      jenis: "Perubahan Jabatan",
+      unit: u.unit,
+      periode: u.mulai || periodeAktif.label,
+      masuk: u.diajukan || "-",
+      to: `/verifikator/jabatan/${u.id}`,
+    })),
   ]
 
   return (
     <>
-      <PageHeading title="Beranda Verifikator" desc="Ringkasan antrean verifikasi periode Oktober 2026."
-        action={<Button variant="ghost" size="sm" onClick={() => { resetDemo(); toast.success("Data demo dikembalikan ke awal.") }}>Reset data demo</Button>}
+      <PageHeading
+        title="Beranda Verifikator"
+        desc={`Ringkasan antrean verifikasi P1 dan usulan jabatan periode ${periodeAktif.label}.`}
       />
-      <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {KARTU.map(([l, v, Icon]) => (
-            <Panel key={l} className="p-5">
-              <div className="flex items-start justify-between gap-2">
-                <p className="text-[11px] text-muted-foreground">{l}</p>
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon className="size-4" /></span>
+
+      <div className="space-y-6 pb-10">
+        {/* Banner Indikator Aksi Diperlukan */}
+        {totalMenunggu > 0 ? (
+          <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-4 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-amber-200/80 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+                  <AlertCircle className="size-5" />
+                </span>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-semibold text-sm text-amber-950 dark:text-amber-100">
+                      <strong>{totalMenunggu}</strong> Aksi Verifikasi Diperlukan
+                    </p>
+                  </div>
+                  <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">
+                    Terdapat <strong>{jumlahP1Menunggu} Pengajuan P1</strong> dan{" "}
+                    <strong>{jumlahUsulanMenunggu} Usulan Perubahan Jabatan/Grade</strong> yang menunggu pemeriksaan Anda.
+                  </p>
+                </div>
               </div>
-              <p className="mt-2 text-2xl font-bold">{v}</p>
-              <p className="mt-1 text-[10px] text-muted-foreground">Per Oktober 2026</p>
+              <div className="flex flex-wrap gap-2">
+                {jumlahP1Menunggu > 0 && (
+                  <Button asChild size="sm" className="bg-amber-600 hover:bg-amber-700 text-white">
+                    <Link to="/verifikator/pengajuan">
+                      Periksa Pengajuan P1 <ChevronRight className="ml-1 size-4" />
+                    </Link>
+                  </Button>
+                )}
+                {jumlahUsulanMenunggu > 0 && (
+                  <Button asChild size="sm" variant="outline" className="border-amber-400 bg-white/80 text-amber-900 hover:bg-amber-100">
+                    <Link to="/verifikator/jabatan">
+                      Periksa Usulan Jabatan <ChevronRight className="ml-1 size-4" />
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="size-5 shrink-0 text-emerald-600" />
+              <p className="text-xs font-medium text-emerald-900 dark:text-emerald-200">
+                Tidak ada pengajuan P1 maupun usulan jabatan yang menunggu verifikasi saat ini.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Statistik Pengajuan P1 */}
+        <div>
+          <div className="mb-3 flex items-center gap-2">
+            <FileCheck2 className="h-5 w-5 text-sky-600" />
+            <h2 className="text-sm font-semibold text-slate-900">Pengajuan P1</h2>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Panel className="relative overflow-hidden border-l-4 border-l-amber-500 p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-medium text-slate-600">Menunggu Verifikasi</p>
+                  <p className="mt-2 text-3xl font-bold text-slate-900">{jumlahP1Menunggu}</p>
+                  <p className="mt-1 text-xs text-slate-500">Perlu segera diperiksa</p>
+                </div>
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                  <Clock className="size-6" />
+                </span>
+              </div>
             </Panel>
-          ))}
+
+            <Panel className="relative overflow-hidden border-l-4 border-l-rose-500 p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-medium text-slate-600">Dikembalikan</p>
+                  <p className="mt-2 text-3xl font-bold text-slate-900">{p1Dikembalikan.length}</p>
+                  <p className="mt-1 text-xs text-slate-500">Menunggu perbaikan unit</p>
+                </div>
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                  <RotateCcw className="size-6" />
+                </span>
+              </div>
+            </Panel>
+
+            <Panel className="relative overflow-hidden border-l-4 border-l-emerald-500 p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-medium text-slate-600">Disetujui</p>
+                  <p className="mt-2 text-3xl font-bold text-slate-900">{p1Disetujui.length}</p>
+                  <p className="mt-1 text-xs text-slate-500">Sudah diverifikasi</p>
+                </div>
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                  <CheckCircle2 className="size-6" />
+                </span>
+              </div>
+            </Panel>
+          </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Panel className="p-0 lg:col-span-2">
-            <div className="flex items-center justify-between border-b p-5">
-              <div>
-                <h2 className="font-semibold leading-tight">Antrean Terbaru</h2>
-                <p className="text-xs text-muted-foreground">Urutan berdasarkan waktu masuk.</p>
+        {/* Statistik Usulan Jabatan/Grade */}
+        <div>
+          <div className="mb-3 flex items-center gap-2">
+            <GitCompareArrows className="h-5 w-5 text-purple-600" />
+            <h2 className="text-sm font-semibold text-slate-900">Usulan Perubahan Jabatan/Grade</h2>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Panel className="relative overflow-hidden border-l-4 border-l-amber-500 p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-medium text-slate-600">Menunggu Verifikasi</p>
+                  <p className="mt-2 text-3xl font-bold text-slate-900">{jumlahUsulanMenunggu}</p>
+                  <p className="mt-1 text-xs text-slate-500">Perlu segera diperiksa</p>
+                </div>
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                  <Clock className="size-6" />
+                </span>
               </div>
-              <Link to="/verifikator/pengajuan" className="inline-flex items-center text-xs font-semibold text-primary hover:underline">Lihat Semua <ChevronRight className="size-4" /></Link>
+            </Panel>
+
+            <Panel className="relative overflow-hidden border-l-4 border-l-rose-500 p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-medium text-slate-600">Dikembalikan</p>
+                  <p className="mt-2 text-3xl font-bold text-slate-900">{usulanDikembalikan.length}</p>
+                  <p className="mt-1 text-xs text-slate-500">Menunggu perbaikan unit</p>
+                </div>
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                  <RotateCcw className="size-6" />
+                </span>
+              </div>
+            </Panel>
+
+            <Panel className="relative overflow-hidden border-l-4 border-l-emerald-500 p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-medium text-slate-600">Disetujui</p>
+                  <p className="mt-2 text-3xl font-bold text-slate-900">{usulanDisetujui.length}</p>
+                  <p className="mt-1 text-xs text-slate-500">Sudah diverifikasi</p>
+                </div>
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                  <CheckCircle2 className="size-6" />
+                </span>
+              </div>
+            </Panel>
+          </div>
+        </div>
+
+        {/* Antrean Menunggu Verifikasi */}
+        <div className="grid gap-6 lg:grid-cols-1">
+          <Panel className="p-0">
+            <div className="flex items-center justify-between border-b bg-gradient-to-r from-slate-50 to-transparent p-5">
+              <div>
+                <h2 className="font-semibold leading-tight text-slate-900">Antrean Menunggu Verifikasi</h2>
+                <p className="text-xs text-slate-600">Daftar pengajuan P1 dan usulan jabatan yang perlu segera diperiksa.</p>
+              </div>
+              {totalMenunggu > 0 && (
+                <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 font-semibold">
+                  {totalMenunggu} Item
+                </Badge>
+              )}
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[34rem] text-xs">
-                <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
-                  <tr>{["Jenis", "Unit", "Periode", "Tanggal Masuk", "Lama Menunggu", "Aksi"].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}</tr>
+              <table className="w-full min-w-[34rem] text-sm">
+                <thead className="border-b bg-slate-50 text-left text-xs font-semibold text-slate-700">
+                  <tr>
+                    {["Jenis", "Unit Kerja", "Periode / Berlaku", "Tanggal Masuk", "Status", "Aksi"].map((h) => (
+                      <th key={h} className="px-4 py-3">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
                 </thead>
-                <tbody>
-                  {ANTREAN.length === 0 && <tr><td colSpan={6} className="py-10 text-center text-muted-foreground">Tidak ada antrean. Semua pengajuan sudah diperiksa.</td></tr>}
+                <tbody className="divide-y divide-slate-100">
+                  {ANTREAN.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-12 text-center">
+                        <div className="flex flex-col items-center gap-2">
+                          <CheckCircle2 className="h-10 w-10 text-emerald-500" />
+                          <p className="text-sm font-medium text-slate-700">Tidak ada antrean</p>
+                          <p className="text-xs text-slate-500">Semua pengajuan sudah diperiksa</p>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
                   {ANTREAN.map((a) => (
-                    <tr key={a.key} className="border-t odd:bg-muted/20">
-                      <td className="px-4 py-4"><Tag warna={a.jenis === "Pengajuan P1" ? "sky" : "purple"}>{a.jenis}</Tag></td>
-                      <td className="px-4 py-4 font-semibold">{a.unit}</td>
-                      <td className="px-4 py-4">Oktober 2026</td>
-                      <td className="px-4 py-4">{a.masuk}</td>
-                      <td className={cn("px-4 py-4", a.hari >= 3 && "font-semibold text-destructive")}>{a.hari} hari</td>
-                      <td className="px-4 py-4"><Link to={a.to} className="font-semibold text-primary hover:underline">Periksa</Link></td>
+                    <tr key={a.key} className="transition-colors hover:bg-slate-50/80">
+                      <td className="px-4 py-3.5">
+                        <Tag warna={a.jenis === "Pengajuan P1" ? "sky" : "purple"}>{a.jenis}</Tag>
+                      </td>
+                      <td className="px-4 py-3.5 font-medium text-slate-800">{a.unit}</td>
+                      <td className="px-4 py-3.5 text-slate-600">{a.periode}</td>
+                      <td className="px-4 py-3.5 text-slate-600">{a.masuk}</td>
+                      <td className="px-4 py-3.5">
+                        <Badge variant="outline" className="gap-1.5 border-amber-300 bg-amber-50 text-amber-800">
+                          <Clock className="size-3.5" /> Menunggu
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <Link 
+                          to={a.to} 
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                        >
+                          Periksa <ChevronRight className="size-3.5" />
+                        </Link>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </Panel>
-
-          <Panel className="p-0">
-            <div className="border-b p-5"><PanelTitle icon={CalendarDays} title="Jadwal Tahapan Bulan Ini" desc="Oktober 2026" /></div>
-            <ul className="divide-y">
-              {[
-                ["1–5", "Rekap absensi", "Terlambat", "border-orange-200 bg-orange-100 text-orange-800"],
-                ["6–8", "Penyusunan SK Penetapan Pembayaran P1", "Berjalan", "border-amber-200 bg-amber-100 text-amber-800"],
-                ["9–13", "Pencairan", "Akan datang", "bg-muted text-muted-foreground"],
-              ].map(([tgl, desk, st, warna]) => (
-                <li key={tgl} className="flex gap-3 p-4">
-                  <span className="flex size-10 shrink-0 flex-col items-center justify-center rounded-lg bg-primary/10 text-xs font-bold leading-tight text-primary">{tgl}<span className="text-[9px] font-normal">Okt</span></span>
-                  <div className="space-y-1.5"><p className="text-xs font-semibold">{desk}</p><Badge variant="outline" className={cn("text-[10px]", warna)}>{st}</Badge></div>
-                </li>
-              ))}
-            </ul>
-          </Panel>
         </div>
 
-        <Panel className="p-5">
-          <h2 className="font-semibold leading-tight">Pintasan</h2>
-          <p className="mb-4 text-xs text-muted-foreground">Akses cepat ke tugas utama Anda.</p>
+        {/* Pintasan Menu */}
+        <Panel className="p-6">
+          <div className="mb-4 flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-primary" />
+            <h2 className="font-semibold leading-tight text-slate-900">Pintasan Menu</h2>
+          </div>
+          <p className="mb-5 text-xs text-slate-600">Akses cepat ke halaman utama Verifikator.</p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {PINTASAN.map(([label, to, Icon]) => (
-              <Link key={to} to={to} className="flex items-center justify-between gap-2 rounded-lg border px-4 py-3 text-xs font-semibold transition-colors hover:bg-primary/5">
-                <span className="flex items-center gap-2"><Icon className="size-4 text-primary" />{label}</span>
-                <ChevronRight className="size-4 text-muted-foreground" />
+              <Link
+                key={to}
+                to={to}
+                className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm font-semibold text-slate-800 shadow-sm transition-all hover:border-primary/40 hover:bg-primary/5 hover:shadow-md"
+              >
+                <span className="flex items-center gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-white">
+                    <Icon className="size-5" />
+                  </span>
+                  <span className="text-sm">{label}</span>
+                </span>
+                <ChevronRight className="size-5 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
               </Link>
             ))}
           </div>

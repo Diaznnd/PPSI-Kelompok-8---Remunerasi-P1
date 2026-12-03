@@ -118,6 +118,7 @@ export type UsulanKep = {
   spmt?: string
   jejak: JejakUsulan[]
   catatanKembali?: string
+  rawId?: number | string
 }
 
 export type BarisPresensi = {

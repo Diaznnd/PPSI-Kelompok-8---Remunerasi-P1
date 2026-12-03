@@ -1,28 +1,52 @@
-import { useState, useMemo } from "react"
-import { Search, Eye } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { Eye, Loader2, Search } from "lucide-react"
+import { toast } from "sonner"
 import {
-  PageHeader,
+  Button,
   DataTable,
-  StatusBadge,
-  WarningBanner,
   DetailDrawer,
+  DrawerKeyValueGrid,
   DrawerSection,
   DrawerSummaryCard,
-  DrawerKeyValueGrid,
-  Button,
   Input,
+  PageHeader,
+  StatusBadge,
+  WarningBanner,
   type ColumnDef,
 } from "./components"
-import {
-  daftarPegawai,
-  unitKerja,
-  akunPenggunaInitial,
-} from "@/types/upt"
 import { Badge } from "@/components/ui/badge"
+import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 
-type PegawaiItem = (typeof daftarPegawai)[number]
+type PegawaiItem = {
+  id: string
+  nip: string
+  nama: string
+  unit: string
+  unit_id?: number
+  statusPegawai: string
+  jabatan: string
+  grade: number | string
+  kodeGrade?: string
+  pangkat?: string
+  npwp?: string
+  statusAktif: "aktif" | "nonaktif"
+  berlakuSejak?: string
+}
+
+type AkunRingkas = {
+  nip: string
+  email: string
+  status: "aktif" | "nonaktif"
+  peranDasar: string
+  peranTambahan?: string
+}
 
 export default function DataPegawaiPage() {
+  const [loading, setLoading] = useState(true)
+  const [pegawaiList, setPegawaiList] = useState<PegawaiItem[]>([])
+  const [unitList, setUnitList] = useState<{ id: number; nama: string }[]>([])
+  const [akunList, setAkunList] = useState<AkunRingkas[]>([])
+
   const [search, setSearch] = useState("")
   const [unitFilter, setUnitFilter] = useState("semua")
   const [statusPegawaiFilter, setStatusPegawaiFilter] = useState("semua")
@@ -32,33 +56,73 @@ export default function DataPegawaiPage() {
   const [selectedPegawai, setSelectedPegawai] = useState<PegawaiItem | null>(null)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
+  useEffect(() => {
+    const loadData = async () => {
+      setLoading(true)
+      try {
+        const [pegawaiRes, unitsRes, akunRes] = await Promise.all([
+          uptRemunerasiService.getMasterPegawai(),
+          uptRemunerasiService.getMasterUnits(),
+          uptRemunerasiService.getAkunList(),
+        ])
+
+        setPegawaiList(Array.isArray(pegawaiRes?.data) ? pegawaiRes.data : [])
+        setUnitList(Array.isArray(unitsRes?.data) ? unitsRes.data : [])
+
+        const rawAkun = Array.isArray(akunRes?.data) ? akunRes.data : []
+        setAkunList(
+          rawAkun.map((a: any) => ({
+            nip: String(a.NIP ?? ""),
+            email: a.email || a.username || "-",
+            status: a.aktif ? "aktif" : "nonaktif",
+            peranDasar: "Pegawai",
+            peranTambahan: a.peran_utama || a.peran || undefined,
+          })),
+        )
+      } catch (err) {
+        console.error("Gagal memuat direktori pegawai:", err)
+        toast.error("Gagal memuat direktori pegawai dari database.")
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadData()
+  }, [])
+
   const gradeOptions = useMemo(
-    () => Array.from(new Set(daftarPegawai.map((p) => p.grade))).sort((a, b) => a - b),
-    []
+    () =>
+      Array.from(new Set(pegawaiList.map((p) => Number(p.grade)).filter((g) => !Number.isNaN(g) && g > 0))).sort(
+        (a, b) => a - b,
+      ),
+    [pegawaiList],
+  )
+
+  const statusPegawaiOptions = useMemo(
+    () => Array.from(new Set(pegawaiList.map((p) => p.statusPegawai).filter(Boolean))),
+    [pegawaiList],
   )
 
   const filtered = useMemo(() => {
-    return daftarPegawai.filter((p) => {
+    return pegawaiList.filter((p) => {
       const q = search.toLowerCase().trim()
       const matchSearch =
         !q ||
         p.nama.toLowerCase().includes(q) ||
-        p.nip.includes(q) ||
+        p.nip.toLowerCase().includes(q) ||
         p.unit.toLowerCase().includes(q) ||
         p.jabatan.toLowerCase().includes(q)
       const matchUnit = unitFilter === "semua" || p.unit === unitFilter
-      const matchStatusPegawai =
-        statusPegawaiFilter === "semua" || p.statusPegawai === statusPegawaiFilter
+      const matchStatusPegawai = statusPegawaiFilter === "semua" || p.statusPegawai === statusPegawaiFilter
       const matchGrade = gradeFilter === "semua" || String(p.grade) === gradeFilter
       const matchAktif = aktifFilter === "semua" || p.statusAktif === aktifFilter
       return matchSearch && matchUnit && matchStatusPegawai && matchGrade && matchAktif
     })
-  }, [search, unitFilter, statusPegawaiFilter, gradeFilter, aktifFilter])
+  }, [pegawaiList, search, unitFilter, statusPegawaiFilter, gradeFilter, aktifFilter])
 
   const relatedAkun = useMemo(() => {
     if (!selectedPegawai) return null
-    return akunPenggunaInitial.find((a) => a.pegawaiId === selectedPegawai.id || a.nip === selectedPegawai.nip) ?? null
-  }, [selectedPegawai])
+    return akunList.find((a) => a.nip && a.nip === selectedPegawai.nip) ?? null
+  }, [selectedPegawai, akunList])
 
   const columns: ColumnDef<PegawaiItem>[] = [
     { header: "NIP", accessorKey: "nip", className: "w-40 font-mono text-xs" },
@@ -79,12 +143,16 @@ export default function DataPegawaiPage() {
     { header: "Jabatan Saat Ini", accessorKey: "jabatan", className: "text-xs" },
     {
       header: "Grade",
-      cell: (item) => <Badge variant="secondary" className="font-mono text-xs">G{item.grade}</Badge>,
+      cell: (item) => (
+        <Badge variant="secondary" className="font-mono text-xs">
+          {String(item.grade).startsWith("G") ? item.grade : `G${item.grade}`}
+        </Badge>
+      ),
       className: "w-20",
     },
     {
       header: "Berlaku Sejak",
-      cell: () => <span className="text-xs text-muted-foreground">01 Jan 2025</span>,
+      cell: (item) => <span className="text-xs text-muted-foreground">{item.berlakuSejak || "-"}</span>,
       className: "w-28",
     },
     {
@@ -141,8 +209,8 @@ export default function DataPegawaiPage() {
             className="h-9 rounded-md border border-input bg-background px-3 text-xs"
           >
             <option value="semua">Semua Unit Kerja</option>
-            {unitKerja.map((u) => (
-              <option key={u.kode} value={u.nama}>
+            {unitList.map((u) => (
+              <option key={u.id} value={u.nama}>
                 {u.nama}
               </option>
             ))}
@@ -154,9 +222,11 @@ export default function DataPegawaiPage() {
             className="h-9 rounded-md border border-input bg-background px-3 text-xs"
           >
             <option value="semua">Semua Status Kepegawaian</option>
-            <option value="PNS">PNS</option>
-            <option value="CPNS">CPNS</option>
-            <option value="CPT-PTNBH">CPT-PTNBH</option>
+            {statusPegawaiOptions.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
           </select>
 
           <select
@@ -184,11 +254,17 @@ export default function DataPegawaiPage() {
         </div>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={filtered}
-        emptyText="Tidak ada pegawai yang sesuai dengan filter."
-      />
+      {loading ? (
+        <div className="flex min-h-[300px] items-center justify-center">
+          <Loader2 className="size-8 animate-spin text-primary" />
+        </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={filtered}
+          emptyText="Tidak ada pegawai yang sesuai dengan filter."
+        />
+      )}
 
       <DetailDrawer
         open={isDrawerOpen}
@@ -211,39 +287,29 @@ export default function DataPegawaiPage() {
                 { label: "Unit Kerja", value: selectedPegawai.unit },
                 { label: "Status Kepegawaian", value: selectedPegawai.statusPegawai },
                 { label: "Jabatan Saat Ini", value: selectedPegawai.jabatan },
-                { label: "Grade & Status", value: (
-                  <span className="inline-flex items-center gap-2">
-                    <span className="font-mono font-semibold text-emerald-700">Grade {selectedPegawai.grade}</span>
-                    <StatusBadge status={selectedPegawai.statusAktif} />
-                  </span>
-                ) },
+                {
+                  label: "Grade & Status",
+                  value: (
+                    <span className="inline-flex items-center gap-2">
+                      <span className="font-mono font-semibold text-emerald-700">
+                        {selectedPegawai.kodeGrade || `Grade ${selectedPegawai.grade}`}
+                      </span>
+                      <StatusBadge status={selectedPegawai.statusAktif} />
+                    </span>
+                  ),
+                },
               ]}
             />
 
-            <DrawerSection title="Riwayat Jabatan / Grade">
-              <div className="overflow-x-auto rounded-xl border">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-muted/50 text-muted-foreground font-semibold">
-                    <tr>
-                      <th className="p-3">Jabatan</th>
-                      <th className="p-3">Grade</th>
-                      <th className="p-3">Berlaku Mulai - Sampai</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    <tr>
-                      <td className="p-3 font-semibold text-foreground">{selectedPegawai.jabatan}</td>
-                      <td className="p-3 font-mono">G{selectedPegawai.grade}</td>
-                      <td className="p-3 whitespace-nowrap">01 Jan 2025 - Sekarang</td>
-                    </tr>
-                    <tr className="text-muted-foreground">
-                      <td className="p-3">Jabatan Sebelumnya</td>
-                      <td className="p-3 font-mono">G{Math.max(1, selectedPegawai.grade - 1)}</td>
-                      <td className="p-3 whitespace-nowrap">01 Jan 2021 - 31 Des 2024</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+            <DrawerSection title="Data Kepegawaian & Jabatan Aktif">
+              <DrawerKeyValueGrid
+                items={[
+                  { label: "Pangkat / Golongan", value: selectedPegawai.pangkat || "-" },
+                  { label: "NPWP", value: selectedPegawai.npwp || "-", mono: true },
+                  { label: "Jabatan Aktif", value: selectedPegawai.jabatan },
+                  { label: "Terdaftar Sejak", value: selectedPegawai.berlakuSejak || "-" },
+                ]}
+              />
             </DrawerSection>
 
             <DrawerSection title="Akun Terkait & Penugasan Peran">
@@ -253,14 +319,24 @@ export default function DataPegawaiPage() {
                     items={[
                       { label: "Email Institusi", value: relatedAkun.email, mono: true },
                       { label: "Status Akun", value: <StatusBadge status={relatedAkun.status} /> },
-                      { label: "Peran Dasar", value: <Badge variant="outline" className="text-xs">{relatedAkun.peranDasar}</Badge> },
-                      { label: "Peran Tambahan", value: <span className="text-emerald-700">{relatedAkun.peranTambahan || "Tidak ada"}</span> },
+                      {
+                        label: "Peran Dasar",
+                        value: (
+                          <Badge variant="outline" className="text-xs">
+                            {relatedAkun.peranDasar}
+                          </Badge>
+                        ),
+                      },
+                      {
+                        label: "Peran Tambahan",
+                        value: <span className="text-emerald-700">{relatedAkun.peranTambahan || "Tidak ada"}</span>,
+                      },
                     ]}
                   />
                 </div>
               ) : (
                 <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground italic">
-                  Pegawai ini menggunakan akun standar Pegawai.
+                  Pegawai ini belum memiliki akun login khusus atau menggunakan akun standar Pegawai.
                 </p>
               )}
             </DrawerSection>

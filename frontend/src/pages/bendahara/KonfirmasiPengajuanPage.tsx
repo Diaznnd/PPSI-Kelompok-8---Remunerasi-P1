@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import {
   ArrowLeft,
   CheckCircle2,
@@ -19,10 +19,15 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { bendaharaService } from "@/services/bendaharaService"
 import { rupiah } from "@/lib/format"
+import { getPeriodeSekarang, kodeKeLabelPeriode } from "@/lib/periode"
 
 export default function KonfirmasiPengajuanPage() {
   const { akun } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const periodeKode = searchParams.get("periode") || getPeriodeSekarang().kode
+  const [periodeLabel, setPeriodeLabel] = useState(() => kodeKeLabelPeriode(periodeKode))
+  const [unitApiNama, setUnitApiNama] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [setuju, setSetuju] = useState(false)
   const [modal, setModal] = useState(false)
@@ -41,14 +46,20 @@ export default function KonfirmasiPengajuanPage() {
   })
   const [catatan, setCatatan] = useState("")
 
-  const unitNama = akun?.unit_nama || "Unit Kerja"
+  const unitNama = unitApiNama || akun?.unit_nama || "Unit Kerja"
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true)
-        const res = await bendaharaService.getPratinjau("2026-10")
+        const res = await bendaharaService.getPratinjau(periodeKode)
 
+        if (res?.unit?.nama) {
+          setUnitApiNama(res.unit.nama)
+        }
+        if (res?.periode_label) {
+          setPeriodeLabel(res.periode_label)
+        }
         if (res?.ringkasan) {
           setRingkasan(res.ringkasan)
         }
@@ -60,9 +71,10 @@ export default function KonfirmasiPengajuanPage() {
 
         const statusRes = await bendaharaService.getStatus()
         if (statusRes?.data && statusRes.data.length > 0) {
-          const latest = statusRes.data[0]
-          if (latest.dikembalikan && latest.riwayat && latest.riwayat.length > 0) {
-            setCatatan(latest.riwayat[0].catatan || "")
+          const targetLabel = res?.periode_label || kodeKeLabelPeriode(periodeKode)
+          const match = statusRes.data.find((s: any) => s.periode === targetLabel || s.periode === periodeKode) || statusRes.data[0]
+          if (match?.dikembalikan && match?.riwayat && match.riwayat.length > 0) {
+            setCatatan(match.riwayat[0].catatan || "")
           }
         }
       } catch (error) {
@@ -73,15 +85,15 @@ export default function KonfirmasiPengajuanPage() {
       }
     }
     fetchData()
-  }, [])
+  }, [periodeKode])
 
   async function handleKonfirmasi() {
     setSubmitting(true)
     try {
       await bendaharaService.ajukan({
-        periode: "2026-10",
+        periode: periodeKode,
         psk_nama: "Dekan " + unitNama,
-        catatan: "Pengajuan perhitungan P1 unit diajukan oleh Bendahara.",
+        catatan: `Pengajuan perhitungan P1 ${unitNama} periode ${periodeLabel} diajukan oleh Bendahara.`,
       })
       toast.success("Pengajuan P1 berhasil dikirimkan ke Verifikator.")
       navigate("/bendahara/perhitungan/berhasil")
@@ -145,7 +157,7 @@ export default function KonfirmasiPengajuanPage() {
                 <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">Catatan Pengembalian Sebelumnya</p>
                 <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">{catatan}</p>
                 <Button asChild variant="outline" size="sm" className="mt-3">
-                  <Link to="/bendahara/perhitungan/hasil">Tinjau Ulang Perhitungan</Link>
+                  <Link to={`/bendahara/perhitungan/hasil?periode=${periodeKode}`}>Tinjau Ulang Perhitungan</Link>
                 </Button>
               </Panel>
             )}
@@ -159,7 +171,7 @@ export default function KonfirmasiPengajuanPage() {
                 </div>
                 <p className="mt-2 text-base font-bold truncate">{unitNama}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Oktober 2026 • <strong>{ringkasan.pegawai} Pegawai</strong>
+                  {periodeLabel} • <strong>{ringkasan.pegawai} Pegawai</strong>
                 </p>
               </Panel>
 
@@ -273,7 +285,7 @@ export default function KonfirmasiPengajuanPage() {
               </label>
               <div className="flex justify-end gap-2 border-t p-4">
                 <Button asChild variant="outline">
-                  <Link to="/bendahara/perhitungan/hasil">Kembali ke Pratinjau</Link>
+                  <Link to={`/bendahara/perhitungan/hasil?periode=${periodeKode}`}>Kembali ke Pratinjau</Link>
                 </Button>
                 <Button disabled={!setuju} onClick={() => setModal(true)}>
                   Kunci &amp; Ajukan ke Verifikator
@@ -290,7 +302,7 @@ export default function KonfirmasiPengajuanPage() {
                 </div>
                 <DialogTitle className="text-xl">Konfirmasi Pengajuan Resmi P1</DialogTitle>
                 <DialogDescription className="text-sm">
-                  Anda akan mengajukan perhitungan P1 periode <strong>Oktober 2026</strong> dengan total anggaran <strong className="text-primary">{rupiah(totalNetto)}</strong> untuk <strong>{ringkasan.pegawai} pegawai</strong>.
+                  Anda akan mengajukan perhitungan P1 periode <strong>{periodeLabel}</strong> dengan total anggaran <strong className="text-primary">{rupiah(totalNetto)}</strong> untuk <strong>{ringkasan.pegawai} pegawai</strong>.
                 </DialogDescription>
               </DialogHeader>
 

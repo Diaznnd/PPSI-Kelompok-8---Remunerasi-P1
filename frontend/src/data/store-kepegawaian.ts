@@ -58,25 +58,26 @@ export function useKepeg() {
         if (res?.data) {
           setUsulan(
             res.data.map((u: any) => ({
-              id: u.nomor_usulan || `USL-${u.id}`,
-              nip: u.pegawai?.NIP || u.NIP || "",
-              nama: u.pegawai?.nama || "",
+              id: u.kode_usulan || u.nomor_urutan || `USL-${u.id}`,
+              nip: u.NIP || u.nip || "",
+              nama: u.nama_pegawai || u.nama || "",
               lama: {
-                jabatan: u.jabatanLama?.nama_jabatan || u.jabatan_lama || "",
-                grade: u.jabatanLama?.grade?.kode_grade || u.grade_lama || "",
+                jabatan: u.jabatan_lama?.nama || u.lama?.jabatan || "",
+                grade: u.jabatan_lama?.grade || u.lama?.grade || "",
               },
               baru: {
-                jabatan: u.jabatanBaru?.nama_jabatan || u.jabatan_baru || "",
-                grade: u.jabatanBaru?.grade?.kode_grade || u.grade_baru || "",
+                jabatan: u.jabatan_baru?.nama || u.baru?.jabatan || "",
+                grade: u.jabatan_baru?.grade || u.baru?.grade || "",
               },
-              jenis: u.jenis_usulan || u.jenis || "Promosi",
-              mulai: u.tanggal_berlaku || "",
+              jenis: u.jenis || "Promosi",
+              mulai: u.mulai || u.tanggal_berlaku || "",
               alasan: u.alasan || "",
-              status: u.status || "Diajukan",
-              sk: u.dokumen_sk,
-              spmt: u.dokumen_spmt,
-              jejak: [],
-              catatanKembali: u.catatan_verifikator,
+              status: u.status_label || u.status || "Diajukan",
+              sk: u.sk || u.dokumen?.nama_file,
+              spmt: u.spmt || u.dokumen_spmt?.nama_file,
+              jejak: u.jejak || [],
+              catatanKembali: u.catatan_verifikator || u.catatanKembali || "",
+              rawId: u.id,
             }))
           )
         }

@@ -14,16 +14,16 @@ class ProfilController extends Controller
     protected function resolveProfilPegawai($akun): array
     {
         $nip = $akun?->NIP ?? '198803122015042001';
-        $pegawai = ($akun && $akun->NIP) ? Pegawai::with('unitKerja')->where('NIP', $akun->NIP)->first() : null;
+        $pegawai = ($akun && $akun->NIP) ? Pegawai::with(['unitKerja', 'jabatan.grade', 'grade'])->where('NIP', $akun->NIP)->first() : null;
 
         if (!$pegawai) {
-            $pegawai = Pegawai::with('unitKerja')->where('NIP', $nip)->first();
+            $pegawai = Pegawai::with(['unitKerja', 'jabatan.grade', 'grade'])->where('NIP', $nip)->first();
         }
 
-        $usulanTerakhir = $pegawai ? $pegawai->usulanJabatanTerakhir : null;
-        $unitNama = $pegawai?->unitKerja?->nama ?? $usulanTerakhir?->unitKerja?->nama ?? 'Fakultas Teknologi Informasi';
-        $jabatanNama = $usulanTerakhir?->jabatan?->nama_jabatan ?? ($pegawai?->jenis === 'Tendik' || $pegawai?->jenis === 'Tenaga Kependidikan' ? 'Pranata Komputer' : 'Lektor Kepala');
-        $kodeGrade = $usulanTerakhir?->jabatan?->grade?->kode_grade ?? 'Grade 11';
+        // Gunakan relasi langsung jabatan_id dan grade_id dari pegawai
+        $unitNama = $pegawai?->unitKerja?->nama ?? 'Fakultas Teknologi Informasi';
+        $jabatanNama = $pegawai?->jabatan?->nama_jabatan ?? ($pegawai?->jenis === 'Tendik' || $pegawai?->jenis === 'Tenaga Kependidikan' ? 'Pranata Komputer' : 'Lektor Kepala');
+        $kodeGrade = $pegawai?->grade?->kode_grade ?? 'Grade 11';
         $gradeNum = (int) preg_replace('/\D/', '', $kodeGrade) ?: 11;
 
         $namaLengkap = $pegawai?->nama ?? 'Dr. Rina Maharani, M.T.';
@@ -104,39 +104,60 @@ class ProfilController extends Controller
         $nip = $profil['NIP'];
 
         $slipTerbaru = HasilPerhitungan::where('NIP', $nip)
+            ->whereNotNull('slip_terbit_at')
             ->orderByDesc('id')
             ->first();
-
-        if (!$slipTerbaru) {
-            $slipTerbaru = HasilPerhitungan::orderByDesc('id')->first();
-        }
 
         $pengaduanAktifCount = Pengaduan::where('NIP', $nip)
             ->where('status', '!=', 'Selesai')
             ->count();
 
-        $idSlip = $slipTerbaru?->periode ?: '2026-10';
-        $netto = $slipTerbaru ? (float) $slipTerbaru->p1_netto : 2364417.0;
+        $periodeAktifKode = $slipTerbaru?->periode ?: now()->format('Y-m');
+        $periodeAktifLabel = $this->formatPeriodeLabel((string) $periodeAktifKode);
 
-        $slipFormatted = [
-            'id' => $idSlip,
-            'periode' => 'Oktober 2026',
-            'nomor' => 'SLP-P1/2026/10/004281',
-            'status' => 'Terbit',
-            'netto' => $netto,
-            // PascalCase keys untuk BerandaPage.tsx
-            'IDSlip' => $idSlip,
-            'Periode' => 'Oktober 2026',
-            'NomorSlip' => 'SLP-P1/2026/10/004281',
-            'StatusSlip' => 'Terbit',
-            'JumlahNetto' => $netto,
-        ];
+        $slipFormatted = null;
+        if ($slipTerbaru) {
+            $idSlip = (string) ($slipTerbaru->periode ?: $slipTerbaru->id);
+            $parts = explode('-', (string) $slipTerbaru->periode);
+            $tahunSlip = $parts[0] ?? date('Y');
+            $bulanSlip = $parts[1] ?? date('m');
+            $nomorSlip = 'SLP-P1/' . $tahunSlip . '/' . $bulanSlip . '/' . str_pad((string) $slipTerbaru->id, 6, '0', STR_PAD_LEFT);
+            $netto = (float) $slipTerbaru->p1_netto;
+            $periodeSlipLabel = $this->formatPeriodeLabel((string) $slipTerbaru->periode);
+
+            $slipFormatted = [
+                'id' => $idSlip,
+                'periode' => $periodeSlipLabel,
+                'nomor' => $nomorSlip,
+                'status' => 'Terbit',
+                'netto' => $netto,
+                // PascalCase keys untuk BerandaPage.tsx
+                'IDSlip' => $idSlip,
+                'Periode' => $periodeSlipLabel,
+                'NomorSlip' => $nomorSlip,
+                'StatusSlip' => 'Terbit',
+                'JumlahNetto' => $netto,
+            ];
+        }
+
+        $daftarPeriode = HasilPerhitungan::where('NIP', $nip)
+            ->whereNotNull('slip_terbit_at')
+            ->orderByDesc('id')
+            ->pluck('periode')
+            ->unique()
+            ->map(fn ($p) => $this->formatPeriodeLabel((string) $p))
+            ->values()
+            ->all();
+
+        if (empty($daftarPeriode)) {
+            $daftarPeriode = [$periodeAktifLabel];
+        }
 
         return response()->json([
             'pegawai' => $profil,
             'profil' => $profil,
-            'periode_aktif' => 'Oktober 2026',
-            'daftar_periode' => ['Oktober 2026', 'September 2026', 'Agustus 2026', 'Juli 2026'],
+            'periode_aktif' => $periodeAktifLabel,
+            'daftar_periode' => $daftarPeriode,
             'slip_terbaru' => $slipFormatted,
             'pengaduan_aktif' => $pengaduanAktifCount,
         ]);

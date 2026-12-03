@@ -52,6 +52,7 @@ import type { Peran } from "@/lib/peran"
 import BerandaUptRemunerasiPage from "@/pages/upt-remunerasi/BerandaPage"
 import HitungPajakPage from "@/pages/upt-remunerasi/HitungPajakPage"
 import HitungPajakDetailPage from "@/pages/upt-remunerasi/HitungPajakDetailPage"
+import LembarVerifikasiPage from "@/pages/upt-remunerasi/LembarVerifikasiPage"
 import AmprahPage from "@/pages/upt-remunerasi/AmprahPage"
 import UptAmprahDetailPage from "@/pages/upt-remunerasi/AmprahDetailPage"
 import UptSlipP1Page from "@/pages/upt-remunerasi/SlipP1Page"
@@ -86,6 +87,7 @@ import PengaduanSayaPage from "@/pages/upt-remunerasi/saya/PengaduanSayaPage"
 import PengaduanSayaBaruPage from "@/pages/upt-remunerasi/saya/PengaduanSayaBaruPage"
 import PengaduanSayaDetailPage from "@/pages/upt-remunerasi/saya/PengaduanSayaDetailPage"
 import ApprovalPresensiPage from "@/pages/pj-unit/ApprovalPresensiPage"
+import ApprovalPresensiDetailPage from "@/pages/pj-unit/ApprovalPresensiDetailPage"
 
 type Opsi = { shell?: ReactElement; dashboard?: ReactElement; halaman?: RouteObject[] }
 
@@ -173,6 +175,7 @@ export const router = createBrowserRouter([
     dashboard: <BerandaPjUnitPage />,
     halaman: [
       { path: "pj-unit/approval-presensi", element: <ApprovalPresensiPage /> },
+      { path: "pj-unit/approval-presensi/:id", element: <ApprovalPresensiDetailPage /> },
       { path: "pj-unit/pegawai", element: <DataPegawaiPage /> },
       { path: "pj-unit/status", element: <StatusPengajuanUnitPage /> },
       { path: "pj-unit/rekapitulasi", element: <RekapitulasiPage /> },
@@ -189,6 +192,7 @@ export const router = createBrowserRouter([
       { path: "upt-remunerasi/rekapitulasi", element: <RekapitulasiUPTPage /> },
       { path: "upt-remunerasi/hitung", element: <HitungPajakPage /> },
       { path: "upt-remunerasi/hitung/:id", element: <HitungPajakDetailPage /> },
+      { path: "upt-remunerasi/hitung/:id/lembar-verifikasi", element: <LembarVerifikasiPage /> },
       { path: "upt-remunerasi/amprah", element: <AmprahPage /> },
       { path: "upt-remunerasi/amprah/:id", element: <UptAmprahDetailPage /> },
       { path: "upt-remunerasi/slip", element: <UptSlipP1Page /> },

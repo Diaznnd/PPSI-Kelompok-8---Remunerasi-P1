@@ -12,21 +12,14 @@ use Illuminate\Support\Carbon;
 class AuditLogVerifikatorController extends Controller
 {
     /**
-     * Dapatkan batasan unit_id jika verifikator memiliki lingkup penugasan unit tertentu.
+     * PERBAIKAN ARSITEKTUR: Verifikator dan UPT Remunerasi adalah tim universitas
+     * yang menerima dan memverifikasi SEMUA pengajuan dari seluruh unit/fakultas.
+     * Method ini SELALU return null agar tidak ada filter unit.
      */
     protected function getVerifikatorUnitId(Request $request): ?int
     {
-        $user = $request->user();
-        if (!$user) {
-            return null;
-        }
-
-        $roleUnit = RoleUnit::where('role_id', $user->id)
-            ->where('peran', 'verifikator')
-            ->where('aktif', true)
-            ->first();
-
-        return $roleUnit?->unit_id;
+        // Verifikator bersifat university-wide, tidak terikat pada satu unit
+        return null;
     }
 
     /**

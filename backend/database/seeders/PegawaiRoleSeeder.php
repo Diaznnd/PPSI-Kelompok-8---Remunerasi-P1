@@ -20,6 +20,19 @@ use Illuminate\Support\Carbon;
 
 class PegawaiRoleSeeder extends Seeder
 {
+    private function createPegawaiWithJabatan($nip, $data, $jabatanDefault, $gradeDefault)
+    {
+        // Auto-add jabatan_id and grade_id if not set
+        if (!isset($data['jabatan_id'])) {
+            $data['jabatan_id'] = $jabatanDefault->id;
+        }
+        if (!isset($data['grade_id'])) {
+            $data['grade_id'] = $gradeDefault->id;
+        }
+        
+        return Pegawai::updateOrCreate(['NIP' => $nip], $data);
+    }
+    
     public function run(): void
     {
         // 1. Unit Kerja (FTI, FK, FMIPA, UPT Remunerasi)
@@ -59,25 +72,26 @@ class PegawaiRoleSeeder extends Seeder
             ['kode_id' => $grade9->id]
         );
 
+        // Get default jabatan (Grade terendah)
+        $gradeTerendah = Grade::orderBy('nilai', 'asc')->first();
+        $jabatanDefault = Jabatan::where('kode_id', $gradeTerendah->id)->first();
+        
         // 3. Pegawai Uji Coba Multi-Unit & Multi-Role
         // 3a. Dr. Rina Maharani, M.T. (Pegawai Mandiri - Dosen FTI)
         $nipRina = '198803122015042001';
-        $pegawaiRina = Pegawai::updateOrCreate(
-            ['NIP' => $nipRina],
-            [
-                'unit_id' => $fti->id,
-                'nama' => 'Dr. Rina Maharani, M.T.',
-                'jenis' => 'Dosen',
-                'status_kepegawaian' => 'PNS',
-                'status_tugas_belajar' => 'aktif',
-                'pangkat_golongan' => 'Penata Tk. I III/d',
-                'npwp' => '09.876.543.2-201.000',
-                'nowo' => '12.345.678.9-201.000',
-                'status_skp' => 'Baik',
-                'no_rekening' => 'BNI ••••5678',
-                'aktif' => true,
-            ]
-        );
+        $pegawaiRina = $this->createPegawaiWithJabatan($nipRina, [
+            'unit_id' => $fti->id,
+            'nama' => 'Dr. Rina Maharani, M.T.',
+            'jenis' => 'Dosen',
+            'status_kepegawaian' => 'PNS',
+            'status_tugas_belajar' => 'aktif',
+            'pangkat_golongan' => 'Penata Tk. I III/d',
+            'npwp' => '09.876.543.2-201.000',
+            'nowo' => '12.345.678.9-201.000',
+            'status_skp' => 'Baik',
+            'no_rekening' => 'BNI ••••5678',
+            'aktif' => true,
+        ], $jabatanDefault, $gradeTerendah);
 
         // 3b. Ahmad Fauzi, S.E. (Bendahara FTI + Pegawai)
         $nipAhmad = '198204152008011002';
@@ -85,6 +99,8 @@ class PegawaiRoleSeeder extends Seeder
             ['NIP' => $nipAhmad],
             [
                 'unit_id' => $fti->id,
+                'jabatan_id' => $jabatanDefault->id,
+                'grade_id' => $gradeTerendah->id,
                 'nama' => 'Ahmad Bendahara, S.E.',
                 'jenis' => 'Tendik',
                 'status_kepegawaian' => 'PNS',
@@ -104,6 +120,8 @@ class PegawaiRoleSeeder extends Seeder
             ['NIP' => $nipDekan],
             [
                 'unit_id' => $fti->id,
+                'jabatan_id' => $jabatanDefault->id,
+                'grade_id' => $gradeTerendah->id,
                 'nama' => 'Prof. Dr. Ir. Dekan FTI',
                 'jenis' => 'Dosen',
                 'status_kepegawaian' => 'PNS',
@@ -123,6 +141,8 @@ class PegawaiRoleSeeder extends Seeder
             ['NIP' => $nipBudi],
             [
                 'unit_id' => $fti->id,
+                'jabatan_id' => $jabatanDefault->id,
+                'grade_id' => $gradeTerendah->id,
                 'nama' => 'Budi Kepegawaian, S.Sos.',
                 'jenis' => 'Tendik',
                 'status_kepegawaian' => 'PNS',
@@ -142,6 +162,8 @@ class PegawaiRoleSeeder extends Seeder
             ['NIP' => $nipAdmin],
             [
                 'unit_id' => $upt->id,
+                'jabatan_id' => $jabatanDefault->id,
+                'grade_id' => $gradeTerendah->id,
                 'nama' => 'Hendra Admin Remunerasi, M.Kom.',
                 'jenis' => 'Tendik',
                 'status_kepegawaian' => 'PNS',
@@ -161,6 +183,8 @@ class PegawaiRoleSeeder extends Seeder
             ['NIP' => $nipSiti],
             [
                 'unit_id' => $fk->id,
+                'jabatan_id' => $jabatanDefault->id,
+                'grade_id' => $gradeTerendah->id,
                 'nama' => 'Dr. Siti Rahma, Sp.A.',
                 'jenis' => 'Dosen',
                 'status_kepegawaian' => 'PNS',
@@ -180,6 +204,8 @@ class PegawaiRoleSeeder extends Seeder
             ['NIP' => $nipDewi],
             [
                 'unit_id' => $fmipa->id,
+                'jabatan_id' => $jabatanDefault->id,
+                'grade_id' => $gradeTerendah->id,
                 'nama' => 'Dewi Sartika, S.Si.',
                 'jenis' => 'Tendik',
                 'status_kepegawaian' => 'Pegawai Tetap',
@@ -195,25 +221,22 @@ class PegawaiRoleSeeder extends Seeder
 
         // 3h. Dr. Ir. Rudi Hartono, M.Sc. (Pegawai Dosen FTI - STATUS TUGAS BELAJAR 60% P1)
         $nipRudi = '199202152019031002';
-        Pegawai::updateOrCreate(
-            ['NIP' => $nipRudi],
-            [
-                'unit_id' => $fti->id,
-                'nama' => 'Dr. Ir. Rudi Hartono, M.Sc.',
-                'jenis' => 'Dosen',
-                'status_kepegawaian' => 'PNS',
-                'status_tugas_belajar' => 'tugas_belajar',
-                'sk_tugas_belajar' => 'SK-TUBEL/2026/041',
-                'tgl_mulai_tubel' => '2026-02-01',
-                'tgl_selesai_tubel' => '2028-01-31',
-                'pangkat_golongan' => 'Penata Muda Tk. I III/b',
-                'npwp' => '02.109.876.5-201.000',
-                'nowo' => '12.345.678.2-201.000',
-                'status_skp' => 'Baik',
-                'no_rekening' => 'Bank Mandiri ••••1002',
-                'aktif' => true,
-            ]
-        );
+        $this->createPegawaiWithJabatan($nipRudi, [
+            'unit_id' => $fti->id,
+            'nama' => 'Dr. Ir. Rudi Hartono, M.Sc.',
+            'jenis' => 'Dosen',
+            'status_kepegawaian' => 'PNS',
+            'status_tugas_belajar' => 'tugas_belajar',
+            'sk_tugas_belajar' => 'SK-TUBEL/2026/041',
+            'tgl_mulai_tubel' => '2026-02-01',
+            'tgl_selesai_tubel' => '2028-01-31',
+            'pangkat_golongan' => 'Penata Muda Tk. I III/b',
+            'npwp' => '02.109.876.5-201.000',
+            'nowo' => '12.345.678.2-201.000',
+            'status_skp' => 'Baik',
+            'no_rekening' => 'Bank Mandiri ••••1002',
+            'aktif' => true,
+        ], $jabatanDefault, $gradeTerendah);
 
         // 4. Sinkronisasi Akun Login & NIP
         Akun::where('username', '1')->update(['NIP' => $nipRina]);

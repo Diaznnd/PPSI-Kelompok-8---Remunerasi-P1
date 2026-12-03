@@ -13,25 +13,19 @@ use Illuminate\Support\Carbon;
 class PantauStatusController extends Controller
 {
     /**
-     * Dapatkan batasan unit_id jika verifikator memiliki lingkup penugasan unit tertentu.
+     * PERBAIKAN ARSITEKTUR: Verifikator dan UPT Remunerasi adalah tim universitas
+     * yang menerima dan memverifikasi SEMUA pengajuan dari seluruh unit/fakultas.
+     * Method ini SELALU return null agar tidak ada filter unit.
      */
     protected function getVerifikatorUnitId(Request $request): ?int
     {
-        $user = $request->user();
-        if (!$user) {
-            return null;
-        }
-
-        $roleUnit = RoleUnit::where('role_id', $user->id)
-            ->where('peran', 'verifikator')
-            ->where('aktif', true)
-            ->first();
-
-        return $roleUnit?->unit_id;
+        // Verifikator bersifat university-wide, tidak terikat pada satu unit
+        return null;
     }
 
     /**
      * Format status ke bentuk label yang sesuai untuk pemantauan
+     * "Ditetapkan" = status final (amprah tersedia, netto ditetapkan)
      */
     protected function formatStatus(?string $status): string
     {
@@ -39,7 +33,7 @@ class PantauStatusController extends Controller
         return match ($st) {
             'diverifikasi', 'terverifikasi', 'disetujui_verifikator' => 'Diteruskan',
             'dikembalikan', 'ditolak' => 'Dikembalikan',
-            'disetujui', 'ditetapkan', 'selesai', 'netto_ditetapkan' => 'Disetujui',
+            'disetujui', 'ditetapkan', 'selesai', 'netto_ditetapkan', 'amprah_tersedia' => 'Ditetapkan',
             default => 'Diajukan',
         };
     }
@@ -160,13 +154,23 @@ class PantauStatusController extends Controller
             if ($statusParam && $statusParam !== 'semua') {
                 $st = strtolower($statusParam);
                 if ($st === 'diteruskan' || $st === 'diverifikasi') {
-                    $query->whereIn('status', ['diverifikasi', 'terverifikasi']);
+                    // Yang sudah diverifikasi: cek dari riwayat ATAU status field
+                    $query->where(function ($q) {
+                        $q->whereIn('status', ['diverifikasi', 'terverifikasi'])
+                          ->orWhereHas('riwayatStatus', fn($r) => $r->where('ke_status', 'diverifikasi'));
+                    });
                 } elseif ($st === 'dikembalikan') {
                     $query->whereIn('status', ['dikembalikan', 'ditolak']);
                 } elseif ($st === 'disetujui') {
-                    $query->whereIn('status', ['disetujui', 'selesai', 'netto_ditetapkan']);
+                    // Yang sudah disetujui: status disetujui/selesai/amprah ATAU ada riwayat disetujui
+                    $query->where(function ($q) {
+                        $q->whereIn('status', ['disetujui', 'selesai', 'netto_ditetapkan', 'amprah_tersedia'])
+                          ->orWhereHas('riwayatStatus', fn($r) => $r->whereIn('ke_status', ['disetujui', 'selesai', 'disahkan']));
+                    });
                 } elseif ($st === 'diajukan') {
-                    $query->where('status', 'diajukan');
+                    // Yang masih diajukan: status diajukan DAN belum ada riwayat diverifikasi
+                    $query->where('status', 'diajukan')
+                          ->whereDoesntHave('riwayatStatus', fn($r) => $r->where('ke_status', 'diverifikasi'));
                 }
             }
 
@@ -175,8 +179,39 @@ class PantauStatusController extends Controller
                     $nomor = $p->nomor_pengajuan ?: sprintf('P1-2026-09-%03d', $p->id);
                     $tglDiajukan = $p->diajukan_at ?? $p->created_at ?? Carbon::now();
                     $tglUpdated = $p->updated_at ?? $tglDiajukan;
-                    $statusTampil = $this->formatStatus($p->status);
-                    $hariTertahan = max(0, (int) Carbon::parse($tglDiajukan)->diffInDays(Carbon::now()));
+                    
+                    // Tentukan status berdasarkan riwayat (lebih akurat)
+                    $sudahDiverifikasi = $p->riwayatStatus->contains(fn($r) => strtolower($r->ke_status) === 'diverifikasi');
+                    $sudahDisetujui = $p->riwayatStatus->contains(fn($r) => in_array(strtolower($r->ke_status), ['disetujui', 'selesai', 'disahkan']));
+                    $dikembalikan = strtolower($p->status) === 'dikembalikan';
+                    
+                    // Status untuk display - prioritas: Ditetapkan > Dikembalikan > Diteruskan > Diajukan
+                    if ($sudahDisetujui || in_array(strtolower($p->status), ['disetujui', 'selesai', 'netto_ditetapkan', 'amprah_tersedia'])) {
+                        $statusTampil = 'Ditetapkan';
+                    } elseif ($dikembalikan) {
+                        $statusTampil = 'Dikembalikan';
+                    } elseif ($sudahDiverifikasi || in_array(strtolower($p->status), ['diverifikasi', 'terverifikasi'])) {
+                        $statusTampil = 'Diteruskan';
+                    } else {
+                        $statusTampil = 'Diajukan';
+                    }
+                    
+                    // Hitung hari tertahan hanya untuk pengajuan yang belum selesai
+                    // (Diajukan atau Dikembalikan). Jika sudah Diteruskan/Disetujui, tidak tertahan lagi
+                    $hariTertahan = null;
+                    if (!$sudahDiverifikasi && !$sudahDisetujui && !$dikembalikan) {
+                        // Hanya hitung untuk yang masih "Diajukan" (menunggu verifikasi)
+                        $hari = max(0, (int) Carbon::parse($tglDiajukan)->diffInDays(Carbon::now()));
+                        if ($hari > 0) {
+                            $hariTertahan = $hari;
+                        }
+                    } elseif ($dikembalikan) {
+                        // Dikembalikan juga bisa tertahan (menunggu perbaikan dari bendahara)
+                        $hari = max(0, (int) Carbon::parse($tglUpdated)->diffInDays(Carbon::now()));
+                        if ($hari > 0) {
+                            $hariTertahan = $hari;
+                        }
+                    }
 
                     $riwayat = $p->riwayatStatus->map(function ($r) use ($p) {
                         $judul = match (strtolower($r->ke_status ?? '')) {

@@ -188,6 +188,8 @@ class ResetDanSeedAwalSeeder extends Seeder
                 $pegawai = Pegawai::create([
                     'NIP' => $nip,
                     'unit_id' => $unit->id,
+                    'jabatan_id' => $jabInfo['model']->id,
+                    'grade_id' => $jabInfo['model']->kode_id,
                     'nama' => $nama,
                     'email' => strtolower(str_replace([' ', '.', '(', ')'], ['', '', '', ''], $username)) . '@unand.ac.id',
                     'jenis' => $jabInfo['jenis'],
@@ -261,6 +263,8 @@ class ResetDanSeedAwalSeeder extends Seeder
         $pegVerifikator = Pegawai::create([
             'NIP' => '197801012005011001',
             'unit_id' => $unitUpt->id,
+            'jabatan_id' => $jabatans[6]['model']->id, // Kepala Bagian Tata Usaha (Grade 13)
+            'grade_id' => $jabatans[6]['model']->kode_id,
             'nama' => 'Drs. Andi Verifikator, M.M.',
             'email' => 'verifikator@unand.ac.id',
             'jenis' => 'Tendik',
@@ -284,6 +288,8 @@ class ResetDanSeedAwalSeeder extends Seeder
         $pegUpt = Pegawai::create([
             'NIP' => '197501012000031001',
             'unit_id' => $unitUpt->id,
+            'jabatan_id' => $jabatans[6]['model']->id, // Kepala Bagian Tata Usaha (Grade 13)
+            'grade_id' => $jabatans[6]['model']->kode_id,
             'nama' => 'Hendra Admin UPT, M.Kom.',
             'email' => 'upt@unand.ac.id',
             'jenis' => 'Tendik',

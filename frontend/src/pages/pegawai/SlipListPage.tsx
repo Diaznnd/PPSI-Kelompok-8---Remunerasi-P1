@@ -156,7 +156,7 @@ export default function SlipListPage() {
                   <TableCell className="font-mono text-xs text-muted-foreground">{s.NomorSlip}</TableCell>
                   <TableCell className="text-xs">
                     <span className="font-medium text-emerald-700 dark:text-emerald-400">
-                      {s.absensi?.hadir ?? 22}/{s.absensi?.hari_kerja ?? 22} hari
+                      {s.absensi?.hadir ?? 0}/{s.absensi?.hari_kerja ?? 22} hari
                     </span>{" "}
                     <span className="text-muted-foreground">({s.absensi?.persen_kehadiran ?? 100}%)</span>
                   </TableCell>

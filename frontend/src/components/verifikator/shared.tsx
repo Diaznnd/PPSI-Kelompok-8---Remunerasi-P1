@@ -10,6 +10,7 @@ const WARNA_STATUS: Record<StatusVerif, string> = {
   Diverifikasi: "border-purple-200 bg-purple-100 text-purple-800",
   Diteruskan: "border-purple-200 bg-purple-100 text-purple-800",
   Disetujui: "border-emerald-200 bg-emerald-100 text-emerald-800",
+  Ditetapkan: "border-emerald-200 bg-emerald-100 text-emerald-800",
 }
 
 export const StatusVerifBadge = ({ status }: { status: StatusVerif }) => (

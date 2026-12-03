@@ -82,27 +82,44 @@ export default function AkunHakAksesPage() {
       try {
         setLoading(true)
         const response = await uptRemunerasiService.getAkunList()
-        
-        if (response.success && response.data) {
-          // Map API response to AkunUserItem format
-          const mappedData: AkunUserItem[] = response.data.map((item: any) => ({
-            id: item.id.toString(),
-            pegawaiId: item.pegawai_id?.toString() || item.id.toString(),
+        const rawList = Array.isArray(response?.data)
+          ? response.data
+          : Array.isArray(response)
+          ? response
+          : []
+
+        const peranLabelMap: Record<string, PeranTambahan> = {
+          bendahara: "Bendahara Unit",
+          kepegawaian: "Bidang Kepegawaian Unit",
+          penanggung_jawab: "Penanggung Jawab Remunerasi Unit",
+          verifikator: "Verifikator",
+          upt_remunerasi: "UPT Remunerasi",
+        }
+
+        const mappedData: AkunUserItem[] = rawList.map((item: any) => {
+          const rawPeran = item.peran || item.peran_utama || item.role_units?.[0]?.peran
+          const mappedPeran = rawPeran ? peranLabelMap[String(rawPeran)] ?? rawPeran : undefined
+          const unitNama =
+            item.unit?.nama ||
+            item.role_units?.[0]?.unit_nama ||
+            (item.unit_asal && item.unit_asal !== "-" ? item.unit_asal : undefined)
+
+          return {
+            id: String(item.id),
+            pegawaiId: String(item.pegawai_id || item.NIP || item.id),
             nama: item.nama || item.username,
             nip: item.NIP || "-",
-            email: item.username,
+            email: item.email || item.username,
             peranDasar: "Pegawai",
-            peranTambahan: item.peran as PeranTambahan | undefined,
-            unit: item.unit?.nama || undefined,
+            peranTambahan: mappedPeran as PeranTambahan | undefined,
+            unit: unitNama,
             status: (item.aktif ? "aktif" : "nonaktif") as StatusEntitas,
-            terakhirMasuk: item.last_login || "Belum pernah",
-            pegawaiStatusAktif: item.pegawai?.aktif ? "aktif" : "nonaktif",
+            terakhirMasuk: item.last_login || "Aktif",
+            pegawaiStatusAktif: (item.pegawai?.aktif ?? item.aktif ? "aktif" : "nonaktif") as StatusEntitas,
             tanggalDibuat: item.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
-          }))
-          setData(mappedData)
-        } else {
-          setData([])
-        }
+          }
+        })
+        setData(mappedData)
       } catch (error) {
         console.error("Error fetching akun list:", error)
         toast.error("Gagal memuat daftar akun.")

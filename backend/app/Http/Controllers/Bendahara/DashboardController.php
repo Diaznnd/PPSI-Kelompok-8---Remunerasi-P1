@@ -48,7 +48,7 @@ class DashboardController extends Controller
             ], 403);
         }
 
-        $periodeAktif = $request->query('periode', '2026-10');
+        $periodeAktif = $request->query('periode', now()->format('Y-m'));
 
         // Cari pengajuan P1 unit untuk periode ini
         $pengajuan = PengajuanP1::where('unit_id', $unit->id)
@@ -67,9 +67,9 @@ class DashboardController extends Controller
                 $doneStep = 2;
             } elseif ($pengajuan->status === 'diajukan') {
                 $doneStep = 3;
-            } elseif ($pengajuan->status === 'diverifikasi') {
+            } elseif ($pengajuan->status === 'diverifikasi' || $pengajuan->status === 'terverifikasi') {
                 $doneStep = 4;
-            } elseif (in_array($pengajuan->status, ['disetujui', 'selesai'])) {
+            } elseif (in_array($pengajuan->status, ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia', 'netto_ditetapkan'])) {
                 $doneStep = 5;
             } elseif ($pengajuan->status === 'dikembalikan') {
                 $doneStep = 2;
@@ -98,7 +98,7 @@ class DashboardController extends Controller
 
         // Usulan jabatan baru / perubahan tahun ini
         $perubahanJabatanCount = UsulanJabatan::where('unit_id', $unit->id)
-            ->whereYear('created_at', 2026)
+            ->whereYear('created_at', now()->year)
             ->count();
 
         // Hukuman disiplin aktif

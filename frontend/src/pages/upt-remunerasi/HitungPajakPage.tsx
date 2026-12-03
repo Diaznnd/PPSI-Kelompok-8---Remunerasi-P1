@@ -16,7 +16,8 @@ import {
 import {
   type UPTPengajuan,
 } from "@/types/upt"
-import { rupiah, generatePeriodeList } from "@/lib/format"
+import { rupiah } from "@/lib/format"
+import { buatDaftarPeriode, kodeKeLabelPeriode } from "@/lib/periode"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 
 export default function HitungPajakPage() {
@@ -29,33 +30,36 @@ export default function HitungPajakPage() {
   const [loading, setLoading] = useState(true)
   
   // Generate period list dynamically
-  const periodeUPT = useMemo(() => generatePeriodeList(12), [])
+  const periodeUPT = useMemo(() => buatDaftarPeriode(12), [])
 
   // Fetch data from API
   useEffect(() => {
     const fetchHitungPajakList = async () => {
       try {
         setLoading(true)
-        const periode = periodeFilter !== "semua" ? periodeFilter : activePeriode
+        const periode = periodeFilter || activePeriode
         const response = await uptRemunerasiService.getHitungPajakList(periode)
+        const rawList = Array.isArray(response?.data)
+          ? response.data
+          : Array.isArray(response)
+          ? response
+          : []
 
-        if (response.success && response.data) {
-          // Map API response to UPTPengajuan format
-          const mappedData: UPTPengajuan[] = response.data.map((item: any) => ({
-            id: item.id.toString(),
-            unit: item.unit?.nama || item.unit_nama || "-",
-            periode: item.periode,
-            pegawai: item.jumlah_pegawai || item.total_pegawai || 0,
-            total: item.total_p1_setelah_potongan || item.total || 0,
-            netto: item.total_netto || 0,
-            status: item.status,
-            bendahara: item.bendahara_nama || "-",
-            tanggalVerifikasi: item.tanggal_verifikasi || item.verified_at,
-          }))
-          setData(mappedData)
-        } else {
-          setData([])
-        }
+        const mappedData: UPTPengajuan[] = rawList.map((item: any) => ({
+          id: String(item.id),
+          unit:
+            typeof item.unit === "string"
+              ? item.unit
+              : item.unit?.nama || item.unit_nama || "-",
+          periode: kodeKeLabelPeriode(String(item.periode ?? "")),
+          pegawai: Number(item.jumlah_pegawai ?? item.total_pegawai ?? 0),
+          total: Number(item.total_bruto ?? item.total_p1_setelah_potongan ?? item.total ?? 0),
+          netto: Number(item.total_netto ?? 0),
+          status: item.status ?? "diajukan",
+          bendahara: item.bendahara || item.bendahara_nama || "-",
+          tanggalVerifikasi: item.tanggal_verifikasi || item.verified_at,
+        }))
+        setData(mappedData)
       } catch (error) {
         console.error("Error fetching hitung pajak list:", error)
         toast.error("Gagal memuat daftar pengajuan.")
@@ -72,7 +76,10 @@ export default function HitungPajakPage() {
     return data.filter((item) => {
       const matchPeriode = periodeFilter === "semua" || item.periode === periodeFilter
       const matchUnit = unitFilter === "semua" || item.unit === unitFilter
-      const matchStatus = statusFilter === "semua" || item.status === statusFilter
+      const matchStatus =
+        statusFilter === "semua" ||
+        item.status === statusFilter ||
+        (statusFilter === "terverifikasi" && item.status === "diverifikasi")
       const q = search.toLowerCase().trim()
       const matchSearch =
         !q ||
@@ -85,9 +92,16 @@ export default function HitungPajakPage() {
   }, [data, periodeFilter, unitFilter, statusFilter, search])
 
   const stats = useMemo(() => {
-    const menunggu = data.filter((p) => p.status === "terverifikasi").length
+    const menunggu = data.filter(
+      (p) => p.status === "terverifikasi" || p.status === "diverifikasi",
+    ).length
     const sudahNetto = data.filter(
-      (p) => p.status === "netto_ditetapkan" || p.status === "amprah_tersedia"
+      (p) =>
+        p.status === "disahkan" ||
+        p.status === "netto_ditetapkan" ||
+        p.status === "amprah_tersedia" ||
+        p.status === "disetujui" ||
+        p.status === "selesai",
     )
     const totalNetto = sudahNetto.reduce((acc, cur) => acc + cur.netto, 0)
 
@@ -130,7 +144,8 @@ export default function HitungPajakPage() {
     {
       header: "Aksi",
       cell: (item) => {
-        const isTerverifikasi = item.status === "terverifikasi"
+        const isTerverifikasi =
+          item.status === "terverifikasi" || item.status === "diverifikasi"
         const isBelumSiap =
           item.status === "draft" ||
           item.status === "diajukan" ||

@@ -43,17 +43,13 @@ class StatusPegawaiController extends Controller
             $persenP1 = 80;
         }
 
-        // Ambil jabatan resmi yang sedang berlaku (status ditetapkan atau diverifikasi)
-        $usulanResmi = UsulanJabatan::with('jabatan.grade')
-            ->where('NIP', $p->NIP)
-            ->whereIn('status', ['ditetapkan', 'diverifikasi', 'disetujui_verifikator'])
-            ->orderByDesc('tanggal_berlaku')
-            ->orderByDesc('id')
-            ->first();
-
-        $jabatanNama = $usulanResmi?->jabatan?->nama_jabatan;
-        $kodeGrade = $usulanResmi?->jabatan?->grade?->kode_grade;
-        $gradeAngka = $kodeGrade ? (int) preg_replace('/\D/', '', $kodeGrade) : 0;
+        // ✅ Ambil jabatan & grade langsung dari pegawai (relasi baru)
+        $jabatan = $p->jabatan;
+        $grade = $p->grade;
+        
+        $jabatanNama = $jabatan?->nama_jabatan ?? '-';
+        $kodeGrade = $grade?->kode_grade ?? '-';
+        $nilaiGrade = (float) ($grade?->nilai ?? 0);
 
         $jenisNormalized = $p->jenis === 'Tendik' ? 'Tenaga Kependidikan' : ($p->jenis ?? 'Dosen');
 
@@ -80,15 +76,30 @@ class StatusPegawaiController extends Controller
             'aktif' => (bool) $p->aktif,
             'alasan_nonaktif' => $p->alasan_nonaktif,
             'alasanNonaktif' => $p->alasan_nonaktif,
-            'jabatan' => $jabatanNama ? [
-                'id' => $usulanResmi->jabatan->id,
-                'nama' => $jabatanNama,
-                'grade_nama' => $gradeAngka ?: $kodeGrade,
-                'kode_grade' => $kodeGrade,
-                'nilai_grade' => (float) ($usulanResmi->jabatan->grade?->nilai ?? 0),
+            
+            // ✅ Jabatan & Grade objects (relasi lengkap)
+            'jabatan_id' => $p->jabatan_id,
+            'grade_id' => $p->grade_id,
+            'jabatan' => $jabatan ? [
+                'id' => $jabatan->id,
+                'nama_jabatan' => $jabatan->nama_jabatan,
+                'kode_id' => $jabatan->kode_id,
+                'grade' => $grade ? [
+                    'id' => $grade->id,
+                    'kode_grade' => $grade->kode_grade,
+                    'nilai' => (float) $grade->nilai,
+                ] : null,
             ] : null,
-            'jabatan_nama' => $jabatanNama ?? '',
-            'grade' => $gradeAngka,
+            'grade' => $grade ? [
+                'id' => $grade->id,
+                'kode_grade' => $grade->kode_grade,
+                'nilai' => (float) $grade->nilai,
+            ] : null,
+            
+            // Backward compatibility
+            'jabatan_nama' => $jabatanNama,
+            'grade_kode' => $kodeGrade,
+            'grade_nilai' => $nilaiGrade,
         ];
     }
 
@@ -100,7 +111,7 @@ class StatusPegawaiController extends Controller
         $roleUnit = $this->getKepegawaianRoleUnit($request);
         $unitId = $roleUnit?->unit_id ?? $request->user()?->pegawai?->unit_id;
 
-        $query = Pegawai::with('unitKerja');
+        $query = Pegawai::with(['unitKerja', 'jabatan.grade', 'grade']);
 
         if ($unitId) {
             $query->where('unit_id', $unitId);
@@ -224,7 +235,13 @@ class StatusPegawaiController extends Controller
 
         $user = $request->user();
         $roleUnit = $this->getKepegawaianRoleUnit($request);
-        $unitId = $roleUnit?->unit_id ?? $user?->pegawai?->unit_id ?? 1;
+        $unitId = $roleUnit?->unit_id ?? $user?->pegawai?->unit_id;
+
+        if (!$unitId) {
+            return response()->json([
+                'message' => 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.',
+            ], 403);
+        }
 
         $pegawai = Pegawai::create([
             'NIP' => $validated['NIP'],

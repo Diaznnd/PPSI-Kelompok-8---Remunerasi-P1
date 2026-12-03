@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { Stepper } from "@/components/bendahara/Stepper"
 import { bendaharaService } from "@/services/bendaharaService"
+import { kodeKeLabelPeriode } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 
 const STAGE_LABEL: Record<number, string> = {
@@ -35,7 +36,7 @@ export default function StatusPengajuanPage() {
           const map: Record<string, any> = {}
           const list: string[] = []
           res.data.forEach((item: any) => {
-            const p = item.periode || "Oktober 2026"
+            const p = kodeKeLabelPeriode(String(item.periode ?? ""))
             list.push(p)
             map[p] = {
               done: item.done ?? 1,

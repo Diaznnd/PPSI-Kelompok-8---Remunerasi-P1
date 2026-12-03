@@ -8,6 +8,7 @@ import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { Stepper } from "@/components/bendahara/Stepper"
 import type { RiwayatUnit } from "@/types/pjunit"
 import { pjUnitService } from "@/services/pjUnitService"
+import { getPeriodeSekarang } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 
 const warna = (s: string) => {
@@ -19,7 +20,7 @@ const warna = (s: string) => {
 
 export default function StatusPengajuanUnitPage() {
   const [riwayatList, setRiwayatList] = useState<RiwayatUnit[]>([])
-  const [periode, setPeriode] = useState("Oktober 2026")
+  const [periode, setPeriode] = useState(getPeriodeSekarang().label)
   const [info, setInfo] = useState<RiwayatUnit | null>(null)
 
   useEffect(() => {

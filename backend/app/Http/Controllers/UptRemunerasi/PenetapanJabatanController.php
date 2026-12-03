@@ -133,16 +133,30 @@ class PenetapanJabatanController extends Controller
             $usulan->catatan_verifikator = $validated['catatan'] ?? 'Telah ditetapkan secara resmi oleh UPT Remunerasi.';
             $usulan->save();
 
-            // Jika usulan disertai pindah unit, mutakhirkan unit pegawai sesuai effective_unit_id / unit_baru_id
-            if ($usulan->unit_baru_id && $usulan->pegawai) {
-                $targetUnitId = $usulan->effective_unit_id ?? $usulan->unit_baru_id;
-                $usulan->pegawai->update(['unit_id' => $targetUnitId]);
+            // Update jabatan dan grade pegawai ke data terbaru yang ditetapkan
+            if ($usulan->pegawai && $usulan->jabatan) {
+                $updateData = [
+                    'jabatan_id' => $usulan->jabatan_id,
+                ];
+                
+                // Grade ID diambil dari jabatan
+                if ($usulan->jabatan->kode_id) {
+                    $updateData['grade_id'] = $usulan->jabatan->kode_id;
+                }
+                
+                // Jika usulan disertai pindah unit, mutakhirkan unit pegawai sesuai effective_unit_id / unit_baru_id
+                if ($usulan->unit_baru_id) {
+                    $targetUnitId = $usulan->effective_unit_id ?? $usulan->unit_baru_id;
+                    $updateData['unit_id'] = $targetUnitId;
+                }
+                
+                $usulan->pegawai->update($updateData);
             }
 
             // Perbarui hasil perhitungan aktif jika ada
             if ($usulan->jabatan?->grade) {
                 HasilPerhitungan::where('NIP', $usulan->NIP)
-                    ->where('periode', '2026-10')
+                    ->where('periode', now()->format('Y-m'))
                     ->update([
                         'usulan_jabatan_id' => $usulan->id,
                         'nilai_jabatan' => $usulan->jabatan->grade->nilai,

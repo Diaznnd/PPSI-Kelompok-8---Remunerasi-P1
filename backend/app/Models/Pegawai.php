@@ -20,6 +20,8 @@ class Pegawai extends Model
     protected $fillable = [
         'NIP',
         'unit_id',
+        'jabatan_id',
+        'grade_id',
         'nama',
         'email',
         'jenis',
@@ -49,6 +51,16 @@ class Pegawai extends Model
     public function unitKerja(): BelongsTo
     {
         return $this->belongsTo(UnitKerja::class, 'unit_id');
+    }
+
+    public function jabatan(): BelongsTo
+    {
+        return $this->belongsTo(Jabatan::class, 'jabatan_id');
+    }
+
+    public function grade(): BelongsTo
+    {
+        return $this->belongsTo(Grade::class, 'grade_id');
     }
 
     public function akun(): HasOne

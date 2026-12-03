@@ -36,7 +36,7 @@ class PresensiController extends Controller
     /**
      * Konversi string periode seperti "Oktober 2026" menjadi kode "2026-10" dan label "Oktober 2026"
      */
-    protected function normalizePeriode(?string $input): array
+    protected function parsePeriodeWithLabel(?string $input): array
     {
         $bulanMap = [
             'januari' => ['01', 'Januari'],
@@ -60,7 +60,9 @@ class PresensiController extends Controller
         ];
 
         if (!$input) {
-            return ['kode' => '2026-10', 'label' => 'Oktober 2026'];
+            $kodeSekarang = now()->format('Y-m');
+            $bulanSekarang = $kodeKeLabel[now()->format('m')] ?? 'Desember';
+            return ['kode' => $kodeSekarang, 'label' => "{$bulanSekarang} " . now()->format('Y')];
         }
 
         $trimmed = trim($input);
@@ -168,8 +170,11 @@ class PresensiController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $unitId = $this->getKepegawaianUnitId($request) ?? 1;
-        $periodeInfo = $this->normalizePeriode($request->query('periode'));
+        $unitId = $this->getKepegawaianUnitId($request);
+        if (!$unitId) {
+            abort(403, 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.');
+        }
+        $periodeInfo = $this->parsePeriodeWithLabel($request->query('periode'));
         $periodeKode = $periodeInfo['kode'];
         $periodeLabel = $periodeInfo['label'];
 
@@ -290,7 +295,7 @@ class PresensiController extends Controller
                 'periode' => $report?->masa_file ?? $periodeLabel,
                 'pegawai' => $report ? (int) $report->jumlah_valid : $presensiRows->count(),
                 'error' => $report ? (int) $report->jumlah_gagal : 0,
-                'waktu' => $report?->dimpor_at ? Carbon::parse($report->dimpor_at)->translatedFormat('d M Y, H:i') . ' WIB' : now()->translatedFormat('d M Y, H:i') . ' WIB',
+                'waktu' => $report?->dimpor_at ? Carbon::parse($report->dimpor_at)->translatedFormat('d M Y, H:i') . ' WIB' : '-',
             ],
             'approval' => [
                 'status' => $report?->status_approval ?? 'draft',
@@ -315,11 +320,24 @@ class PresensiController extends Controller
     {
         $startTime = microtime(true);
         $user = $request->user();
-        $unitId = $this->getKepegawaianUnitId($request) ?? 1;
+        $unitId = $this->getKepegawaianUnitId($request);
+        if (!$unitId) {
+            return response()->json(['message' => 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.'], 403);
+        }
 
-        $periodeInfo = $this->normalizePeriode($request->input('periode', 'Oktober 2026'));
+        $periodeInfo = $this->parsePeriodeWithLabel($request->input('periode', 'Oktober 2026'));
         $periodeKode = $periodeInfo['kode'];
         $periodeLabel = $periodeInfo['label'];
+
+        $bulanBerjalan = now()->format('Y-m');
+        if ($periodeKode > $bulanBerjalan) {
+            return response()->json([
+                'message' => "Periode impor presensi ({$periodeLabel}) tidak boleh melebihi bulan berjalan saat ini.",
+                'errors' => [
+                    'periode' => ['Periode impor presensi dibatasi maksimal hingga bulan saat ini.'],
+                ],
+            ], 422);
+        }
 
         $uploadedFile = $request->file('file') ?? $request->file('berkas');
         $namaFile = $request->input('nama_file', 'presensi_' . str_replace('-', '', $periodeKode) . '.xlsx');
@@ -706,7 +724,10 @@ class PresensiController extends Controller
     public function koreksiBarisGagal(Request $request, int $reportId, int $barisIndex): JsonResponse
     {
         $user = $request->user();
-        $unitId = $this->getKepegawaianUnitId($request) ?? 1;
+        $unitId = $this->getKepegawaianUnitId($request);
+        if (!$unitId) {
+            return response()->json(['message' => 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.'], 403);
+        }
 
         $report = PresensiReport::where('unit_id', $unitId)->findOrFail($reportId);
         $barisGagal = $report->baris_gagal ?? [];
@@ -853,7 +874,10 @@ class PresensiController extends Controller
     public function koreksiPresensi(Request $request, string $nip): JsonResponse
     {
         $user = $request->user();
-        $unitId = $this->getKepegawaianUnitId($request) ?? 1;
+        $unitId = $this->getKepegawaianUnitId($request);
+        if (!$unitId) {
+            return response()->json(['message' => 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.'], 403);
+        }
 
         $pegawai = Pegawai::where('NIP', $nip)->firstOrFail();
         if ($unitId && $pegawai->unit_id !== $unitId) {
@@ -897,7 +921,7 @@ class PresensiController extends Controller
             ], 422);
         }
 
-        $periodeInfo = $this->normalizePeriode($validated['periode'] ?? 'Oktober 2026');
+        $periodeInfo = $this->parsePeriodeWithLabel($validated['periode'] ?? 'Oktober 2026');
         $report = PresensiReport::firstOrCreate(
             ['unit_id' => $pegawai->unit_id, 'periode' => $periodeInfo['kode']],
             [
@@ -969,8 +993,11 @@ class PresensiController extends Controller
      */
     public function exportCsv(Request $request): StreamedResponse
     {
-        $unitId = $this->getKepegawaianUnitId($request) ?? 1;
-        $periodeInfo = $this->normalizePeriode($request->query('periode'));
+        $unitId = $this->getKepegawaianUnitId($request);
+        if (!$unitId) {
+            abort(403, 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.');
+        }
+        $periodeInfo = $this->parsePeriodeWithLabel($request->query('periode'));
 
         $report = PresensiReport::where('unit_id', $unitId)
             ->where('periode', $periodeInfo['kode'])
