@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react"
-import { Link, NavLink, Outlet } from "react-router-dom"
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom"
 import {
   Bell,
   ChevronDown,
@@ -8,6 +8,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  User,
   type LucideIcon,
 } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
@@ -15,7 +16,7 @@ import { getPeriodeSekarang } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; grup?: string; group?: string }
@@ -27,6 +28,7 @@ type Props = {
   secondaryNav?: { title: string; items: NavItem[] }
   headerLeft?: ReactNode
   notificationSlot?: ReactNode
+  profileUrl?: string
   outletContext?: unknown
   lebar?: string
 }
@@ -38,10 +40,12 @@ export default function PortalShell({
   secondaryNav,
   headerLeft,
   notificationSlot,
+  profileUrl,
   outletContext,
   lebar = "max-w-7xl",
 }: Props) {
   const { logout } = useAuth()
+  const navigate = useNavigate()
   const [konfirmasi, setKonfirmasi] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -281,6 +285,14 @@ export default function PortalShell({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                {profileUrl && (
+                  <>
+                    <DropdownMenuItem onSelect={() => navigate(profileUrl)}>
+                      <User /> Profil &amp; Kata Sandi
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <DropdownMenuItem variant="destructive" onSelect={() => setKonfirmasi(true)}>
                   <LogOut /> Keluar
                 </DropdownMenuItem>

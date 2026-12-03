@@ -77,18 +77,33 @@ class StatusPegawaiController extends Controller
             'alasan_nonaktif' => $p->alasan_nonaktif,
             'alasanNonaktif' => $p->alasan_nonaktif,
             
-            // ✅ Jabatan & Grade objects (relasi lengkap)
+            // ✅ Jabatan & Grade objects (relasi lengkap: aktif, fungsional, struktural)
             'jabatan_id' => $p->jabatan_id,
+            'jabatan_fungsional_id' => $p->jabatan_fungsional_id ?? $p->jabatan_id,
+            'jabatan_struktural_id' => $p->jabatan_struktural_id,
             'grade_id' => $p->grade_id,
             'jabatan' => $jabatan ? [
                 'id' => $jabatan->id,
                 'nama_jabatan' => $jabatan->nama_jabatan,
+                'kategori' => $jabatan->kategori,
                 'kode_id' => $jabatan->kode_id,
                 'grade' => $grade ? [
                     'id' => $grade->id,
                     'kode_grade' => $grade->kode_grade,
                     'nilai' => (float) $grade->nilai,
                 ] : null,
+            ] : null,
+            'jabatan_fungsional' => $p->jabatanFungsional ? [
+                'id' => $p->jabatanFungsional->id,
+                'nama_jabatan' => $p->jabatanFungsional->nama_jabatan,
+                'kode_grade' => $p->jabatanFungsional->grade?->kode_grade,
+                'nilai' => (float) ($p->jabatanFungsional->grade?->nilai ?? 0),
+            ] : null,
+            'jabatan_struktural' => $p->jabatanStruktural ? [
+                'id' => $p->jabatanStruktural->id,
+                'nama_jabatan' => $p->jabatanStruktural->nama_jabatan,
+                'kode_grade' => $p->jabatanStruktural->grade?->kode_grade,
+                'nilai' => (float) ($p->jabatanStruktural->grade?->nilai ?? 0),
             ] : null,
             'grade' => $grade ? [
                 'id' => $grade->id,
@@ -111,7 +126,7 @@ class StatusPegawaiController extends Controller
         $roleUnit = $this->getKepegawaianRoleUnit($request);
         $unitId = $roleUnit?->unit_id ?? $request->user()?->pegawai?->unit_id;
 
-        $query = Pegawai::with(['unitKerja', 'jabatan.grade', 'grade']);
+        $query = Pegawai::with(['unitKerja', 'jabatan.grade', 'jabatanFungsional.grade', 'jabatanStruktural.grade', 'grade']);
 
         if ($unitId) {
             $query->where('unit_id', $unitId);

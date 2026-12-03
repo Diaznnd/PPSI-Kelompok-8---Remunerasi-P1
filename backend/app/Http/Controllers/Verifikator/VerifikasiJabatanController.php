@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class VerifikasiJabatanController extends Controller
 {
@@ -207,19 +208,26 @@ class VerifikasiJabatanController extends Controller
         // Hitung dampak perubahan nilai jabatan
         $dampak = $nilaiBaru - $nilaiLama;
 
-        // Dokumen Pendukung
-        $dokumen = $usulan->dokumen;
-        $dokumenData = [
-            'judul' => $dokumen ? ($dokumen->nama_file ?? 'SPMT / SK Kenaikan Jabatan') : 'SPMT • Nomor 184/UN16/KP/2026 • 28 Agustus 2026',
-            'ket' => $dokumen ? "Nomor: {$dokumen->nomor_dokumen}" : 'Nomor: 184/UN16/KP/2026',
-            'file_path' => $dokumen?->file_path,
-            'download_url' => $dokumen ? url('/storage/' . $dokumen->file_path) : url("/api/kepegawaian/dokumen/{$dokumen?->id}/download"),
-            'isi' => [
-                "Dengan ini menyatakan bahwa {$pegawai?->nama} telah melaksanakan tugas sebagai {$jabatanBaru} terhitung mulai {$berlakuBaru}.",
-                "Surat Keputusan ini diterbitkan sebagai dasar penyesuaian perhitungan remunerasi P1.",
-                "Padang, 28 Agustus 2026",
-            ],
-        ];
+        // Dokumen Pendukung asli yang diunggah Kepegawaian (SK & SPMT)
+        $formatDok = function (?DokumenPendukung $doc, string $labelDefault) {
+            if (!$doc) {
+                return null;
+            }
+            $adaFile = $doc->file_path && Storage::disk('public')->exists($doc->file_path);
+            return [
+                'id' => $doc->id,
+                'judul' => $doc->nama_file ?? $labelDefault,
+                'ket' => $doc->jenis_dokumen ?? $labelDefault,
+                'ukuran_kb' => $doc->ukuran_kb,
+                'ada_file' => $adaFile,
+                'preview_url' => "/verifikator/dokumen/{$doc->id}",
+                'download_url' => $adaFile ? url('/storage/' . $doc->file_path) : null,
+            ];
+        };
+
+        $dokSk = $formatDok($usulan->dokumen, 'SK Jabatan/Grade');
+        $dokSpmt = $formatDok($usulan->dokumenSpmt, 'SPMT');
+        $dokumenData = $dokSk ?? $dokSpmt;
 
         // Validasi Otomatis (Penanda)
         $penanda = [
@@ -301,6 +309,8 @@ class VerifikasiJabatanController extends Controller
                 'status_raw' => $usulan->status,
                 'dasar' => $usulan->alasan ?? 'Penyesuaian P1 didasarkan pada surat pernyataan melaksanakan tugas (SPMT) dan SK resmi.',
                 'dokumen' => $dokumenData,
+                'dokumen_sk' => $dokSk,
+                'dokumen_spmt' => $dokSpmt,
                 'penanda' => $penanda,
                 'dampak' => $dampak,
                 'catatan_verifikator' => $usulan->catatan_verifikator,
@@ -309,6 +319,38 @@ class VerifikasiJabatanController extends Controller
                 'riwayat' => $riwayat,
             ],
         ]);
+    }
+
+    /**
+     * FR-24: Preview / Unduh dokumen PDF SK atau SPMT asli yang diunggah Kepegawaian
+     */
+    public function previewDokumen(Request $request, int $dokumenId)
+    {
+        $dokumen = DokumenPendukung::findOrFail($dokumenId);
+
+        if (!$dokumen->file_path || !Storage::disk('public')->exists($dokumen->file_path)) {
+            return response()->json([
+                'message' => 'Berkas PDF tidak ditemukan di server. Pastikan file sudah diunggah.',
+            ], 404);
+        }
+
+        $namaFile = $dokumen->nama_file ?: basename($dokumen->file_path);
+
+        if ($request->boolean('download')) {
+            return Storage::disk('public')->download(
+                $dokumen->file_path,
+                $namaFile,
+                ['Content-Type' => 'application/pdf']
+            );
+        }
+
+        return response()->file(
+            Storage::disk('public')->path($dokumen->file_path),
+            [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="' . $namaFile . '"',
+            ]
+        );
     }
 
     /**

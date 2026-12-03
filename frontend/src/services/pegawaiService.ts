@@ -75,19 +75,19 @@ export const pegawaiService = {
     deskripsi?: string
     uraian?: string
     periode?: string
-    lampiran?: File
-    berkas?: File
+    lampiran?: File | null
+    berkas?: File | null
   }) {
     const formData = new FormData()
     formData.append("kategori", payload.kategori)
     formData.append("judul", payload.judul)
-    formData.append("deskripsi", payload.deskripsi || payload.uraian || "")
+    formData.append("uraian", payload.uraian || payload.deskripsi || "")
     if (payload.periode) {
       formData.append("periode", payload.periode)
     }
-    const file = payload.lampiran || payload.berkas
+    const file = payload.berkas || payload.lampiran
     if (file) {
-      formData.append("lampiran", file)
+      formData.append("berkas", file)
     }
 
     const res = await api.post("/pegawai/pengaduan", formData, {
