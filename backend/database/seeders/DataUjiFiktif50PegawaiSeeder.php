@@ -104,6 +104,8 @@ class DataUjiFiktif50PegawaiSeeder extends Seeder
                 ['NIP' => $nip],
                 [
                     'unit_id' => $unit->id,
+                    'jabatan_id' => $jabatanInfo['model']->id,
+                    'grade_id' => $jabatanInfo['model']->kode_id,
                     'nama' => $nama,
                     'jenis' => $jabatanInfo['jenis'],
                     'status_kepegawaian' => $statusPegawai,
