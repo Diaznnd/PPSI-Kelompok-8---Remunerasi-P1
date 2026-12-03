@@ -23,11 +23,10 @@ class NotifikasiController extends Controller
     public function index(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
-        
+
         $user = $request->user();
-        
-        $query = Notifikasi::where('NIP', $user->NIP)
-            ->orWhereNull('NIP'); // Notifikasi broadcast
+
+        $query = Notifikasi::where('akun_id', $user->id);
 
         // Filter berdasarkan status baca
         if ($request->filled('status')) {
@@ -39,31 +38,39 @@ class NotifikasiController extends Controller
             }
         }
 
-        // Filter berdasarkan kategori
-        if ($request->filled('kategori')) {
-            $query->where('kategori', $request->query('kategori'));
+        // Filter berdasarkan kata kunci judul/kategori
+        if ($request->filled('kategori') && $request->query('kategori') !== 'Semua') {
+            $kat = $request->query('kategori');
+            $query->where(function ($q) use ($kat) {
+                $q->where('judul', 'like', "%{$kat}%")
+                    ->orWhere('pesan', 'like', "%{$kat}%");
+            });
         }
 
-        $notifikasi = $query->latest('created_at')
+        $notifikasi = $query->orderByDesc('dibuat_at')
+            ->orderByDesc('id')
             ->limit(50)
             ->get()
-            ->map(fn ($n) => [
-                'id' => $n->id,
-                'kategori' => $n->kategori,
-                'judul' => $n->judul,
-                'isi' => $n->isi,
-                'dibaca' => $n->dibaca,
-                'url_tujuan' => $n->url_tujuan,
-                'waktu' => $n->created_at?->translatedFormat('d F Y, H:i'),
-                'waktu_relatif' => $n->created_at?->diffForHumans(),
-            ]);
+            ->map(function ($n) {
+                $waktu = $n->dibuat_at ?? $n->created_at;
+                return [
+                    'id' => $n->id,
+                    'kategori' => 'Sistem',
+                    'judul' => $n->judul,
+                    'isi' => $n->pesan ?? '',
+                    'pesan' => $n->pesan ?? '',
+                    'dibaca' => (bool) $n->dibaca,
+                    'waktu' => $waktu?->translatedFormat('d F Y, H:i') ?? '-',
+                    'waktu_relatif' => $waktu?->diffForHumans() ?? '-',
+                ];
+            });
 
-        $belumDibaca = Notifikasi::where('NIP', $user->NIP)
-            ->orWhereNull('NIP')
+        $belumDibaca = Notifikasi::where('akun_id', $user->id)
             ->where('dibaca', false)
             ->count();
 
         return response()->json([
+            'success' => true,
             'total' => $notifikasi->count(),
             'belum_dibaca' => $belumDibaca,
             'data' => $notifikasi,
@@ -78,18 +85,17 @@ class NotifikasiController extends Controller
         $this->authorizeUpt($request);
 
         $notifikasi = Notifikasi::findOrFail($id);
-        
-        // Verifikasi notifikasi milik user atau broadcast
+
         $user = $request->user();
-        if ($notifikasi->NIP && $notifikasi->NIP !== $user->NIP) {
+        if ((int) $notifikasi->akun_id !== (int) $user->id) {
             abort(403, 'Notifikasi ini bukan milik Anda.');
         }
 
         $notifikasi->dibaca = true;
-        $notifikasi->dibaca_at = now();
         $notifikasi->save();
 
         return response()->json([
+            'success' => true,
             'message' => 'Notifikasi ditandai sebagai dibaca.',
         ]);
     }
@@ -103,17 +109,14 @@ class NotifikasiController extends Controller
 
         $user = $request->user();
 
-        $updated = Notifikasi::where(function ($q) use ($user) {
-            $q->where('NIP', $user->NIP)
-                ->orWhereNull('NIP');
-        })
-        ->where('dibaca', false)
-        ->update([
-            'dibaca' => true,
-            'dibaca_at' => now(),
-        ]);
+        $updated = Notifikasi::where('akun_id', $user->id)
+            ->where('dibaca', false)
+            ->update([
+                'dibaca' => true,
+            ]);
 
         return response()->json([
+            'success' => true,
             'message' => $updated . ' notifikasi ditandai sebagai dibaca.',
             'jumlah' => $updated,
         ]);
@@ -127,22 +130,22 @@ class NotifikasiController extends Controller
         $this->authorizeUpt($request);
 
         $notifikasi = Notifikasi::findOrFail($id);
-        
-        // Verifikasi notifikasi milik user
+
         $user = $request->user();
-        if ($notifikasi->NIP && $notifikasi->NIP !== $user->NIP) {
+        if ((int) $notifikasi->akun_id !== (int) $user->id) {
             abort(403, 'Notifikasi ini bukan milik Anda.');
         }
 
         $notifikasi->delete();
 
         return response()->json([
+            'success' => true,
             'message' => 'Notifikasi berhasil dihapus.',
         ]);
     }
 
     /**
-     * Kirim notifikasi broadcast ke semua unit
+     * Kirim notifikasi broadcast ke target pengguna
      */
     public function broadcast(Request $request): JsonResponse
     {
@@ -151,50 +154,43 @@ class NotifikasiController extends Controller
         $validated = $request->validate([
             'judul' => 'required|string|max:200',
             'isi' => 'required|string|max:1000',
-            'kategori' => 'required|string|in:info,peringatan,penting,pengumuman',
+            'kategori' => 'nullable|string|max:50',
             'target' => 'required|string|in:semua,bendahara,pegawai',
         ]);
 
-        $targetNIP = [];
-        
         if ($validated['target'] === 'bendahara') {
-            $targetNIP = \App\Models\Akun::whereHas('roles', fn ($q) => 
-                $q->where('peran', 'bendahara')
-            )->pluck('NIP')->toArray();
+            $targetAkunIds = \App\Models\Akun::where('aktif', true)
+                ->where(function ($q) {
+                    $q->where('peran', 'bendahara')
+                        ->orWhereHas('roleUnits', fn ($ru) => $ru->where('peran', 'bendahara')->where('aktif', true));
+                })
+                ->pluck('id')
+                ->toArray();
         } elseif ($validated['target'] === 'pegawai') {
-            $targetNIP = \App\Models\Pegawai::pluck('NIP')->toArray();
+            $targetAkunIds = \App\Models\Akun::where('aktif', true)
+                ->whereNotNull('NIP')
+                ->pluck('id')
+                ->toArray();
+        } else {
+            $targetAkunIds = \App\Models\Akun::where('aktif', true)->pluck('id')->toArray();
         }
 
-        // Jika target "semua", buat satu notifikasi broadcast (NIP = null)
-        if ($validated['target'] === 'semua') {
+        $now = now();
+        foreach ($targetAkunIds as $akunId) {
             Notifikasi::create([
-                'NIP' => null,
-                'kategori' => $validated['kategori'],
+                'akun_id' => $akunId,
                 'judul' => $validated['judul'],
-                'isi' => $validated['isi'],
+                'pesan' => $validated['isi'],
                 'dibaca' => false,
+                'dibuat_at' => $now,
             ]);
-            
-            $jumlahTarget = \App\Models\Akun::count();
-        } else {
-            // Buat notifikasi untuk setiap target
-            foreach ($targetNIP as $nip) {
-                Notifikasi::create([
-                    'NIP' => $nip,
-                    'kategori' => $validated['kategori'],
-                    'judul' => $validated['judul'],
-                    'isi' => $validated['isi'],
-                    'dibaca' => false,
-                ]);
-            }
-            
-            $jumlahTarget = count($targetNIP);
         }
 
         return response()->json([
+            'success' => true,
             'message' => 'Notifikasi broadcast berhasil dikirim.',
             'target' => $validated['target'],
-            'jumlah_penerima' => $jumlahTarget,
+            'jumlah_penerima' => count($targetAkunIds),
         ]);
     }
 }

@@ -7,9 +7,9 @@ use Carbon\Carbon;
 class MutasiUnitService
 {
     /**
-     * Menentukan unit mana yang dipakai untuk P1 pegawai berdasarkan logika mutasi:
-     * - Jika mutasi minggu 1-2: ikut P1 unit BARU
-     * - Jika mutasi minggu 3-4: ikut P1 unit LAMA
+     * Menentukan unit mana yang dipakai untuk P1 pegawai berdasarkan Pasal 16 ayat (4):
+     * - Jika tanggal berlaku 1–15 (15 hari kalender awal bulan): ikut P1 unit BARU pada bulan berjalan
+     * - Jika tanggal berlaku 16–31: tetap ikut P1 unit LAMA pada bulan berjalan (berlaku bulan berikutnya)
      * 
      * @param int|null $unitLamaId Unit kerja sebelum mutasi
      * @param int|null $unitBaruId Unit kerja setelah mutasi (null jika tidak mutasi)
@@ -55,16 +55,14 @@ class MutasiUnitService
         $date = $tanggal instanceof Carbon ? $tanggal : Carbon::parse($tanggal);
         $dayOfMonth = $date->day;
 
-        // Pembagian sederhana:
-        // Hari 1-7: Minggu 1
-        // Hari 8-14: Minggu 2
-        // Hari 15-21: Minggu 3
-        // Hari 22-31: Minggu 4
+        // Pembagian sesuai Pasal 16 ayat (4) (15 hari kalender awal bulan):
+        // Hari 1-7: Minggu 1, Hari 8-15: Minggu 2 -> efektif bulan berjalan
+        // Hari 16-23: Minggu 3, Hari 24-31: Minggu 4 -> efektif bulan berikutnya
         if ($dayOfMonth <= 7) {
             return 1;
-        } elseif ($dayOfMonth <= 14) {
+        } elseif ($dayOfMonth <= 15) {
             return 2;
-        } elseif ($dayOfMonth <= 21) {
+        } elseif ($dayOfMonth <= 23) {
             return 3;
         } else {
             return 4;
