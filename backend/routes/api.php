@@ -83,6 +83,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // L1 (FR-03): CRUD Data Pegawai, Tolak NIP Ganda, Nonaktifkan/Aktifkan, Status Tugas Belajar
         Route::get('/pegawai', [KepegawaianStatusPegawaiController::class, 'index']);
+        Route::get('/pegawai/export', [KepegawaianStatusPegawaiController::class, 'exportExcel']);
         Route::post('/pegawai', [KepegawaianStatusPegawaiController::class, 'store']);
         Route::get('/pegawai/{nip}', [KepegawaianStatusPegawaiController::class, 'show']);
         Route::put('/pegawai/{nip}', [KepegawaianStatusPegawaiController::class, 'update']);
@@ -102,6 +103,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/presensi/baris-gagal/{reportId}/{barisIndex}', [KepegawaianPresensiController::class, 'koreksiBarisGagal']);
         Route::put('/presensi/{nip}', [KepegawaianPresensiController::class, 'koreksiPresensi']);
         Route::get('/presensi/export', [KepegawaianPresensiController::class, 'exportCsv']);
+        Route::get('/presensi/export-excel', [KepegawaianPresensiController::class, 'exportExcel']);
+        Route::get('/presensi/cetak-pdf', [KepegawaianPresensiController::class, 'cetakPdf']);
 
         // L5 & L6 (FR-04, FR-05, NFR-11): Usulan Perubahan Jabatan/Grade & Unggah Dokumen SK/SPMT PDF maks. 5 MB
         Route::get('/usulan', [KepegawaianUsulanJabatanController::class, 'index']);
@@ -293,6 +296,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // Konfigurasi Sistem
         Route::get('/konfigurasi', [UptKonfigurasiController::class, 'index']);
         Route::put('/konfigurasi/periode-aktif', [UptKonfigurasiController::class, 'updatePeriodeAktif']);
+        Route::post('/konfigurasi/kunci-periode', [UptKonfigurasiController::class, 'kunciPeriode']);
         Route::put('/konfigurasi/batas-pengajuan', [UptKonfigurasiController::class, 'updateBatasPengajuan']);
         Route::put('/konfigurasi/mode-sistem', [UptKonfigurasiController::class, 'toggleModeSistem']);
         Route::put('/konfigurasi/fitur', [UptKonfigurasiController::class, 'toggleFitur']);

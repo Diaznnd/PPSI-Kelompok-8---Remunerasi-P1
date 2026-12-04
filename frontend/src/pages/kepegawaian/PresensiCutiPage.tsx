@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { CheckCircle2, Clock, Download, Plus, Printer, RefreshCw, Search, TriangleAlert, XCircle } from "lucide-react"
+import { CalendarClock, CheckCircle2, Clock, Download, Loader2, Lock, Plus, Printer, RefreshCw, Search, TriangleAlert, XCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,6 +17,16 @@ import { buatDaftarPeriode } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 
 const DAFTAR_PERIODE = buatDaftarPeriode(6)
+
+type PeriodeOpsi = {
+  kode: string
+  label: string
+  terkunci: boolean
+  dibuka_upt?: boolean
+  alasan_kunci?: string | null
+  jadwal_input?: string
+  bulan_pencairan?: string
+}
 
 const warnaStatus: Record<string, string> = {
   Valid: "border-emerald-200 bg-emerald-100 text-emerald-800",
@@ -108,11 +118,24 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
   )
 }
 
-function ImporDialog({ defaultPeriode, onClose, onSelesai }: { defaultPeriode: string; onClose: () => void; onSelesai: (periodeTerpilih: string) => void }) {
-  const [periode, setPeriode] = useState(defaultPeriode || DAFTAR_PERIODE[0])
+function ImporDialog({
+  defaultPeriode,
+  daftarPeriode,
+  onClose,
+  onSelesai,
+}: {
+  defaultPeriode: string
+  daftarPeriode: PeriodeOpsi[]
+  onClose: () => void
+  onSelesai: (periodeTerpilih: string) => void
+}) {
+  const terbukaPertama = daftarPeriode.find((p) => !p.terkunci)?.label || DAFTAR_PERIODE[0]
+  const defaultObj = daftarPeriode.find((p) => p.label === defaultPeriode && !p.terkunci)
+  const [periode, setPeriode] = useState(defaultObj ? defaultObj.label : terbukaPertama)
   const [berkas, setBerkas] = useState<string | null>(null)
   const [fileObj, setFileObj] = useState<File | undefined>(undefined)
   const [saving, setSaving] = useState(false)
+  const periodeDipilih = daftarPeriode.find((p) => p.label === periode)
 
   async function prosesImpor() {
     if (!periode || !berkas) return
@@ -145,9 +168,25 @@ function ImporDialog({ defaultPeriode, onClose, onSelesai }: { defaultPeriode: s
       <DialogContent className="sm:max-w-xl!">
         <DialogHeader><DialogTitle>Import Rekap Presensi & Cuti/Izin</DialogTitle></DialogHeader>
         <div className="space-y-4">
-          <Bidang label="Periode *" hint={`Maksimal hingga bulan berjalan (${DAFTAR_PERIODE[0]})`}>
-            <Select value={periode} onValueChange={setPeriode}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
-              <SelectContent>{DAFTAR_PERIODE.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent></Select>
+          <Bidang
+            label="Periode *"
+            hint={periodeDipilih?.jadwal_input ? `Jadwal input: ${periodeDipilih.jadwal_input}` : `Maksimal hingga bulan berjalan (${DAFTAR_PERIODE[0]})`}
+          >
+            <Select value={periode} onValueChange={setPeriode}>
+              <SelectTrigger className="w-full"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
+              <SelectContent>
+                {daftarPeriode.map((p) => (
+                  <SelectItem
+                    key={p.label}
+                    value={p.label}
+                    disabled={p.terkunci}
+                    className={p.terkunci ? "text-muted-foreground opacity-50" : undefined}
+                  >
+                    {p.label}{p.terkunci ? " (Terkunci — P1 Selesai)" : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Bidang>
           <p className="rounded-md bg-sky-50 px-3 py-2 text-center text-xs font-semibold text-sky-700">Pastikan format file sesuai template (.csv / .xlsx). Kolom wajib: NIP, Nama, Hari Kerja, Hadir, Tidak Hadir, Cuti, Izin.</p>
           <Bidang label="File CSV / Excel (.csv, .xlsx) *">
@@ -178,12 +217,21 @@ export default function PresensiCutiPage() {
   const [status, setStatus] = useState("semua")
   const [koreksi, setKoreksi] = useState<{ baris: any; isGagal?: boolean } | null>(null)
   const [impor, setImpor] = useState(false)
+  const [exportingExcel, setExportingExcel] = useState(false)
+  const [printingPdf, setPrintingPdf] = useState(false)
   const [apiData, setApiData] = useState<any | null>(null)
 
   const fetchPresensi = async () => {
     try {
       const res = await kepegawaianService.getPresensi({ periode })
       setApiData(res)
+      if (Array.isArray(res?.daftar_periode) && res.daftar_periode.length > 0) {
+        const saatIni = res.daftar_periode.find((p: PeriodeOpsi) => p.label === periode)
+        const terbuka = res.daftar_periode.find((p: PeriodeOpsi) => !p.terkunci)
+        if (saatIni?.terkunci && terbuka && terbuka.label !== periode) {
+          setPeriode(terbuka.label)
+        }
+      }
     } catch {
       setApiData(null)
     }
@@ -197,11 +245,74 @@ export default function PresensiCutiPage() {
   const daftarPresensi: BarisPresensi[] = apiData?.data || s.presensi
   const daftarCuti = apiData?.rekap_cuti?.length ? apiData.rekap_cuti : REKAP_CUTI
   const daftarRiwayatImpor = apiData?.riwayat_impor?.length ? apiData.riwayat_impor : s.riwayatImpor
-  const statusImporAktif = apiData?.status_impor || s.statusImpor
   const barisGagalList: any[] = apiData?.baris_gagal || []
   const reportIdAktif: number | undefined = apiData?.report_id
   const approvalData = apiData?.approval
   const statusApproval: string = approvalData?.status || "draft"
+  const daftarPeriode: PeriodeOpsi[] = useMemo(() => {
+    if (Array.isArray(apiData?.daftar_periode) && apiData.daftar_periode.length > 0) {
+      return apiData.daftar_periode
+    }
+    return DAFTAR_PERIODE.map((label) => ({ kode: label, label, terkunci: false }))
+  }, [apiData?.daftar_periode])
+  const periodeStatus: PeriodeOpsi | undefined = apiData?.periode_status || daftarPeriode.find((p) => p.label === periode)
+  const periodeTerkunci = Boolean(periodeStatus?.terkunci)
+
+  const handleExportExcel = async () => {
+    try {
+      setExportingExcel(true)
+      const res = await kepegawaianService.exportPresensiExcel({
+        periode,
+        q: q || undefined,
+        status,
+      })
+      const disposition = res.headers?.["content-disposition"] as string | undefined
+      const match = disposition?.match(/filename="?([^"]+)"?/)
+      const filename = match?.[1] || `Rekap_Presensi_${periode.replace(/\s+/g, "_")}.xlsx`
+
+      const url = window.URL.createObjectURL(
+        new Blob([res.data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
+      )
+      const link = document.createElement("a")
+      link.href = url
+      link.setAttribute("download", filename)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+      toast.success("Rekap presensi berhasil diekspor ke Excel (.xlsx).")
+    } catch {
+      toast.error("Gagal mengekspor rekap presensi ke Excel.")
+    } finally {
+      setExportingExcel(false)
+    }
+  }
+
+  const handleCetakPdf = async () => {
+    try {
+      setPrintingPdf(true)
+      const res = await kepegawaianService.cetakPresensiPdf({
+        periode,
+        q: q || undefined,
+        status,
+      })
+      const blobUrl = window.URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }))
+      const win = window.open(blobUrl, "_blank")
+      if (!win) {
+        const link = document.createElement("a")
+        link.href = blobUrl
+        link.setAttribute("download", `Rekap_Presensi_${periode.replace(/\s+/g, "_")}.pdf`)
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+      }
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 30000)
+    } catch {
+      toast.error("Gagal mencetak dokumen PDF presensi.")
+    } finally {
+      setPrintingPdf(false)
+    }
+  }
 
   const rows = useMemo(
     () => daftarPresensi.map((r: any) => ({ r, ...(r.status && r.pot !== undefined ? { pot: r.pot, status: r.status } : hitungPresensi(r, aktifHukuman)) }))
@@ -219,24 +330,60 @@ export default function PresensiCutiPage() {
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Select value={periode} onValueChange={setPeriode}>
-              <SelectTrigger className="w-44 text-xs">
+              <SelectTrigger className="w-52 text-xs">
                 <SelectValue placeholder="Pilih periode P1" />
               </SelectTrigger>
               <SelectContent>
-                {DAFTAR_PERIODE.map((p) => (
-                  <SelectItem key={p} value={p}>
-                    P1: {p}
+                {daftarPeriode.map((p) => (
+                  <SelectItem
+                    key={p.label}
+                    value={p.label}
+                    disabled={p.terkunci}
+                    className={p.terkunci ? "text-muted-foreground opacity-50" : undefined}
+                  >
+                    P1: {p.label}{p.terkunci ? " (Terkunci)" : ""}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <Button variant="outline" onClick={() => toast.info("Fitur ekspor akan segera tersedia.")}><Download /> Export CSV</Button>
-            <Button variant="outline" onClick={() => window.print()}><Printer /> Cetak</Button>
-            <Button onClick={() => setImpor(true)}><Plus /> Import presensi</Button>
+            <Button variant="outline" disabled={exportingExcel} onClick={handleExportExcel}>
+              {exportingExcel ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+              {exportingExcel ? "Mengekspor..." : "Ekspor Excel"}
+            </Button>
+            <Button variant="outline" disabled={printingPdf} onClick={handleCetakPdf}>
+              {printingPdf ? <Loader2 className="size-4 animate-spin" /> : <Printer className="size-4" />}
+              {printingPdf ? "Menyiapkan..." : "Cetak"}
+            </Button>
+            <Button disabled={periodeTerkunci} onClick={() => setImpor(true)} title={periodeTerkunci ? (periodeStatus?.alasan_kunci || "Periode terkunci") : undefined}>
+              {periodeTerkunci ? <Lock className="size-4" /> : <Plus className="size-4" />}
+              Import presensi
+            </Button>
           </div>
         }
       />
       <div className="space-y-5">
+        {periodeStatus?.jadwal_input && (
+          <div className={cn(
+            "flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-xs",
+            periodeTerkunci
+              ? "border-slate-300 bg-slate-100/80 text-slate-700"
+              : "border-sky-200 bg-sky-50/70 text-sky-900"
+          )}>
+            <div className="flex items-center gap-2">
+              {periodeTerkunci ? <Lock className="size-4 shrink-0 text-slate-500" /> : <CalendarClock className="size-4 shrink-0 text-sky-700" />}
+              <span>
+                {periodeTerkunci
+                  ? <>Periode <strong>{periode}</strong> terkunci ({periodeStatus.alasan_kunci || "Pengajuan P1 & amprah telah selesai"}). Hubungi <strong>UPT Remunerasi</strong> jika perlu membuka kunci kembali.</>
+                  : <><strong>Jadwal Periode {periode}:</strong> {periodeStatus.jadwal_input}.</>}
+              </span>
+            </div>
+            {periodeStatus.dibuka_upt && (
+              <Badge variant="outline" className="border-sky-300 bg-white text-sky-800">
+                Dibuka oleh UPT Remunerasi
+              </Badge>
+            )}
+          </div>
+        )}
         {/* Banner Status Approval PJ Unit */}
         {statusApproval === "ditolak" && (
           <div className="rounded-xl border border-red-300 bg-red-50/80 p-4 shadow-xs dark:border-red-900/60 dark:bg-red-950/30">
@@ -322,44 +469,6 @@ export default function PresensiCutiPage() {
             </div>
           </div>
         )}
-
-        <Panel className="space-y-2 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-primary">Presensi {statusImporAktif.periode} {statusImporAktif.pegawai > 0 ? "Tersimpan" : "Belum Diimpor"}</p>
-            <Badge variant="outline" className={cn(
-              statusApproval === "disetujui" ? "border-emerald-300 bg-emerald-100 text-emerald-800" :
-              statusApproval === "ditolak" ? "border-red-300 bg-red-100 text-red-800" :
-              statusApproval === "menunggu_approval" ? "border-amber-300 bg-amber-100 text-amber-800" :
-              "border-slate-300 bg-slate-100 text-slate-800"
-            )}>
-              {statusApproval === "disetujui" ? "Persetujuan: Disetujui" :
-               statusApproval === "ditolak" ? "Persetujuan: Ditolak" :
-               statusApproval === "menunggu_approval" ? "Persetujuan: Menunggu Review" :
-               "Persetujuan: Belum Diajukan"}
-            </Badge>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span>{statusImporAktif.pegawai} pegawai · {statusImporAktif.error} baris error</span>
-            <span className="text-muted-foreground">{statusImporAktif.waktu}</span>
-          </div>
-          <div className="h-1.5 rounded-full bg-primary/20 overflow-hidden">
-            <div className={cn(
-              "h-full rounded-full transition-all",
-              !(Boolean(reportIdAktif) || Number(statusImporAktif.pegawai) > 0) ? "w-0" :
-              statusApproval === "disetujui" ? "bg-emerald-600 w-full" :
-              statusApproval === "ditolak" ? "bg-red-600 w-1/3" :
-              statusApproval === "menunggu_approval" ? "bg-amber-500 w-2/3" :
-              "bg-primary w-1/4"
-            )} />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {statusApproval === "disetujui"
-              ? "Data presensi telah disetujui. Bendahara dapat melakukan kalkulasi P1."
-              : statusApproval === "ditolak"
-              ? "Data presensi ditolak oleh Penanggung Jawab Unit. Perhitungan diblokir."
-              : "Status approval presensi mengontrol izin kalkulasi P1 di Bendahara."}
-          </p>
-        </Panel>
 
         {barisGagalList.length > 0 && (
           <Panel className="space-y-3 border-amber-300 bg-amber-50/60 p-4">
@@ -470,14 +579,14 @@ export default function PresensiCutiPage() {
                         <td className="px-4 py-3">
                           <Badge variant="outline" className={cn(
                             stApp === "disetujui" ? "border-emerald-300 bg-emerald-100 text-emerald-800" :
-                            stApp === "ditolak" ? "border-red-300 bg-red-100 text-red-800" :
-                            stApp === "menunggu_approval" ? "border-amber-300 bg-amber-100 text-amber-800" :
-                            "border-slate-300 bg-slate-100 text-slate-800"
+                              stApp === "ditolak" ? "border-red-300 bg-red-100 text-red-800" :
+                                stApp === "menunggu_approval" ? "border-amber-300 bg-amber-100 text-amber-800" :
+                                  "border-slate-300 bg-slate-100 text-slate-800"
                           )}>
                             {stApp === "disetujui" ? "Disetujui" :
-                             stApp === "ditolak" ? "Ditolak" :
-                             stApp === "menunggu_approval" ? "Menunggu" :
-                             "Draft"}
+                              stApp === "ditolak" ? "Ditolak" :
+                                stApp === "menunggu_approval" ? "Menunggu" :
+                                  "Draft"}
                           </Badge>
                         </td>
                       </tr>
@@ -494,6 +603,7 @@ export default function PresensiCutiPage() {
       {impor && (
         <ImporDialog
           defaultPeriode={periode}
+          daftarPeriode={daftarPeriode}
           onClose={() => setImpor(false)}
           onSelesai={(periodeTerpilih) => {
             setImpor(false)

@@ -237,8 +237,13 @@ export default function PeriodePembayaranPage() {
     Toast.success(`Periode ${namaPeriode} berhasil dibuka!`)
   }
 
-  const handleConfirmLock = () => {
+  const handleConfirmLock = async () => {
     if (!selectedPeriode) return
+    try {
+      await uptRemunerasiService.kunciPeriode(selectedPeriode.kode, "kunci")
+    } catch {
+      // tetap perbarui tampilan lokal jika offline
+    }
     setPeriodeList((prev) =>
       prev.map((p) => (p.kode === selectedPeriode.kode ? { ...p, status: "terkunci" as PeriodeStatus } : p))
     )
@@ -247,10 +252,15 @@ export default function PeriodePembayaranPage() {
     Toast.success(`Periode ${selectedPeriode.nama} berhasil dikunci menjadi Hanya-Baca.`)
   }
 
-  const handleUnlockPeriod = () => {
+  const handleUnlockPeriod = async () => {
     if (!selectedPeriode) return
+    try {
+      await uptRemunerasiService.kunciPeriode(selectedPeriode.kode, "buka")
+    } catch {
+      // tetap perbarui tampilan lokal jika offline
+    }
     setPeriodeList((prev) =>
-      prev.map((p) => (p.kode === selectedPeriode.kode ? { ...p, status: "terkunci" as PeriodeStatus } : p))
+      prev.map((p) => (p.kode === selectedPeriode.kode ? { ...p, status: "terbuka" as PeriodeStatus } : p))
     )
     setSelectedPeriode((prev) => prev ? { ...prev, status: "terbuka" } : null)
     Toast.success(`Kunci periode ${selectedPeriode.nama} dibuka kembali.`)

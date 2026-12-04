@@ -131,13 +131,16 @@ class HukumanDisiplinController extends Controller
     {
         $nip = trim((string) ($request->input('NIP') ?? $request->input('nip') ?? ''));
         $mulai = $request->input('tanggal_mulai') ?? $request->input('mulai');
-        $berakhir = $request->input('tanggal_berakhir') ?? $request->input('berakhir');
+        $berakhir = $request->input('tanggal_berakhir') ?? $request->input('tanggal_selesai') ?? $request->input('berakhir');
         $nomorSk = trim((string) ($request->input('nomor_sk') ?? $request->input('sk') ?? ''));
+        $tingkatLower = strtolower((string) $request->input('tingkat', ''));
+        $jenisText = strtolower((string) $request->input('jenis', ''));
+        $bolehTanpaTanggalBerakhir = $tingkatLower === 'ringan' || str_contains($jenisText, 'pemberhentian');
 
         $request->merge([
             'NIP' => $nip,
             'tanggal_mulai' => $mulai,
-            'tanggal_berakhir' => $berakhir,
+            'tanggal_berakhir' => $berakhir ?: null,
             'nomor_sk' => $nomorSk,
         ]);
 
@@ -161,14 +164,16 @@ class HukumanDisiplinController extends Controller
             'jenis' => ['nullable', 'string', 'max:255'],
             'nomor_sk' => ['required', 'string', 'max:150'],
             'tanggal_mulai' => ['required', 'date'],
-            'tanggal_berakhir' => ['required', 'date', 'after:tanggal_mulai'],
+            'tanggal_berakhir' => $bolehTanpaTanggalBerakhir
+                ? ['nullable', 'date', 'after:tanggal_mulai']
+                : ['required', 'date', 'after:tanggal_mulai'],
             'uraian' => ['nullable', 'string', 'max:2000'],
         ], [
             'NIP.required' => 'Pegawai wajib dipilih.',
             'NIP.exists' => 'NIP pegawai tidak ditemukan.',
             'nomor_sk.required' => 'Nomor SK hukuman wajib diisi.',
             'tanggal_mulai.required' => 'Tanggal mulai wajib diisi.',
-            'tanggal_berakhir.required' => 'Tanggal berakhir wajib diisi.',
+            'tanggal_berakhir.required' => 'Tanggal berakhir wajib diisi untuk hukuman berjangka waktu.',
             'tanggal_berakhir.after' => 'Rentang tanggal tidak logis: Tanggal berakhir harus setelah tanggal mulai (tidak boleh tanggal yang sama atau lebih awal).',
         ]);
 
@@ -260,12 +265,17 @@ class HukumanDisiplinController extends Controller
         }
 
         $mulai = $request->input('tanggal_mulai') ?? $request->input('mulai') ?? $hukuman->tanggal_mulai?->format('Y-m-d');
-        $berakhir = $request->input('tanggal_berakhir') ?? $request->input('berakhir') ?? $hukuman->tanggal_berakhir?->format('Y-m-d');
+        $berakhir = $request->has('tanggal_berakhir') || $request->has('tanggal_selesai') || $request->has('berakhir')
+            ? ($request->input('tanggal_berakhir') ?? $request->input('tanggal_selesai') ?? $request->input('berakhir'))
+            : $hukuman->tanggal_berakhir?->format('Y-m-d');
         $nomorSk = $request->input('nomor_sk') ?? $request->input('sk') ?? $hukuman->nomor_sk;
+        $tingkatLower = strtolower((string) ($request->input('tingkat') ?? $hukuman->tingkat ?? ''));
+        $jenisText = strtolower((string) ($request->input('jenis') ?? $hukuman->jenis ?? ''));
+        $bolehTanpaTanggalBerakhir = $tingkatLower === 'ringan' || str_contains($jenisText, 'pemberhentian');
 
         $request->merge([
             'tanggal_mulai' => $mulai,
-            'tanggal_berakhir' => $berakhir,
+            'tanggal_berakhir' => $berakhir ?: null,
             'nomor_sk' => $nomorSk,
         ]);
 
@@ -288,7 +298,9 @@ class HukumanDisiplinController extends Controller
             'jenis' => ['nullable', 'string', 'max:255'],
             'nomor_sk' => ['sometimes', 'required', 'string', 'max:150'],
             'tanggal_mulai' => ['required', 'date'],
-            'tanggal_berakhir' => ['required', 'date', 'after:tanggal_mulai'],
+            'tanggal_berakhir' => $bolehTanpaTanggalBerakhir
+                ? ['nullable', 'date', 'after:tanggal_mulai']
+                : ['required', 'date', 'after:tanggal_mulai'],
             'uraian' => ['nullable', 'string', 'max:2000'],
         ], [
             'tanggal_berakhir.after' => 'Rentang tanggal tidak logis: Tanggal berakhir harus setelah tanggal mulai (tidak boleh tanggal yang sama atau lebih awal).',

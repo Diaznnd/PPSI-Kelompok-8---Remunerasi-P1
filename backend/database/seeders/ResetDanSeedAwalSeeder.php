@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Akun;
-use App\Models\Grade;
 use App\Models\Jabatan;
 use App\Models\Pegawai;
 use App\Models\RoleUnit;
@@ -53,7 +52,6 @@ class ResetDanSeedAwalSeeder extends Seeder
 
         DB::statement('SET FOREIGN_KEY_CHECKS=1');
 
-        // 2. Seed Parameter Remunerasi & Tarif Pajak Resmi
         // 2. Seed Parameter Remunerasi, Tarif Pajak, Master Unit Kerja, & Master Grade/Jabatan Resmi
         $this->call([
             ParameterRemunerasiSeeder::class,
@@ -67,37 +65,8 @@ class ResetDanSeedAwalSeeder extends Seeder
         $unitFt = UnitKerja::where('nama', 'Fakultas Teknik')->firstOrFail();
         $unitUpt = UnitKerja::where('nama', 'UPT Remunerasi')->firstOrFail();
 
-        // 4. Master Grade & Jabatan
-        $gradeMap = [
-            'Grade 7'  => 3570000.00,
-            'Grade 8'  => 3936000.00,
-            'Grade 9'  => 4359000.00,
-            'Grade 10' => 5232000.00,
-            'Grade 11' => 6285000.00,
-            'Grade 12' => 7245000.00,
-            'Grade 13' => 9054000.00,
-            'Grade 14' => 10869000.00,
-            'Grade 15' => 13455000.00,
-        ];
-
-        $grades = [];
-        foreach ($gradeMap as $kode => $nilai) {
-            $grades[$kode] = Grade::create([
-                'kode_grade' => $kode,
-                'nilai' => $nilai,
-            ]);
-        }
-
         // 4. Ambil Master Jabatan resmi dari MasterGradeJabatanSeeder (tanpa duplikasi)
         $jabatanDefs = [
-            ['nama' => 'Pengadministrasi Umum', 'grade' => 'Grade 7', 'jenis' => 'Tendik'],
-            ['nama' => 'Pranata Komputer Ahli Pertama', 'grade' => 'Grade 8', 'jenis' => 'Tendik'],
-            ['nama' => 'Asisten Ahli', 'grade' => 'Grade 9', 'jenis' => 'Dosen'],
-            ['nama' => 'Lektor', 'grade' => 'Grade 10', 'jenis' => 'Dosen'],
-            ['nama' => 'Lektor Kepala', 'grade' => 'Grade 11', 'jenis' => 'Dosen'],
-            ['nama' => 'Pranata Komputer Ahli Madya', 'grade' => 'Grade 12', 'jenis' => 'Tendik'],
-            ['nama' => 'Kepala Bagian Tata Usaha', 'grade' => 'Grade 13', 'jenis' => 'Tendik'],
-            ['nama' => 'Guru Besar / Profesor', 'grade' => 'Grade 14', 'jenis' => 'Dosen'],
             ['nama' => 'Kelompok Pelaksana Tk. 7 / Pengadministrasi Umum', 'jenis' => 'Tendik'],
             ['nama' => 'Pranata Komputer Ahli Pertama', 'jenis' => 'Tendik'],
             ['nama' => 'Asisten Ahli', 'jenis' => 'Dosen'],
@@ -112,10 +81,6 @@ class ResetDanSeedAwalSeeder extends Seeder
         foreach ($jabatanDefs as $def) {
             $model = Jabatan::where('nama_jabatan', $def['nama'])->firstOrFail();
             $jabatans[] = [
-                'model' => Jabatan::create([
-                    'nama_jabatan' => $def['nama'],
-                    'kode_id' => $grades[$def['grade']]->id,
-                ]),
                 'model' => $model,
                 'jenis' => $def['jenis'],
             ];

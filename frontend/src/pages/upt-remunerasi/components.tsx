@@ -822,7 +822,7 @@ export function PrintPreview({
             className="gap-2 min-w-[180px]"
             size="lg"
           >
-            <Printer className="size-4" />
+            <Printer className="size-5" />
             Cetak Dokumen
           </Button>
         </DialogFooter>

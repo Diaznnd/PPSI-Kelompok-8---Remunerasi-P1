@@ -13,9 +13,9 @@ const NAV_PJUNIT = [
 ]
 
 const NAV_PORTAL_PEGAWAI = [
-  { to: "/pegawai/slip", label: "Slip P1 Saya", icon: FileText },
-  { to: "/pegawai/pengaduan", label: "Pengaduan Saya", icon: MessageSquare },
-  { to: "/pegawai/dashboard", label: "Portal Pegawai", icon: LayoutGrid },
+  { to: "/pj-unit/slip-saya", label: "Slip P1 Saya", icon: FileText },
+  { to: "/pj-unit/pengaduan-saya", label: "Pengaduan Saya", icon: MessageSquare },
+  { to: "/pj-unit/beranda-saya", label: "Portal Pegawai", icon: LayoutGrid },
 ]
 
 export default function PjUnitShell() {
@@ -35,6 +35,7 @@ export default function PjUnitShell() {
   return (
     <PortalShell
       home="/pj-unit/dashboard"
+      profileUrl="/pj-unit/akun-saya"
       nav={NAV_PJUNIT}
       secondaryNav={{
         title: "PORTAL MANDIRI PEGAWAI",

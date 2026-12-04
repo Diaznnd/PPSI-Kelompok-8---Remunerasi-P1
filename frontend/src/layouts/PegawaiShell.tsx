@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext"
 import PortalShell from "@/layouts/PortalShell"
 import { labelPeran, prefixPeran } from "@/lib/peran"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
+import { PegawaiNotificationBell } from "@/components/pegawai/PegawaiNotificationBell"
 import { getPeriodeSekarang } from "@/lib/periode"
 
 const PERIODE_AKTIF = getPeriodeSekarang().label
@@ -51,9 +52,11 @@ export default function PegawaiShell() {
         peran: "Pegawai",
         unit: akun?.unit_nama || "Unit Kerja",
       }}
-      lebar="max-w-7xl"
+      lebar="max-w-full"
       outletContext={{ periode }}
+      profileUrl="/pegawai/akun-saya"
       headerLeft={<NavbarTimePhaseIndicator />}
+      notificationSlot={<PegawaiNotificationBell />}
     />
   )
 }

@@ -2,6 +2,7 @@ import { Archive, BarChart3, FileText, Gauge, History, LayoutGrid, MessageSquare
 import { useAuth } from "@/context/AuthContext"
 import PortalShell from "@/layouts/PortalShell"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
+import { BendaharaNotificationBell } from "@/components/bendahara/BendaharaNotificationBell"
 
 const NAV_BENDAHARA = [
   { to: "/bendahara/dashboard", label: "Beranda", icon: Gauge },
@@ -12,9 +13,9 @@ const NAV_BENDAHARA = [
 ]
 
 const NAV_PORTAL_PEGAWAI = [
-  { to: "/pegawai/slip", label: "Slip P1 Saya", icon: FileText },
-  { to: "/pegawai/pengaduan", label: "Pengaduan Saya", icon: MessageSquare },
-  { to: "/pegawai/dashboard", label: "Portal Pegawai", icon: LayoutGrid },
+  { to: "/bendahara/slip-saya", label: "Slip P1 Saya", icon: FileText },
+  { to: "/bendahara/pengaduan-saya", label: "Pengaduan Saya", icon: MessageSquare },
+  { to: "/bendahara/beranda-saya", label: "Portal Pegawai", icon: LayoutGrid },
 ]
 
 export default function BendaharaShell() {
@@ -42,6 +43,8 @@ export default function BendaharaShell() {
         items: NAV_PORTAL_PEGAWAI,
       }}
       headerLeft={<NavbarTimePhaseIndicator />}
+      notificationSlot={<BendaharaNotificationBell />}
+      profileUrl="/bendahara/akun-saya"
       user={{
         nama,
         inisial,

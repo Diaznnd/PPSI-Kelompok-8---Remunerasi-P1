@@ -1,31 +1,33 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
-import { ArrowLeft, Check, CheckCircle2, Clock, ExternalLink, Paperclip, Send } from "lucide-react"
-import { toast } from "sonner"
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  FileText,
+  MessageSquare,
+  Paperclip,
+} from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { PageHeading, Panel, StatusBadge } from "@/components/pegawai/shared"
 import { cn } from "@/lib/utils"
 import { pegawaiService } from "@/services/pegawaiService"
 
-type Pesan = {
+type TanggapanItem = {
   dari: string
   waktu: string
   teks: string
   lampiran?: string
 }
 
-const inisial = (n: string) => {
-  if (n === "Anda") return "A"
-  return n.split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase()
-}
-
 export default function PengaduanDetailPage() {
   const { id } = useParams()
   const [p, setP] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [pesan, setPesan] = useState<Pesan[]>([])
-  const [teks, setTeks] = useState("")
-  const [submitting, setSubmitting] = useState(false)
+  const [tanggapanPetugas, setTanggapanPetugas] = useState<TanggapanItem[]>([])
 
   useEffect(() => {
     const fetchDetail = async () => {
@@ -34,18 +36,26 @@ export default function PengaduanDetailPage() {
         setLoading(true)
         const result = await pegawaiService.getPengaduanDetail(id)
         setP(result)
-        // Transform tanggapan to pesan format
-        if (result.tanggapan && Array.isArray(result.tanggapan)) {
-          const messages = result.tanggapan.map((t: any) => ({
-            dari: t.DariRole || 'System',
-            waktu: new Date(t.TanggalTanggapan).toLocaleString('id-ID'),
-            teks: t.Isi,
-            lampiran: t.FileLampiran
-          }))
-          setPesan(messages)
+
+        if (result?.tanggapan && Array.isArray(result.tanggapan)) {
+          // Hanya tampilkan tanggapan resmi dari petugas (Kepegawaian/UPT), bukan keluhan awal / pesan pegawai
+          const filtered = result.tanggapan
+            .filter((t: any) => {
+              const role = String(t?.DariRole || "").trim().toLowerCase()
+              return role !== "pegawai" && role !== "anda"
+            })
+            .map((t: any) => ({
+              dari: t.DariRole || "Petugas",
+              waktu: new Date(t.TanggalTanggapan).toLocaleString("id-ID"),
+              teks: t.Isi,
+              lampiran: t.FileLampiran,
+            }))
+          setTanggapanPetugas(filtered)
+        } else {
+          setTanggapanPetugas([])
         }
       } catch (error) {
-        console.error('Failed to load pengaduan detail:', error)
+        console.error("Failed to load pengaduan detail:", error)
       } finally {
         setLoading(false)
       }
@@ -55,169 +65,208 @@ export default function PengaduanDetailPage() {
 
   if (loading) {
     return (
-      <Panel>
-        <p className="text-sm">Memuat data pengaduan...</p>
-      </Panel>
+      <div className="w-full">
+        <Panel>
+          <p className="text-sm text-muted-foreground">Memuat data pengaduan...</p>
+        </Panel>
+      </div>
     )
   }
 
   if (!p) {
     return (
-      <Panel>
-        <p className="text-sm">Pengaduan tidak ditemukan.</p>
-        <Button asChild variant="outline" className="mt-4"><Link to="/pegawai/pengaduan">Kembali</Link></Button>
-      </Panel>
+      <div className="w-full">
+        <Panel>
+          <p className="text-sm">Pengaduan tidak ditemukan.</p>
+          <Button asChild variant="outline" className="mt-4">
+            <Link to="/pegawai/pengaduan">Kembali</Link>
+          </Button>
+        </Panel>
+      </div>
     )
   }
 
   const selesai = p.StatusPengaduan === "Selesai"
-
-  async function kirim() {
-    if (!teks.trim() || !id || submitting) return
-    const textToSend = teks.trim()
-    try {
-      setSubmitting(true)
-      await pegawaiService.kirimPesanPengaduan(id, textToSend)
-      setPesan((m) => [...m, { dari: "Anda", waktu: new Date().toLocaleString("id-ID"), teks: textToSend }])
-      setTeks("")
-      toast.success("Keterangan terkirim.")
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message || "Gagal mengirim keterangan.")
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  // Parse timeline from riwayat_status
   const timeline = p.riwayat_status || []
 
   return (
-    <>
-      <Link to="/pegawai/pengaduan" className="mb-3 inline-flex items-center gap-1 text-xs text-primary hover:underline">
-        <ArrowLeft className="size-3" /> Kembali
-      </Link>
-      <PageHeading title="Detail Pengaduan" desc="Riwayat dan tindak lanjut pengaduan Anda." />
+    <div className="w-full space-y-6 pb-8">
+      <div>
+        <Link
+          to="/pegawai/pengaduan"
+          className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="size-3.5" /> Kembali ke Daftar Pengaduan
+        </Link>
+        <PageHeading title="Detail Pengaduan" desc="Informasi laporan dan tanggapan resmi dari petugas." />
+      </div>
 
-      <div className="space-y-6">
-        <Panel>
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground">Nomor Pengaduan</p>
-              <p className="mt-1 text-2xl font-semibold">{p.NomorPengaduan}</p>
-            </div>
-            <StatusBadge status={p.StatusPengaduan} />
-          </div>
-          <div className="mt-5 grid gap-4 border-t pt-5 sm:grid-cols-3">
-            <div><p className="text-xs text-muted-foreground">Kategori</p><p className="text-sm font-semibold">{p.Kategori}</p></div>
-            <div><p className="text-xs text-muted-foreground">Periode</p><p className="text-sm font-semibold">{p.Periode}</p></div>
-            <div><p className="text-xs text-muted-foreground">Tanggal diajukan</p><p className="text-sm font-semibold">{new Date(p.TanggalPengaduan).toLocaleDateString('id-ID')}</p></div>
-          </div>
+      <div className="grid items-start gap-6 lg:grid-cols-12">
+        {/* Linimasa Status */}
+        <Panel className="lg:col-span-4">
+          <h2 className="font-semibold text-foreground">Linimasa Pengaduan</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">Progres penanganan tiket oleh petugas.</p>
+          <ol className="mt-5">
+            {timeline.map((l: any, i: number) => {
+              const done = i < timeline.length - 1
+              const current = i === timeline.length - 1
+              return (
+                <li key={l.IDRiwayat} className="relative flex gap-3 pb-6 last:pb-0">
+                  {i < timeline.length - 1 && (
+                    <span className="absolute left-[13px] top-8 h-[calc(100%-2rem)] w-px bg-border" />
+                  )}
+                  <span
+                    className={cn(
+                      "z-10 flex size-7 shrink-0 items-center justify-center rounded-full border-2",
+                      done &&
+                        "border-slate-700 bg-slate-700 text-white dark:border-slate-300 dark:bg-slate-300 dark:text-slate-900",
+                      current && "border-slate-700 bg-card text-slate-700 dark:border-slate-300 dark:text-slate-300",
+                      !done && !current && "border-border bg-card text-muted-foreground"
+                    )}
+                  >
+                    {done ? <Check className="size-3.5" /> : current ? <Clock className="size-3.5" /> : null}
+                  </span>
+                  <div className={cn(!done && !current && "opacity-60")}>
+                    <p className="text-sm font-semibold leading-tight text-foreground">{l.Status}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      {new Date(l.TanggalStatus).toLocaleString("id-ID")}
+                      <br />
+                      {l.Oleh || "System"}
+                    </p>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
         </Panel>
 
-        <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
-          {/* Linimasa */}
-          <Panel>
-            <h2 className="font-semibold">Linimasa Pengaduan</h2>
-            <ol className="mt-5">
-              {timeline.map((l: any, i: number) => {
-                const done = i < timeline.length - 1
-                const current = i === timeline.length - 1
-                return (
-                  <li key={l.IDRiwayat} className="relative flex gap-3 pb-7 last:pb-0">
-                    {i < timeline.length - 1 && <span className="absolute left-[13px] top-8 h-[calc(100%-2rem)] w-px bg-border" />}
-                    <span
-                      className={cn(
-                        "z-10 flex size-7 shrink-0 items-center justify-center rounded-full border-2",
-                        done && "border-primary bg-primary text-primary-foreground",
-                        current && "border-primary bg-card text-primary",
-                        !done && !current && "border-border bg-card"
-                      )}
-                    >
-                      {done ? <Check className="size-4" /> : current ? <Clock className="size-3.5" /> : null}
-                    </span>
-                    <div className={cn(!done && !current && "opacity-60")}>
-                      <p className="text-sm font-semibold leading-tight">{l.Status}</p>
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        {new Date(l.TanggalStatus).toLocaleString('id-ID')}<br />{l.Oleh || 'System'}
-                      </p>
-                    </div>
-                  </li>
-                )
-              })}
-            </ol>
-          </Panel>
-
-          {/* Percakapan */}
-          <div className="space-y-4">
-            {/* Konten awal pengaduan */}
-            <div className="flex gap-3 flex-row-reverse">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">A</span>
-              <div className="w-full rounded-xl border p-4 text-sm bg-primary/10">
-                <div className="flex justify-between gap-2 text-[11px]">
-                  <span className="font-semibold">Anda</span>
-                  <span className="text-muted-foreground">{new Date(p.TanggalPengaduan).toLocaleString('id-ID')}</span>
+        {/* Kolom Kanan: 1 Kartu Detail Pengaduan + 1 Kartu Tanggapan Petugas */}
+        <div className="space-y-6 lg:col-span-8">
+          {/* 1 Kartu Detail Pengaduan */}
+          <Panel className="space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
+              <div className="flex items-center gap-3">
+                <span className="flex size-9 items-center justify-center rounded-lg border bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  <FileText className="size-4" />
+                </span>
+                <div>
+                  <h2 className="font-semibold text-foreground">Detail Pengaduan</h2>
+                  <p className="font-mono text-xs text-muted-foreground">{p.NomorPengaduan}</p>
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed">{p.Isi}</p>
-                {p.FileLampiran && (
-                  <div className="mt-3 flex justify-center">
-                    <span className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-[11px] text-primary">
-                      <Paperclip className="size-3" /> {p.FileLampiran} <ExternalLink className="size-3" />
-                    </span>
-                  </div>
-                )}
+              </div>
+              <StatusBadge status={p.StatusPengaduan} />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <p className="text-xs text-muted-foreground">Kategori</p>
+                <p className="mt-0.5 text-sm font-semibold text-foreground">{p.Kategori}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Periode Terkait</p>
+                <p className="mt-0.5 text-sm font-semibold text-foreground">{p.Periode}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Tanggal Diajukan</p>
+                <p className="mt-0.5 text-sm font-semibold text-foreground">
+                  {new Date(p.TanggalPengaduan).toLocaleDateString("id-ID", {
+                    day: "2-digit",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </p>
               </div>
             </div>
 
-            {pesan.map((m, i) => {
-              const saya = m.dari === "Anda"
-              return (
-                <div key={i} className={cn("flex gap-3", saya && "flex-row-reverse")}>
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">{inisial(m.dari)}</span>
-                  <div className={cn("w-full rounded-xl border p-4 text-sm", saya ? "bg-primary/10" : "bg-card")}>
-                    <div className="flex justify-between gap-2 text-[11px]">
-                      <span className="font-semibold">{m.dari}</span>
-                      <span className="text-muted-foreground">{m.waktu}</span>
+            {p.Judul && (
+              <div className="border-t pt-4">
+                <p className="text-xs text-muted-foreground">Judul Pengaduan</p>
+                <p className="mt-1 text-sm font-semibold text-foreground">{p.Judul}</p>
+              </div>
+            )}
+
+            <div className="border-t pt-4">
+              <p className="text-xs text-muted-foreground">Uraian Pengaduan</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-foreground whitespace-pre-line">{p.Isi}</p>
+            </div>
+
+            {p.FileLampiran && (
+              <div className="border-t pt-4">
+                <p className="mb-1.5 text-xs text-muted-foreground">Lampiran Bukti</p>
+                <span className="inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-foreground">
+                  <Paperclip className="size-3.5 text-slate-500" />
+                  <span>{p.FileLampiran}</span>
+                  <ExternalLink className="size-3 text-muted-foreground" />
+                </span>
+              </div>
+            )}
+          </Panel>
+
+          {/* Kartu Tanggapan Petugas */}
+          <Panel className="space-y-4">
+            <div className="flex items-center justify-between border-b pb-3.5">
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-8 items-center justify-center rounded-lg border bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  <MessageSquare className="size-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">Tanggapan Petugas</h2>
+                  <p className="text-[11px] text-muted-foreground">
+                    Balasan dan tindak lanjut resmi dari Kepegawaian / UPT Remunerasi.
+                  </p>
+                </div>
+              </div>
+              {tanggapanPetugas.length > 0 && (
+                <span className="text-xs text-muted-foreground">{tanggapanPetugas.length} tanggapan</span>
+              )}
+            </div>
+
+            {tanggapanPetugas.length === 0 ? (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                Belum ada tanggapan dari petugas.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {tanggapanPetugas.map((m, i) => (
+                  <div key={i} className="rounded-lg border bg-card p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
+                      <Badge
+                        variant="outline"
+                        className="border-sky-200 bg-sky-50 text-[11px] font-semibold text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300"
+                      >
+                        {m.dari}
+                      </Badge>
+                      <span className="text-[11px] text-muted-foreground">{m.waktu}</span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed">{m.teks}</p>
+                    <p className="mt-3 text-xs leading-relaxed text-foreground whitespace-pre-line">{m.teks}</p>
                     {m.lampiran && (
-                      <div className="mt-3 flex justify-center">
-                        <span className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-[11px] text-primary">
-                          <Paperclip className="size-3" /> {m.lampiran} <ExternalLink className="size-3" />
+                      <div className="mt-3">
+                        <span className="inline-flex items-center gap-2 rounded-md border bg-card px-2.5 py-1.5 text-[11px] font-medium text-foreground">
+                          <Paperclip className="size-3 text-slate-500" />
+                          {m.lampiran}
+                          <ExternalLink className="size-3 text-muted-foreground" />
                         </span>
                       </div>
                     )}
                   </div>
-                </div>
-              )
-            })}
+                ))}
+              </div>
+            )}
 
-            {selesai ? (
-              <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
-                <CheckCircle2 className="mt-0.5 size-5 text-primary" />
+            {selesai && (
+              <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900 dark:bg-emerald-950/20">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
                 <div>
-                  <p className="text-sm font-semibold text-primary">Pengaduan Selesai</p>
-                  <p className="text-xs text-muted-foreground">Selesai sesuai ketentuan: penyesuaian berlaku mulai periode berikutnya.</p>
+                  <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">Pengaduan Selesai</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    Tiket pengaduan ini telah diselesaikan sesuai ketentuan.
+                  </p>
                 </div>
               </div>
-            ) : (
-              <Panel>
-                <h3 className="font-semibold">Tambah Keterangan</h3>
-                <textarea
-                  value={teks}
-                  onChange={(e) => setTeks(e.target.value)}
-                  placeholder="Tambahkan informasi yang relevan..."
-                  rows={3}
-                  className="mt-3 w-full resize-none rounded-md border bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                />
-                <div className="mt-2 flex items-center justify-between">
-                  <span className="text-[11px] text-muted-foreground">{teks.length} karakter</span>
-                  <Button onClick={kirim} disabled={!teks.trim() || submitting}><Send /> Kirim Keterangan</Button>
-                </div>
-              </Panel>
             )}
-          </div>
+          </Panel>
         </div>
       </div>
-    </>
+    </div>
   )
 }

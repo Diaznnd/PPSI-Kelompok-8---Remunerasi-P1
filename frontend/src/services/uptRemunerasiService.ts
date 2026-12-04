@@ -367,6 +367,11 @@ export const uptRemunerasiService = {
     return res.data
   },
 
+  async kunciPeriode(periode: string, aksi: "kunci" | "buka") {
+    const res = await api.post("/upt-remunerasi/konfigurasi/kunci-periode", { periode, aksi })
+    return res.data
+  },
+
   async updateBatasPengajuan(tanggal: number) {
     const res = await api.put("/upt-remunerasi/konfigurasi/batas-pengajuan", { tanggal })
     return res.data

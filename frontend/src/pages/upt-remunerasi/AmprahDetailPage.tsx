@@ -335,11 +335,10 @@ export default function AmprahDetailPage() {
       </div>
 
       <div
-        className={`flex items-center gap-2.5 rounded-lg border px-4 py-2.5 text-xs font-medium print:hidden ${
-          isTotalMatch
+        className={`flex items-center gap-2.5 rounded-lg border px-4 py-2.5 text-xs font-medium print:hidden ${isTotalMatch
             ? "border-emerald-200 bg-emerald-50 text-emerald-800"
             : "border-rose-200 bg-rose-50 text-rose-800"
-        }`}
+          }`}
       >
         {isTotalMatch ? (
           <>
@@ -375,51 +374,52 @@ export default function AmprahDetailPage() {
                 <th className="p-2 w-24">Tanda Tangan</th>
               </tr>
             </thead>
-          <tbody className="divide-y divide-slate-200">
-            {rows.map((r) => (
-              <tr key={r.no} className="hover:bg-slate-50">
-                <td className="p-2 border-r border-slate-200 text-center">{r.no}</td>
-                <td className="p-2 border-r border-slate-200">
-                  <p className="font-semibold">{r.nama}</p>
-                  <p className="font-mono text-[10px] text-slate-500">{r.nip}</p>
+            <tbody className="divide-y divide-slate-200">
+              {rows.map((r) => (
+                <tr key={r.no} className="hover:bg-slate-50">
+                  <td className="p-2 border-r border-slate-200 text-center">{r.no}</td>
+                  <td className="p-2 border-r border-slate-200">
+                    <p className="font-semibold">{r.nama}</p>
+                    <p className="font-mono text-[10px] text-slate-500">{r.nip}</p>
+                  </td>
+                  <td className="p-2 border-r border-slate-200">
+                    <p>{r.golongan}</p>
+                    <p className="font-mono text-[10px] text-slate-500">{r.npwp}</p>
+                  </td>
+                  <td className="p-2 border-r border-slate-200">
+                    <p>{r.jabatan}</p>
+                    <p className="text-[10px] text-slate-500">{r.unitKerja}</p>
+                  </td>
+                  <td className="p-2 border-r border-slate-200 text-center font-mono">G{r.grade}</td>
+                  <td className="p-2 border-r border-slate-200 text-center font-mono">{r.nilaiGrade}</td>
+                  <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.remunerasiP1)}</td>
+                  <td className="p-2 border-r border-slate-200 text-right text-rose-700">{rupiah(r.penguranganKehadiran)}</td>
+                  <td className="p-2 border-r border-slate-200 text-right font-medium">{rupiah(r.jumlahBruto)}</td>
+                  <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.pajak)}</td>
+                  <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.pajakTer)}</td>
+                  <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.tabPajak)}</td>
+                  <td className="p-2 border-r border-slate-200 text-right font-bold text-emerald-800">{rupiah(r.jumlahNetto)}</td>
+                  <td className="p-2 text-center text-slate-400 italic">{r.no}. ............</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="bg-slate-100 font-bold border-t-2 border-slate-300">
+              <tr>
+                <td colSpan={6} className="p-2 border-r border-slate-300 text-right uppercase">
+                  Total Pembayaran (Sampel {rows.length} Pegawai)
                 </td>
-                <td className="p-2 border-r border-slate-200">
-                  <p>{r.golongan}</p>
-                  <p className="font-mono text-[10px] text-slate-500">{r.npwp}</p>
-                </td>
-                <td className="p-2 border-r border-slate-200">
-                  <p>{r.jabatan}</p>
-                  <p className="text-[10px] text-slate-500">{r.unitKerja}</p>
-                </td>
-                <td className="p-2 border-r border-slate-200 text-center font-mono">G{r.grade}</td>
-                <td className="p-2 border-r border-slate-200 text-center font-mono">{r.nilaiGrade}</td>
-                <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.remunerasiP1)}</td>
-                <td className="p-2 border-r border-slate-200 text-right text-rose-700">{rupiah(r.penguranganKehadiran)}</td>
-                <td className="p-2 border-r border-slate-200 text-right font-medium">{rupiah(r.jumlahBruto)}</td>
-                <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.pajak)}</td>
-                <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.pajakTer)}</td>
-                <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.tabPajak)}</td>
-                <td className="p-2 border-r border-slate-200 text-right font-bold text-emerald-800">{rupiah(r.jumlahNetto)}</td>
-                <td className="p-2 text-center text-slate-400 italic">{r.no}. ............</td>
+                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.remunerasiP1)}</td>
+                <td className="p-2 border-r border-slate-300 text-right text-rose-700">{rupiah(totals.penguranganKehadiran)}</td>
+                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.jumlahBruto)}</td>
+                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.pajak)}</td>
+                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.pajakTer)}</td>
+                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.tabPajak)}</td>
+                <td className="p-2 border-r border-slate-300 text-right text-emerald-800">{rupiah(totals.jumlahNetto)}</td>
+                <td className="p-2" />
               </tr>
-            ))}
-          </tbody>
-          <tfoot className="bg-slate-100 font-bold border-t-2 border-slate-300">
-            <tr>
-              <td colSpan={6} className="p-2 border-r border-slate-300 text-right uppercase">
-                Total Pembayaran (Sampel {rows.length} Pegawai)
-              </td>
-              <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.remunerasiP1)}</td>
-              <td className="p-2 border-r border-slate-300 text-right text-rose-700">{rupiah(totals.penguranganKehadiran)}</td>
-              <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.jumlahBruto)}</td>
-              <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.pajak)}</td>
-              <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.pajakTer)}</td>
-              <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.tabPajak)}</td>
-              <td className="p-2 border-r border-slate-300 text-right text-emerald-800">{rupiah(totals.jumlahNetto)}</td>
-              <td className="p-2" />
-            </tr>
-          </tfoot>
-        </table>
+            </tfoot>
+          </table>
+        </div>
       </div>
 
       <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
