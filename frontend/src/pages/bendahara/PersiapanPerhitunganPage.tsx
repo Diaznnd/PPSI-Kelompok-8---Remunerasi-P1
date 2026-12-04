@@ -43,6 +43,13 @@ interface GradeItem {
   p1: number
 }
 
+interface PeriodeOpsi {
+  kode: string
+  label: string
+  terkunci: boolean
+  alasan_kunci?: string | null
+}
+
 export default function PersiapanPerhitunganPage() {
   const { akun } = useAuth()
   const navigate = useNavigate()
@@ -69,6 +76,14 @@ export default function PersiapanPerhitunganPage() {
             return
           }
           setKesiapanData(res)
+
+          if (Array.isArray(res?.daftar_periode) && res.daftar_periode.length > 0) {
+            const saatIni = res.daftar_periode.find((p: PeriodeOpsi) => p.label === periode)
+            const terbuka = res.daftar_periode.find((p: PeriodeOpsi) => !p.terkunci)
+            if (saatIni?.terkunci && terbuka && terbuka.label !== periode) {
+              setPeriode(terbuka.label)
+            }
+          }
 
           if (res?.pengajuan?.terkunci) {
             try {
@@ -118,6 +133,17 @@ export default function PersiapanPerhitunganPage() {
     pengajuanInfo?.alasan_terkunci ||
     "Perhitungan periode ini telah dikunci demi menjaga keutuhan hasil perhitungan."
   const hasilRekap = kesiapanData?.hasil_rekap
+
+  const daftarPeriode: PeriodeOpsi[] = useMemo(() => {
+    if (Array.isArray(kesiapanData?.daftar_periode) && kesiapanData.daftar_periode.length > 0) {
+      return kesiapanData.daftar_periode
+    }
+    return periodeList.map((label) => ({
+      kode: labelKeKodePeriode(label),
+      label,
+      terkunci: false,
+    }))
+  }, [kesiapanData?.daftar_periode, periodeList])
 
   const presensiStatus = kesiapanData?.presensi_status
   const statusApproval: string = presensiStatus?.status_approval || (kesiapanData?.kesiapan?.find((c: any) => c.label?.includes("PJ Unit"))?.siap ? "disetujui" : "belum_ada")
@@ -350,13 +376,18 @@ export default function PersiapanPerhitunganPage() {
             <Panel>
               <p className="mb-1.5 text-xs font-medium text-muted-foreground">Periode Perhitungan</p>
               <Select value={periode} onValueChange={setPeriode}>
-                <SelectTrigger className="w-52 text-xs">
+                <SelectTrigger className="w-64 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {periodeList.map((p) => (
-                    <SelectItem key={p} value={p}>
-                      {p}
+                  {daftarPeriode.map((p) => (
+                    <SelectItem
+                      key={p.kode}
+                      value={p.label}
+                      disabled={p.terkunci}
+                      className={p.terkunci ? "text-muted-foreground opacity-50" : undefined}
+                    >
+                      {p.label}{p.terkunci ? " (Terkunci)" : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>

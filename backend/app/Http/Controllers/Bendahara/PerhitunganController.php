@@ -15,6 +15,7 @@ use App\Models\RiwayatStatus;
 use App\Models\RoleUnit;
 use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
+use App\Services\PeriodeLockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -43,7 +44,7 @@ class PerhitunganController extends Controller
     /**
      * Cek kesiapan data dan parameter perhitungan P1
      */
-    public function kesiapan(Request $request): JsonResponse
+    public function kesiapan(Request $request, PeriodeLockService $periodeLock): JsonResponse
     {
         $user = $request->user();
         $unit = $this->getBendaharaUnit($user);
@@ -217,6 +218,7 @@ class PerhitunganController extends Controller
             ],
             'periode' => $periode,
             'periode_label' => $periodeLabel,
+            'daftar_periode' => $periodeLock->getDaftarPeriodeStatus(6),
             'pengajuan' => [
                 'id' => $pengajuan?->id,
                 'nomor_pengajuan' => $pengajuan?->nomor_pengajuan,
