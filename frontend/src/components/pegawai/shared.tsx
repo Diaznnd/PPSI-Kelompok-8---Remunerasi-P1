@@ -7,12 +7,12 @@ import { cn } from "@/lib/utils"
 type StatusPengaduan = "Diajukan" | "Ditindaklanjuti" | "Diteruskan" | "Selesai"
 
 export function Panel({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("rounded-xl border bg-card p-6 text-card-foreground", className)}>{children}</div>
+  return <div className={cn("rounded-xl border bg-card p-6 text-card-foreground shadow-xs", className)}>{children}</div>
 }
 
 export function IconBox({ icon: Icon }: { icon: LucideIcon }) {
   return (
-    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-100/80 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
       <Icon className="size-5" />
     </div>
   )

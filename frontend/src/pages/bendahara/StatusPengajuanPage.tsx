@@ -63,6 +63,12 @@ export default function StatusPengajuanPage() {
   const s = statusMap[periode] ?? { done: 1, dikembalikan: false, riwayat: [] }
   const latestHistory = s.riwayat?.[0]
 
+  const statusBadgeClass = s.dikembalikan
+    ? "border-amber-200 bg-amber-50 text-amber-800"
+    : s.done >= 4
+    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+    : "border-slate-200 bg-slate-100 text-slate-700"
+
   return (
     <>
       {loading && (
@@ -76,70 +82,84 @@ export default function StatusPengajuanPage() {
         <>
           <PageHeading
             title="Status & Timeline Pengajuan P1"
-            desc="Pantau progres verifikasi real-time, riwayat evaluasi, dan prediksi jadwal pencairan P1 unit Anda."
+            desc="Pantau progres verifikasi, riwayat evaluasi, dan status pengajuan P1 unit kerja Anda."
           />
 
           <div className="space-y-6 pb-10">
-            {/* Hero Status Card */}
-            <div className="relative overflow-hidden rounded-xl border bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 p-6 text-white shadow-lg">
-              <div className="relative z-10">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="flex items-center gap-2 text-sm text-emerald-200">
-                      <Calendar className="size-4" />
-                      Periode: {periode || "Belum ada pengajuan"}
-                    </div>
-                    <h2 className="mt-2 text-2xl font-bold">
-                      {s.dikembalikan ? "⚠️ Pengajuan Memerlukan Perbaikan" : STAGE_LABEL[s.done] || "Belum Diajukan"}
-                    </h2>
-                    <p className="mt-1 text-sm text-emerald-100/90">
-                      {s.dikembalikan
-                        ? "Verifikator telah mengembalikan pengajuan dengan catatan perbaikan"
-                        : s.done === 4
-                        ? "Pengajuan telah disetujui dan slip P1 sudah terbit ke pegawai"
-                        : "Progres pengajuan sedang berjalan sesuai alur verifikasi"}
-                    </p>
-                  </div>
-                  <div className="hidden sm:block">
+            {/* Kartu Status Utama Bersih & Minimalis */}
+            <Panel
+              className={cn(
+                "border-l-4 p-5 sm:p-6",
+                s.dikembalikan
+                  ? "border-l-amber-500"
+                  : s.done >= 4
+                  ? "border-l-emerald-600"
+                  : "border-l-slate-600"
+              )}
+            >
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-4">
+                  <div
+                    className={cn(
+                      "flex size-11 shrink-0 items-center justify-center rounded-lg border",
+                      s.dikembalikan
+                        ? "border-amber-200 bg-amber-50 text-amber-600"
+                        : s.done >= 4
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-600"
+                        : "border-slate-200 bg-slate-50 text-slate-600"
+                    )}
+                  >
                     {s.dikembalikan ? (
-                      <div className="flex size-20 items-center justify-center rounded-full bg-amber-500/20 text-amber-300 border-2 border-amber-500/40">
-                        <TriangleAlert className="size-10" />
-                      </div>
-                    ) : s.done === 4 ? (
-                      <div className="flex size-20 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300 border-2 border-emerald-500/40">
-                        <CheckCircle2 className="size-10" />
-                      </div>
+                      <TriangleAlert className="size-5" />
+                    ) : s.done >= 4 ? (
+                      <CheckCircle2 className="size-5" />
                     ) : (
-                      <div className="flex size-20 items-center justify-center rounded-full bg-sky-500/20 text-sky-300 border-2 border-sky-500/40">
-                        <Clock className="size-10" />
-                      </div>
+                      <Clock className="size-5" />
                     )}
                   </div>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                        <Calendar className="size-3.5" />
+                        Periode: {periode || "Belum ada pengajuan"}
+                      </span>
+                      <Badge variant="outline" className={cn("text-[11px]", statusBadgeClass)}>
+                        {s.dikembalikan ? "Perlu Perbaikan" : STAGE_LABEL[s.done] || "Draft"}
+                      </Badge>
+                    </div>
+                    <h2 className="text-lg font-bold text-foreground">
+                      {s.dikembalikan
+                        ? "Pengajuan Memerlukan Perbaikan"
+                        : STAGE_LABEL[s.done] || "Belum Diajukan"}
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      {s.dikembalikan
+                        ? "Verifikator mengembalikan pengajuan dengan catatan perbaikan yang perlu ditindaklanjuti."
+                        : s.done === 4
+                        ? "Pengajuan telah disetujui dan dokumen pencairan telah tersedia."
+                        : "Progres pengajuan sedang berjalan sesuai alur verifikasi institusi."}
+                    </p>
+                  </div>
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Badge className="bg-white/20 text-white hover:bg-white/25 border-white/30">
+
+                <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col sm:items-end">
+                  <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700 text-[11px]">
                     Tahap {s.done} dari 4
                   </Badge>
-                  <Badge className="bg-white/20 text-white hover:bg-white/25 border-white/30">
+                  <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700 text-[11px]">
                     {s.riwayat.length} Putaran Evaluasi
                   </Badge>
-                  {latestHistory && (
-                    <Badge className="bg-white/20 text-white hover:bg-white/25 border-white/30">
-                      Terakhir: {latestHistory.diajukan}
-                    </Badge>
-                  )}
                 </div>
               </div>
-              <div className="absolute right-0 top-0 h-full w-1/3 bg-gradient-to-l from-white/10 to-transparent"></div>
-            </div>
+            </Panel>
 
             {/* Filter & Summary Cards */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Panel className="flex flex-col justify-between">
-                <p className="text-xs font-medium text-muted-foreground">Periode Dipantau</p>
+              <Panel className="flex flex-col justify-between p-5">
+                <p className="text-[11px] font-medium text-muted-foreground">Periode Dipantau</p>
                 {periodeList.length > 0 ? (
                   <Select value={periode} onValueChange={setPeriode}>
-                    <SelectTrigger className="mt-2 w-full">
+                    <SelectTrigger className="mt-2 w-full text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -155,62 +175,63 @@ export default function StatusPengajuanPage() {
                 )}
               </Panel>
 
-              <Panel className="border-l-4 border-l-primary">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Tahap Saat Ini</span>
-                  <Clock className="size-4 text-primary" />
+              <Panel className="p-5">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[11px] font-medium text-muted-foreground">Tahap Saat Ini</p>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Clock className="size-4" />
+                  </span>
                 </div>
-                <p className="mt-2 text-base font-bold">{s.dikembalikan ? "Perlu Perbaikan" : STAGE_LABEL[s.done] || "Draft"}</p>
+                <p className="mt-2 text-base font-bold text-foreground">
+                  {s.dikembalikan ? "Perlu Perbaikan" : STAGE_LABEL[s.done] || "Draft"}
+                </p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">Tahap {s.done} dari 4</p>
               </Panel>
 
-              <Panel className="border-l-4 border-l-sky-500">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Putaran Pengajuan</span>
-                  <RotateCcw className="size-4 text-sky-600" />
+              <Panel className="p-5">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[11px] font-medium text-muted-foreground">Putaran Pengajuan</p>
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                    <RotateCcw className="size-4" />
+                  </span>
                 </div>
-                <p className="mt-2 text-base font-bold">{s.riwayat.length} Putaran</p>
+                <p className="mt-2 text-base font-bold text-foreground">{s.riwayat.length} Putaran</p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {latestHistory ? `Terakhir: ${latestHistory.diajukan}` : "Belum diajukan"}
                 </p>
               </Panel>
 
-              <Panel className="border-l-4 border-l-emerald-500">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Keputusan Terakhir</span>
-                  {s.dikembalikan ? (
-                    <TriangleAlert className="size-4 text-amber-600" />
-                  ) : (
-                    <FileCheck2 className="size-4 text-emerald-600" />
-                  )}
+              <Panel className="p-5">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[11px] font-medium text-muted-foreground">Keputusan Terakhir</p>
+                  <span
+                    className={cn(
+                      "flex size-8 shrink-0 items-center justify-center rounded-lg",
+                      s.dikembalikan ? "bg-amber-50 text-amber-600" : "bg-emerald-50 text-emerald-600"
+                    )}
+                  >
+                    {s.dikembalikan ? <TriangleAlert className="size-4" /> : <FileCheck2 className="size-4" />}
+                  </span>
                 </div>
-                <p className="mt-2 text-base font-bold">{latestHistory?.keputusan || "Menunggu"}</p>
+                <p className="mt-2 text-base font-bold text-foreground">{latestHistory?.keputusan || "Menunggu"}</p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {latestHistory?.tglKeputusan || "Belum ada keputusan"}
                 </p>
               </Panel>
             </div>
 
+            {/* Timeline Progres */}
             <Panel className="p-0">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
                 <div>
-                  <h2 className="font-semibold">Alur Progres Pengajuan — {periode || "Periode Aktif"}</h2>
+                  <h2 className="text-sm font-semibold">Alur Progres Pengajuan — {periode || "Periode Aktif"}</h2>
                   <p className="text-xs text-muted-foreground">
                     {s.dikembalikan
                       ? "Pengajuan dikembalikan Verifikator untuk perbaikan data."
-                      : "Pelacakan real-time dari penyusunan hingga pengesahan UPT Remunerasi."}
+                      : "Pelacakan progres dari penyusunan hingga pengesahan UPT Remunerasi."}
                   </p>
                 </div>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    s.dikembalikan
-                      ? "border-amber-300 bg-amber-100 text-amber-800"
-                      : s.done >= 4
-                      ? "border-emerald-300 bg-emerald-100 text-emerald-800"
-                      : "border-blue-300 bg-blue-100 text-blue-800"
-                  )}
-                >
+                <Badge variant="outline" className={cn("text-xs", statusBadgeClass)}>
                   {s.dikembalikan ? "Dikembalikan" : STAGE_LABEL[s.done] || "Draft"}
                 </Badge>
               </div>
@@ -222,7 +243,7 @@ export default function StatusPengajuanPage() {
                     s.dikembalikan
                       ? {
                           1: (
-                            <span className="flex items-center gap-1 text-[10px] text-orange-700">
+                            <span className="flex items-center gap-1 text-[10px] text-amber-700">
                               <TriangleAlert className="size-3" /> Perlu dikoreksi
                             </span>
                           ),
@@ -232,9 +253,10 @@ export default function StatusPengajuanPage() {
                 />
               </div>
               {s.dikembalikan && (
-                <div className="m-4 mt-0 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange-200 bg-orange-50 px-4 py-3">
-                  <p className="flex items-center gap-2 text-xs text-orange-800">
-                    <TriangleAlert className="size-4 shrink-0" /> Perbaikan diperlukan berdasarkan catatan Verifikator.
+                <div className="m-4 mt-0 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3">
+                  <p className="flex items-center gap-2 text-xs text-amber-900">
+                    <TriangleAlert className="size-4 shrink-0 text-amber-600" /> Perbaikan diperlukan berdasarkan
+                    catatan Verifikator.
                   </p>
                   <Button asChild size="sm">
                     <Link to="/bendahara/perhitungan">Perbaiki Pengajuan</Link>
@@ -243,58 +265,64 @@ export default function StatusPengajuanPage() {
               )}
             </Panel>
 
+            {/* Tabel Riwayat Putaran Pengajuan */}
             <Panel className="p-0">
-              <div className="flex items-center justify-between border-b p-5">
+              <div className="flex items-center justify-between border-b px-5 py-4">
                 <div>
-                  <h2 className="font-semibold">Riwayat Putaran Pengajuan</h2>
+                  <h2 className="text-sm font-semibold">Riwayat Putaran Pengajuan</h2>
                   <p className="text-xs text-muted-foreground">Jejak audit keputusan Verifikator tersimpan permanen.</p>
                 </div>
                 <Calendar className="size-4 text-muted-foreground" />
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[40rem] text-xs">
-                  <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
+                  <thead className="bg-muted/50 text-left text-[11px] font-semibold text-muted-foreground">
                     <tr>
                       {["Putaran", "Tanggal Diajukan", "Keputusan Verifikator", "Tanggal Keputusan", "Catatan"].map((h) => (
-                        <th key={h} className="px-5 py-3 font-medium">
+                        <th key={h} className="px-5 py-3">
                           {h}
                         </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y">
                     {s.riwayat.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-muted-foreground">
+                        <td colSpan={5} className="py-10 text-center text-muted-foreground">
                           Belum ada riwayat pengajuan untuk periode ini.
                         </td>
                       </tr>
                     )}
                     {s.riwayat.map((r: any) => (
-                      <tr key={r.ke} className="border-t odd:bg-muted/20 hover:bg-muted/30">
-                        <td className="px-5 py-4 font-semibold">Pengajuan ke-{r.ke}</td>
-                        <td className="px-5 py-4">{r.diajukan}</td>
-                        <td className="px-5 py-4">
+                      <tr key={r.ke} className="transition-colors hover:bg-muted/30">
+                        <td className="px-5 py-3.5 font-semibold text-foreground">Pengajuan ke-{r.ke}</td>
+                        <td className="px-5 py-3.5 text-muted-foreground">{r.diajukan}</td>
+                        <td className="px-5 py-3.5">
                           <Badge
                             variant="outline"
                             className={cn(
+                              "text-[11px] font-medium",
                               r.keputusan === "Disetujui"
-                                ? "border-emerald-200 bg-emerald-100 text-emerald-800"
-                                : "border-orange-200 bg-orange-100 text-orange-800"
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                : "border-amber-200 bg-amber-50 text-amber-800"
                             )}
                           >
                             {r.keputusan === "Disetujui" && <CheckCircle2 className="mr-1 size-3" />}
                             {r.keputusan}
                           </Badge>
                         </td>
-                        <td className="px-5 py-4">{r.tglKeputusan}</td>
-                        <td className="px-5 py-4">
+                        <td className="px-5 py-3.5 text-muted-foreground">{r.tglKeputusan}</td>
+                        <td className="px-5 py-3.5">
                           {r.keputusan === "Dikembalikan" ? (
-                            <button className="font-semibold text-primary hover:underline" onClick={() => setCatatan(r.catatan)}>
+                            <button
+                              type="button"
+                              className="font-semibold text-primary hover:underline"
+                              onClick={() => setCatatan(r.catatan)}
+                            >
                               Lihat Catatan Pengembalian
                             </button>
                           ) : (
-                            r.catatan
+                            <span className="text-muted-foreground">{r.catatan}</span>
                           )}
                         </td>
                       </tr>
@@ -311,7 +339,9 @@ export default function StatusPengajuanPage() {
                 <DialogTitle>Catatan Pengembalian Verifikator</DialogTitle>
                 <DialogDescription>Catatan evaluasi pengajuan yang harus diperbaiki.</DialogDescription>
               </DialogHeader>
-              <div className="rounded-lg bg-orange-50 p-4 text-xs text-orange-950">{catatan}</div>
+              <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-4 text-xs leading-relaxed text-amber-950">
+                {catatan}
+              </div>
               <DialogFooter>
                 <Button onClick={() => setCatatan(null)}>Tutup</Button>
               </DialogFooter>

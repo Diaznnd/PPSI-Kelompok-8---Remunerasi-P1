@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { PageHeading, Panel } from "@/components/pegawai/shared"
+import { downloadSlipP1Pdf } from "@/components/pegawai/pegawaiPdf"
 import { rupiah } from "@/lib/format"
 import { pegawaiService } from "@/services/pegawaiService"
 
@@ -44,19 +45,12 @@ export default function SlipListPage() {
     return { terbaru, totalNetto, rataNetto, avgKehadiran }
   }, [slips])
 
-  const unduhPdf = async (idSlip: string, nomorSlip: string) => {
+  const unduhPdf = async (idSlip: string, _nomorSlip: string) => {
     try {
       setDownloadingId(idSlip)
-      const data = await pegawaiService.downloadSlipPdf(idSlip)
-      const blob = data instanceof Blob ? data : new Blob([data], { type: "application/pdf" })
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement("a")
-      link.href = url
-      link.setAttribute("download", `slip-p1-${String(nomorSlip).replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`)
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(url)
+      const detail = await pegawaiService.getSlipDetail(idSlip)
+      if (!detail) throw new Error("Data slip tidak ditemukan")
+      await downloadSlipP1Pdf(detail)
       toast.success("Slip P1 PDF resmi berhasil diunduh.")
     } catch {
       toast.error("Gagal mengunduh PDF slip.")

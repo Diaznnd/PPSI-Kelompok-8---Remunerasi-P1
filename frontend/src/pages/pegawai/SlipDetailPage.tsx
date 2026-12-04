@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
-  FileSpreadsheet,
   MessageSquare,
   ShieldCheck,
 } from "lucide-react"
@@ -18,20 +17,33 @@ import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Field, PageHeading, Panel } from "@/components/pegawai/shared"
+import { downloadAbsensiPegawaiPdf, downloadSlipP1Pdf } from "@/components/pegawai/pegawaiPdf"
 import { rupiah } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { pegawaiService } from "@/services/pegawaiService"
 
-function Seksi({ no, judul, desk, right, children }: { no: string; judul: string; desk: string; right?: ReactNode; children: ReactNode }) {
+function Seksi({
+  no,
+  judul,
+  desk,
+  right,
+  children,
+}: {
+  no: string
+  judul: string
+  desk: string
+  right?: ReactNode
+  children: ReactNode
+}) {
   return (
     <Panel>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
         <div className="flex items-center gap-3">
-          <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+          <span className="flex size-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
             {no}
           </span>
           <div>
-            <h2 className="font-semibold leading-tight">{judul}</h2>
+            <h2 className="font-semibold leading-tight text-foreground">{judul}</h2>
             <p className="text-xs text-muted-foreground">{desk}</p>
           </div>
         </div>
@@ -98,45 +110,26 @@ export default function SlipDetailPage() {
   const pctPotongan = Math.max(0, 100 - pctNetto - pctPajak)
 
   const unduhSlipPdf = async () => {
-    if (!id || downloading) return
+    if (!slip || downloading) return
     try {
       setDownloading(true)
-      const data = await pegawaiService.downloadSlipPdf(id)
-      const blob = data instanceof Blob ? data : new Blob([data], { type: "application/pdf" })
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement("a")
-      link.href = url
-      const nomorBersih = String(slip?.NomorSlip || slip?.nomor || id).replace(/[^a-zA-Z0-9_-]/g, "_")
-      link.setAttribute("download", `Slip-P1-Resmi-${nomorBersih}.pdf`)
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(url)
-      toast.success("Slip P1 PDF resmi (Kop Surat) berhasil diunduh.")
+      await downloadSlipP1Pdf(slip)
+      toast.success("Slip P1 PDF resmi berhasil diunduh.")
     } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message || "Gagal mengunduh file PDF.")
+      toast.error(err?.message || "Gagal mengunduh file PDF.")
     } finally {
       setDownloading(false)
     }
   }
 
   const unduhAbsensiPdf = async () => {
-    if (!id || downloadingAbsensi) return
+    if (!slip || downloadingAbsensi) return
     try {
       setDownloadingAbsensi(true)
-      const data = await pegawaiService.downloadAbsensiPdf(id)
-      const blob = data instanceof Blob ? data : new Blob([data], { type: "application/pdf" })
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement("a")
-      link.href = url
-      link.setAttribute("download", `Laporan-Absensi-${pegawai.NIP || id}-${String(slip.Periode || "").replace(/\s+/g, "-")}.pdf`)
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.URL.revokeObjectURL(url)
+      await downloadAbsensiPegawaiPdf(slip)
       toast.success("Laporan Absensi PDF resmi berhasil diunduh.")
     } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message || "Gagal mengunduh laporan absensi PDF.")
+      toast.error(err?.message || "Gagal mengunduh laporan absensi PDF.")
     } finally {
       setDownloadingAbsensi(false)
     }
@@ -145,275 +138,305 @@ export default function SlipDetailPage() {
   const ajukan = () => navigate(`/pegawai/pengaduan/baru?periode=${encodeURIComponent(slip.Periode)}`)
 
   return (
-    <>
-      <Link to="/pegawai/slip" className="mb-3 inline-flex items-center gap-1 text-xs text-primary hover:underline">
-        <ArrowLeft className="size-3" /> Kembali ke Daftar Slip P1
-      </Link>
-      <PageHeading
-        title={`Slip P1 — ${slip.Periode}`}
-        desc={`Dokumen rincian remunerasi dan laporan kehadiran resmi periode ${slip.Periode}.`}
-        action={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={unduhAbsensiPdf} disabled={downloadingAbsensi}>
-              <FileSpreadsheet className="mr-1.5 size-4" />
-              {downloadingAbsensi ? "Menyiapkan..." : "Export Laporan Absensi (PDF)"}
-            </Button>
-            <Button onClick={unduhSlipPdf} disabled={downloading}>
+    <div className="w-full space-y-6 pb-10">
+      <div>
+        <Link to="/pegawai/slip" className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-3.5" /> Kembali ke Daftar Slip P1
+        </Link>
+        <PageHeading
+          title={`Slip P1 — ${slip.Periode}`}
+          desc={`Dokumen rincian remunerasi dan laporan kehadiran resmi periode ${slip.Periode}.`}
+          action={
+            <Button onClick={unduhSlipPdf} disabled={downloading} className="bg-emerald-700 text-white hover:bg-emerald-800 shadow-xs">
               <Download className="mr-1.5 size-4" />
               {downloading ? "Menyiapkan..." : "Export Slip P1 Resmi (PDF)"}
             </Button>
-          </div>
-        }
-      />
+          }
+        />
+      </div>
 
-      <div className="space-y-6 pb-10">
-        {/* Hero Card Ringkasan Nilai Bisnis */}
-        <div className="overflow-hidden rounded-xl border bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 p-6 text-white shadow-sm">
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge className="bg-emerald-400/20 text-emerald-100 hover:bg-emerald-400/25 border-emerald-400/30">
-                  <CheckCircle2 className="mr-1 size-3" /> {slip.StatusSlip || "Terbit"}
-                </Badge>
-                <span className="font-mono text-xs text-emerald-200/90">{slip.NomorSlip}</span>
-              </div>
-              <h2 className="text-xl font-bold tracking-tight">{pegawai.Nama || "-"}</h2>
-              <p className="text-xs text-emerald-100/80">
-                NIP {pegawai.NIP || "-"} • {pegawai.NamaJabatan || "-"} ({pegawai.KodeGrade || "-"}) • {pegawai.NamaUnit || "-"}
-              </p>
-            </div>
-
-            <div className="rounded-xl bg-white/10 px-5 py-4 backdrop-blur-sm md:text-right">
-              <p className="text-[11px] uppercase tracking-wider text-emerald-200">Total P1 Netto Diterima</p>
-              <p className="mt-1 text-3xl font-extrabold tracking-tight text-white">{rupiah(netto)}</p>
-              <p className="mt-1 text-[11px] text-emerald-100/80">
-                Rekening: {pegawai.NamaBank ? `${pegawai.NamaBank} ${pegawai.NoRekening}` : pegawai.NoRekening || "-"}
-              </p>
-            </div>
-          </div>
-
-          {/* Visual Breakdown Bar */}
-          <div className="mt-6 space-y-2">
-            <div className="flex justify-between text-[11px] text-emerald-100/90">
-              <span>Komposisi dari P1 Awal ({rupiah(remP1Awal)})</span>
-              <span>
-                Netto {pctNetto}% • Pajak {pctPajak}% • Potongan Kehadiran {pctPotongan}%
+      {/* Ringkasan Slip Bersih & Formal */}
+      <Panel className="p-6">
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Badge
+                variant="outline"
+                className="border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+              >
+                <CheckCircle2 className="mr-1 size-3" /> {slip.StatusSlip || "Terbit"}
+              </Badge>
+              <span className="rounded-md border bg-muted/40 px-2 py-0.5 font-mono text-xs text-muted-foreground">
+                {slip.NomorSlip}
               </span>
             </div>
-            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/15">
-              <div className="bg-emerald-400" style={{ width: `${pctNetto}%` }} title={`Netto: ${rupiah(netto)}`} />
-              <div className="bg-amber-400" style={{ width: `${pctPajak}%` }} title={`Pajak: ${rupiah(pajak)}`} />
-              <div className="bg-rose-400" style={{ width: `${pctPotongan}%` }} title={`Potongan: ${rupiah(pengurangan)}`} />
-            </div>
+            <h2 className="text-xl font-bold tracking-tight text-foreground">{pegawai.Nama || "-"}</h2>
+            <p className="text-xs text-muted-foreground">
+              NIP {pegawai.NIP || "-"} • {pegawai.NamaJabatan || "-"} ({pegawai.KodeGrade || "-"}) • {pegawai.NamaUnit || "-"}
+            </p>
+          </div>
+
+          <div className="rounded-xl border bg-slate-50/80 px-5 py-4 dark:bg-slate-900/50 md:min-w-[280px] md:text-right">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Total P1 Netto Diterima
+            </p>
+            <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-foreground">{rupiah(netto)}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Rekening: {pegawai.NamaBank ? `${pegawai.NamaBank} ${pegawai.NoRekening}` : pegawai.NoRekening || "-"}
+            </p>
           </div>
         </div>
 
-        {/* 01. Identitas */}
-        <Seksi no="01" judul="Identitas dan Periode" desk="Informasi pemilik slip dan periode pembayaran.">
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Nama Lengkap" value={pegawai.Nama || "-"} />
-            <Field label="NIP" value={pegawai.NIP || "-"} />
-            <Field label="NPWP" value={pegawai.NPWP || "-"} />
-            <Field label="Pangkat/Golongan" value={pegawai.Pangkat || "-"} />
-            <Field label="Nama Jabatan" value={pegawai.NamaJabatan || "-"} />
-            <Field label="Unit Kerja" value={pegawai.NamaUnit || "-"} />
-            <Field label="Grade" value={pegawai.KodeGrade || "-"} />
-            <Field label="Status Kepegawaian" value={pegawai.StatusPegawai || "-"} />
-            <Field label="Periode" value={slip.Periode || "-"} />
-          </div>
-        </Seksi>
-
-        {/* 02. Dasar Perhitungan */}
-        <Seksi no="02" judul="Dasar Perhitungan P1" desk="Komponen pembentuk nilai Remunerasi P1 sebelum potongan.">
-          <div className="grid overflow-hidden rounded-lg border sm:grid-cols-4">
-            {[
-              ["Remunerasi Grade", rupiah(slip.RemunerasiGrade || 0)],
-              [`Porsi P1 (${slip.PersenP1 || 40}%)`, rupiah((Number(slip.RemunerasiGrade || 0) * Number(slip.PersenP1 || 40)) / 100)],
-              ["Pengali Status", `${slip.PengaliStatus || 100}%`],
-              ["Remunerasi P1 Awal", rupiah(remP1Awal)],
-            ].map(([l, v], i) => (
-              <div
-                key={String(l)}
-                className={cn(
-                  "border-b p-4 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0",
-                  i === 3 && "bg-primary/10"
-                )}
-              >
-                <p className="text-[11px] text-muted-foreground">{l}</p>
-                <p className="mt-1 font-bold">{v}</p>
-              </div>
-            ))}
-          </div>
-        </Seksi>
-
-        {/* 03. Preview Laporan Absensi Resmi (Poin 8) */}
-        <Seksi
-          no="03"
-          judul="Preview Laporan Absensi Resmi"
-          desk="Format laporan kehadiran resmi dari Bidang Kepegawaian yang mendasari perhitungan P1."
-          right={
-            <Button size="sm" variant="outline" onClick={unduhAbsensiPdf} disabled={downloadingAbsensi}>
-              <Download className="mr-1.5 size-3.5" />
-              Export Absensi PDF
-            </Button>
-          }
-        >
-          <div className="rounded-xl border bg-card p-5 shadow-xs">
-            {/* Mini Kop Surat Preview */}
-            <div className="flex items-center justify-between border-b-2 border-foreground/80 pb-3 mb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  <Building2 className="size-5" />
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Universitas Andalas
-                  </p>
-                  <p className="text-sm font-bold uppercase text-foreground">
-                    {pegawai.NamaUnit || "Fakultas Teknologi Informasi"}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Laporan Rekapitulasi Kehadiran Pegawai • Periode {slip.Periode}
-                  </p>
-                </div>
-              </div>
-              <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-800">
-                <ShieldCheck className="mr-1 size-3" /> {String(absensi.status_validasi || "VALID").toUpperCase()}
-              </Badge>
+        {/* Visual Breakdown Bar */}
+        <div className="mt-6 space-y-2 border-t pt-5">
+          <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+            <span>Komposisi dari P1 Awal ({rupiah(remP1Awal)})</span>
+            <div className="flex flex-wrap items-center gap-4 text-[11px]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-slate-700 dark:bg-slate-300" />
+                Netto {pctNetto}%
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-amber-500" />
+                Pajak {pctPajak}%
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-rose-500" />
+                Potongan Kehadiran {pctPotongan}%
+              </span>
             </div>
+          </div>
+          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+            <div
+              className="bg-slate-700 dark:bg-slate-300"
+              style={{ width: `${pctNetto}%` }}
+              title={`Netto: ${rupiah(netto)}`}
+            />
+            <div className="bg-amber-500" style={{ width: `${pctPajak}%` }} title={`Pajak: ${rupiah(pajak)}`} />
+            <div
+              className="bg-rose-500"
+              style={{ width: `${pctPotongan}%` }}
+              title={`Potongan: ${rupiah(pengurangan)}`}
+            />
+          </div>
+        </div>
+      </Panel>
 
-            {/* KPI Kehadiran */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 mb-4">
-              <div className="rounded-lg border bg-muted/20 p-3 text-center">
-                <p className="text-[10px] text-muted-foreground">Hari Kerja Efektif</p>
-                <p className="mt-1 text-base font-bold">{absensi.hari_kerja ?? 22} hari</p>
-              </div>
-              <div className="rounded-lg border bg-emerald-50/70 dark:bg-emerald-950/20 p-3 text-center">
-                <p className="text-[10px] text-emerald-700 dark:text-emerald-300">Total Hadir</p>
-                <p className="mt-1 text-base font-bold text-emerald-700 dark:text-emerald-300">{absensi.hadir ?? 22} hari</p>
-              </div>
-              <div className="rounded-lg border bg-muted/20 p-3 text-center">
-                <p className="text-[10px] text-muted-foreground">Cuti / Izin</p>
-                <p className="mt-1 text-base font-bold">{absensi.cuti_izin ?? 0} hari</p>
-              </div>
-              <div className="rounded-lg border bg-rose-50/60 dark:bg-rose-950/20 p-3 text-center">
-                <p className="text-[10px] text-rose-700 dark:text-rose-300">Alfa</p>
-                <p className="mt-1 text-base font-bold text-rose-700 dark:text-rose-300">{absensi.tidak_hadir ?? 0} hari</p>
-              </div>
-              <div className="rounded-lg border bg-primary/5 p-3 text-center">
-                <p className="text-[10px] text-primary">Tingkat Kehadiran</p>
-                <p className="mt-1 text-base font-bold text-primary">{absensi.persen_kehadiran ?? 100}%</p>
-              </div>
-            </div>
+      {/* 01. Identitas */}
+      <Seksi no="01" judul="Identitas dan Periode" desk="Informasi pemilik slip dan periode pembayaran.">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <Field label="Nama Lengkap" value={pegawai.Nama || "-"} />
+          <Field label="NIP" value={<span className="font-mono">{pegawai.NIP || "-"}</span>} />
+          <Field label="NPWP" value={<span className="font-mono">{pegawai.NPWP || "-"}</span>} />
+          <Field label="Pangkat/Golongan" value={pegawai.Pangkat || "-"} />
+          <Field label="Nama Jabatan" value={pegawai.NamaJabatan || "-"} />
+          <Field label="Unit Kerja" value={pegawai.NamaUnit || "-"} />
+          <Field label="Grade" value={pegawai.KodeGrade || "-"} />
+          <Field label="Status Kepegawaian" value={pegawai.StatusPegawai || "-"} />
+          <Field label="Periode" value={slip.Periode || "-"} />
+        </div>
+      </Seksi>
 
-            {/* Collapsible TL & PSW Detail */}
-            <div className="rounded-lg border">
-              <button
-                type="button"
-                onClick={() => setShowTlPswDetail((v) => !v)}
-                className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-medium hover:bg-muted/40"
-              >
-                <span className="flex items-center gap-2">
-                  <CalendarCheck className="size-3.5 text-primary" />
-                  Rincian Keterlambatan (TL: {absensi.tl_total ?? 0}) &amp; Pulang Sebelum Waktunya (PSW: {absensi.psw_total ?? 0})
-                </span>
-                {showTlPswDetail ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-              </button>
-              {showTlPswDetail && (
-                <div className="border-t p-3 overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="text-left text-muted-foreground border-b">
-                        <th className="py-1.5 px-2">Komponen</th>
-                        <th className="py-1.5 px-2">Jumlah</th>
-                        <th className="py-1.5 px-2">Tarif</th>
-                        <th className="py-1.5 px-2 text-right">Pengurangan</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {(slip.komponen || []).map((k: any) => (
-                        <tr key={k.Nama}>
-                          <td className="py-1.5 px-2 font-medium">{k.Nama}</td>
-                          <td className="py-1.5 px-2">{k.JumlahHari} hari</td>
-                          <td className="py-1.5 px-2">{k.TarifPerHari}</td>
-                          <td className="py-1.5 px-2 text-right">{k.PersenPengurangan}%</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+      {/* 02. Dasar Perhitungan */}
+      <Seksi no="02" judul="Dasar Perhitungan P1" desk="Komponen pembentuk nilai Remunerasi P1 sebelum potongan.">
+        <div className="grid overflow-hidden rounded-xl border sm:grid-cols-4">
+          {[
+            ["Remunerasi Grade", rupiah(slip.RemunerasiGrade || 0)],
+            [`Porsi P1 (${slip.PersenP1 || 40}%)`, rupiah((Number(slip.RemunerasiGrade || 0) * Number(slip.PersenP1 || 40)) / 100)],
+            ["Pengali Status", `${slip.PengaliStatus || 100}%`],
+            ["Remunerasi P1 Awal", rupiah(remP1Awal)],
+          ].map(([l, v], i) => (
+            <div
+              key={String(l)}
+              className={cn(
+                "border-b p-4 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0",
+                i === 3 && "bg-slate-50/90 dark:bg-slate-900/50"
               )}
+            >
+              <p className="text-[11px] font-medium text-muted-foreground">{l}</p>
+              <p className="mt-1.5 text-base font-bold tabular-nums text-foreground">{v}</p>
             </div>
+          ))}
+        </div>
+      </Seksi>
+
+      {/* 03. Preview Laporan Absensi Resmi */}
+      <Seksi
+        no="03"
+        judul="Preview Laporan Absensi Resmi"
+        desk="Format laporan kehadiran resmi dari Bidang Kepegawaian yang mendasari perhitungan P1."
+        right={
+          <Button size="sm" variant="outline" onClick={unduhAbsensiPdf} disabled={downloadingAbsensi}>
+            <Download className="mr-1.5 size-3.5" />
+            {downloadingAbsensi ? "Menyiapkan..." : "Export Absensi PDF"}
+          </Button>
+        }
+      >
+        <div className="rounded-xl border bg-card p-5">
+          {/* Mini Kop Surat Preview */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                <Building2 className="size-5" />
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Universitas Andalas
+                </p>
+                <p className="text-sm font-bold uppercase text-foreground">
+                  {pegawai.NamaUnit || "-"}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Laporan Rekapitulasi Kehadiran Pegawai • Periode {slip.Periode}
+                </p>
+              </div>
+            </div>
+            <Badge
+              variant="outline"
+              className="border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+            >
+              <ShieldCheck className="mr-1 size-3" /> {String(absensi.status_validasi || "VALID").toUpperCase()}
+            </Badge>
+          </div>
+
+          {/* KPI Kehadiran */}
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="rounded-lg border bg-muted/20 p-3 text-center">
+              <p className="text-[11px] text-muted-foreground">Hari Kerja Efektif</p>
+              <p className="mt-1 text-base font-bold tabular-nums">{absensi.hari_kerja ?? 22} hari</p>
+            </div>
+            <div className="rounded-lg border bg-slate-50/70 p-3 text-center dark:bg-slate-900/40">
+              <p className="text-[11px] text-muted-foreground">Total Hadir</p>
+              <p className="mt-1 text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                {absensi.hadir ?? 0} hari
+              </p>
+            </div>
+            <div className="rounded-lg border bg-muted/20 p-3 text-center">
+              <p className="text-[11px] text-muted-foreground">Cuti / Izin</p>
+              <p className="mt-1 text-base font-bold tabular-nums">{absensi.cuti_izin ?? 0} hari</p>
+            </div>
+            <div className="rounded-lg border bg-rose-50/40 p-3 text-center dark:bg-rose-950/20">
+              <p className="text-[11px] text-rose-700 dark:text-rose-300">Alfa</p>
+              <p className="mt-1 text-base font-bold tabular-nums text-rose-700 dark:text-rose-300">
+                {absensi.tidak_hadir ?? 0} hari
+              </p>
+            </div>
+            <div className="rounded-lg border bg-slate-50/70 p-3 text-center dark:bg-slate-900/40">
+              <p className="text-[11px] text-muted-foreground">Tingkat Kehadiran</p>
+              <p className="mt-1 text-base font-bold tabular-nums text-foreground">
+                {absensi.persen_kehadiran ?? 100}%
+              </p>
+            </div>
+          </div>
+
+          {/* Collapsible TL & PSW Detail */}
+          <div className="rounded-lg border">
+            <button
+              type="button"
+              onClick={() => setShowTlPswDetail((v) => !v)}
+              className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-medium hover:bg-muted/40"
+            >
+              <span className="flex items-center gap-2">
+                <CalendarCheck className="size-3.5 text-slate-600 dark:text-slate-300" />
+                Rincian Keterlambatan (TL: {absensi.tl_total ?? 0}) &amp; Pulang Sebelum Waktunya (PSW: {absensi.psw_total ?? 0})
+              </span>
+              {showTlPswDetail ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+            </button>
+            {showTlPswDetail && (
+              <div className="overflow-x-auto border-t p-3">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b text-left text-muted-foreground">
+                      <th className="px-2 py-1.5">Komponen</th>
+                      <th className="px-2 py-1.5">Jumlah</th>
+                      <th className="px-2 py-1.5">Tarif</th>
+                      <th className="px-2 py-1.5 text-right">Pengurangan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {(slip.komponen || []).map((k: any) => (
+                      <tr key={k.Nama}>
+                        <td className="px-2 py-1.5 font-medium">{k.Nama}</td>
+                        <td className="px-2 py-1.5">{k.JumlahHari} hari</td>
+                        <td className="px-2 py-1.5">{k.TarifPerHari}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">{k.PersenPengurangan}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      </Seksi>
+
+      {/* Rincian Tambahan jika ada */}
+      {slip.rincianTambahan && slip.rincianTambahan.length > 0 && (
+        <Seksi no="04" judul="Potongan Tambahan" desk="Potongan khusus berdasarkan status kepegawaian, SKP, atau hukuman disiplin.">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b text-left text-xs text-muted-foreground">
+                  <th className="px-3 py-2 font-medium">Jenis Potongan</th>
+                  <th className="px-3 py-2 font-medium">Persentase</th>
+                  <th className="px-3 py-2 font-medium text-right">Nominal</th>
+                </tr>
+              </thead>
+              <tbody>
+                {slip.rincianTambahan.map((r: any) => (
+                  <tr key={r.label} className="odd:bg-muted/30">
+                    <td className="flex items-center gap-2 px-3 py-3 font-semibold">
+                      <AlertTriangle className="size-4 text-amber-500" />
+                      {r.label}
+                    </td>
+                    <td className="px-3 py-3">{r.persen}%</td>
+                    <td className="px-3 py-3 text-right tabular-nums text-rose-700">- {rupiah(r.nominal || 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </Seksi>
+      )}
 
-        {/* Rincian Tambahan jika ada */}
-        {slip.rincianTambahan && slip.rincianTambahan.length > 0 && (
-          <Seksi no="04" judul="Potongan Tambahan" desk="Potongan khusus berdasarkan status kepegawaian, SKP, atau hukuman disiplin.">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-muted-foreground border-b">
-                    <th className="px-3 py-2 font-medium">Jenis Potongan</th>
-                    <th className="px-3 py-2 font-medium">Persentase</th>
-                    <th className="px-3 py-2 font-medium">Nominal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {slip.rincianTambahan.map((r: any) => (
-                    <tr key={r.label} className="odd:bg-muted/40">
-                      <td className="px-3 py-3 font-semibold flex items-center gap-2">
-                        <AlertTriangle className="size-4 text-amber-500" />
-                        {r.label}
-                      </td>
-                      <td className="px-3 py-3">{r.persen}%</td>
-                      <td className="px-3 py-3 text-rose-700">- {rupiah(r.nominal || 0)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Seksi>
-        )}
-
-        {/* Ringkasan Pembayaran Akhir */}
-        <Panel className="md:ml-auto md:w-[28rem]">
-          <h2 className="font-semibold">Ringkasan Pembayaran P1</h2>
-          <dl className="mt-4 space-y-2 text-xs">
-            <div className="flex justify-between">
-              <dt className="text-muted-foreground">Remunerasi P1 Awal</dt>
-              <dd className="font-semibold">{rupiah(remP1Awal)}</dd>
-            </div>
-            <div className="flex justify-between text-rose-700">
-              <dt className="text-muted-foreground">Pengurangan Kehadiran ({slip.TotalPersenPengurangan || 0}%)</dt>
-              <dd className="font-semibold">- {rupiah(pengurangan)}</dd>
-            </div>
-            <div className="flex justify-between border-t pt-2">
-              <dt className="text-muted-foreground">Jumlah Bruto</dt>
-              <dd className="font-semibold">{rupiah(slip.JumlahBruto || 0)}</dd>
-            </div>
-            <div className="flex justify-between text-rose-700">
-              <dt className="text-muted-foreground">Potongan Pajak PPh 21</dt>
-              <dd className="font-semibold">- {rupiah(pajak)}</dd>
-            </div>
-          </dl>
-          <div className="mt-4 flex items-center justify-between rounded-lg bg-primary/10 p-4">
-            <span className="text-[11px] font-semibold">JUMLAH NETTO DITERIMA</span>
-            <span className="text-xl font-bold text-primary">{rupiah(netto)}</span>
+      {/* Ringkasan Pembayaran Akhir */}
+      <Panel className="p-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex-1 space-y-3">
+            <h2 className="text-base font-semibold text-foreground">Ringkasan Pembayaran P1</h2>
+            <dl className="space-y-2.5 text-xs">
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Remunerasi P1 Awal</dt>
+                <dd className="font-semibold tabular-nums">{rupiah(remP1Awal)}</dd>
+              </div>
+              <div className="flex justify-between text-rose-700 dark:text-rose-400">
+                <dt className="text-muted-foreground">Pengurangan Kehadiran ({slip.TotalPersenPengurangan || 0}%)</dt>
+                <dd className="font-semibold tabular-nums">- {rupiah(pengurangan)}</dd>
+              </div>
+              <div className="flex justify-between border-t pt-2.5">
+                <dt className="text-muted-foreground">Jumlah Bruto</dt>
+                <dd className="font-semibold tabular-nums">{rupiah(slip.JumlahBruto || 0)}</dd>
+              </div>
+              <div className="flex justify-between text-rose-700 dark:text-rose-400">
+                <dt className="text-muted-foreground">Potongan Pajak PPh 21</dt>
+                <dd className="font-semibold tabular-nums">- {rupiah(pajak)}</dd>
+              </div>
+            </dl>
           </div>
-        </Panel>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button asChild variant="ghost">
-            <Link to="/pegawai/slip">
-              <ArrowLeft className="mr-1.5 size-4" /> Kembali ke Daftar
-            </Link>
-          </Button>
-          <Button onClick={ajukan}>
-            <MessageSquare className="mr-1.5 size-4" /> Ajukan Pengaduan atas Slip Ini
-          </Button>
+          <div className="flex flex-col justify-between gap-4 rounded-xl border bg-slate-50/80 p-5 dark:bg-slate-900/50 lg:w-96">
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Jumlah Netto Diterima
+              </span>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">{rupiah(netto)}</p>
+            </div>
+            <Button onClick={ajukan} className="w-full bg-emerald-700 text-white hover:bg-emerald-800 shadow-xs">
+              <MessageSquare className="mr-1.5 size-4" /> Ajukan Pengaduan atas Slip Ini
+            </Button>
+          </div>
         </div>
-      </div>
-    </>
+      </Panel>
+    </div>
   )
 }

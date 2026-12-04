@@ -43,19 +43,21 @@ export default function PengaduanListPage() {
   )
 
   return (
-    <>
+    <div className="w-full space-y-6 pb-8">
       <PageHeading
         title="Pengaduan Saya"
         desc="Pantau seluruh pengaduan terkait remunerasi P1 Anda."
         action={
           <Button asChild>
-            <Link to="/pegawai/pengaduan/baru"><Plus /> Buat Pengaduan Baru</Link>
+            <Link to="/pegawai/pengaduan/baru">
+              <Plus className="mr-1.5 size-4" /> Buat Pengaduan Baru
+            </Link>
           </Button>
         }
       />
 
-      <Panel className="p-0">
-        <div className="flex flex-wrap gap-4 p-4">
+      <Panel className="overflow-hidden p-0">
+        <div className="flex flex-wrap gap-4 border-b bg-muted/20 p-4 sm:px-6">
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">Status</Label>
             <Select value={status} onValueChange={setStatus}>
@@ -120,6 +122,6 @@ export default function PengaduanListPage() {
           </Table>
         )}
       </Panel>
-    </>
+    </div>
   )
 }
