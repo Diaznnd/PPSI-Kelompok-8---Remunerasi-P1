@@ -447,14 +447,6 @@ export default function HitungPajakDetailPage() {
           isReadyToProcess ? (
             <div className="flex items-center gap-2">
               <Button
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-                onClick={handleHitungPreview}
-              >
-                <Calculator className="size-4" /> {isCalculated ? "Hitung Ulang Pratinjau" : "Hitung"}
-              </Button>
-              <Button
                 size="sm"
                 disabled={!isCalculated}
                 className="gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white"

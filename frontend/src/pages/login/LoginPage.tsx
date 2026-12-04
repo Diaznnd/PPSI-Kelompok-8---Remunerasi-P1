@@ -20,23 +20,28 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
-// Shortcut login untuk development (FTI & FT)
-const LOGIN_SHORTCUTS: Record<"fti" | "ft", { role: string; username: string; color: string }[]> = {
+// Shortcut login untuk development (berdasarkan ResetDanSeedAwalSeeder.php)
+// Password: password123 (sesuai line 102: $passwordHash = Hash::make('password123');)
+const LOGIN_SHORTCUTS: Record<"fti" | "teknik" | "upt", { role: string; username: string; password: string; color: string }[]> = {
   fti: [
-    { role: "Penanggung Jawab", username: "penanggungjawab1_teknologiinformasi", color: "bg-purple-500" },
-    { role: "Bendahara", username: "bendahara3_teknologiinformasi", color: "bg-blue-500" },
-    { role: "Kepegawaian", username: "kepegawaian5_teknologiinformasi", color: "bg-green-500" },
-    { role: "Verifikator", username: "verifikator1001_teknologiinformasi", color: "bg-orange-500" },
-    { role: "UPT Remunerasi", username: "uptremunerasi1002_teknologiinformasi", color: "bg-red-500" },
-    { role: "Pegawai", username: "pegawai45_teknologiinformasi", color: "bg-gray-500" },
+    { role: "Penanggung Jawab FTI", username: "pj.fti", password: "password123", color: "bg-purple-500" },
+    { role: "Bendahara 1 FTI", username: "bendahara1.fti", password: "password123", color: "bg-blue-500" },
+    { role: "Bendahara 2 FTI", username: "bendahara2.fti", password: "password123", color: "bg-blue-600" },
+    { role: "Kepegawaian 1 FTI", username: "kepegawaian1.fti", password: "password123", color: "bg-green-500" },
+    { role: "Kepegawaian 2 FTI", username: "kepegawaian2.fti", password: "password123", color: "bg-green-600" },
+    { role: "Pegawai FTI", username: "1981062015011006", password: "password123", color: "bg-gray-500" },
   ],
-  ft: [
-    { role: "Penanggung Jawab", username: "penanggungjawab51_teknik", color: "bg-purple-500" },
-    { role: "Bendahara", username: "bendahara53_teknik", color: "bg-blue-500" },
-    { role: "Kepegawaian", username: "kepegawaian55_teknik", color: "bg-green-500" },
-    { role: "Verifikator", username: "verifikator1001_teknologiinformasi", color: "bg-orange-500" },
-    { role: "UPT Remunerasi", username: "uptremunerasi1002_teknologiinformasi", color: "bg-red-500" },
-    { role: "Pegawai", username: "pegawai56_teknik", color: "bg-gray-500" },
+  teknik: [
+    { role: "Penanggung Jawab FT", username: "pj.ft", password: "password123", color: "bg-purple-500" },
+    { role: "Bendahara 1 FT", username: "bendahara1.ft", password: "password123", color: "bg-blue-500" },
+    { role: "Bendahara 2 FT", username: "bendahara2.ft", password: "password123", color: "bg-blue-600" },
+    { role: "Kepegawaian 1 FT", username: "kepegawaian1.ft", password: "password123", color: "bg-green-500" },
+    { role: "Kepegawaian 2 FT", username: "kepegawaian2.ft", password: "password123", color: "bg-green-600" },
+    { role: "Pegawai FT", username: "1982062015011006", password: "password123", color: "bg-gray-500" },
+  ],
+  upt: [
+    { role: "Verifikator", username: "verifikator", password: "password123", color: "bg-orange-500" },
+    { role: "UPT Remunerasi", username: "upt", password: "password123", color: "bg-red-500" },
   ],
 }
 
@@ -73,7 +78,7 @@ export default function LoginPage() {
   const [lihat, setLihat] = useState(false)
   const [kirim, setKirim] = useState(false)
   const [peranTerpilih, setPeranTerpilih] = useState<Peran | null>(null)
-  const [shortcutUnit, setShortcutUnit] = useState<"fti" | "ft">("fti")
+  const [shortcutUnit, setShortcutUnit] = useState<"fti" | "teknik" | "upt">("fti")
 
   // Redirect otomatis jika sudah memiliki sesi login aktif
   useEffect(() => {
@@ -273,10 +278,17 @@ export default function LoginPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShortcutUnit("ft")}
-                    className={`rounded px-2 py-0.5 transition-colors ${shortcutUnit === "ft" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                    onClick={() => setShortcutUnit("teknik")}
+                    className={`rounded px-2 py-0.5 transition-colors ${shortcutUnit === "teknik" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
                   >
-                    FT
+                    Teknik
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShortcutUnit("upt")}
+                    className={`rounded px-2 py-0.5 transition-colors ${shortcutUnit === "upt" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    UPT/Verif
                   </button>
                 </div>
               </div>
@@ -288,7 +300,7 @@ export default function LoginPage() {
                     variant="outline"
                     size="sm"
                     className="h-auto flex-col items-start gap-0.5 py-2 text-left"
-                    onClick={() => handleLogin(shortcut.username, "password123")}
+                    onClick={() => handleLogin(shortcut.username, shortcut.password)}
                     disabled={kirim}
                   >
                     <span className="flex items-center gap-1.5 text-xs font-medium">

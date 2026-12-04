@@ -59,112 +59,112 @@ export function LembarVerifikasiModal({ open, onOpenChange, data }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl overflow-y-auto max-h-[90vh] p-0 print:p-0">
-        <DialogHeader className="p-4 border-b flex flex-row items-center justify-between print:hidden">
-          <DialogTitle className="text-base font-semibold">Lembar Verifikasi Resmi UPT</DialogTitle>
+      <DialogContent className="max-w-7xl w-[95vw] overflow-y-auto max-h-[95vh] p-0 print:p-0 print:max-w-none">
+        <DialogHeader className="p-5 pb-4 border-b flex flex-row items-center justify-between print:hidden bg-slate-50">
+          <DialogTitle className="text-lg font-semibold">Lembar Verifikasi Resmi UPT</DialogTitle>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5 text-xs">
-              <Printer className="size-3.5" /> Cetak / PDF
+            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
+              <Printer className="size-4" /> Cetak / PDF
             </Button>
           </div>
         </DialogHeader>
 
         {/* Area Dokumen Resmi (Format Sesuai SK / Lembar Verifikasi UNAND) */}
-        <div ref={printRef} className="p-8 sm:p-12 bg-white text-black font-serif print:p-0 leading-relaxed">
+        <div ref={printRef} className="p-8 sm:p-12 lg:p-16 bg-white text-black font-serif print:p-10 leading-relaxed max-w-[1200px] mx-auto">
           {/* KOP SURAT */}
-          <div className="flex items-start gap-4 border-b-2 border-black pb-3">
+          <div className="flex items-start gap-6 border-b-[3px] border-black pb-4 mb-2">
             <img
               src="/LOGO UNAND.svg"
               alt="Logo Universitas Andalas"
-              className="w-20 h-20 object-contain shrink-0"
+              className="w-20 h-20 sm:w-24 sm:h-24 object-contain shrink-0"
             />
             <div className="text-center flex-1">
-              <h2 className="text-xs sm:text-sm font-bold tracking-wide uppercase">
+              <h2 className="text-sm font-bold tracking-wide uppercase">
                 {data.kop?.kementerian || "KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI"}
               </h2>
-              <h1 className="text-sm sm:text-base font-extrabold tracking-wide uppercase">
+              <h1 className="text-lg font-extrabold tracking-wide uppercase mt-0.5">
                 {data.kop?.universitas || "UNIVERSITAS ANDALAS"}
               </h1>
-              <h3 className="text-sm sm:text-base font-bold tracking-wide uppercase">
+              <h3 className="text-base font-bold tracking-wide uppercase">
                 {data.kop?.upt || "UPT REMUNERASI"}
               </h3>
-              <p className="text-[10px] sm:text-[11px] font-sans mt-0.5">
+              <p className="text-xs font-sans mt-1.5">
                 Alamat : Gedung Rektorat, Limau Manis Padang Kode Pos 25163
               </p>
-              <p className="text-[10px] sm:text-[11px] font-sans">
+              <p className="text-xs font-sans">
                 Telepon : 0751-71181,71175,71086,71087,71699 Faksimile : 0751-71085
               </p>
-              <p className="text-[10px] sm:text-[11px] font-sans">
+              <p className="text-xs font-sans">
                 Website: www.unand.ac.id &nbsp; e-mail : sekretariatrektor@unand.ac.id
               </p>
             </div>
           </div>
-          <div className="h-0.5 bg-black mt-0.5 mb-6" />
+          <div className="h-[2px] bg-black mt-1 mb-8" />
 
           {/* JUDUL SURAT */}
-          <div className="text-center mb-6">
-            <h2 className="text-base sm:text-lg font-bold tracking-wider uppercase underline underline-offset-4">
+          <div className="text-center mb-8">
+            <h2 className="text-xl font-bold tracking-wider uppercase underline underline-offset-4 decoration-2">
               LEMBAR VERIFIKASI
             </h2>
             {data.pengajuan.nomor_pengajuan && (
-              <p className="text-xs font-sans text-gray-600 mt-1">
+              <p className="text-sm font-sans text-gray-600 mt-2">
                 Nomor: {data.pengajuan.nomor_pengajuan}
               </p>
             )}
           </div>
 
           {/* IDENTITAS PEMVERIFIKASI */}
-          <div className="mb-6 space-y-1 text-xs sm:text-sm">
-            <div className="grid grid-cols-[100px_16px_1fr]">
-              <span>Nama</span>
+          <div className="mb-8 space-y-2 text-base">
+            <div className="grid grid-cols-[140px_30px_1fr] gap-2">
+              <span className="font-medium">Nama</span>
               <span>:</span>
               <span className="font-semibold">{namaPejabat}</span>
             </div>
-            <div className="grid grid-cols-[100px_16px_1fr]">
-              <span>NIP</span>
+            <div className="grid grid-cols-[140px_30px_1fr] gap-2">
+              <span className="font-medium">NIP</span>
               <span>:</span>
-              <span>{nipPejabat}</span>
+              <span className="font-mono">{nipPejabat}</span>
             </div>
-            <div className="grid grid-cols-[100px_16px_1fr]">
-              <span>Jabatan</span>
+            <div className="grid grid-cols-[140px_30px_1fr] gap-2">
+              <span className="font-medium">Jabatan</span>
               <span>:</span>
-              <span>{jabatanPejabat} Universitas Andalas</span>
+              <span>{jabatanPejabat}</span>
             </div>
           </div>
 
           {/* ISI PERNYATAAN VERIFIKASI */}
-          <p className="text-xs sm:text-sm text-justify mb-4">
-            Telah memverifikasi kebenaran Amprah P1 Remunerasi {kelompok} Periode {data.pengajuan.periode}, Unit Kerja{" "}
+          <p className="text-base text-justify mb-6 leading-loose">
+            Telah memverifikasi kebenaran Amprah P1 Remunerasi <strong>{kelompok}</strong> Periode <strong>{data.pengajuan.periode}</strong>, Unit Kerja{" "}
             <span className="font-bold">{data.pengajuan.unit}</span> Universitas Andalas, dengan rincian sebagai berikut:
           </p>
 
-          <div className="my-4 ml-6 space-y-2 text-xs sm:text-sm">
-            <div className="grid grid-cols-[160px_16px_1fr]">
+          <div className="my-8 ml-10 space-y-3 text-base">
+            <div className="grid grid-cols-[200px_30px_1fr] gap-2">
               <span className="font-medium">1. Jumlah Penerima</span>
               <span>:</span>
-              <span className="font-bold">{data.pengajuan.jumlah_penerima} &nbsp;orang</span>
+              <span className="font-bold">{data.pengajuan.jumlah_penerima} orang</span>
             </div>
-            <div className="grid grid-cols-[160px_16px_1fr]">
+            <div className="grid grid-cols-[200px_30px_1fr] gap-2">
               <span className="font-medium">2. Jumlah Kotor (Bruto)</span>
               <span>:</span>
-              <span className="font-bold">Rp. &nbsp;{rupiah(data.pengajuan.jumlah_kotor)}</span>
+              <span className="font-bold">Rp {rupiah(data.pengajuan.jumlah_kotor)}</span>
             </div>
           </div>
 
-          <p className="text-xs sm:text-sm text-justify mt-6 mb-12">
+          <p className="text-base text-justify mt-8 mb-16 leading-loose">
             Demikian verifikasi ini dilakukan, untuk dapat dipergunakan sebagaimana mestinya.
           </p>
 
           {/* TANDA TANGAN */}
-          <div className="flex justify-end text-xs sm:text-sm">
-            <div className="w-64 text-left">
-              <p>{tempat}, {tanggal}</p>
-              <p className="font-bold mt-1">{jabatanPejabat},</p>
-              <div className="h-20 flex items-center justify-center text-gray-300 italic text-[11px]">
+          <div className="flex justify-end text-base">
+            <div className="w-80 text-left space-y-1.5">
+              <p className="mb-2">{tempat}, {tanggal}</p>
+              <p className="font-bold">{jabatanPejabat},</p>
+              <div className="h-28 flex items-center justify-center text-gray-300 italic text-sm my-3">
                 [Tanda Tangan & Cap Digital]
               </div>
-              <p className="font-bold underline">{namaPejabat}</p>
-              <p className="font-sans text-[11px]">Nip {nipPejabat}</p>
+              <p className="font-bold underline decoration-2 underline-offset-2 mt-3">{namaPejabat}</p>
+              <p className="font-sans text-sm text-gray-700">NIP. {nipPejabat}</p>
             </div>
           </div>
         </div>
