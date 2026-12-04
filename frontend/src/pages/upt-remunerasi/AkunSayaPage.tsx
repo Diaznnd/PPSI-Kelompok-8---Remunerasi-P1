@@ -25,9 +25,9 @@ export default function AkunSayaPage() {
     nama: user?.nama || user?.name || "Pegawai",
     inisial: (user?.nama || user?.name || "P").substring(0, 2).toUpperCase(),
     nip: user?.NIP || user?.nip || "-",
-    unit: user?.unit?.nama || user?.unit_kerja || "UPT Remunerasi",
+    unit: user?.unit?.nama || user?.unit_nama || user?.unit_kerja || "-",
     email: user?.email || "-",
-    peranSistem: user?.peran || user?.role || "UPT Remunerasi",
+    peranSistem: user?.peran || user?.role || "-",
   }
   const [oldPass, setOldPass] = useState("")
   const [newPass, setNewPass] = useState("")

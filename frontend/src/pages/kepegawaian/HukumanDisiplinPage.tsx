@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react"
-import { CalendarClock, CalendarX2, Gavel, Info, Plus, Search } from "lucide-react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { CalendarClock, CalendarX2, Check, ChevronDown, Gavel, Info, Plus, Search } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { AreaTeks, Avatar, Bidang } from "@/components/kepegawaian/ui"
 import { PageHeading, Panel } from "@/components/pegawai/shared"
-import { JENIS_HUKUMAN, TINGKAT_HUKUMAN, hariInklusif, progresHukuman, statusHukuman, tglID, type Hukuman, type StatusHukuman, type TingkatHukuman } from "@/types/kepegawaian"
+import { JENIS_HUKUMAN_BY_TINGKAT, TINGKAT_HUKUMAN, hariInklusif, progresHukuman, statusHukuman, tglID, type Hukuman, type StatusHukuman, type TingkatHukuman } from "@/types/kepegawaian"
 import { catatHukuman, ubahHukuman, useKepeg } from "@/data/store-kepegawaian"
 import { kepegawaianService } from "@/services/kepegawaianService"
 import { cn } from "@/lib/utils"
@@ -16,27 +16,102 @@ import { cn } from "@/lib/utils"
 const TINGKAT = Object.keys(TINGKAT_HUKUMAN) as TingkatHukuman[]
 const warnaTingkat: Record<TingkatHukuman, string> = { Ringan: "border-slate-200 bg-slate-100 text-slate-700", Sedang: "border-amber-200 bg-amber-100 text-amber-800", Berat: "border-red-200 bg-red-100 text-red-800" }
 
+function tambahBulanIso(mulaiIso: string, bulan: number): string {
+  if (!mulaiIso) return ""
+  const [y, m, d] = mulaiIso.split("-").map(Number)
+  if (!y || !m || !d) return ""
+  const dt = new Date(y, m - 1 + bulan, d)
+  const yy = dt.getFullYear()
+  const mm = String(dt.getMonth() + 1).padStart(2, "0")
+  const dd = String(dt.getDate()).padStart(2, "0")
+  return `${yy}-${mm}-${dd}`
+}
+
 function FormHukuman({ hukuman, daftarPegawai, onClose, onSuccess }: { hukuman?: Hukuman; daftarPegawai: any[]; onClose: () => void; onSuccess?: () => void }) {
   const ubah = !!hukuman
+  const todayIso = new Date().toLocaleDateString("en-CA")
+  const initialTingkat: TingkatHukuman = hukuman?.tingkat ?? "Ringan"
+  const initialJenis = hukuman?.jenis ?? JENIS_HUKUMAN_BY_TINGKAT[initialTingkat][0].label
+
   const [nip, setNip] = useState(hukuman?.nip ?? "")
-  const [tingkat, setTingkat] = useState<TingkatHukuman>(hukuman?.tingkat ?? "Ringan")
-  const [jenis, setJenis] = useState(hukuman?.jenis ?? JENIS_HUKUMAN[0])
+  const [cariPegawai, setCariPegawai] = useState("")
+  const [dropdownPegawaiOpen, setDropdownPegawaiOpen] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
+
+  const [tingkat, setTingkat] = useState<TingkatHukuman>(initialTingkat)
+  const [jenis, setJenis] = useState(initialJenis)
   const [sk, setSk] = useState(hukuman?.sk ?? "")
   const [mulai, setMulai] = useState(hukuman?.mulai ?? "")
   const [akhir, setAkhir] = useState(hukuman?.berakhir ?? "")
   const [uraian, setUraian] = useState(hukuman?.uraian ?? "")
   const [galat, setGalat] = useState("")
   const [saving, setSaving] = useState(false)
+
+  const opsiJenis = JENIS_HUKUMAN_BY_TINGKAT[tingkat]
+  const opsiTerpilih = opsiJenis.find((o) => o.label === jenis) ?? opsiJenis[0]
+  const isPermanen = Boolean(opsiTerpilih?.permanen)
+  const isRingan = tingkat === "Ringan"
+  const butuhTanggalBerakhir = !isPermanen && !isRingan
   const durasi = mulai && akhir && akhir > mulai ? hariInklusif(mulai, akhir) : null
+
+  const pegawaiAktifList = useMemo(
+    () => daftarPegawai.filter((p) => p.aktif || p.nip === nip),
+    [daftarPegawai, nip]
+  )
+  const pegawaiTerfilter = useMemo(() => {
+    const q = cariPegawai.trim().toLowerCase()
+    if (!q) return pegawaiAktifList
+    return pegawaiAktifList.filter((p) => `${p.nama} ${p.nip}`.toLowerCase().includes(q))
+  }, [pegawaiAktifList, cariPegawai])
+  const pegawaiTerpilih = pegawaiAktifList.find((p) => p.nip === nip)
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setDropdownPegawaiOpen(false)
+      }
+    }
+    document.addEventListener("mousedown", handleOutside)
+    return () => document.removeEventListener("mousedown", handleOutside)
+  }, [])
+
+  function hitungAkhirOtomatis(tglMulai: string, t: TingkatHukuman, jLabel: string): string {
+    const opsi = JENIS_HUKUMAN_BY_TINGKAT[t].find((o) => o.label === jLabel)
+    if (!tglMulai || !opsi) return ""
+    if (opsi.permanen || !opsi.durasiBulan) return ""
+    return tambahBulanIso(tglMulai, opsi.durasiBulan)
+  }
+
+  function handleUbahTingkat(t: TingkatHukuman) {
+    setTingkat(t)
+    const jBaru = JENIS_HUKUMAN_BY_TINGKAT[t][0].label
+    setJenis(jBaru)
+    setAkhir(hitungAkhirOtomatis(mulai, t, jBaru))
+  }
+
+  function handleUbahJenis(jLabel: string) {
+    setJenis(jLabel)
+    setAkhir(hitungAkhirOtomatis(mulai, tingkat, jLabel))
+  }
+
+  function handleUbahMulai(val: string) {
+    setMulai(val)
+    const otomatis = hitungAkhirOtomatis(val, tingkat, jenis)
+    if (otomatis || isPermanen) {
+      setAkhir(otomatis)
+    }
+  }
 
   async function simpan() {
     const p = daftarPegawai.find((x) => x.nip === nip)
     if (!p) return setGalat("Pilih pegawai terlebih dahulu.")
     if (!sk.trim()) return setGalat("Nomor SK hukuman wajib diisi.")
-    if (!mulai || !akhir) return setGalat("Tanggal mulai dan berakhir wajib diisi.")
-    if (akhir <= mulai) return setGalat("Rentang tanggal tidak logis: Tanggal berakhir harus setelah tanggal mulai (tidak boleh di tanggal yang sama atau sebelumnya).")
+    if (!mulai) return setGalat("Tanggal mulai (TMT Hukuman) wajib diisi.")
+    if (!ubah && mulai < todayIso) return setGalat("Tanggal mulai (TMT Hukuman) tidak boleh tanggal yang sudah lampau.")
+    if (butuhTanggalBerakhir && !akhir) return setGalat("Tanggal berakhir wajib diisi untuk hukuman berjangka waktu.")
+    if (akhir && akhir <= mulai) return setGalat("Rentang tanggal tidak logis: Tanggal berakhir harus setelah tanggal mulai (tidak boleh di tanggal yang sama atau sebelumnya).")
     if (uraian.trim().length < 10) return setGalat("Uraian pelanggaran minimal 10 karakter.")
-    const isi = { tingkat, jenis, sk: sk.trim(), mulai, berakhir: akhir, uraian: uraian.trim() }
+    const isi = { tingkat, jenis, sk: sk.trim(), mulai, berakhir: isPermanen ? "" : akhir, uraian: uraian.trim() }
     setSaving(true)
     try {
       if (hukuman) {
@@ -73,26 +148,119 @@ function FormHukuman({ hukuman, daftarPegawai, onClose, onSuccess }: { hukuman?:
         <DialogHeader><DialogTitle>{ubah ? `Ubah Hukuman Disiplin ${hukuman.id}` : "Catat Hukuman Disiplin"}</DialogTitle></DialogHeader>
         <div className="space-y-4">
           <Bidang label="Pegawai">
-            <Select value={nip} onValueChange={setNip} disabled={ubah}><SelectTrigger className="w-full"><SelectValue placeholder="Pilih pegawai aktif" /></SelectTrigger>
-              <SelectContent>{daftarPegawai.filter((p) => p.aktif || p.nip === nip).map((p) => <SelectItem key={p.nip} value={p.nip}>{p.nama} • {p.nip}</SelectItem>)}</SelectContent></Select>
+            <div ref={dropdownRef} className="relative">
+              <button
+                type="button"
+                disabled={ubah}
+                onClick={() => !ubah && setDropdownPegawaiOpen((o) => !o)}
+                className={cn(
+                  "flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs transition-colors",
+                  ubah ? "cursor-not-allowed opacity-60" : "hover:bg-accent/40"
+                )}
+              >
+                <span className={pegawaiTerpilih ? "text-foreground truncate" : "text-muted-foreground"}>
+                  {pegawaiTerpilih ? `${pegawaiTerpilih.nama} • ${pegawaiTerpilih.nip}` : "Cari & pilih pegawai aktif"}
+                </span>
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+
+              {dropdownPegawaiOpen && !ubah && (
+                <div className="absolute z-50 mt-1 w-full rounded-md border bg-popover p-2 shadow-md">
+                  <div className="relative mb-2">
+                    <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      autoFocus
+                      value={cariPegawai}
+                      onChange={(e) => setCariPegawai(e.target.value)}
+                      placeholder="Cari nama atau NIP pegawai..."
+                      className="h-8 pl-8 text-xs"
+                    />
+                  </div>
+                  <div className="max-h-48 overflow-y-auto space-y-0.5">
+                    {pegawaiTerfilter.length === 0 ? (
+                      <p className="py-4 text-center text-xs text-muted-foreground">Pegawai tidak ditemukan.</p>
+                    ) : (
+                      pegawaiTerfilter.map((p) => (
+                        <button
+                          key={p.nip}
+                          type="button"
+                          onClick={() => {
+                            setNip(p.nip)
+                            setDropdownPegawaiOpen(false)
+                            setCariPegawai("")
+                          }}
+                          className={cn(
+                            "flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs hover:bg-accent",
+                            p.nip === nip && "bg-primary/10 font-semibold text-primary"
+                          )}
+                        >
+                          <span className="truncate">{p.nama} • {p.nip}</span>
+                          {p.nip === nip && <Check className="size-3.5 shrink-0" />}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </Bidang>
+
           <Bidang label="Tingkat hukuman">
             <div className="grid grid-cols-3 gap-2">
               {TINGKAT.map((t) => (
-                <button key={t} type="button" role="radio" aria-checked={tingkat === t} onClick={() => setTingkat(t)} className={cn("rounded-lg border p-3 text-left", tingkat === t ? "border-primary bg-primary/10" : "hover:bg-muted")}>
+                <button key={t} type="button" role="radio" aria-checked={tingkat === t} onClick={() => handleUbahTingkat(t)} className={cn("rounded-lg border p-3 text-left", tingkat === t ? "border-primary bg-primary/10" : "hover:bg-muted")}>
                   <p className="text-xs font-semibold">{t}</p><p className="text-[10px] text-muted-foreground">Potongan P1 {TINGKAT_HUKUMAN[t]}%</p>
                 </button>
               ))}
             </div>
           </Bidang>
+
           <div className="grid gap-4 sm:grid-cols-2">
-            <Bidang label="Jenis hukuman"><Select value={jenis} onValueChange={setJenis}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent>{JENIS_HUKUMAN.map((j) => <SelectItem key={j} value={j}>{j}</SelectItem>)}</SelectContent></Select></Bidang>
+            <Bidang label="Jenis hukuman">
+              <Select value={jenis} onValueChange={handleUbahJenis}>
+                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {opsiJenis.map((j) => (
+                    <SelectItem key={j.label} value={j.label}>{j.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Bidang>
             <Bidang label="Nomor SK hukuman"><Input value={sk} onChange={(e) => setSk(e.target.value)} placeholder="0731/UN16.R/KP/2026" /></Bidang>
-            <Bidang label="Tanggal mulai"><Input type="date" value={mulai} onChange={(e) => setMulai(e.target.value)} /></Bidang>
-            <Bidang label="Tanggal berakhir" hint={durasi ? `Durasi ${durasi} hari` : undefined}><Input type="date" value={akhir} min={mulai || undefined} onChange={(e) => setAkhir(e.target.value)} /></Bidang>
+            <Bidang label="Tanggal mulai (TMT Hukuman)" hint={!ubah ? "Minimal hari ini" : undefined}>
+              <Input type="date" value={mulai} min={!ubah ? todayIso : undefined} onChange={(e) => handleUbahMulai(e.target.value)} />
+            </Bidang>
+            <Bidang
+              label={isPermanen ? "Tanggal berakhir (Permanen)" : isRingan ? "Tanggal berakhir (Opsional)" : "Tanggal berakhir"}
+              hint={
+                isPermanen
+                  ? "Status kepegawaian berakhir"
+                  : durasi
+                  ? `Durasi ${durasi} hari${opsiTerpilih?.durasiBulan ? ` (${opsiTerpilih.durasiBulan} bulan)` : ""}`
+                  : opsiTerpilih?.durasiBulan
+                  ? `Otomatis +${opsiTerpilih.durasiBulan} bulan`
+                  : isRingan
+                  ? "0% potongan P1"
+                  : undefined
+              }
+            >
+              <Input
+                type="date"
+                value={isPermanen ? "" : akhir}
+                disabled={isPermanen}
+                min={mulai || (!ubah ? todayIso : undefined)}
+                onChange={(e) => setAkhir(e.target.value)}
+              />
+            </Bidang>
           </div>
           <Bidang label="Uraian pelanggaran"><AreaTeks rows={3} value={uraian} onChange={(e) => setUraian(e.target.value)} placeholder="Contoh: Tidak masuk kerja tanpa alasan sah secara kumulatif 12 hari dalam satu tahun." /></Bidang>
-          <div className="flex gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900"><Info className="mt-0.5 size-4 shrink-0" />Persentase potongan ditentukan parameter aktif UPT Remunerasi. Bidang Kepegawaian hanya mencatat data sumber; potongan dihitung otomatis pada periode yang beririsan dengan masa hukuman.</div>
+          <div className="flex gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+            <Info className="mt-0.5 size-4 shrink-0" />
+            <div>
+              <p className="font-semibold">Ketentuan PP No. 94 Tahun 2021 &amp; Perhitungan P1:</p>
+              <p className="mt-0.5">Keputusan hukuman disiplin mulai berlaku pada hari ke-15 sejak diterima pegawai (jika tidak ada keberatan) atau sesuai tanggal keputusan upaya administratif. Tanggal berakhir dihitung otomatis sesuai durasi jenis hukuman dan tetap dapat disesuaikan dengan SK.</p>
+            </div>
+          </div>
           {galat && <p className="text-xs text-destructive">{galat}</p>}
         </div>
         <DialogFooter><Button variant="outline" onClick={onClose} disabled={saving}>Batal</Button><Button onClick={simpan} disabled={saving}>{saving ? "Menyimpan..." : ubah ? "Simpan Perubahan" : "Simpan"}</Button></DialogFooter>
@@ -165,7 +333,7 @@ export default function HukumanDisiplinPage() {
                       <td className="px-4 py-3"><div className="flex items-center gap-2.5"><Avatar nama={h.nama} /><div><p className="font-semibold">{h.nama}</p><p className="text-[10px] text-muted-foreground">{h.nip}</p></div></div></td>
                       <td className="px-4 py-3"><Badge variant="outline" className={warnaTingkat[h.tingkat]}>{h.tingkat}</Badge><p className="mt-1 text-[10px] text-muted-foreground">Potongan P1 {TINGKAT_HUKUMAN[h.tingkat]}%</p></td>
                       <td className="max-w-64 px-4 py-3"><p>{h.jenis}</p><p className="text-[10px] text-muted-foreground">SK {h.sk}</p></td>
-                      <td className="px-4 py-3"><p>{tglID(h.mulai)} – {tglID(h.berakhir)}</p><div className="mt-1.5 h-1 w-40 rounded-full bg-muted"><div className={cn("h-1 rounded-full", st === "Aktif" ? "bg-red-500" : "bg-slate-400")} style={{ width: `${Math.round(progresHukuman(h) * 100)}%` }} /></div></td>
+                      <td className="px-4 py-3"><p>{tglID(h.mulai)} – {h.berakhir ? tglID(h.berakhir) : (h.tingkat === "Berat" ? "Permanen" : "Tidak ada masa potongan")}</p><div className="mt-1.5 h-1 w-40 rounded-full bg-muted"><div className={cn("h-1 rounded-full", st === "Aktif" ? "bg-red-500" : "bg-slate-400")} style={{ width: `${Math.round(progresHukuman(h) * 100)}%` }} /></div></td>
                       <td className="px-4 py-3"><Badge variant={st === "Aktif" ? "outline" : "secondary"} className={st === "Aktif" ? "border-red-200 bg-red-100 text-red-800" : undefined}>{st === "Berakhir" ? "Berakhir" : st}</Badge></td>
                       <td className="px-4 py-3"><button className="font-semibold text-primary hover:underline" onClick={() => setForm(h)}>Ubah</button></td>
                     </tr>

@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from "react"
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { Panel } from "@/components/pegawai/shared"
 import { Badge } from "@/components/ui/badge"
@@ -21,6 +21,9 @@ const STATUS_STYLE: Record<StatusPengaduanSaya, string> = {
 }
 
 export default function PengaduanSayaPage() {
+  const { pathname } = useLocation()
+  const seg = pathname.split("/")[1]
+  const basePath = ["kepegawaian", "bendahara", "verifikator", "pj-unit", "upt-remunerasi"].includes(seg) ? `/${seg}` : "/upt-remunerasi"
   const [statusFilter, setStatusFilter] = useState("semua")
   const [kategoriFilter, setKategoriFilter] = useState("semua")
   const [allList, setAllList] = useState<any[]>([])
@@ -62,7 +65,7 @@ export default function PengaduanSayaPage() {
         }
         actions={
           <Button asChild>
-            <Link to="/upt-remunerasi/pengaduan-saya/baru">
+            <Link to={`${basePath}/pengaduan-saya/baru`}>
               <Plus className="mr-1.5 size-4" />
               Buat Pengaduan Baru
             </Link>
@@ -138,7 +141,7 @@ export default function PengaduanSayaPage() {
                     </TableCell>
                     <TableCell className="pr-6 text-right">
                       <Link
-                        to={`/upt-remunerasi/pengaduan-saya/${p.nomor}`}
+                        to={`${basePath}/pengaduan-saya/${p.nomor}`}
                         className="text-sm font-semibold text-primary hover:underline"
                       >
                         Lihat Detail

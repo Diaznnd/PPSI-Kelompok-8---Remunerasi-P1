@@ -9,11 +9,22 @@ use App\Models\Pegawai;
 use App\Models\PresensiBulanan;
 use App\Models\PresensiReport;
 use App\Models\RoleUnit;
+use App\Models\UnitKerja;
+use App\Services\PeriodeLockService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PresensiController extends Controller
@@ -166,14 +177,10 @@ class PresensiController extends Controller
     }
 
     /**
-     * FR-07 (L3 & L4): Daftar presensi bulanan, rekap cuti/izin, riwayat impor, dan baris gagal
+     * Ambil ringkasan status periode & baris presensi terfilter untuk index, PDF, dan Excel
      */
-    public function index(Request $request): JsonResponse
+    protected function buildRekapData(Request $request, int $unitId): array
     {
-        $unitId = $this->getKepegawaianUnitId($request);
-        if (!$unitId) {
-            abort(403, 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.');
-        }
         $periodeInfo = $this->parsePeriodeWithLabel($request->query('periode'));
         $periodeKode = $periodeInfo['kode'];
         $periodeLabel = $periodeInfo['label'];
@@ -187,7 +194,6 @@ class PresensiController extends Controller
             ->latest('id')
             ->first();
 
-        // Daftar NIP dengan hukuman disiplin aktif
         $hariIni = now()->format('Y-m-d');
         $nipHukumanAktif = HukumanDisiplin::whereHas('pegawai', fn ($q) => $q->where('unit_id', $unitId))
             ->where(function ($q) use ($hariIni) {
@@ -206,9 +212,9 @@ class PresensiController extends Controller
             $presensiQuery->where('presensi_report_id', $report->id);
         }
 
-        $presensiRows = $presensiQuery->get()->map(fn ($pr) => $this->formatBarisPresensi($pr, $nipHukumanAktif));
+        $presensiModels = $presensiQuery->get();
+        $presensiRows = $presensiModels->map(fn ($pr) => $this->formatBarisPresensi($pr, $nipHukumanAktif));
 
-        // Filter search & status jika ada
         if ($request->filled('q')) {
             $q = strtolower($request->query('q'));
             $presensiRows = $presensiRows->filter(fn ($r) => str_contains(strtolower($r['nama'] . $r['nip']), $q))->values();
@@ -218,9 +224,37 @@ class PresensiController extends Controller
             $presensiRows = $presensiRows->filter(fn ($r) => $r['status'] === $st)->values();
         }
 
+        return [
+            'periode_kode' => $periodeKode,
+            'periode_label' => $periodeLabel,
+            'report' => $report,
+            'presensi_models' => $presensiModels,
+            'rows' => $presensiRows->values(),
+        ];
+    }
+
+    /**
+     * FR-07 (L3 & L4): Daftar presensi bulanan, rekap cuti/izin, riwayat impor, dan baris gagal
+     */
+    public function index(Request $request, PeriodeLockService $periodeLock): JsonResponse
+    {
+        $unitId = $this->getKepegawaianUnitId($request);
+        if (!$unitId) {
+            abort(403, 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.');
+        }
+
+        $rekap = $this->buildRekapData($request, $unitId);
+        $periodeKode = $rekap['periode_kode'];
+        $periodeLabel = $rekap['periode_label'];
+        $report = $rekap['report'];
+        $presensiRows = $rekap['rows'];
+
+        $periodeStatus = $periodeLock->getStatusPeriode($periodeKode);
+        $daftarPeriode = $periodeLock->getDaftarPeriodeStatus(6);
+
         // Susun rekap cuti/izin dari baris presensi yang memiliki cuti/izin > 0
         $rekapCuti = [];
-        foreach ($presensiQuery->get() as $pr) {
+        foreach ($rekap['presensi_models'] as $pr) {
             if ((float) $pr->cuti_tahunan > 0) {
                 $dur = (int) round((float) $pr->cuti_tahunan);
                 $rekapCuti[] = [
@@ -290,6 +324,8 @@ class PresensiController extends Controller
         return response()->json([
             'periode' => $periodeLabel,
             'periode_kode' => $periodeKode,
+            'periode_status' => $periodeStatus,
+            'daftar_periode' => $daftarPeriode,
             'report_id' => $report?->id,
             'status_impor' => [
                 'periode' => $report?->masa_file ?? $periodeLabel,
@@ -316,7 +352,7 @@ class PresensiController extends Controller
      * FR-07 & NFR-11 (L3): Impor berkas rekap presensi dan cuti/izin bulanan (.csv / .xlsx / .xls),
      * validasi kecocokan NIP dan nilai kehadiran, simpan baris valid, dan catat baris gagal beserta alasannya.
      */
-    public function import(Request $request): JsonResponse
+    public function import(Request $request, PeriodeLockService $periodeLock): JsonResponse
     {
         $startTime = microtime(true);
         $user = $request->user();
@@ -328,6 +364,16 @@ class PresensiController extends Controller
         $periodeInfo = $this->parsePeriodeWithLabel($request->input('periode', 'Oktober 2026'));
         $periodeKode = $periodeInfo['kode'];
         $periodeLabel = $periodeInfo['label'];
+
+        $statusPeriode = $periodeLock->getStatusPeriode($periodeKode);
+        if ($statusPeriode['terkunci']) {
+            return response()->json([
+                'message' => "Periode {$periodeLabel} sudah terkunci karena pengajuan P1 dan amprah telah selesai. Hubungi UPT Remunerasi untuk membuka kunci periode ini.",
+                'errors' => [
+                    'periode' => [$statusPeriode['alasan_kunci'] ?? 'Periode terkunci.'],
+                ],
+            ], 423);
+        }
 
         $bulanBerjalan = now()->format('Y-m');
         if ($periodeKode > $bulanBerjalan) {
@@ -1035,6 +1081,313 @@ class PresensiController extends Controller
             fclose($out);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * Cetak rekapitulasi presensi unit ke PDF resmi berlogo Universitas Andalas
+     */
+    public function cetakPdf(Request $request, PeriodeLockService $periodeLock)
+    {
+        $unitId = $this->getKepegawaianUnitId($request);
+        if (!$unitId) {
+            abort(403, 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.');
+        }
+
+        $rekap = $this->buildRekapData($request, $unitId);
+        $rows = $rekap['rows']->toArray();
+        $periodeStatus = $periodeLock->getStatusPeriode($rekap['periode_kode']);
+        $unitKerja = UnitKerja::find($unitId)?->nama ?? ($request->user()?->pegawai?->unitKerja?->nama ?? 'Fakultas Teknologi Informasi');
+
+        $logoPath = public_path('images/logo_unand.png');
+        if (!file_exists($logoPath)) {
+            $logoPath = public_path('logo_unand.png');
+        }
+        $logoBase64 = file_exists($logoPath)
+            ? 'data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath))
+            : null;
+
+        $statusApp = $rekap['report']?->status_approval ?? 'draft';
+        $statusApprovalLabel = match ($statusApp) {
+            'disetujui' => 'Disetujui PJ Unit',
+            'ditolak' => 'Ditolak PJ Unit',
+            'menunggu_approval' => 'Menunggu Review PJ Unit',
+            default => 'Draft / Belum Diajukan',
+        };
+
+        $user = $request->user();
+        $namaPencetak = $user?->pegawai?->nama ?? $user?->nama ?? $user?->username ?? 'Admin Kepegawaian';
+        $nipPencetak = $user?->NIP ?? '-';
+
+        $ringkasan = [
+            'valid' => collect($rows)->where('status', 'Valid')->count(),
+            'hukuman' => collect($rows)->where('status', 'Hukuman Aktif')->count(),
+            'tidak_layak' => collect($rows)->where('status', 'Tidak Layak Bayar')->count(),
+        ];
+
+        $pdf = Pdf::loadView('pdf.rekap_presensi_unit', [
+            'logoBase64' => $logoBase64,
+            'unitKerja' => $unitKerja,
+            'periode' => $rekap['periode_label'],
+            'jadwalInput' => $periodeStatus['jadwal_input'] ?? '-',
+            'statusApprovalLabel' => $statusApprovalLabel,
+            'tanggalCetak' => Carbon::now()->locale('id')->translatedFormat('d F Y, H:i') . ' WIB',
+            'tanggalSurat' => Carbon::now()->locale('id')->translatedFormat('d F Y'),
+            'namaPencetak' => $namaPencetak,
+            'nipPencetak' => $nipPencetak,
+            'rows' => $rows,
+            'ringkasan' => $ringkasan,
+        ])->setPaper('a4', 'landscape');
+
+        $slugUnit = preg_replace('/[^a-zA-Z0-9]+/', '_', strtolower($unitKerja));
+        $filename = "Rekap_Presensi_{$slugUnit}_{$rekap['periode_kode']}.pdf";
+
+        return $pdf->stream($filename);
+    }
+
+    /**
+     * Ekspor rekapitulasi presensi unit ke format Excel (.xlsx) berlogo & kop resmi UNAND
+     */
+    public function exportExcel(Request $request, PeriodeLockService $periodeLock): StreamedResponse
+    {
+        $unitId = $this->getKepegawaianUnitId($request);
+        if (!$unitId) {
+            abort(403, 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.');
+        }
+
+        $rekap = $this->buildRekapData($request, $unitId);
+        $rows = $rekap['rows'];
+        $periodeStatus = $periodeLock->getStatusPeriode($rekap['periode_kode']);
+        $unitKerja = UnitKerja::find($unitId)?->nama ?? ($request->user()?->pegawai?->unitKerja?->nama ?? 'Fakultas Teknologi Informasi');
+
+        $user = $request->user();
+        $namaPencetak = $user?->pegawai?->nama ?? $user?->nama ?? $user?->username ?? 'Admin Kepegawaian';
+        $nipPencetak = $user?->NIP ?? '-';
+        $tanggalCetak = Carbon::now()->locale('id')->translatedFormat('d F Y, H:i') . ' WIB';
+        $tanggalSurat = Carbon::now()->locale('id')->translatedFormat('d F Y');
+
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->getProperties()
+            ->setCreator('SIREMUN-P1 Universitas Andalas')
+            ->setTitle('Rekap Presensi ' . $rekap['periode_label'] . ' - ' . $unitKerja);
+
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Rekap Presensi');
+        $sheet->setShowGridlines(true);
+
+        $colWidths = [
+            'A' => 6,
+            'B' => 23,
+            'C' => 30,
+            'D' => 11,
+            'E' => 10,
+            'F' => 13,
+            'G' => 12,
+            'H' => 12,
+            'I' => 12,
+            'J' => 13,
+            'K' => 19,
+        ];
+        foreach ($colWidths as $col => $width) {
+            $sheet->getColumnDimension($col)->setWidth($width);
+        }
+
+        $logoPath = public_path('images/logo_unand.png');
+        if (!file_exists($logoPath)) {
+            $logoPath = public_path('logo_unand.png');
+        }
+        if (file_exists($logoPath)) {
+            $drawing = new Drawing();
+            $drawing->setName('Logo Universitas Andalas');
+            $drawing->setPath($logoPath);
+            $drawing->setHeight(74);
+            $drawing->setCoordinates('A1');
+            $drawing->setOffsetX(6);
+            $drawing->setOffsetY(4);
+            $drawing->setWorksheet($sheet);
+        }
+
+        $kopBaris = [
+            1 => ['KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI', 10, false, '1F2937', 16],
+            2 => ['UNIVERSITAS ANDALAS', 14, true, '065F46', 20],
+            3 => ['SISTEM REMUNERASI P1 (SIREMUN-P1) — KEPEGAWAIAN ' . strtoupper($unitKerja), 10, true, '111827', 17],
+            4 => ['Gedung Rektorat, Limau Manis Padang Kode Pos 25163 • Telepon: 0751-71181, 71175, 71086, 71087, 71699', 8.5, false, '4B5563', 14],
+            5 => ['Faksimile: 0751-71085 • Website: www.unand.ac.id • e-mail: sekretariatrektor@unand.ac.id', 8.5, false, '4B5563', 15],
+        ];
+        foreach ($kopBaris as $r => [$text, $size, $bold, $color, $height]) {
+            $sheet->mergeCells("B{$r}:K{$r}");
+            $sheet->setCellValue("B{$r}", $text);
+            $sheet->getRowDimension($r)->setRowHeight($height);
+            $sheet->getStyle("B{$r}")->applyFromArray([
+                'font' => ['name' => 'Calibri', 'size' => $size, 'bold' => $bold, 'color' => ['rgb' => $color]],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            ]);
+        }
+
+        $sheet->getStyle('A5:K5')->getBorders()->getBottom()
+            ->setBorderStyle(Border::BORDER_MEDIUM)
+            ->getColor()->setRGB('065F46');
+        $sheet->getRowDimension(6)->setRowHeight(8);
+
+        $sheet->mergeCells('A7:K7');
+        $sheet->setCellValue('A7', 'LAPORAN REKAPITULASI PRESENSI & CUTI/IZIN PEGAWAI');
+        $sheet->getRowDimension(7)->setRowHeight(22);
+        $sheet->getStyle('A7')->applyFromArray([
+            'font' => ['name' => 'Calibri', 'size' => 12, 'bold' => true, 'color' => ['rgb' => '065F46']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+        ]);
+
+        $metaRows = [
+            8 => ['Unit Kerja', $unitKerja, 'Tanggal Ekspor', $tanggalCetak],
+            9 => ['Periode Absensi', $rekap['periode_label'], 'Jadwal Pencairan', $periodeStatus['jadwal_input'] ?? '-'],
+            10 => ['Dicetak Oleh', "{$namaPencetak} (NIP. {$nipPencetak})", 'Jumlah Data', $rows->count() . ' Pegawai'],
+        ];
+        foreach ($metaRows as $r => [$lbl1, $val1, $lbl2, $val2]) {
+            $sheet->getRowDimension($r)->setRowHeight(17);
+            $sheet->mergeCells("A{$r}:B{$r}");
+            $sheet->mergeCells("C{$r}:F{$r}");
+            $sheet->mergeCells("G{$r}:H{$r}");
+            $sheet->mergeCells("I{$r}:K{$r}");
+            $sheet->setCellValue("A{$r}", $lbl1);
+            $sheet->setCellValue("C{$r}", ': ' . $val1);
+            $sheet->setCellValue("G{$r}", $lbl2);
+            $sheet->setCellValue("I{$r}", ': ' . $val2);
+            $sheet->getStyle("A{$r}:B{$r}")->getFont()->setBold(true)->setSize(9.5);
+            $sheet->getStyle("G{$r}:H{$r}")->getFont()->setBold(true)->setSize(9.5);
+            $sheet->getStyle("C{$r}:F{$r}")->getFont()->setSize(9.5);
+            $sheet->getStyle("I{$r}:K{$r}")->getFont()->setSize(9.5);
+            $sheet->getStyle("A{$r}:K{$r}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+        }
+
+        $sheet->getRowDimension(11)->setRowHeight(8);
+
+        $headers = [
+            'A' => 'No',
+            'B' => 'NIP',
+            'C' => 'Nama Pegawai',
+            'D' => 'Hari Kerja',
+            'E' => 'Hadir',
+            'F' => 'Tidak Hadir',
+            'G' => 'Cuti/Izin',
+            'H' => 'TL (S1-S6)',
+            'I' => 'PSW (PW1-6)',
+            'J' => 'Potongan (%)',
+            'K' => 'Status Validasi',
+        ];
+        $headerRow = 12;
+        $sheet->getRowDimension($headerRow)->setRowHeight(26);
+        foreach ($headers as $col => $title) {
+            $sheet->setCellValue("{$col}{$headerRow}", $title);
+        }
+        $sheet->getStyle("A{$headerRow}:K{$headerRow}")->applyFromArray([
+            'font' => ['name' => 'Calibri', 'size' => 10, 'bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '065F46']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '044E3B']]],
+        ]);
+        $sheet->freezePane('A13');
+
+        $row = 13;
+        $validCount = 0;
+        $hukumanCount = 0;
+        $tidakLayakCount = 0;
+
+        foreach ($rows as $idx => $r) {
+            $st = $r['status'] ?? 'Valid';
+            if ($st === 'Valid') {
+                $validCount++;
+            } elseif ($st === 'Hukuman Aktif') {
+                $hukumanCount++;
+            } else {
+                $tidakLayakCount++;
+            }
+            $tlTotal = array_sum($r['tl'] ?? []);
+            $pswTotal = array_sum($r['psw'] ?? []);
+
+            $sheet->getRowDimension($row)->setRowHeight(20);
+            $sheet->setCellValue("A{$row}", $idx + 1);
+            $sheet->setCellValueExplicit("B{$row}", (string) ($r['nip'] ?? '-'), DataType::TYPE_STRING);
+            $sheet->setCellValue("C{$row}", $r['nama'] ?? '-');
+            $sheet->setCellValue("D{$row}", (int) ($r['hariKerja'] ?? 22));
+            $sheet->setCellValue("E{$row}", (int) ($r['hadir'] ?? 0));
+            $sheet->setCellValue("F{$row}", (int) ($r['tidakHadir'] ?? 0));
+            $sheet->setCellValue("G{$row}", (int) ($r['cuti'] ?? 0));
+            $sheet->setCellValue("H{$row}", $tlTotal > 0 ? $tlTotal . 'x' : '-');
+            $sheet->setCellValue("I{$row}", $pswTotal > 0 ? $pswTotal . 'x' : '-');
+            $sheet->setCellValue("J{$row}", number_format((float) ($r['pot'] ?? 0), 2, ',', '.') . '%');
+            $sheet->setCellValue("K{$row}", $st);
+
+            $bgColor = ($idx % 2 === 1) ? 'F9FAFB' : 'FFFFFF';
+            $sheet->getStyle("A{$row}:K{$row}")->applyFromArray([
+                'font' => ['name' => 'Calibri', 'size' => 9.5, 'color' => ['rgb' => '111827']],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $bgColor]],
+                'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'D1D5DB']]],
+            ]);
+            foreach (['A', 'B', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'] as $centerCol) {
+                $sheet->getStyle("{$centerCol}{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            }
+            $sheet->getStyle("K{$row}")->getFont()->setBold(true)->getColor()
+                ->setRGB($st === 'Valid' ? '065F46' : ($st === 'Hukuman Aktif' ? '92400E' : '991B1B'));
+
+            $row++;
+        }
+
+        if ($rows->isEmpty()) {
+            $sheet->mergeCells("A{$row}:K{$row}");
+            $sheet->setCellValue("A{$row}", 'Tidak ada data presensi pada periode ini.');
+            $sheet->getRowDimension($row)->setRowHeight(24);
+            $sheet->getStyle("A{$row}:K{$row}")->applyFromArray([
+                'font' => ['italic' => true, 'color' => ['rgb' => '6B7280']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'D1D5DB']]],
+            ]);
+            $row++;
+        }
+
+        $sheet->mergeCells("A{$row}:K{$row}");
+        $sheet->setCellValue(
+            "A{$row}",
+            "Ringkasan: Total {$rows->count()} Pegawai  |  Valid: {$validCount}  |  Hukuman Aktif: {$hukumanCount}  |  Tidak Layak Bayar: {$tidakLayakCount}"
+        );
+        $sheet->getRowDimension($row)->setRowHeight(22);
+        $sheet->getStyle("A{$row}:K{$row}")->applyFromArray([
+            'font' => ['name' => 'Calibri', 'size' => 9.5, 'bold' => true, 'color' => ['rgb' => '065F46']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'ECFDF5']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_LEFT, 'vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'A7F3D0']]],
+        ]);
+
+        $ttdRow = $row + 2;
+        $sheet->mergeCells("I{$ttdRow}:K{$ttdRow}");
+        $sheet->setCellValue("I{$ttdRow}", "Padang, {$tanggalSurat}");
+        $sheet->mergeCells('I' . ($ttdRow + 1) . ':K' . ($ttdRow + 1));
+        $sheet->setCellValue('I' . ($ttdRow + 1), "Kepegawaian {$unitKerja}");
+        $sheet->mergeCells('I' . ($ttdRow + 5) . ':K' . ($ttdRow + 5));
+        $sheet->setCellValue('I' . ($ttdRow + 5), $namaPencetak);
+        $sheet->mergeCells('I' . ($ttdRow + 6) . ':K' . ($ttdRow + 6));
+        $sheet->setCellValue('I' . ($ttdRow + 6), "NIP. {$nipPencetak}");
+        $sheet->getStyle("I{$ttdRow}:K" . ($ttdRow + 6))->applyFromArray([
+            'font' => ['name' => 'Calibri', 'size' => 9.5],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+        ]);
+        $sheet->getStyle('I' . ($ttdRow + 5))->getFont()->setBold(true)->setUnderline(true);
+
+        $sheet->getPageSetup()
+            ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
+            ->setPaperSize(PageSetup::PAPERSIZE_A4)
+            ->setFitToWidth(1)
+            ->setFitToHeight(0);
+
+        $slugUnit = preg_replace('/[^a-zA-Z0-9]+/', '_', strtolower($unitKerja));
+        $filename = "Rekap_Presensi_{$slugUnit}_{$rekap['periode_kode']}_" . date('Ymd_His') . '.xlsx';
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'max-age=0',
         ]);
     }
 }

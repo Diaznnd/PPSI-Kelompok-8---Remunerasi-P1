@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { Link, useParams } from "react-router-dom"
+import { Link, useLocation, useParams } from "react-router-dom"
 import {
   ArrowLeft,
   Check,
@@ -25,6 +25,9 @@ const STATUS_STYLE: Record<StatusPengaduanSaya, string> = {
 }
 
 export default function PengaduanSayaDetailPage() {
+  const { pathname } = useLocation()
+  const seg = pathname.split("/")[1]
+  const basePath = ["kepegawaian", "bendahara", "verifikator", "pj-unit", "upt-remunerasi"].includes(seg) ? `/${seg}` : "/upt-remunerasi"
   const { id } = useParams()
   const { akun: user } = useAuth()
   const [item, setItem] = useState<any>(null)
@@ -69,7 +72,7 @@ export default function PengaduanSayaDetailPage() {
       <Panel>
         <p className="text-sm text-foreground">Pengaduan tidak ditemukan.</p>
         <Button asChild variant="outline" className="mt-4">
-          <Link to="/upt-remunerasi/pengaduan-saya">Kembali ke Daftar</Link>
+          <Link to={`${basePath}/pengaduan-saya`}>Kembali ke Daftar</Link>
         </Button>
       </Panel>
     )
@@ -108,7 +111,7 @@ export default function PengaduanSayaDetailPage() {
     <div className="space-y-6">
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2 text-muted-foreground">
-          <Link to="/upt-remunerasi/pengaduan-saya">
+          <Link to={`${basePath}/pengaduan-saya`}>
             <ArrowLeft className="mr-1.5 size-4" />
             Kembali ke Daftar Pengaduan
           </Link>

@@ -225,7 +225,11 @@ class UsulanJabatanController extends Controller
         $totalPegawai = $pegawaiQuery->count();
         $pegawaiAktif = (clone $pegawaiQuery)->where('aktif', true)->count();
 
-        $usulanQuery = UsulanJabatan::query();
+        $usulanQuery = UsulanJabatan::query()
+            ->where(function ($q) {
+                $q->whereNull('jenis_perubahan')
+                    ->orWhere('jenis_perubahan', '!=', 'Penetapan Awal');
+            });
         if ($unitId) {
             $usulanQuery->where('unit_id', $unitId);
         }
@@ -293,7 +297,11 @@ class UsulanJabatanController extends Controller
         $roleUnit = $this->getKepegawaianRoleUnit($request);
         $unitId = $roleUnit?->unit_id ?? $request->user()?->pegawai?->unit_id;
 
-        $query = UsulanJabatan::with(['pegawai', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt']);
+        $query = UsulanJabatan::with(['pegawai', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt'])
+            ->where(function ($q) {
+                $q->whereNull('jenis_perubahan')
+                    ->orWhere('jenis_perubahan', '!=', 'Penetapan Awal');
+            });
 
         if ($unitId) {
             $query->where('unit_id', $unitId);

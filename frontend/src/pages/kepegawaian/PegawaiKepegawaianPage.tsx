@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { ChevronLeft, ChevronRight, Download, Loader2, Plus, Search, UserCheck, UserMinus, UserRoundX, Users, type LucideIcon } from "lucide-react"
+import { ChevronLeft, ChevronRight, Download, GraduationCap, Loader2, Pencil, Plus, Search, UserCheck, UserMinus, UserRoundX, Users, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -26,6 +26,39 @@ export default function PegawaiKepegawaianPage() {
   const [form, setForm] = useState<"baru" | PegawaiKep | null>(null)
   const [nonaktif, setNonaktif] = useState<PegawaiKep | null>(null)
   const [tubel, setTubel] = useState<PegawaiKep | null>(null)
+  const [exporting, setExporting] = useState(false)
+
+  const handleExportExcel = async () => {
+    try {
+      setExporting(true)
+      const res = await kepegawaianService.exportPegawaiExcel({
+        q: q || undefined,
+        jenis,
+        status,
+        aktif,
+      })
+      const disposition = res.headers?.["content-disposition"] as string | undefined
+      const match = disposition?.match(/filename="?([^"]+)"?/)
+      const filename = match?.[1] || `Data_Pegawai_${new Date().toISOString().slice(0, 10)}.xlsx`
+
+      const url = window.URL.createObjectURL(
+        new Blob([res.data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
+      )
+      const link = document.createElement("a")
+      link.href = url
+      link.setAttribute("download", filename)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+      toast.success("Data pegawai berhasil diekspor ke Excel (.xlsx).")
+    } catch (error) {
+      console.error("Error exporting pegawai Excel:", error)
+      toast.error("Gagal mengekspor data pegawai ke Excel.")
+    } finally {
+      setExporting(false)
+    }
+  }
 
   // Fetch data pegawai dari API
   const fetchPegawai = async () => {
@@ -127,7 +160,10 @@ export default function PegawaiKepegawaianPage() {
             <Select value={jenis} onValueChange={f(setJenis)}><SelectTrigger className="w-40"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="semua">Semua jenis</SelectItem>{JENIS_PEGAWAI.map((j) => <SelectItem key={j} value={j}>{j}</SelectItem>)}</SelectContent></Select>
             <Select value={status} onValueChange={f(setStatus)}><SelectTrigger className="w-40"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="semua">Semua status</SelectItem>{STATUS_PEGAWAI.map(([k]) => <SelectItem key={k} value={k}>{k}</SelectItem>)}</SelectContent></Select>
             <Select value={aktif} onValueChange={f(setAktif)}><SelectTrigger className="w-32"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="aktif">Aktif</SelectItem><SelectItem value="nonaktif">Nonaktif</SelectItem><SelectItem value="semua">Semua</SelectItem></SelectContent></Select>
-            <Button variant="outline" onClick={() => toast.info("Fitur ekspor akan segera tersedia.")}><Download /> Ekspor</Button>
+            <Button variant="outline" disabled={exporting} onClick={handleExportExcel}>
+              {exporting ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+              {exporting ? "Mengekspor..." : "Ekspor Excel"}
+            </Button>
           </div>
 
           <div className="overflow-x-auto rounded-lg border">
@@ -154,17 +190,57 @@ export default function PegawaiKepegawaianPage() {
                     <td className="px-4 py-3">{p.golongan}</td>
                     <td className="px-4 py-3">{p.jabatan ? <><p>{p.jabatan}</p><p className="text-[10px] text-muted-foreground">Grade {p.grade}</p></> : <span className="text-muted-foreground">Belum ada</span>}</td>
                     <td className="px-4 py-3">{p.aktif ? <Badge variant="outline" className="border-emerald-200 bg-emerald-100 text-emerald-800">Aktif</Badge> : <Badge variant="secondary">Nonaktif</Badge>}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-semibold">
-                      <button className="text-primary hover:underline" onClick={() => setForm(p)}>Ubah</button>
-                      <button className="ml-3 text-sky-600 hover:underline" onClick={() => setTubel(p)}>Status Tubel</button>
-                      {p.aktif
-                        ? <button className="ml-3 text-destructive hover:underline" onClick={() => setNonaktif(p)}>Nonaktifkan</button>
-                        : <button className="ml-3 text-primary hover:underline" onClick={async () => {
-                            try { await kepegawaianService.aktifkanPegawai(p.nip) } catch { /* fallback */ }
-                            aktifkanPegawai(p.nip)
-                            toast.success(`${p.nama} diaktifkan kembali.`)
-                            fetchPegawai()
-                          }}>Aktifkan</button>}
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="text-primary hover:bg-primary/10 hover:text-primary"
+                          title="Ubah Data Pegawai"
+                          aria-label={`Ubah ${p.nama}`}
+                          onClick={() => setForm(p)}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="text-sky-600 hover:bg-sky-100 hover:text-sky-700"
+                          title="Status Tugas Belajar"
+                          aria-label={`Status Tugas Belajar ${p.nama}`}
+                          onClick={() => setTubel(p)}
+                        >
+                          <GraduationCap className="size-4" />
+                        </Button>
+                        {p.aktif ? (
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            title="Nonaktifkan Pegawai"
+                            aria-label={`Nonaktifkan ${p.nama}`}
+                            onClick={() => setNonaktif(p)}
+                          >
+                            <UserRoundX className="size-4" />
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700"
+                            title="Aktifkan Kembali Pegawai"
+                            aria-label={`Aktifkan ${p.nama}`}
+                            onClick={async () => {
+                              try { await kepegawaianService.aktifkanPegawai(p.nip) } catch { /* fallback */ }
+                              aktifkanPegawai(p.nip)
+                              toast.success(`${p.nama} diaktifkan kembali.`)
+                              fetchPegawai()
+                            }}
+                          >
+                            <UserCheck className="size-4" />
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

@@ -12,9 +12,9 @@ const NAV = [
 ]
 
 const NAV_PORTAL_PEGAWAI = [
-  { to: "/pegawai/slip", label: "Slip P1 Saya", icon: FileText },
-  { to: "/pegawai/pengaduan", label: "Pengaduan Saya", icon: MessageSquare },
-  { to: "/pegawai/dashboard", label: "Portal Pegawai", icon: LayoutGrid },
+  { to: "/verifikator/slip-saya", label: "Slip P1 Saya", icon: FileText },
+  { to: "/verifikator/pengaduan-saya", label: "Pengaduan Saya", icon: MessageSquare },
+  { to: "/verifikator/beranda-saya", label: "Portal Pegawai", icon: LayoutGrid },
 ]
 
 export default function VerifikatorShell() {
@@ -50,6 +50,7 @@ export default function VerifikatorShell() {
         unit: unitLabel,
       }}
       headerLeft={<NavbarTimePhaseIndicator />}
+      profileUrl="/verifikator/akun-saya"
     />
   )
 }
