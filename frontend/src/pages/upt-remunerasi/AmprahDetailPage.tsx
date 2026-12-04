@@ -291,26 +291,27 @@ export default function AmprahDetailPage() {
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-slate-300">
-        <table className="w-full text-[11px] border-collapse">
-          <thead className="bg-slate-100 text-slate-700 font-semibold text-center">
-            <tr className="border-b border-slate-300">
-              <th className="p-2 border-r border-slate-300">No</th>
-              <th className="p-2 border-r border-slate-300 text-left">Nama / NIP</th>
-              <th className="p-2 border-r border-slate-300 text-left">Golongan / NPWP</th>
-              <th className="p-2 border-r border-slate-300 text-left">Jabatan / Unit Kerja</th>
-              <th className="p-2 border-r border-slate-300">Grade</th>
-              <th className="p-2 border-r border-slate-300">Nilai Grade</th>
-              <th className="p-2 border-r border-slate-300 text-right">Remunerasi P1</th>
-              <th className="p-2 border-r border-slate-300 text-right">Pengurangan Kehadiran</th>
-              <th className="p-2 border-r border-slate-300 text-right">Jumlah Bruto</th>
-              <th className="p-2 border-r border-slate-300 text-right">Pajak</th>
-              <th className="p-2 border-r border-slate-300 text-right">Pajak TER</th>
-              <th className="p-2 border-r border-slate-300 text-right">Tab. Pajak</th>
-              <th className="p-2 border-r border-slate-300 text-right">Jumlah Netto</th>
-              <th className="p-2">Tanda Tangan</th>
-            </tr>
-          </thead>
+      <div className="overflow-x-auto rounded-lg border border-slate-300 -mx-2 sm:mx-0">
+        <div className="min-w-[1400px]">
+          <table className="w-full text-[11px] border-collapse">
+            <thead className="bg-slate-100 text-slate-700 font-semibold text-center">
+              <tr className="border-b border-slate-300">
+                <th className="p-2 border-r border-slate-300 w-10">No</th>
+                <th className="p-2 border-r border-slate-300 text-left min-w-[180px]">Nama / NIP</th>
+                <th className="p-2 border-r border-slate-300 text-left min-w-[140px]">Golongan / NPWP</th>
+                <th className="p-2 border-r border-slate-300 text-left min-w-[160px]">Jabatan / Unit Kerja</th>
+                <th className="p-2 border-r border-slate-300 w-14">Grade</th>
+                <th className="p-2 border-r border-slate-300 w-20">Nilai Grade</th>
+                <th className="p-2 border-r border-slate-300 text-right min-w-[100px]">Remunerasi P1</th>
+                <th className="p-2 border-r border-slate-300 text-right min-w-[100px]">Pengurangan Kehadiran</th>
+                <th className="p-2 border-r border-slate-300 text-right min-w-[100px]">Jumlah Bruto</th>
+                <th className="p-2 border-r border-slate-300 text-right min-w-[90px]">Pajak</th>
+                <th className="p-2 border-r border-slate-300 text-right min-w-[90px]">Pajak TER</th>
+                <th className="p-2 border-r border-slate-300 text-right w-20">Tab. Pajak</th>
+                <th className="p-2 border-r border-slate-300 text-right min-w-[100px]">Jumlah Netto</th>
+                <th className="p-2 w-24">Tanda Tangan</th>
+              </tr>
+            </thead>
           <tbody className="divide-y divide-slate-200">
             {rows.map((r) => (
               <tr key={r.no} className="hover:bg-slate-50">
@@ -356,6 +357,7 @@ export default function AmprahDetailPage() {
             </tr>
           </tfoot>
         </table>
+        </div>
       </div>
 
       <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">

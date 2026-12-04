@@ -743,18 +743,18 @@ export function PrintPreview({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Format siap cetak standar A4 Universitas Andalas.</DialogDescription>
+      <DialogContent className="max-w-[95vw] w-[95vw] max-h-[95vh] overflow-hidden p-0">
+        <DialogHeader className="px-6 py-5 border-b bg-slate-50">
+          <DialogTitle className="text-xl font-bold">{title}</DialogTitle>
+          <DialogDescription className="text-sm mt-1">Format siap cetak standar A4 Universitas Andalas.</DialogDescription>
         </DialogHeader>
-        <div className="my-2 border rounded-lg bg-card p-6 shadow-inner overflow-x-auto">
-          <div className="min-w-[680px] bg-background p-8 border rounded shadow-sm text-foreground">
+        <div className="overflow-y-auto overflow-x-auto bg-slate-100 p-8" style={{ maxHeight: 'calc(95vh - 180px)' }}>
+          <div className="w-full max-w-[1400px] mx-auto bg-white px-12 py-10 border-2 rounded-xl shadow-2xl">
             {children}
           </div>
         </div>
-        <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="px-6 py-5 border-t gap-3 bg-slate-50 flex-row justify-end">
+          <Button variant="outline" onClick={() => onOpenChange(false)} size="lg" className="min-w-[120px]">
             Tutup
           </Button>
           <Button
@@ -762,9 +762,10 @@ export function PrintPreview({
               onPrint?.()
               window.print()
             }}
-            className="gap-2"
+            className="gap-2 min-w-[180px]"
+            size="lg"
           >
-            <Printer className="size-4" />
+            <Printer className="size-5" />
             Cetak Dokumen
           </Button>
         </DialogFooter>
