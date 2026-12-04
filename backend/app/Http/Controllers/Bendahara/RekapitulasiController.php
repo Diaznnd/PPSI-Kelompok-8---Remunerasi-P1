@@ -86,23 +86,32 @@ class RekapitulasiController extends Controller
         $totalPajak = (float) $rows->sum('pajak');
         $totalNetto = (float) $rows->sum('netto');
 
-        // Tren bulanan 6 bulan terakhir dari data real di database
+        // Tren bulanan 6 bulan terakhir (Total Netto P1) dari data real di database
         $namaBulanSingkat = [
             '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
             '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu',
             '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des',
         ];
-        $bulanBruto = [];
+        $bulanNetto = [];
+        $trenNettoBulanan = [];
         $now = now()->startOfMonth();
         for ($i = 5; $i >= 0; $i--) {
             $d = (clone $now)->subMonths($i);
             $kodeB = $d->format('Y-m');
-            $brutoB = (float) HasilPerhitungan::whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id))
+            $bulanSingkat = $namaBulanSingkat[$d->format('m')] ?? $d->format('m');
+            $nettoB = (float) HasilPerhitungan::whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id)->where('aktif', true))
                 ->where('periode', $kodeB)
-                ->sum('p1_setelah_potongan');
-            $bulanBruto[] = [
-                $namaBulanSingkat[$d->format('m')] ?? $d->format('m'),
-                round($brutoB / 1000000, 2),
+                ->sum('p1_netto');
+            $nettoJuta = round($nettoB / 1000000, 2);
+            $bulanNetto[] = [
+                $bulanSingkat,
+                $nettoJuta,
+            ];
+            $trenNettoBulanan[] = [
+                'bulan' => $bulanSingkat,
+                'periode' => $kodeB,
+                'total_netto_p1' => $nettoB,
+                'total_netto_juta' => $nettoJuta,
             ];
         }
 
@@ -144,7 +153,8 @@ class RekapitulasiController extends Controller
                 'pajak' => $totalPajak,
                 'netto' => $totalNetto,
             ],
-            'tren_bulanan' => $bulanBruto,
+            'tren_bulanan' => $bulanNetto,
+            'tren_netto_bulanan' => $trenNettoBulanan,
             'komposisi_potongan' => $komposisi,
             'data' => $rows,
         ]);

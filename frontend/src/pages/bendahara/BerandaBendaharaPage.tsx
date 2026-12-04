@@ -17,31 +17,107 @@ export default function BerandaBendaharaPage() {
   const bulanSingkat = periodeAktif.label.split(" ")[0].slice(0, 3)
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<any>(null)
-  const [jadwal, setJadwal] = useState([
-    { tgl: "1–5", judul: "Rekap absensi & Approval PJ Unit", status: "Menunggu", warna: "bg-amber-100 text-amber-800 border-amber-200" },
-    { tgl: "6–8", judul: "Perhitungan & Pengajuan", status: "Terkunci", warna: "bg-muted text-muted-foreground" },
-    { tgl: "9–13", judul: "Pencairan", status: "Akan datang", warna: "bg-muted text-muted-foreground" },
-  ])
+  const [jadwal, setJadwal] = useState<{ tgl: string; judul: string; status: string; warna: string }[]>([])
 
   useEffect(() => {
     const fetchDashboard = async () => {
       try {
         setLoading(true)
-        const res = await bendaharaService.getDashboard(periodeAktif.kode)
-        setData(res)
+        const [dashRes, amprahRes] = await Promise.allSettled([
+          bendaharaService.getDashboard(periodeAktif.kode),
+          bendaharaService.getAmprahList(),
+        ])
+
+        const res = dashRes.status === "fulfilled" ? dashRes.value : null
+        const amprahList = amprahRes.status === "fulfilled" ? amprahRes.value : []
+
+        if (res) {
+          setData(res)
+        }
+
+        const alurApi = res?.alur_bulan_ini ?? {}
+        const statusAlur = String(alurApi.status || "").toLowerCase()
+        const doneStep = Number(alurApi.done_step ?? 1)
+        const dikembalikan = Boolean(alurApi.dikembalikan)
+        const presensiSiap = Boolean(res?.kesiapan?.presensi_siap)
+
+        const amprahPeriodeTersedia =
+          (Array.isArray(amprahList) &&
+            amprahList.some(
+              (a) =>
+                a.tersedia &&
+                (a.periode?.toLowerCase() === periodeAktif.label.toLowerCase() || amprahList.length > 0)
+            )) ||
+          ["amprah_tersedia", "disahkan", "selesai"].includes(statusAlur) ||
+          doneStep >= 5
+
+        const badgeColor = (statusLabel: string) => {
+          if (statusLabel === "Selesai" || statusLabel === "Siap Dijalankan") {
+            return "border-emerald-200 bg-emerald-50 text-emerald-700"
+          }
+          if (statusLabel === "Perlu Perbaikan" || statusLabel === "Dikembalikan") {
+            return "border-amber-200 bg-amber-50 text-amber-800"
+          }
+          if (statusLabel === "Sedang Berjalan" || statusLabel === "Menunggu Approval") {
+            return "border-sky-200 bg-sky-50 text-sky-700"
+          }
+          return "border-slate-200 bg-slate-100 text-slate-600"
+        }
+
         if (Array.isArray(res?.jadwal)) {
           setJadwal(
-            res.jadwal.map((j: any) => ({
-              tgl: j.tgl,
-              judul: j.judul,
-              status: j.status,
-              warna:
-                j.status === "Selesai" || j.status === "Siap Dijalankan"
-                  ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                  : j.status === "Menunggu Approval"
-                  ? "bg-amber-100 text-amber-800 border-amber-200"
-                  : "bg-muted text-muted-foreground",
-            }))
+            res.jadwal.map((j: any, idx: number) => {
+              const judulLower = String(j.judul || "").toLowerCase()
+              let dynamicStatus = String(j.status || "Menunggu")
+
+              if (idx === 0 || judulLower.includes("absensi") || judulLower.includes("presensi")) {
+                if (presensiSiap || doneStep >= 2 || amprahPeriodeTersedia) {
+                  dynamicStatus = "Selesai"
+                }
+              } else if (
+                idx === 1 ||
+                judulLower.includes("perhitungan") ||
+                judulLower.includes("pengajuan") ||
+                judulLower.includes("bendahara")
+              ) {
+                if (
+                  amprahPeriodeTersedia ||
+                  doneStep >= 3 ||
+                  ["diajukan", "diverifikasi", "terverifikasi", "disahkan", "amprah_tersedia", "selesai"].includes(
+                    statusAlur
+                  )
+                ) {
+                  dynamicStatus = "Selesai"
+                } else if (dikembalikan) {
+                  dynamicStatus = "Perlu Perbaikan"
+                } else if (statusAlur === "draft" || doneStep >= 2 || presensiSiap) {
+                  dynamicStatus = "Sedang Berjalan"
+                }
+              } else if (
+                idx === 2 ||
+                judulLower.includes("verifikasi") ||
+                judulLower.includes("amprah") ||
+                judulLower.includes("pencairan")
+              ) {
+                if (amprahPeriodeTersedia) {
+                  dynamicStatus = "Selesai"
+                } else if (dikembalikan) {
+                  dynamicStatus = "Dikembalikan"
+                } else if (
+                  ["diajukan", "diverifikasi", "terverifikasi"].includes(statusAlur) ||
+                  doneStep >= 3
+                ) {
+                  dynamicStatus = "Sedang Berjalan"
+                }
+              }
+
+              return {
+                tgl: j.tgl,
+                judul: j.judul,
+                status: dynamicStatus,
+                warna: badgeColor(dynamicStatus),
+              }
+            })
           )
         }
       } catch (error) {
@@ -52,7 +128,7 @@ export default function BerandaBendaharaPage() {
       }
     }
     fetchDashboard()
-  }, [])
+  }, [periodeAktif.kode, periodeAktif.label])
 
   const unitNama = data?.unit?.nama || akun?.unit_nama || "Unit Kerja"
   const alur = data?.alur_bulan_ini ?? {
@@ -170,22 +246,28 @@ export default function BerandaBendaharaPage() {
 
           <Panel>
             <PanelTitle icon={CalendarDays} title="Jadwal Tahapan" desc={periodeAktif.label} />
-            <ul className="mt-4 divide-y">
-              {jadwal.map((j) => (
-                <li key={j.judul} className="flex items-center gap-3 py-3">
-                  <div className="w-12 rounded-md bg-primary/5 py-1 text-center">
-                    <p className="text-xs font-bold">{j.tgl}</p>
-                    <p className="text-[10px] text-muted-foreground">{bulanSingkat}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold">{j.judul}</p>
-                    <Badge variant="outline" className={cn("mt-1 text-[10px]", j.warna)}>
-                      {j.status}
-                    </Badge>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {jadwal.length === 0 ? (
+              <p className="mt-4 py-6 text-center text-xs text-muted-foreground">
+                Belum ada jadwal tahapan tersedia untuk periode ini.
+              </p>
+            ) : (
+              <ul className="mt-4 divide-y">
+                {jadwal.map((j) => (
+                  <li key={j.judul} className="flex items-center gap-3 py-3">
+                    <div className="w-12 rounded-md bg-primary/5 py-1 text-center">
+                      <p className="text-xs font-bold">{j.tgl}</p>
+                      <p className="text-[10px] text-muted-foreground">{bulanSingkat}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold">{j.judul}</p>
+                      <Badge variant="outline" className={cn("mt-1 text-[10px]", j.warna)}>
+                        {j.status}
+                      </Badge>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Panel>
         </div>
       </div>
