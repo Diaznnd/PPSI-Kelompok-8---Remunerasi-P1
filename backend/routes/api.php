@@ -232,6 +232,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/amprah', [UptAmprahUniversitasController::class, 'index']);
         Route::post('/amprah/generate', [UptAmprahUniversitasController::class, 'generate']);
         Route::get('/amprah/{id}', [UptAmprahUniversitasController::class, 'show']);
+        Route::get('/amprah/{id}/pdf', [UptAmprahUniversitasController::class, 'downloadPdf']);
+        Route::get('/amprah/{id}/excel', [UptAmprahUniversitasController::class, 'downloadExcel']);
 
         // Master Data
         Route::get('/master/unit', [UptMasterDataController::class, 'listUnits']);

@@ -20,7 +20,6 @@ import {
 } from "./components"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { Badge } from "@/components/ui/badge"
-import { LembarVerifikasiModal } from "@/components/upt-remunerasi/LembarVerifikasiModal"
 
 const rupiah = (n: number) =>
   new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(n)
@@ -46,6 +45,7 @@ type PegawaiAmprah = {
 
 type AmprahDetail = {
   id: string
+  pengajuan_id?: string | number
   nomor: string
   periode: string
   unit_id: number
@@ -90,7 +90,6 @@ export default function AmprahDetailPage() {
   const [loading, setLoading] = useState(true)
   const [amprah, setAmprah] = useState<AmprahDetail | null>(null)
   const [isPrintOpen, setIsPrintOpen] = useState(false)
-  const [isLembarVerifOpen, setIsLembarVerifOpen] = useState(false)
   const [fileError, setFileError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -116,6 +115,7 @@ export default function AmprahDetailPage() {
       // Map API response to component format
       const detail: AmprahDetail = {
         id: String(raw.id),
+        pengajuan_id: raw.pengajuan_id ?? raw.id,
         nomor: raw.nomor_amprah || raw.nomor || `AMP-${raw.id}`,
         periode: raw.periode,
         unit_id: raw.unit_id || 0,
@@ -211,9 +211,17 @@ export default function AmprahDetailPage() {
     setFileError(null)
     try {
       setSubmitting(true)
-      // In real implementation, call download API here
-      // await uptRemunerasiService.downloadAmprah(amprah.id, format)
-      toast.success(`Mengunduh berkas Amprah ${amprah.nomor} dalam format ${format}.`)
+      const blob = await uptRemunerasiService.downloadAmprahFile(amprah.id, format)
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      const safeNomor = amprah.nomor.replace(/[^A-Za-z0-9\-_]/g, "_")
+      link.href = url
+      link.download = `Amprah-${safeNomor}.${format === "PDF" ? "pdf" : "csv"}`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+      toast.success(`Berkas Amprah ${amprah.nomor} (${format}) berhasil diunduh.`)
     } catch (error) {
       console.error("Error downloading amprah:", error)
       setFileError(`Gagal mengunduh berkas ${format}`)
@@ -251,32 +259,86 @@ export default function AmprahDetailPage() {
   const tanggalTerbit = formatTanggal(amprah.tanggal_terbit)
 
   const documentContent = (
-    <div className="space-y-6 rounded-xl border bg-white p-6 md:p-8 text-slate-900 shadow-xs">
-      <div className="border-b-2 border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI</p>
-          <h2 className="text-lg font-bold tracking-tight">UNIVERSITAS ANDALAS</h2>
-          <p className="text-xs font-semibold text-slate-700">UNIT PELAKSANA TEKNIS (UPT) REMUNERASI</p>
-          <p className="mt-2 text-sm font-bold underline">DAFTAR AMPRAH PEMBAYARAN REMUNERASI P1</p>
-        </div>
-        <div className="text-xs space-y-1 sm:text-right">
-          <div className="flex sm:justify-end items-center gap-2">
-            <span className="text-slate-500">Jenis Amprah:</span>
-            <Badge className="bg-primary text-primary-foreground text-[11px]">{amprah.kelompok}</Badge>
+    <div className="space-y-5 rounded-xl border bg-white p-6 md:p-8 text-slate-900 shadow-xs print:border-0 print:rounded-none print:shadow-none print:p-0">
+      {/* Kop Surat Resmi Universitas Andalas */}
+      <div className="border-b-[3px] border-[#065f46] pb-3">
+        <div className="flex items-center gap-4">
+          <img
+            src="/LOGO UNAND.svg"
+            alt="Logo Universitas Andalas"
+            className="size-16 shrink-0 object-contain"
+          />
+          <div className="flex-1 text-center">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-700">
+              KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI
+            </p>
+            <h2 className="text-lg font-extrabold tracking-wide text-[#065f46]">
+              UNIVERSITAS ANDALAS
+            </h2>
+            <p className="text-xs font-bold uppercase text-slate-900">
+              SISTEM REMUNERASI P1 (SIREMUN-P1) — UNIT PELAKSANA TEKNIS (UPT) REMUNERASI
+            </p>
+            <p className="text-[10px] text-slate-500 mt-0.5">
+              Gedung Rektorat, Limau Manis Padang Kode Pos 25163 • Telepon: 0751-71181, 71175, 71086
+            </p>
+            <p className="text-[10px] text-slate-500">
+              Website: www.unand.ac.id • e-mail: sekretariatrektor@unand.ac.id
+            </p>
           </div>
-          <p><span className="text-slate-500">Nomor:</span> <strong className="font-mono">{nomorAmprah}</strong></p>
-          <p><span className="text-slate-500">Unit Kerja:</span> <strong>{amprah.unit_nama}</strong></p>
-          <p><span className="text-slate-500">Periode:</span> <strong>{amprah.periode}</strong></p>
-          <p><span className="text-slate-500">Tanggal Terbit:</span> {tanggalTerbit}</p>
+        </div>
+      </div>
+
+      <div className="text-center space-y-0.5">
+        <h3 className="text-sm font-bold uppercase tracking-wide text-[#065f46]">
+          DAFTAR AMPRAH PEMBAYARAN REMUNERASI P1
+        </h3>
+        <p className="text-xs text-slate-600">
+          Periode {amprah.periode} • {amprah.kelompok}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-xs border rounded-lg bg-slate-50/70 px-4 py-2.5 print:border-0 print:bg-transparent print:px-0">
+        <div className="space-y-1">
+          <div className="flex gap-2">
+            <span className="w-28 font-semibold text-slate-600">Unit Kerja</span>
+            <span>:</span>
+            <span className="font-medium text-slate-900">{amprah.unit_nama}</span>
+          </div>
+          <div className="flex gap-2">
+            <span className="w-28 font-semibold text-slate-600">Periode</span>
+            <span>:</span>
+            <span className="font-medium text-slate-900">{amprah.periode}</span>
+          </div>
+          <div className="flex gap-2">
+            <span className="w-28 font-semibold text-slate-600">Jenis Amprah</span>
+            <span>:</span>
+            <Badge className="bg-[#065f46] text-white text-[10px] h-5">{amprah.kelompok}</Badge>
+          </div>
+        </div>
+        <div className="space-y-1">
+          <div className="flex gap-2">
+            <span className="w-28 font-semibold text-slate-600">Nomor Amprah</span>
+            <span>:</span>
+            <span className="font-mono font-bold text-slate-900">{nomorAmprah}</span>
+          </div>
+          <div className="flex gap-2">
+            <span className="w-28 font-semibold text-slate-600">Tanggal Terbit</span>
+            <span>:</span>
+            <span className="text-slate-900">{tanggalTerbit}</span>
+          </div>
+          <div className="flex gap-2">
+            <span className="w-28 font-semibold text-slate-600">Jumlah Penerima</span>
+            <span>:</span>
+            <span className="font-medium text-slate-900">{rows.length} Pegawai</span>
+          </div>
         </div>
       </div>
 
       <div
-        className={`flex items-center gap-2.5 rounded-lg border px-4 py-2.5 text-xs font-medium ${
-          isTotalMatch
+        className={`flex items-center gap-2.5 rounded-lg border px-4 py-2.5 text-xs font-medium print:hidden ${isTotalMatch
             ? "border-emerald-200 bg-emerald-50 text-emerald-800"
             : "border-rose-200 bg-rose-50 text-rose-800"
-        }`}
+          }`}
       >
         {isTotalMatch ? (
           <>
@@ -294,69 +356,69 @@ export default function AmprahDetailPage() {
       <div className="overflow-x-auto rounded-lg border border-slate-300 -mx-2 sm:mx-0">
         <div className="min-w-[1400px]">
           <table className="w-full text-[11px] border-collapse">
-            <thead className="bg-slate-100 text-slate-700 font-semibold text-center">
-              <tr className="border-b border-slate-300">
-                <th className="p-2 border-r border-slate-300 w-10">No</th>
-                <th className="p-2 border-r border-slate-300 text-left min-w-[180px]">Nama / NIP</th>
-                <th className="p-2 border-r border-slate-300 text-left min-w-[140px]">Golongan / NPWP</th>
-                <th className="p-2 border-r border-slate-300 text-left min-w-[160px]">Jabatan / Unit Kerja</th>
-                <th className="p-2 border-r border-slate-300 w-14">Grade</th>
-                <th className="p-2 border-r border-slate-300 w-20">Nilai Grade</th>
-                <th className="p-2 border-r border-slate-300 text-right min-w-[100px]">Remunerasi P1</th>
-                <th className="p-2 border-r border-slate-300 text-right min-w-[100px]">Pengurangan Kehadiran</th>
-                <th className="p-2 border-r border-slate-300 text-right min-w-[100px]">Jumlah Bruto</th>
-                <th className="p-2 border-r border-slate-300 text-right min-w-[90px]">Pajak</th>
-                <th className="p-2 border-r border-slate-300 text-right min-w-[90px]">Pajak TER</th>
-                <th className="p-2 border-r border-slate-300 text-right w-20">Tab. Pajak</th>
-                <th className="p-2 border-r border-slate-300 text-right min-w-[100px]">Jumlah Netto</th>
+            <thead className="bg-[#065f46] text-white font-semibold text-center">
+              <tr className="border-b border-[#044e3b]">
+                <th className="p-2 border-r border-[#044e3b] w-10">No</th>
+                <th className="p-2 border-r border-[#044e3b] text-left min-w-[180px]">Nama / NIP</th>
+                <th className="p-2 border-r border-[#044e3b] text-left min-w-[140px]">Golongan / NPWP</th>
+                <th className="p-2 border-r border-[#044e3b] text-left min-w-[160px]">Jabatan / Unit Kerja</th>
+                <th className="p-2 border-r border-[#044e3b] w-14">Grade</th>
+                <th className="p-2 border-r border-[#044e3b] w-20">Nilai Grade</th>
+                <th className="p-2 border-r border-[#044e3b] text-right min-w-[100px]">Remunerasi P1</th>
+                <th className="p-2 border-r border-[#044e3b] text-right min-w-[100px]">Pengurangan Kehadiran</th>
+                <th className="p-2 border-r border-[#044e3b] text-right min-w-[100px]">Jumlah Bruto</th>
+                <th className="p-2 border-r border-[#044e3b] text-right min-w-[90px]">Pajak</th>
+                <th className="p-2 border-r border-[#044e3b] text-right min-w-[90px]">Pajak TER</th>
+                <th className="p-2 border-r border-[#044e3b] text-right w-20">Tab. Pajak</th>
+                <th className="p-2 border-r border-[#044e3b] text-right min-w-[100px]">Jumlah Netto</th>
                 <th className="p-2 w-24">Tanda Tangan</th>
               </tr>
             </thead>
-          <tbody className="divide-y divide-slate-200">
-            {rows.map((r) => (
-              <tr key={r.no} className="hover:bg-slate-50">
-                <td className="p-2 border-r border-slate-200 text-center">{r.no}</td>
-                <td className="p-2 border-r border-slate-200">
-                  <p className="font-semibold">{r.nama}</p>
-                  <p className="font-mono text-[10px] text-slate-500">{r.nip}</p>
+            <tbody className="divide-y divide-slate-200">
+              {rows.map((r) => (
+                <tr key={r.no} className="hover:bg-slate-50">
+                  <td className="p-2 border-r border-slate-200 text-center">{r.no}</td>
+                  <td className="p-2 border-r border-slate-200">
+                    <p className="font-semibold">{r.nama}</p>
+                    <p className="font-mono text-[10px] text-slate-500">{r.nip}</p>
+                  </td>
+                  <td className="p-2 border-r border-slate-200">
+                    <p>{r.golongan}</p>
+                    <p className="font-mono text-[10px] text-slate-500">{r.npwp}</p>
+                  </td>
+                  <td className="p-2 border-r border-slate-200">
+                    <p>{r.jabatan}</p>
+                    <p className="text-[10px] text-slate-500">{r.unitKerja}</p>
+                  </td>
+                  <td className="p-2 border-r border-slate-200 text-center font-mono">G{r.grade}</td>
+                  <td className="p-2 border-r border-slate-200 text-center font-mono">{r.nilaiGrade}</td>
+                  <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.remunerasiP1)}</td>
+                  <td className="p-2 border-r border-slate-200 text-right text-rose-700">{rupiah(r.penguranganKehadiran)}</td>
+                  <td className="p-2 border-r border-slate-200 text-right font-medium">{rupiah(r.jumlahBruto)}</td>
+                  <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.pajak)}</td>
+                  <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.pajakTer)}</td>
+                  <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.tabPajak)}</td>
+                  <td className="p-2 border-r border-slate-200 text-right font-bold text-emerald-800">{rupiah(r.jumlahNetto)}</td>
+                  <td className="p-2 text-center text-slate-400 italic">{r.no}. ............</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="bg-slate-100 font-bold border-t-2 border-slate-300">
+              <tr>
+                <td colSpan={6} className="p-2 border-r border-slate-300 text-right uppercase">
+                  Total Pembayaran (Sampel {rows.length} Pegawai)
                 </td>
-                <td className="p-2 border-r border-slate-200">
-                  <p>{r.golongan}</p>
-                  <p className="font-mono text-[10px] text-slate-500">{r.npwp}</p>
-                </td>
-                <td className="p-2 border-r border-slate-200">
-                  <p>{r.jabatan}</p>
-                  <p className="text-[10px] text-slate-500">{r.unitKerja}</p>
-                </td>
-                <td className="p-2 border-r border-slate-200 text-center font-mono">G{r.grade}</td>
-                <td className="p-2 border-r border-slate-200 text-center font-mono">{r.nilaiGrade}</td>
-                <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.remunerasiP1)}</td>
-                <td className="p-2 border-r border-slate-200 text-right text-rose-700">{rupiah(r.penguranganKehadiran)}</td>
-                <td className="p-2 border-r border-slate-200 text-right font-medium">{rupiah(r.jumlahBruto)}</td>
-                <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.pajak)}</td>
-                <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.pajakTer)}</td>
-                <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.tabPajak)}</td>
-                <td className="p-2 border-r border-slate-200 text-right font-bold text-emerald-800">{rupiah(r.jumlahNetto)}</td>
-                <td className="p-2 text-center text-slate-400 italic">{r.no}. ............</td>
+                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.remunerasiP1)}</td>
+                <td className="p-2 border-r border-slate-300 text-right text-rose-700">{rupiah(totals.penguranganKehadiran)}</td>
+                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.jumlahBruto)}</td>
+                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.pajak)}</td>
+                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.pajakTer)}</td>
+                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.tabPajak)}</td>
+                <td className="p-2 border-r border-slate-300 text-right text-emerald-800">{rupiah(totals.jumlahNetto)}</td>
+                <td className="p-2" />
               </tr>
-            ))}
-          </tbody>
-          <tfoot className="bg-slate-100 font-bold border-t-2 border-slate-300">
-            <tr>
-              <td colSpan={6} className="p-2 border-r border-slate-300 text-right uppercase">
-                Total Pembayaran (Sampel {rows.length} Pegawai)
-              </td>
-              <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.remunerasiP1)}</td>
-              <td className="p-2 border-r border-slate-300 text-right text-rose-700">{rupiah(totals.penguranganKehadiran)}</td>
-              <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.jumlahBruto)}</td>
-              <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.pajak)}</td>
-              <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.pajakTer)}</td>
-              <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.tabPajak)}</td>
-              <td className="p-2 border-r border-slate-300 text-right text-emerald-800">{rupiah(totals.jumlahNetto)}</td>
-              <td className="p-2" />
-            </tr>
-          </tfoot>
-        </table>
+            </tfoot>
+          </table>
         </div>
       </div>
 
@@ -415,7 +477,11 @@ export default function AmprahDetailPage() {
               variant="outline"
               size="sm"
               className="gap-1.5"
-              onClick={() => setIsLembarVerifOpen(true)}
+              onClick={() =>
+                navigate(
+                  `/upt-remunerasi/hitung/${encodeURIComponent(String(amprah.pengajuan_id || amprah.id))}/lembar-verifikasi`
+                )
+              }
             >
               <FileText className="size-4" /> Lembar Verifikasi
             </Button>
@@ -464,26 +530,6 @@ export default function AmprahDetailPage() {
       >
         {documentContent}
       </PrintPreview>
-
-      <LembarVerifikasiModal
-        open={isLembarVerifOpen}
-        onOpenChange={setIsLembarVerifOpen}
-        data={{
-          pengajuan: {
-            nomor_pengajuan: amprah.nomor,
-            unit: amprah.unit_nama,
-            periode: amprah.periode,
-            jumlah_penerima: rows.length,
-            jumlah_kotor: totals.jumlahBruto,
-            kelompok: amprah.kelompok || "Semua Pegawai",
-          },
-          pejabat: {
-            nama: amprah.kepala_upt?.nama || amprah.psk_nama || "Ketua UPT Remunerasi",
-            nip: amprah.kepala_upt?.nip || amprah.psk_nip || "-",
-            jabatan: amprah.kepala_upt?.jabatan || "Ketua UPT Remunerasi",
-          },
-        }}
-      />
     </div>
   )
 }

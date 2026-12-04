@@ -59,7 +59,7 @@ export function LembarVerifikasiModal({ open, onOpenChange, data }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-7xl w-[95vw] overflow-y-auto max-h-[95vh] p-0 print:p-0 print:max-w-none">
+      <DialogContent className="sm:max-w-[92vw] max-w-[95vw] w-[95vw] overflow-y-auto max-h-[95vh] p-0 print:p-0 print:max-w-none">
         <DialogHeader className="p-5 pb-4 border-b flex flex-row items-center justify-between print:hidden bg-slate-50">
           <DialogTitle className="text-lg font-semibold">Lembar Verifikasi Resmi UPT</DialogTitle>
           <div className="flex items-center gap-2">

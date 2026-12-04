@@ -741,27 +741,84 @@ export function PrintPreview({
   children: ReactNode
   onPrint?: () => void
 }) {
+  const handlePrint = () => {
+    onPrint?.()
+    const printEl = document.getElementById("print-preview-document-area")
+    if (!printEl) {
+      window.print()
+      return
+    }
+
+    const iframe = document.createElement("iframe")
+    iframe.style.position = "fixed"
+    iframe.style.right = "0"
+    iframe.style.bottom = "0"
+    iframe.style.width = "0"
+    iframe.style.height = "0"
+    iframe.style.border = "0"
+    document.body.appendChild(iframe)
+
+    const doc = iframe.contentWindow?.document
+    if (!doc) {
+      document.body.removeChild(iframe)
+      window.print()
+      return
+    }
+
+    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map((node) => node.outerHTML)
+      .join("\n")
+
+    doc.open()
+    doc.write(`<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>${title}</title>
+  ${styles}
+  <style>
+    @page { size: A4 landscape; margin: 10mm; }
+    html, body { background: #ffffff !important; margin: 0; padding: 0; color: #0f172a; }
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  </style>
+</head>
+<body>
+  <div style="width: 100%; background: #ffffff;">${printEl.innerHTML}</div>
+</body>
+</html>`)
+    doc.close()
+
+    iframe.onload = () => {
+      setTimeout(() => {
+        iframe.contentWindow?.focus()
+        iframe.contentWindow?.print()
+        setTimeout(() => {
+          if (document.body.contains(iframe)) {
+            document.body.removeChild(iframe)
+          }
+        }, 500)
+      }, 250)
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[95vw] w-[95vw] max-h-[95vh] overflow-hidden p-0">
-        <DialogHeader className="px-6 py-5 border-b bg-slate-50">
+      <DialogContent className="sm:max-w-[95vw] max-w-[95vw] w-[95vw] max-h-[95vh] overflow-hidden p-0 print:static print:translate-x-0 print:translate-y-0 print:max-w-none print:max-h-none print:w-full print:overflow-visible print:ring-0 print:shadow-none">
+        <DialogHeader className="px-6 py-5 border-b bg-slate-50 print:hidden">
           <DialogTitle className="text-xl font-bold">{title}</DialogTitle>
           <DialogDescription className="text-sm mt-1">Format siap cetak standar A4 Universitas Andalas.</DialogDescription>
         </DialogHeader>
-        <div className="overflow-y-auto overflow-x-auto bg-slate-100 p-8" style={{ maxHeight: 'calc(95vh - 180px)' }}>
-          <div className="w-full max-w-[1400px] mx-auto bg-white px-12 py-10 border-2 rounded-xl shadow-2xl">
+        <div className="overflow-y-auto overflow-x-auto bg-slate-100 p-8 print:bg-white print:p-0 print:overflow-visible print:max-h-none" style={{ maxHeight: 'calc(95vh - 180px)' }}>
+          <div id="print-preview-document-area" className="w-full max-w-[1400px] mx-auto bg-white px-12 py-10 border-2 rounded-xl shadow-2xl print:border-0 print:rounded-none print:shadow-none print:p-0 print:max-w-none">
             {children}
           </div>
         </div>
-        <DialogFooter className="px-6 py-5 border-t gap-3 bg-slate-50 flex-row justify-end">
+        <DialogFooter className="px-6 py-5 border-t gap-3 bg-slate-50 flex-row justify-end print:hidden">
           <Button variant="outline" onClick={() => onOpenChange(false)} size="lg" className="min-w-[120px]">
             Tutup
           </Button>
           <Button
-            onClick={() => {
-              onPrint?.()
-              window.print()
-            }}
+            onClick={handlePrint}
             className="gap-2 min-w-[180px]"
             size="lg"
           >

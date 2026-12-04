@@ -145,24 +145,52 @@ export default function RekapitulasiUPTPage() {
   })
 
   const printArea = (
-    <div className="space-y-6 text-xs text-slate-900">
-      <div className="border-b-2 border-slate-800 pb-3 text-center">
-        <p className="font-bold text-sm uppercase">UNIVERSITAS ANDALAS — UPT REMUNERASI</p>
-        <p className="font-semibold text-base mt-0.5">REKAPITULASI REMUNERASI P1 PER UNIT KERJA</p>
-        <p className="text-slate-600">Periode: {selectedPeriode}</p>
+    <div className="space-y-5 text-xs text-slate-900">
+      <div className="border-b-[3px] border-[#065f46] pb-3">
+        <div className="flex items-center gap-4">
+          <img
+            src="/LOGO UNAND.svg"
+            alt="Logo Universitas Andalas"
+            className="size-16 shrink-0 object-contain"
+          />
+          <div className="flex-1 text-center">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-700">
+              KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI
+            </p>
+            <p className="text-lg font-extrabold tracking-wide text-[#065f46]">
+              UNIVERSITAS ANDALAS
+            </p>
+            <p className="text-xs font-bold uppercase text-slate-900">
+              SISTEM REMUNERASI P1 (SIREMUN-P1) — UNIT PELAKSANA TEKNIS (UPT) REMUNERASI
+            </p>
+            <p className="text-[10px] text-slate-500 mt-0.5">
+              Gedung Rektorat, Limau Manis Padang Kode Pos 25163 • Telepon: 0751-71181, 71175, 71086
+            </p>
+            <p className="text-[10px] text-slate-500">
+              Website: www.unand.ac.id • e-mail: sekretariatrektor@unand.ac.id
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="text-center space-y-0.5">
+        <p className="text-sm font-bold uppercase tracking-wide text-[#065f46]">
+          REKAPITULASI REMUNERASI P1 PER UNIT KERJA
+        </p>
+        <p className="text-xs text-slate-600">Periode: {selectedPeriode} • Dicetak pada {todayFormatted}</p>
       </div>
 
       <table className="w-full border-collapse border border-slate-300 text-[11px]">
-        <thead className="bg-slate-100">
+        <thead className="bg-[#065f46] text-white">
           <tr>
-            <th className="border border-slate-300 p-2 text-left">Unit Kerja</th>
-            <th className="border border-slate-300 p-2 text-right">Pegawai</th>
-            <th className="border border-slate-300 p-2 text-right">P1 Gross</th>
-            <th className="border border-slate-300 p-2 text-right">Potongan</th>
-            <th className="border border-slate-300 p-2 text-right">Bruto</th>
-            <th className="border border-slate-300 p-2 text-right">Pajak</th>
-            <th className="border border-slate-300 p-2 text-right">Netto</th>
-            <th className="border border-slate-300 p-2 text-center">Status</th>
+            <th className="border border-[#044e3b] p-2 text-left">Unit Kerja</th>
+            <th className="border border-[#044e3b] p-2 text-right">Pegawai</th>
+            <th className="border border-[#044e3b] p-2 text-right">P1 Gross</th>
+            <th className="border border-[#044e3b] p-2 text-right">Potongan</th>
+            <th className="border border-[#044e3b] p-2 text-right">Bruto</th>
+            <th className="border border-[#044e3b] p-2 text-right">Pajak</th>
+            <th className="border border-[#044e3b] p-2 text-right">Netto</th>
+            <th className="border border-[#044e3b] p-2 text-center">Status</th>
           </tr>
         </thead>
         <tbody>
