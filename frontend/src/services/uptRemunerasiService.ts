@@ -94,6 +94,12 @@ export const uptRemunerasiService = {
     return res.data
   },
 
+  async downloadAmprahFile(id: string, format: "PDF" | "Excel") {
+    const endpoint = format === "PDF" ? `/upt-remunerasi/amprah/${id}/pdf` : `/upt-remunerasi/amprah/${id}/excel`
+    const res = await api.get(endpoint, { responseType: "blob" })
+    return res.data as Blob
+  },
+
   // ==========================================
   // 6. MASTER DATA
   // ==========================================

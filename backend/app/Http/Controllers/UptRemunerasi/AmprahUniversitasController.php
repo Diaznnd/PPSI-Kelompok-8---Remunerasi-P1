@@ -7,6 +7,7 @@ use App\Models\Amprah;
 use App\Models\AuditLog;
 use App\Models\HasilPerhitungan;
 use App\Models\PengajuanP1;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -133,12 +134,10 @@ class AmprahUniversitasController extends Controller
     }
 
     /**
-     * Detail satu dokumen amprah universitas
+     * Susun payload detail amprah untuk API JSON maupun ekspor PDF/CSV
      */
-    public function show(Request $request, string $id): JsonResponse
+    protected function buildAmprahData(Request $request, string $id): array
     {
-        $this->authorizeUpt($request);
-
         $amprah = Amprah::with('pengajuanP1.unitKerja')->find($id);
         $periodeKode = $amprah?->pengajuanP1?->periode ?? now()->format('Y-m');
         $unitNama = $amprah?->pengajuanP1?->unitKerja?->nama ?? 'Universitas Andalas';
@@ -192,6 +191,7 @@ class AmprahUniversitasController extends Controller
 
         $payloadData = [
             'id' => (string) ($amprah?->id ?? $id),
+            'pengajuan_id' => $amprah?->pengajuan_id ?? $id,
             'nomor' => $nomorAmprah,
             'nomor_amprah' => $nomorAmprah,
             'kelompok' => $amprah?->kelompok ?? 'Semua Pegawai',
@@ -205,7 +205,7 @@ class AmprahUniversitasController extends Controller
             'total_pajak' => $totalPajak,
             'total_netto' => $totalNetto,
             'jumlah_pegawai' => $daftarPegawai->count(),
-            'pegawai' => $daftarPegawai,
+            'pegawai' => $daftarPegawai->values()->all(),
             'penanggung_jawab' => [
                 'nama' => $amprah?->bendahara_nama ?? 'Bendahara Unit',
                 'nip' => $amprah?->bendahara_nip ?? '-',
@@ -218,11 +218,105 @@ class AmprahUniversitasController extends Controller
             ],
         ];
 
+        return [$payloadData, $daftarPegawai];
+    }
+
+    /**
+     * Detail satu dokumen amprah universitas
+     */
+    public function show(Request $request, string $id): JsonResponse
+    {
+        $this->authorizeUpt($request);
+
+        [$payloadData, $daftarPegawai] = $this->buildAmprahData($request, $id);
+
         return response()->json([
             'status' => 'success',
             'data' => $payloadData,
             'amprah' => $payloadData,
             'daftar_pegawai' => $daftarPegawai,
+        ]);
+    }
+
+    /**
+     * Unduh berkas Amprah dalam format PDF
+     */
+    public function downloadPdf(Request $request, string $id)
+    {
+        $this->authorizeUpt($request);
+
+        [$payloadData, $daftarPegawai] = $this->buildAmprahData($request, $id);
+
+        $totals = [
+            'gross' => (float) $daftarPegawai->sum('p1_gross'),
+            'potongan' => (float) $daftarPegawai->sum('total_potongan'),
+            'bruto' => (float) $daftarPegawai->sum('bruto'),
+            'pajak' => (float) $daftarPegawai->sum('pajak'),
+            'netto' => (float) $daftarPegawai->sum('netto'),
+        ];
+
+        $logoPath = public_path('LOGO UNAND.png');
+        if (!file_exists($logoPath)) {
+            $logoPath = public_path('logo_unand.png');
+        }
+        $logoBase64 = file_exists($logoPath)
+            ? 'data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath))
+            : null;
+
+        $actor = $request->user();
+        $pdf = Pdf::loadView('pdf.amprah', [
+            'amprah' => $payloadData,
+            'totals' => $totals,
+            'logoBase64' => $logoBase64,
+            'tanggalCetak' => Carbon::now()->locale('id')->translatedFormat('d F Y, H:i') . ' WIB',
+            'namaPencetak' => $actor?->nama ?? $actor?->username ?? 'Admin UPT Remunerasi',
+            'nipPencetak' => $actor?->NIP ?? '-',
+        ])->setPaper('a4', 'landscape');
+
+        $nomor = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) $payloadData['nomor']);
+        return $pdf->download("Amprah-{$nomor}.pdf");
+    }
+
+    /**
+     * Unduh berkas Amprah dalam format CSV/Excel
+     */
+    public function downloadExcel(Request $request, string $id)
+    {
+        $this->authorizeUpt($request);
+
+        [$payloadData, $daftarPegawai] = $this->buildAmprahData($request, $id);
+        $nomor = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) $payloadData['nomor']);
+
+        return response()->streamDownload(function () use ($daftarPegawai) {
+            $out = fopen('php://output', 'w');
+            // UTF-8 BOM agar Excel membaca karakter Indonesia dengan benar
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'No', 'Nama', 'NIP', 'Golongan', 'NPWP', 'Jabatan', 'Unit Kerja',
+                'Grade', 'Remunerasi P1', 'Potongan Kehadiran', 'Jumlah Bruto',
+                'Pajak PPh 21', 'Jumlah Netto', 'No Rekening',
+            ]);
+            foreach ($daftarPegawai as $idx => $p) {
+                fputcsv($out, [
+                    $idx + 1,
+                    $p['nama'],
+                    $p['nip'],
+                    $p['pangkat_golongan'],
+                    $p['npwp'],
+                    $p['nama_jabatan'],
+                    $p['unit'],
+                    'G' . $p['grade'],
+                    $p['p1_gross'],
+                    $p['total_potongan'],
+                    $p['bruto'],
+                    $p['pajak'],
+                    $p['netto'],
+                    $p['rekening'],
+                ]);
+            }
+            fclose($out);
+        }, "Amprah-{$nomor}.csv", [
+            'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
 }
