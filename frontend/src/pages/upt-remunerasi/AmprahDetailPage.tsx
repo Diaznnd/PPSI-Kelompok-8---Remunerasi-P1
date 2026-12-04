@@ -216,7 +216,7 @@ export default function AmprahDetailPage() {
       const link = document.createElement("a")
       const safeNomor = amprah.nomor.replace(/[^A-Za-z0-9\-_]/g, "_")
       link.href = url
-      link.download = `Amprah-${safeNomor}.${format === "PDF" ? "pdf" : "csv"}`
+      link.download = `Amprah-${safeNomor}.${format === "PDF" ? "pdf" : "xlsx"}`
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -485,9 +485,6 @@ export default function AmprahDetailPage() {
             >
               <FileText className="size-4" /> Lembar Verifikasi
             </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setIsPrintOpen(true)} disabled={submitting}>
-              <Printer className="size-4" /> Cetak Amprah
-            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -496,7 +493,10 @@ export default function AmprahDetailPage() {
               disabled={submitting}
             >
               {submitting ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
-              Unduh Excel
+              Export Excel
+            </Button>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setIsPrintOpen(true)} disabled={submitting}>
+              <Printer className="size-4" /> Cetak Amprah
             </Button>
             <Button size="sm" className="gap-1.5" onClick={() => handleDownload("PDF")} disabled={submitting}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
