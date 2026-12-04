@@ -75,6 +75,57 @@ class LaporanController extends Controller
             'total_netto' => $rekapPerUnit->sum('total_netto'),
         ];
 
+        // Rekapitulasi per kelompok status kepegawaian (sesuai kelompok Amprah)
+        $hasilPeriode = HasilPerhitungan::with('pegawai')
+            ->whereIn('pengajuan_id', $pengajuanList->pluck('id'))
+            ->get();
+
+        $kelompokMap = [
+            'Pejabat Pengelola & PNS (100%)' => fn ($h) => (int) round((float) ($h->persen_status ?? 100)) === 100 && !str_contains(strtoupper((string) ($h->pegawai?->status_kepegawaian ?? '')), 'CPNS'),
+            'CPNS & CPT-PTNBH (80%)' => fn ($h) => (int) round((float) ($h->persen_status ?? 100)) === 80 || in_array(strtoupper((string) ($h->pegawai?->status_kepegawaian ?? '')), ['CPNS', 'CPT-PTNBH'], true),
+            'Tugas Belajar' => fn ($h) => (int) round((float) ($h->persen_status ?? 100)) <= 75 || ($h->pegawai?->status_tugas_belajar === 'tugas_belajar'),
+        ];
+
+        $rekapPerKelompok = collect($kelompokMap)->map(function ($filterFn, $label) use ($hasilPeriode) {
+            $rows = $hasilPeriode->filter($filterFn);
+            return [
+                'kelompok' => $label,
+                'jumlah_pegawai' => $rows->count(),
+                'total_remunerasi' => (float) $rows->sum('p1_gross'),
+                'total_pengurangan' => (float) $rows->sum('potongan_total'),
+                'total_bruto' => (float) $rows->sum('p1_setelah_potongan'),
+                'total_pajak' => (float) $rows->sum('pajak_pph21'),
+                'total_netto' => (float) $rows->sum('p1_netto'),
+            ];
+        })->values();
+
+        // Tren bulanan 12 bulan pada tahun terpilih
+        $tahun = substr($periode, 0, 4) ?: date('Y');
+        $namaBulan = [
+            '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
+            '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu',
+            '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des',
+        ];
+        $hasilTahunan = HasilPerhitungan::where('periode', 'like', "{$tahun}-%")
+            ->select('periode', DB::raw('SUM(p1_gross) as gross'), DB::raw('SUM(p1_setelah_potongan) as bruto'), DB::raw('SUM(pajak_pph21) as pajak'), DB::raw('SUM(p1_netto) as netto'), DB::raw('COUNT(*) as pegawai'))
+            ->groupBy('periode')
+            ->get()
+            ->keyBy('periode');
+
+        $trenBulanan = collect($namaBulan)->map(function ($label, $mm) use ($tahun, $hasilTahunan) {
+            $kode = "{$tahun}-{$mm}";
+            $row = $hasilTahunan->get($kode);
+            return [
+                'kode' => $kode,
+                'bulan' => "{$label} {$tahun}",
+                'pegawai' => (int) ($row->pegawai ?? 0),
+                'gross' => (float) ($row->gross ?? 0),
+                'bruto' => (float) ($row->bruto ?? 0),
+                'pajak' => (float) ($row->pajak ?? 0),
+                'netto' => (float) ($row->netto ?? 0),
+            ];
+        })->values();
+
         // Catat audit
         AuditLog::create([
             'NIP' => $request->user()->NIP,
@@ -89,8 +140,11 @@ class LaporanController extends Controller
 
         return response()->json([
             'periode' => $periode,
+            'tahun' => $tahun,
             'total_universitas' => $totalUniversitas,
             'per_unit' => $rekapPerUnit->values(),
+            'per_kelompok' => $rekapPerKelompok,
+            'tren_bulanan' => $trenBulanan,
             'dibuat_pada' => now()->translatedFormat('d F Y, H:i'),
             'oleh' => $request->user()->pegawai?->nama ?? $request->user()->NIP,
         ]);

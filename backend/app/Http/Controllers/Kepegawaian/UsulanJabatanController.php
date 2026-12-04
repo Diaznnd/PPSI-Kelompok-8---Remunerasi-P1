@@ -8,6 +8,7 @@ use App\Models\DokumenPendukung;
 use App\Models\Grade;
 use App\Models\HukumanDisiplin;
 use App\Models\Jabatan;
+use App\Models\ParameterRemunerasi;
 use App\Models\Pegawai;
 use App\Models\Pengaduan;
 use App\Models\RoleUnit;
@@ -454,9 +455,10 @@ class UsulanJabatanController extends Controller
         $tanggalBerlaku = $request->input('tanggal_berlaku') ?? $request->input('mulaiIso') ?? $request->input('mulai');
         $jenisRaw = strtolower(trim((string) ($request->input('jenis_perubahan') ?? $request->input('jenis') ?? 'promosi')));
         $jenisNormalized = match ($jenisRaw) {
-            'promosi' => 'promosi',
-            'kenaikan grade', 'kenaikan_grade' => 'kenaikan_grade',
-            'mutasi', 'mutasi jabatan', 'mutasi_jabatan' => 'mutasi',
+            'promosi', 'promosi / tugas tambahan', 'promosi_tugas_tambahan' => 'promosi',
+            'kenaikan grade', 'kenaikan_grade', 'kenaikan jabatan fungsional', 'kenaikan_jabatan_fungsional' => 'kenaikan_grade',
+            'mutasi', 'mutasi jabatan', 'mutasi_jabatan', 'mutasi unit kerja', 'mutasi_unit' => 'mutasi',
+            'selesai tugas tambahan', 'selesai_tugas_tambahan' => 'selesai_tugas_tambahan',
             'penyesuaian' => 'penyesuaian',
             default => $jenisRaw,
         };
@@ -491,7 +493,7 @@ class UsulanJabatanController extends Controller
             'NIP' => ['required', 'string', 'exists:pegawai,NIP'],
             'jabatan_id' => ['required', 'integer', 'exists:jabatan,id'],
             'unit_baru_id' => ['nullable', 'integer', 'exists:unit_kerja,id'],
-            'jenis_perubahan' => ['required', 'in:promosi,mutasi,kenaikan_grade,penyesuaian'],
+            'jenis_perubahan' => ['required', 'in:promosi,mutasi,kenaikan_grade,penyesuaian,selesai_tugas_tambahan'],
             'tanggal_berlaku' => ['required', 'date'],
             'alasan' => ['nullable', 'string', 'max:2000'],
             'dokumen_sk' => ['nullable', 'file', 'mimes:pdf', 'max:5120'],
@@ -538,14 +540,25 @@ class UsulanJabatanController extends Controller
             ], 422);
         }
 
-        // Cari jabatan resmi saat ini sebagai jabatan_lama_id dan pastikan tidak mengusulkan ke jabatan+grade yang sama persis
+        $unitBaruIdInput = !empty($validated['unit_baru_id']) ? (int) $validated['unit_baru_id'] : null;
+        if ($validated['jenis_perubahan'] === 'mutasi' && (!$unitBaruIdInput || $unitBaruIdInput === (int) $pegawai->unit_id)) {
+            return response()->json([
+                'message' => 'Unit kerja tujuan wajib dipilih dan harus berbeda dari unit kerja saat ini untuk Mutasi Unit Kerja.',
+                'errors' => [
+                    'unit_baru_id' => ['Unit kerja tujuan wajib dipilih untuk Mutasi Unit Kerja.'],
+                ],
+            ], 422);
+        }
+
+        // Cari jabatan resmi saat ini sebagai jabatan_lama_id dan pastikan ada perubahan (jabatan/grade atau unit tujuan)
         $usulanResmiTerakhir = UsulanJabatan::where('NIP', $pegawai->NIP)
             ->whereIn('status', ['ditetapkan', 'diverifikasi'])
             ->orderByDesc('tanggal_berlaku')
             ->orderByDesc('id')
             ->first();
 
-        if ($usulanResmiTerakhir && (int) $usulanResmiTerakhir->jabatan_id === (int) $validated['jabatan_id']) {
+        $adaPindahUnit = $unitBaruIdInput && $unitBaruIdInput !== (int) $pegawai->unit_id;
+        if (!$adaPindahUnit && $usulanResmiTerakhir && (int) $usulanResmiTerakhir->jabatan_id === (int) $validated['jabatan_id']) {
             return response()->json([
                 'message' => 'Jabatan dan grade yang diusulkan sama persis dengan jabatan/grade pegawai yang sedang berlaku saat ini.',
                 'errors' => [
@@ -627,12 +640,12 @@ class UsulanJabatanController extends Controller
                 ],
             ];
 
-            // Logika pindah unit: minggu 1-2 (tgl 1-14) ikut P1 unit baru; minggu 3-4 (tgl 15+) tetap P1 unit lama
+            // Logika Pasal 16 ayat (4): tanggal 1–15 berlaku efektif P1 bulan berjalan (unit baru); 16–31 bulan berikutnya (tetap unit lama bulan ini)
             $unitBaruId = !empty($validated['unit_baru_id']) ? (int) $validated['unit_baru_id'] : null;
             $effectiveUnitId = $pegawai->unit_id;
             if ($unitBaruId && $unitBaruId !== (int) $pegawai->unit_id) {
                 $tglBerlaku = Carbon::parse($validated['tanggal_berlaku']);
-                $effectiveUnitId = $tglBerlaku->day <= 14 ? $unitBaruId : (int) $pegawai->unit_id;
+                $effectiveUnitId = $tglBerlaku->day <= 15 ? $unitBaruId : (int) $pegawai->unit_id;
             }
 
             // FR-04: Usulan tersimpan dengan status 'diajukan' menunggu pemeriksaan Verifikator (bukan langsung riwayat resmi)
@@ -1008,6 +1021,7 @@ class UsulanJabatanController extends Controller
                 return [
                     'id' => $j->id,
                     'nama_jabatan' => $j->nama_jabatan,
+                    'kategori' => $j->kategori ?? 'tendik_fungsional_pelaksana',
                     'kode_grade' => $kodeGrade,
                     'grade' => $gradeNum ?: $kodeGrade,
                     'nilai_grade' => (float) ($j->grade?->nilai ?? 0),
@@ -1024,12 +1038,14 @@ class UsulanJabatanController extends Controller
             ];
         });
 
-        $unitsList = UnitKerja::where('aktif', true)->orderBy('nama')->get(['id', 'kode', 'nama']);
+        $unitsList = UnitKerja::where('aktif', true)->orderBy('nama')->get(['id', 'nama', 'jenis']);
+        $persenP1 = (float) (ParameterRemunerasi::where('kode', 'PERSEN_P1')->value('nilai') ?? 40);
 
         return response()->json([
             'data' => $jabatanList,
             'grades' => $gradeList,
             'units' => $unitsList,
+            'persen_p1' => $persenP1,
         ]);
     }
 }

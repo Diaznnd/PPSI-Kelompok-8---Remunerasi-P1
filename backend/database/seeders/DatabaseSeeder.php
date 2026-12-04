@@ -18,6 +18,8 @@ class DatabaseSeeder extends Seeder
         $this->call([
             ParameterRemunerasiSeeder::class,
             TarifPajakSeeder::class,
+            MasterUnitKerjaSeeder::class,
+            MasterGradeJabatanSeeder::class,
             AkunSeeder::class,
             PegawaiRoleSeeder::class,
             KepegawaianSeeder::class,

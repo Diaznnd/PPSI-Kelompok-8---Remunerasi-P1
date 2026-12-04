@@ -104,15 +104,8 @@ export default function BerandaUptRemunerasiPage() {
       ).length,
     [dashboard]
   )
-  const slipBelumTerbitCount = useMemo(
-    () =>
-      (dashboard?.pengajuan_unit || [])
-        .filter(
-          (p: any) =>
-            p.status !== "belum_mengajukan" &&
-            !["selesai", "amprah_tersedia", "disahkan", "disetujui"].includes(p.status)
-        )
-        .reduce((acc: number, p: any) => acc + (p.pegawai || 0), 0),
+  const totalNettoUniv = useMemo(
+    () => dashboard?.statistik?.total_netto || 0,
     [dashboard]
   )
   const eskalasiCount = useMemo(
@@ -140,11 +133,11 @@ export default function BerandaUptRemunerasiPage() {
       to: "/upt-remunerasi/amprah",
     },
     {
-      label: "Slip Belum Terbit",
-      value: slipBelumTerbitCount,
-      sub: "Pegawai menunggu Netto",
+      label: "Total P1 Netto",
+      value: rupiah(totalNettoUniv),
+      sub: "Otomatis terbit ke slip pegawai",
       icon: Receipt,
-      to: "/upt-remunerasi/slip",
+      to: "/upt-remunerasi/amprah",
     },
     {
       label: "Pengaduan Eskalasi",
@@ -325,24 +318,30 @@ export default function BerandaUptRemunerasiPage() {
                 <p className="text-xs text-muted-foreground">Periode {periode}</p>
               </div>
             </div>
-            <div className="mt-6 flex h-56 items-end gap-4 sm:gap-6 border-b px-2 overflow-x-auto">
+            <div className="mt-6 flex h-56 items-end gap-4 sm:gap-6 border-b px-2 pb-2 overflow-x-auto">
               {(() => {
                 const units = (dashboard?.pengajuan_unit || []).slice(0, 7)
                 const maxVal = Math.max(1, ...units.map((u: any) => u.netto || 0))
                 return units.map((unit: any) => {
                   const value = unit.netto || 0
-                  const heightPct = value > 0 ? Math.max(12, Math.round((value / maxVal) * 100)) : 8
+                  const heightPct = value > 0 ? Math.max(12, Math.round((value / maxVal) * 100)) : 6
                   return (
-                    <div key={unit.unit_id} className="flex flex-1 min-w-[54px] flex-col items-center justify-end gap-2">
+                    <div key={unit.unit_id} className="flex h-full flex-1 min-w-[64px] flex-col items-center justify-end gap-2">
                       <span className="text-[10px] font-semibold text-muted-foreground whitespace-nowrap">
                         {Math.round(value / 1_000_000)} jt
                       </span>
-                      <div
-                        className="w-full max-w-[36px] rounded-t-md bg-primary transition-all hover:bg-primary/80"
-                        style={{ height: `${heightPct}%` }}
-                        title={`${unit.unit}: ${rupiah(value)}`}
-                      />
-                      <span className="text-[11px] font-medium text-muted-foreground truncate max-w-[54px]">{unit.unit}</span>
+                      <div className="flex w-full flex-1 items-end justify-center">
+                        <div
+                          className={`w-full max-w-[40px] rounded-t-md transition-all ${
+                            value > 0 ? "bg-primary hover:bg-primary/80" : "bg-muted"
+                          }`}
+                          style={{ height: `${heightPct}%` }}
+                          title={`${unit.unit}: ${rupiah(value)}`}
+                        />
+                      </div>
+                      <span className="text-[11px] font-medium text-muted-foreground truncate max-w-[72px]" title={unit.unit}>
+                        {unit.unit}
+                      </span>
                     </div>
                   )
                 })

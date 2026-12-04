@@ -28,6 +28,7 @@ import { rupiah } from "@/lib/format"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
+import { api } from "@/lib/api"
 
 export default function PenetapanJabatanDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -37,6 +38,9 @@ export default function PenetapanJabatanDetailPage() {
   const [isApproveOpen, setIsApproveOpen] = useState(false)
   const [isRejectOpen, setIsRejectOpen] = useState(false)
   const [isPdfPreviewOpen, setIsPdfPreviewOpen] = useState(false)
+  const [previewDoc, setPreviewDoc] = useState<{ nama_file: string; preview_url: string; ada_file?: boolean } | null>(null)
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null)
+  const [loadingPdf, setLoadingPdf] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -55,40 +59,48 @@ export default function PenetapanJabatanDetailPage() {
     try {
       setLoading(true)
       const res = await uptRemunerasiService.getPenetapanJabatanDetail(id!)
-      
-      // Map API response to frontend format
+      const d = res?.usulan ?? res
+      const jabatanLamaNama = typeof d.jabatan_lama === "object" ? d.jabatan_lama?.nama : (d.jabatan_lama ?? "-")
+      const gradeLama = typeof d.jabatan_lama === "object" ? d.jabatan_lama?.grade : "-"
+      const nilaiLama = typeof d.jabatan_lama === "object" ? Number(d.jabatan_lama?.nilai || 0) : 0
+      const jabatanBaruNama = typeof d.jabatan_baru === "object" ? d.jabatan_baru?.nama : (d.jabatan ?? "-")
+      const gradeBaru = typeof d.jabatan_baru === "object" ? d.jabatan_baru?.grade : (d.grade ?? "-")
+      const nilaiBaru = typeof d.jabatan_baru === "object" ? Number(d.jabatan_baru?.nilai || 0) : Number(d.nilai || 0)
+
       const mapped = {
-        id: res.nomor_usulan || res.id,
-        nip: res.NIP,
-        pegawai: res.pegawai.nama,
-        unit: res.unit_nama,
-        jenis: res.jenis_pegawai || "Dosen",
-        statusKepegawaian: res.pegawai.status_kepegawaian,
-        golongan: res.pegawai.pangkat_golongan,
-        jabatanLama: res.jabatan_lama.nama,
-        gradeLama: res.jabatan_lama.grade,
-        nilaiJabatanLama: res.jabatan_lama.nilai || 0,
-        jabatanBaru: res.jabatan_baru.nama,
-        gradeBaru: res.jabatan_baru.grade,
-        nilaiJabatanBaru: res.jabatan_baru.nilai || 0,
-        lama: `${res.jabatan_lama.nama} (${res.jabatan_lama.grade})`,
-        baru: `${res.jabatan_baru.nama} (${res.jabatan_baru.grade})`,
-        mulai: res.tanggal_berlaku,
-        diajukan: res.diajukan_at,
-        status: res.status,
-        catatan: res.catatan_verifikator,
-        sk: res.dokumen?.nama_file || "-",
-        dokumenPath: res.dokumen?.file_path,
-        jenisPerubahan: res.jenis_perubahan,
-        // Estimasi P1 (simplified)
-        p1Lama: res.jabatan_lama.nilai || 0,
-        p1Baru: res.jabatan_baru.nilai || 0,
-        riwayatJabatanResmi: res.riwayat_jabatan || [],
+        id: d.nomor_usulan || String(d.id),
+        nip: d.NIP || d.nip || "-",
+        pegawai: d.pegawai?.nama || d.nama || "-",
+        unit: d.unit_nama || d.unit || "-",
+        jenis: d.jenis_pegawai || "Dosen",
+        statusKepegawaian: d.pegawai?.status_kepegawaian || "PNS",
+        golongan: d.pegawai?.pangkat_golongan || "-",
+        jabatanLama: jabatanLamaNama,
+        gradeLama,
+        nilaiJabatanLama: nilaiLama,
+        jabatanBaru: jabatanBaruNama,
+        gradeBaru,
+        nilaiJabatanBaru: nilaiBaru,
+        lama: `${jabatanLamaNama} (${gradeLama})`,
+        baru: `${jabatanBaruNama} (${gradeBaru})`,
+        mulai: d.tanggal_berlaku || "-",
+        diajukan: d.diajukan_at || "-",
+        status: d.status,
+        catatan: d.catatan_verifikator,
+        sk: d.dokumen?.nama_file || "-",
+        tanggalSK: d.dokumen?.tanggal_upload || d.diajukan_at || "-",
+        dokumenSk: d.dokumen || null,
+        dokumenSpmt: d.dokumen_spmt || null,
+        dokumenPath: d.dokumen?.file_path,
+        jenisPerubahan: d.jenis_perubahan,
+        p1Lama: nilaiLama,
+        p1Baru: nilaiBaru,
+        riwayatJabatanResmi: d.riwayat_jabatan || [],
         pemeriksaanOtomatis: {
-          tidakTumpangTindih: true, // Backend should provide this
-          dokumenLengkap: !!res.dokumen,
+          tidakTumpangTindih: true,
+          dokumenLengkap: !!d.dokumen,
           jabatanTersedia: true,
-        }
+        },
       }
       
       setData(mapped)
@@ -102,7 +114,7 @@ export default function PenetapanJabatanDetailPage() {
   }
 
   const selisihP1 = data ? data.p1Baru - data.p1Lama : 0
-  const isActionable = data?.status === "terverifikasi"
+  const isActionable = data?.status === "diverifikasi" || data?.status === "terverifikasi"
 
   const handleConfirmTetapkan = async () => {
     setSaveError(null)
@@ -156,6 +168,44 @@ export default function PenetapanJabatanDetailPage() {
       toast.error("Gagal memproses penolakan")
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const openPdfPreview = async (doc: { nama_file: string; preview_url: string; ada_file?: boolean }) => {
+    if (!doc?.preview_url || !doc?.ada_file) {
+      toast.error("Berkas PDF fisik tidak ditemukan di server.")
+      return
+    }
+    setPreviewDoc(doc)
+    setIsPdfPreviewOpen(true)
+    setLoadingPdf(true)
+    try {
+      const res = await api.get(doc.preview_url, { responseType: "blob" })
+      const url = URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }))
+      setPdfBlobUrl(url)
+    } catch {
+      setPdfBlobUrl(null)
+      toast.error("Gagal memuat pratinjau berkas PDF.")
+    } finally {
+      setLoadingPdf(false)
+    }
+  }
+
+  const downloadPdf = async (doc: { nama_file: string; preview_url: string; ada_file?: boolean }) => {
+    if (!doc?.preview_url || !doc?.ada_file) {
+      toast.error("Berkas PDF fisik tidak ditemukan di server.")
+      return
+    }
+    try {
+      const res = await api.get(`${doc.preview_url}?download=1`, { responseType: "blob" })
+      const url = URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }))
+      const a = document.createElement("a")
+      a.href = url
+      a.download = doc.nama_file || "dokumen.pdf"
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch {
+      toast.error("Gagal mengunduh berkas PDF.")
     }
   }
 
@@ -348,10 +398,12 @@ export default function PenetapanJabatanDetailPage() {
                     {data.riwayatJabatanResmi.map((rw, idx) => (
                       <tr key={idx} className={rw.status === "Berlaku" ? "bg-emerald-50/40" : ""}>
                         <td className="p-3 font-semibold">{rw.jabatan}</td>
-                        <td className="p-3 font-mono">G{rw.grade} ({rw.nilaiJabatan})</td>
-                        <td className="p-3">{rw.mulai}</td>
-                        <td className="p-3">{rw.selesai}</td>
-                        <td className="p-3 font-mono text-muted-foreground">{rw.sk}</td>
+                        <td className="p-3 font-mono">
+                          {rw.grade} ({rw.nilaiJabatan ? rupiah(rw.nilaiJabatan) : "-"})
+                        </td>
+                        <td className="p-3">{rw.mulai || "-"}</td>
+                        <td className="p-3">{rw.selesai || "-"}</td>
+                        <td className="p-3 font-mono text-muted-foreground">{rw.sk || "-"}</td>
                         <td className="p-3">
                           <Badge
                             variant="outline"
@@ -427,26 +479,60 @@ export default function PenetapanJabatanDetailPage() {
               <h3 className="font-semibold text-sm border-b pb-2 flex items-center gap-2">
                 <FileText className="size-4 text-primary" /> Dokumen SK & SPMT
               </h3>
-              <p className="text-xs text-muted-foreground">
-                SK Nomor <span className="font-mono text-foreground">{data.sk}</span> • Tanggal {data.tanggalSK}
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-1 gap-1.5 text-xs"
-                  onClick={() => setIsPdfPreviewOpen(true)}
-                >
-                  <Eye className="size-3.5" /> Pratinjau PDF
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-1 gap-1.5 text-xs"
-                  onClick={() => toast.success(`Mengunduh berkas SK_${data.id}.pdf`)}
-                >
-                  <Download className="size-3.5" /> Unduh PDF
-                </Button>
+              <div className="space-y-2">
+                {data.dokumenSk && (
+                  <div className="rounded-md border p-2.5 space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      SK: <span className="font-mono text-foreground">{data.dokumenSk.nama_file}</span> • Tanggal {data.tanggalSK}
+                    </p>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 gap-1.5 text-xs"
+                        onClick={() => openPdfPreview(data.dokumenSk)}
+                      >
+                        <Eye className="size-3.5" /> Pratinjau SK
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 gap-1.5 text-xs"
+                        onClick={() => downloadPdf(data.dokumenSk)}
+                      >
+                        <Download className="size-3.5" /> Unduh SK
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {data.dokumenSpmt && (
+                  <div className="rounded-md border p-2.5 space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      SPMT: <span className="font-mono text-foreground">{data.dokumenSpmt.nama_file}</span> • Tanggal {data.dokumenSpmt.tanggal_upload || data.tanggalSK}
+                    </p>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 gap-1.5 text-xs"
+                        onClick={() => openPdfPreview(data.dokumenSpmt)}
+                      >
+                        <Eye className="size-3.5" /> Pratinjau SPMT
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 gap-1.5 text-xs"
+                        onClick={() => downloadPdf(data.dokumenSpmt)}
+                      >
+                        <Download className="size-3.5" /> Unduh SPMT
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {!data.dokumenSk && !data.dokumenSpmt && (
+                  <p className="text-xs text-muted-foreground">Tidak ada dokumen SK / SPMT yang diunggah.</p>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -591,19 +677,34 @@ export default function PenetapanJabatanDetailPage() {
         </div>
       </FormDialog>
 
-      <Dialog open={isPdfPreviewOpen} onOpenChange={setIsPdfPreviewOpen}>
-        <DialogContent className="sm:max-w-xl">
+      <Dialog
+        open={isPdfPreviewOpen}
+        onOpenChange={(open) => {
+          setIsPdfPreviewOpen(open)
+          if (!open && pdfBlobUrl) {
+            URL.revokeObjectURL(pdfBlobUrl)
+            setPdfBlobUrl(null)
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Pratinjau Dokumen SK & SPMT ({data.sk})</DialogTitle>
+            <DialogTitle>Pratinjau Dokumen ({previewDoc?.nama_file || data.sk})</DialogTitle>
             <DialogDescription>Dokumen pendukung usulan perubahan jabatan {data.pegawai}</DialogDescription>
           </DialogHeader>
-          <div className="rounded-lg border bg-muted/30 p-8 text-center space-y-3">
-            <FileText className="mx-auto size-12 text-muted-foreground/60" />
-            <p className="text-sm font-semibold">Pratinjau Berkas PDF: {data.sk}.pdf</p>
-            <p className="text-xs text-muted-foreground max-w-md mx-auto">
-              Placeholder pratinjau dokumen SK Rektor / SPMT resmi untuk {data.pegawai} ({data.lama} menjadi{" "}
-              {data.baru}, efektif {data.mulai}).
-            </p>
+          <div className="overflow-hidden rounded-lg border bg-muted/30">
+            {loadingPdf ? (
+              <div className="flex h-[460px] items-center justify-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" /> Memuat berkas PDF...
+              </div>
+            ) : pdfBlobUrl ? (
+              <iframe src={pdfBlobUrl} title={previewDoc?.nama_file || "Pratinjau PDF"} className="h-[480px] w-full border-0" />
+            ) : (
+              <div className="flex h-[300px] flex-col items-center justify-center gap-2 p-6 text-center text-xs text-muted-foreground">
+                <FileText className="size-10 text-muted-foreground/50" />
+                <p>Berkas PDF fisik tidak ditemukan di server.</p>
+              </div>
+            )}
           </div>
         </DialogContent>
       </Dialog>

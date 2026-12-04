@@ -16,6 +16,7 @@ class Jabatan extends Model
     protected $fillable = [
         'kode_id',
         'nama_jabatan',
+        'kategori',
     ];
 
     public function grade(): BelongsTo

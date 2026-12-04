@@ -2,12 +2,9 @@ import { useState, useEffect } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import {
   ArrowLeft,
-  FileText,
-  RefreshCw,
   Printer,
   Download,
   Eye,
-  AlertCircle,
   Users,
   CheckCircle2,
   Loader2,
@@ -62,11 +59,9 @@ export default function SlipDetailPage() {
   const [loading, setLoading] = useState(true)
   const [pengajuan, setPengajuan] = useState<any>(null)
   const [rows, setRows] = useState<SlipPegawaiRow[]>([])
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [selectedSlip, setSelectedSlip] = useState<SlipPegawaiRow | null>(null)
   const [isSlipModalOpen, setIsSlipModalOpen] = useState(false)
   const [isPrintOpen, setIsPrintOpen] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     if (decodedId) {
@@ -125,44 +120,8 @@ export default function SlipDetailPage() {
     }
   }
 
-  const isNettoDitetapkan =
-    pengajuan?.status === "netto_ditetapkan" ||
-    pengajuan?.status === "amprah_tersedia" ||
-    pengajuan?.status === "disahkan" ||
-    pengajuan?.status === "disetujui" ||
-    pengajuan?.status === "selesai"
   const gagalCount = rows.filter((r) => r.statusSlip === "gagal").length
   const terbitCount = rows.filter((r) => r.statusSlip === "terbit").length
-
-  const handleTerbitkanAtauUlang = async () => {
-    if (!isNettoDitetapkan) {
-      const msg = "Netto belum ditetapkan - slip tidak dapat terbit"
-      setErrorMsg(msg)
-      toast.error(msg)
-      return
-    }
-    
-    setErrorMsg(null)
-    setSubmitting(true)
-    
-    try {
-      await uptRemunerasiService.terbitkanSlip(decodedId)
-      
-      toast.success(
-        gagalCount > 0
-          ? `${gagalCount} slip yang gagal berhasil diterbitkan ulang.`
-          : "Seluruh slip P1 unit berhasil diterbitkan."
-      )
-      
-      // Refresh data
-      await fetchSlipDetail()
-    } catch (error: any) {
-      console.error("Error terbitkan slip:", error)
-      toast.error(error.response?.data?.message || "Gagal menerbitkan slip")
-    } finally {
-      setSubmitting(false)
-    }
-  }
 
   if (loading) {
     return (
@@ -342,43 +301,12 @@ export default function SlipDetailPage() {
             <StatusBadge status={pengajuan.status} />
           </div>
         }
-        subtitle={`${pengajuan.id} • Periode ${pengajuan.periode} • Terbit ${terbitCount} dari ${rows.length} sampel pegawai`}
-        actions={
-          <Button
-            size="sm"
-            className={`gap-2 ${!isNettoDitetapkan || submitting ? "opacity-50 cursor-not-allowed" : ""}`}
-            onClick={handleTerbitkanAtauUlang}
-            disabled={!isNettoDitetapkan || submitting}
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="size-4 animate-spin" /> Menerbitkan...
-              </>
-            ) : gagalCount > 0 ? (
-              <>
-                <RefreshCw className="size-4" /> Ulangi yang Gagal ({gagalCount})
-              </>
-            ) : (
-              <>
-                <FileText className="size-4" /> Terbitkan Slip
-              </>
-            )}
-          </Button>
-        }
+        subtitle={`${pengajuan.id} • Periode ${pengajuan.periode} • Terbit ${terbitCount} dari ${rows.length} pegawai (otomatis terbit saat Netto ditetapkan)`}
       />
-
-      {errorMsg && (
-        <WarningBanner variant="error" title="Penerbitan Slip Ditolak">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="size-4 shrink-0" />
-            <span>{errorMsg}</span>
-          </div>
-        </WarningBanner>
-      )}
 
       <WarningBanner variant="info" title="Mekanisme Penerbitan Slip Otomatis">
         Penerbitan slip P1 berlangsung otomatis saat UPT Remunerasi menetapkan <strong>P1 Netto</strong>. Halaman ini
-        digunakan untuk memantau status penerbitan per pegawai serta menerbitkan ulang slip yang mengalami kegagalan.
+        hanya digunakan untuk memantau status penerbitan dan rincian slip per pegawai.
       </WarningBanner>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

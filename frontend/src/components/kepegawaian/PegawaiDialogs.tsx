@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { AreaTeks, Avatar, Bidang } from "@/components/kepegawaian/ui"
-import { GOLONGAN, JENIS_PEGAWAI, STATUS_PEGAWAI, type JenisPegawai, type PegawaiKep, type StatusPegawai } from "@/types/kepegawaian"
+import { GOLONGAN, JENIS_PEGAWAI, PANGKAT_BY_GOLONGAN, STATUS_PEGAWAI, normalisasiGolongan, type JenisPegawai, type PegawaiKep, type StatusPegawai } from "@/types/kepegawaian"
 import { nonaktifkanPegawai, tambahPegawai, ubahPegawai, useKepeg } from "@/data/store-kepegawaian"
 import { kepegawaianService } from "@/services/kepegawaianService"
 import { useAuth } from "@/context/AuthContext"
@@ -21,7 +21,7 @@ export function FormPegawaiDialog({ pegawai, onClose, onSuccess }: { pegawai?: P
   const [email, setEmail] = useState(pegawai?.email ?? "")
   const [jenis, setJenis] = useState<JenisPegawai>(pegawai?.jenis ?? "Dosen")
   const [status, setStatus] = useState<StatusPegawai>(pegawai?.status ?? "PNS")
-  const [golongan, setGolongan] = useState(pegawai?.golongan ?? "III/a")
+  const [golongan, setGolongan] = useState(() => normalisasiGolongan(pegawai?.golongan))
   const [tmt, setTmt] = useState(pegawai?.tmt ?? "")
   const [galat, setGalat] = useState("")
   const [saving, setSaving] = useState(false)
@@ -107,7 +107,7 @@ export function FormPegawaiDialog({ pegawai, onClose, onSuccess }: { pegawai?: P
             </Bidang>
             <Bidang label="Golongan/ruang">
               <Select value={golongan} onValueChange={setGolongan}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>{GOLONGAN.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent></Select>
+                <SelectContent>{GOLONGAN.map((g) => <SelectItem key={g} value={g}>{PANGKAT_BY_GOLONGAN[g]} ({g})</SelectItem>)}</SelectContent></Select>
             </Bidang>
             <Bidang label="TMT di unit"><Input type="date" value={tmt} onChange={(e) => setTmt(e.target.value)} /></Bidang>
           </div>

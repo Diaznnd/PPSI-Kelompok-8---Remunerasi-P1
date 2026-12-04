@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   AlertCircle,
   History,
+  Loader2,
   RotateCcw,
   Search,
   ShieldAlert,
@@ -10,6 +11,8 @@ import {
   UserMinus,
 } from "lucide-react"
 import { toast } from "sonner"
+import { useAuth } from "@/context/AuthContext"
+import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import {
   StatCard,
   DataTable,
@@ -24,10 +27,6 @@ import {
   type ColumnDef,
 } from "./components"
 import {
-  anggotaUptInitial,
-  akunPenggunaInitial,
-  auditUPT,
-  daftarPegawai,
   type AnggotaUPTItem,
   type StatusAnggotaUPT,
 } from "@/types/upt"
@@ -45,12 +44,59 @@ const STATUS_BADGE_MAP: Record<StatusAnggotaUPT, { label: string; className: str
 }
 
 export default function AnggotaUptTab() {
-  const currentEmail = "dewi.anggraini@unand.ac.id"
-  const currentActorName = "Dewi Anggraini"
+  const { akun } = useAuth()
+  const currentEmail = akun?.email || ""
 
-  const [anggotaList, setAnggotaList] = useState<AnggotaUPTItem[]>(anggotaUptInitial)
+  const [anggotaList, setAnggotaList] = useState<AnggotaUPTItem[]>([])
+  const [pegawaiList, setPegawaiList] = useState<any[]>([])
+  const [akunList, setAkunList] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [, setSaving] = useState(false)
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("semua")
+
+  const loadAnggota = async () => {
+    try {
+      setLoading(true)
+      const [akunRes, pegRes] = await Promise.all([
+        uptRemunerasiService.getAkunList(),
+        uptRemunerasiService.getMasterPegawai(),
+      ])
+      const rawAkuns = Array.isArray(akunRes?.data) ? akunRes.data : []
+      const rawPeg = Array.isArray(pegRes?.data) ? pegRes.data : []
+      setAkunList(rawAkuns)
+      setPegawaiList(rawPeg)
+
+      const uptMembers: AnggotaUPTItem[] = rawAkuns
+        .filter(
+          (a: any) =>
+            a.peran === "upt_remunerasi" ||
+            a.role_units?.some((ru: any) => ru.peran === "upt_remunerasi" && ru.aktif)
+        )
+        .map((a: any) => ({
+          id: `upt-${a.id}`,
+          akunId: String(a.id),
+          nama: a.nama || a.username,
+          nip: a.NIP || "-",
+          email: a.email || `${a.username}@unand.ac.id`,
+          unitAsal: a.unit_asal && a.unit_asal !== "-" ? a.unit_asal : "UPT Remunerasi",
+          anggotaSejak: a.created_at?.split("T")[0] || "-",
+          status: (a.aktif ? "aktif" : "peran_dicabut") as StatusAnggotaUPT,
+          riwayat: [],
+        }))
+
+      setAnggotaList(uptMembers)
+    } catch (err) {
+      console.error("Error loading anggota UPT:", err)
+      toast.error("Gagal memuat daftar anggota UPT Remunerasi.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadAnggota()
+  }, [])
 
   const [isPromoteOpen, setIsPromoteOpen] = useState(false)
   const [isConfirmPromoteOpen, setIsConfirmPromoteOpen] = useState(false)
@@ -99,26 +145,40 @@ export default function AnggotaUptTab() {
 
   const kandidatPegawai = useMemo(() => {
     const q = pegawaiQuery.trim().toLowerCase()
-    return daftarPegawai
+    return pegawaiList
       .map((peg) => {
-        const akun = akunPenggunaInitial.find(
-          (a) => a.pegawaiId === peg.id || a.nip === peg.nip
+        const acc = akunList.find(
+          (a) => a.NIP === peg.nip || String(a.pegawai_id) === String(peg.id)
         )
         const existingUpt = anggotaList.find(
           (u) => u.nip === peg.nip && u.status === "aktif"
         )
-        return { peg, akun, isAlreadyActiveUpt: Boolean(existingUpt) }
+        const isVerif =
+          acc?.peran === "verifikator" ||
+          acc?.role_units?.some((ru: any) => ru.peran === "verifikator" && ru.aktif)
+        return {
+          peg,
+          akun: acc
+            ? {
+                id: String(acc.id),
+                email: acc.email || `${acc.username}@unand.ac.id`,
+                status: acc.aktif ? "aktif" : "nonaktif",
+                peranTambahan: isVerif ? "Verifikator" : undefined,
+              }
+            : undefined,
+          isAlreadyActiveUpt: Boolean(existingUpt),
+        }
       })
-      .filter(({ akun, isAlreadyActiveUpt }) => {
+      .filter(({ akun: acc, isAlreadyActiveUpt }) => {
         if (isAlreadyActiveUpt) return false
-        return Boolean(akun && akun.status === "aktif")
+        return Boolean(acc && acc.status === "aktif")
       })
-      .filter(({ peg, akun }) => {
+      .filter(({ peg, akun: acc }) => {
         if (!q) return true
         return (
           peg.nama.toLowerCase().includes(q) ||
           peg.nip.includes(q) ||
-          (akun?.email.toLowerCase().includes(q) ?? false)
+          (acc?.email.toLowerCase().includes(q) ?? false)
         )
       })
       .sort((a, b) => {
@@ -126,23 +186,7 @@ export default function AnggotaUptTab() {
         const bVerif = b.akun?.peranTambahan === "Verifikator" ? 1 : 0
         return aVerif - bVerif
       })
-  }, [pegawaiQuery, anggotaList])
-
-  const catatAudit = (objek: string, detail: string, alasan?: string) => {
-    auditUPT.unshift({
-      id: `AUD-${Date.now().toString().slice(-4)}`,
-      waktu: "15 Nov 2026, 21:40",
-      tanggal: "2026-11-15",
-      pelaku: currentActorName,
-      peran: "UPT Remunerasi",
-      unit: "UPT Remunerasi",
-      aksi: "Ubah Peran",
-      objek,
-      detail,
-      hasil: "Berhasil",
-      alasan,
-    })
-  }
+  }, [pegawaiQuery, pegawaiList, akunList, anggotaList])
 
   const handleOpenPromote = () => {
     setSelectedPegawaiId("")
@@ -178,63 +222,29 @@ export default function AnggotaUptTab() {
     setIsConfirmPromoteOpen(true)
   }
 
-  const handleConfirmPromote = () => {
+  const handleConfirmPromote = async () => {
     const candidate = kandidatPegawai.find((k) => k.peg.id === selectedPegawaiId)
     if (!candidate?.akun) return
 
-    const existing = anggotaList.find((u) => u.nip === candidate.peg.nip)
-    if (existing) {
-      setAnggotaList((prev) =>
-        prev.map((a) =>
-          a.id === existing.id
-            ? {
-                ...a,
-                status: "aktif",
-                riwayat: [
-                  {
-                    aksi: "Beri Peran UPT",
-                    tanggal: promoteTanggal,
-                    pelaku: currentActorName,
-                    alasan: promoteAlasan.trim() || "Penambahan anggota admin UPT Remunerasi.",
-                    nomorSk: promoteSk.trim(),
-                  },
-                  ...a.riwayat,
-                ],
-              }
-            : a
-        )
-      )
-    } else {
-      const newItem: AnggotaUPTItem = {
-        id: `upt-${Date.now()}`,
-        akunId: candidate.akun.id,
-        nama: candidate.peg.nama,
+    try {
+      setSaving(true)
+      await uptRemunerasiService.manageSystemRole({
+        peran: "upt_remunerasi",
+        aksi: "assign",
         nip: candidate.peg.nip,
-        email: candidate.akun.email,
-        unitAsal: candidate.peg.unit,
-        anggotaSejak: "15 Nov 2026",
-        status: "aktif",
-        riwayat: [
-          {
-            aksi: "Beri Peran UPT",
-            tanggal: promoteTanggal,
-            pelaku: currentActorName,
-            alasan: promoteAlasan.trim() || "Penambahan anggota admin UPT Remunerasi.",
-            nomorSk: promoteSk.trim(),
-          },
-        ],
-      }
-      setAnggotaList((prev) => [newItem, ...prev])
+        nomor_sk: promoteSk.trim(),
+        alasan: promoteAlasan.trim() || "Penambahan anggota admin UPT Remunerasi.",
+      })
+      await loadAnggota()
+      setIsConfirmPromoteOpen(false)
+      setIsPromoteOpen(false)
+      toast.success(`Peran UPT Remunerasi berhasil diberikan kepada ${candidate.peg.nama}.`)
+    } catch (err: any) {
+      setPromoteError(err.response?.data?.message || "Gagal memberikan peran UPT Remunerasi.")
+      setIsConfirmPromoteOpen(false)
+    } finally {
+      setSaving(false)
     }
-
-    catatAudit(
-      candidate.peg.nama,
-      `Beri Peran UPT kepada ${candidate.peg.nama} (${promoteSk.trim()})`,
-      promoteAlasan.trim() || "Penugasan admin UPT Remunerasi"
-    )
-    setIsConfirmPromoteOpen(false)
-    setIsPromoteOpen(false)
-    toast.success(`Peran UPT Remunerasi berhasil diberikan kepada ${candidate.peg.nama}.`)
   }
 
   const handleOpenCabut = (item: AnggotaUPTItem) => {
@@ -254,45 +264,33 @@ export default function AnggotaUptTab() {
     setIsConfirmCabutOpen(true)
   }
 
-  const handleConfirmCabut = () => {
+  const handleConfirmCabut = async () => {
     if (!cabutTarget) return
     const alasan = cabutKeterangan.trim()
 
-    setAnggotaList((prev) =>
-      prev.map((a) =>
-        a.id === cabutTarget.id
-          ? {
-              ...a,
-              status: "peran_dicabut",
-              alasanCabut: alasan,
-              riwayat: [
-                {
-                  aksi: "Cabut Peran UPT",
-                  tanggal: "15 Nov 2026",
-                  pelaku: currentActorName,
-                  alasan,
-                  nomorSk: cabutSk.trim() || undefined,
-                },
-                ...a.riwayat,
-              ],
-            }
-          : a
-      )
-    )
-
-    catatAudit(
-      cabutTarget.nama,
-      `Cabut Peran UPT dari ${cabutTarget.nama} (status -> Peran Dicabut)`,
-      alasan
-    )
-
-    setIsConfirmCabutOpen(false)
-    setIsCabutOpen(false)
-    toast.success(`Peran UPT ${cabutTarget.nama} dicabut. Akun tetap normal sebagai Pegawai.`)
-    setCabutTarget(null)
+    try {
+      setSaving(true)
+      await uptRemunerasiService.manageSystemRole({
+        peran: "upt_remunerasi",
+        aksi: "revoke",
+        nip: cabutTarget.nip,
+        nomor_sk: cabutSk.trim() || undefined,
+        alasan,
+      })
+      await loadAnggota()
+      setIsConfirmCabutOpen(false)
+      setIsCabutOpen(false)
+      toast.success(`Peran UPT ${cabutTarget.nama} dicabut. Akun tetap normal sebagai Pegawai.`)
+      setCabutTarget(null)
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Gagal mencabut peran UPT Remunerasi.")
+      setIsConfirmCabutOpen(false)
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const handleConfirmRepromote = () => {
+  const handleConfirmRepromote = async () => {
     if (!repromoteTarget) return
     if (!repromoteSk.trim()) {
       setRepromoteError("Nomor SK/ST penugasan wajib diisi.")
@@ -303,36 +301,26 @@ export default function AnggotaUptTab() {
       return
     }
 
-    setAnggotaList((prev) =>
-      prev.map((a) =>
-        a.id === repromoteTarget.id
-          ? {
-              ...a,
-              status: "aktif",
-              riwayat: [
-                {
-                  aksi: "Beri Peran Kembali",
-                  tanggal: "15 Nov 2026",
-                  pelaku: currentActorName,
-                  alasan: repromoteAlasan.trim(),
-                  nomorSk: repromoteSk.trim(),
-                },
-                ...a.riwayat,
-              ],
-            }
-          : a
-      )
-    )
-    catatAudit(
-      repromoteTarget.nama,
-      `Beri Peran Kembali UPT kepada ${repromoteTarget.nama} (${repromoteSk.trim()})`,
-      repromoteAlasan.trim()
-    )
-    toast.success(`Peran UPT ${repromoteTarget.nama} berhasil diaktifkan kembali.`)
-    setRepromoteTarget(null)
-    setRepromoteSk("")
-    setRepromoteAlasan("")
-    setRepromoteError("")
+    try {
+      setSaving(true)
+      await uptRemunerasiService.manageSystemRole({
+        peran: "upt_remunerasi",
+        aksi: "assign",
+        nip: repromoteTarget.nip,
+        nomor_sk: repromoteSk.trim(),
+        alasan: repromoteAlasan.trim(),
+      })
+      await loadAnggota()
+      toast.success(`Peran UPT ${repromoteTarget.nama} berhasil diaktifkan kembali.`)
+      setRepromoteTarget(null)
+      setRepromoteSk("")
+      setRepromoteAlasan("")
+      setRepromoteError("")
+    } catch (err: any) {
+      setRepromoteError(err.response?.data?.message || "Gagal mengaktifkan peran kembali.")
+    } finally {
+      setSaving(false)
+    }
   }
 
   const columns: ColumnDef<AnggotaUPTItem>[] = [
@@ -436,6 +424,14 @@ export default function AnggotaUptTab() {
       },
     },
   ]
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="size-8 animate-spin text-primary" />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">

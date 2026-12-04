@@ -14,6 +14,36 @@ export const GOLONGAN = [
   "III/a", "III/b", "III/c", "III/d",
   "IV/a", "IV/b", "IV/c", "IV/d", "IV/e",
 ]
+
+export const PANGKAT_BY_GOLONGAN: Record<string, string> = {
+  "I/a": "Juru Muda",
+  "I/b": "Juru Muda Tk. I",
+  "I/c": "Juru",
+  "I/d": "Juru Tk. I",
+  "II/a": "Pengatur Muda",
+  "II/b": "Pengatur Muda Tk. I",
+  "II/c": "Pengatur",
+  "II/d": "Pengatur Tk. I",
+  "III/a": "Penata Muda",
+  "III/b": "Penata Muda Tk. I",
+  "III/c": "Penata",
+  "III/d": "Penata Tk. I",
+  "IV/a": "Pembina",
+  "IV/b": "Pembina Tk. I",
+  "IV/c": "Pembina Utama Muda",
+  "IV/d": "Pembina Utama Madya",
+  "IV/e": "Pembina Utama",
+}
+
+export function normalisasiGolongan(val?: string | null): string {
+  if (!val) return "III/a"
+  const match = val.match(/\b(IV|III|II|I)\s*[/.]\s*([a-e])\b/i)
+  if (match) {
+    const kode = `${match[1].toUpperCase()}/${match[2].toLowerCase()}`
+    if (GOLONGAN.includes(kode)) return kode
+  }
+  return GOLONGAN.includes(val.trim()) ? val.trim() : "III/a"
+}
 export const JABATAN_MASTER = [
   "Asisten Ahli",
   "Lektor",
@@ -24,7 +54,12 @@ export const JABATAN_MASTER = [
   "Analis Kepegawaian Ahli Muda",
   "Teknisi Laboratorium",
 ]
-export const JENIS_USULAN = ["Promosi", "Kenaikan grade", "Mutasi jabatan"] as const
+export const JENIS_USULAN = [
+  "Kenaikan Jabatan Fungsional",
+  "Promosi / Tugas Tambahan",
+  "Mutasi Unit Kerja",
+  "Selesai Tugas Tambahan",
+] as const
 export const KATEGORI_ADU = [
   "Hasil perhitungan",
   "Presensi",

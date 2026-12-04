@@ -31,8 +31,6 @@ import {
   type ColumnDef,
 } from "./components"
 import {
-  daftarPegawai,
-  unitKerja,
   type AkunUserItem,
   type PeranTambahan,
   type StatusEntitas,
@@ -56,6 +54,41 @@ const PERAN_TERIKAT_UNIT: PeranTambahan[] = [
   "Penanggung Jawab Remunerasi Unit",
 ]
 
+const PERAN_CODE_MAP: Record<string, string> = {
+  "Bendahara Unit": "bendahara",
+  "Bidang Kepegawaian Unit": "kepegawaian",
+  "Penanggung Jawab Remunerasi Unit": "penanggung_jawab",
+  "Verifikator": "verifikator",
+  "UPT Remunerasi": "upt_remunerasi",
+  "none": "pegawai",
+}
+
+const PERAN_LABEL_MAP: Record<string, PeranTambahan> = {
+  bendahara: "Bendahara Unit",
+  kepegawaian: "Bidang Kepegawaian Unit",
+  penanggung_jawab: "Penanggung Jawab Remunerasi Unit",
+  verifikator: "Verifikator",
+  upt_remunerasi: "UPT Remunerasi",
+}
+
+interface PegawaiOption {
+  id: string
+  nip: string
+  nama: string
+  unit: string
+  unit_id?: number | null
+  jabatan?: string
+  grade?: string | number
+  statusAktif: StatusEntitas
+}
+
+interface UnitOption {
+  id: number
+  kode: string
+  nama: string
+  tipe: string
+}
+
 const mockImportPreview = [
   { baris: 1, nama: "Dr. Henny Rahmi, S.E., M.M.", nip: "197305141999032020", email: "henny.rahmi@unand.ac.id", peran: "Pegawai", unit: "Rektorat - Bidang II", status: "valid", keterangan: "Valid untuk diimpor" },
   { baris: 2, nama: "Dr. Hefrizal Handra, M.Soc.Sc.", nip: "197402122000031024", email: "hefrizal.handra@unand.ac.id", peran: "Pegawai", unit: "Rektorat - Bidang IV", status: "valid", keterangan: "Valid untuk diimpor" },
@@ -67,6 +100,8 @@ export default function AkunHakAksesPage() {
   const { akun } = useAuth() // Get logged-in user from AuthContext
   const [activeMainTab, setActiveMainTab] = useState<"semua" | "penugasan" | "matriks">("semua")
   const [data, setData] = useState<AkunUserItem[]>([])
+  const [pegawaiList, setPegawaiList] = useState<PegawaiOption[]>([])
+  const [unitList, setUnitList] = useState<UnitOption[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [peranFilter, setPeranFilter] = useState("semua")
@@ -76,50 +111,87 @@ export default function AkunHakAksesPage() {
   // Use logged-in user's email instead of hardcoded
   const currentEmail = akun?.email || ""
 
-  // Fetch akun list from API
+  const mapAkunItems = (rawList: any[]): AkunUserItem[] =>
+    rawList.map((item: any) => {
+      const nonPegawaiRole = item.role_units?.find((r: any) => r.peran !== "pegawai" && r.aktif)
+      const rawPeran = nonPegawaiRole?.peran || item.peran || item.peran_utama
+      const normalizedPeran = String(rawPeran || "").toLowerCase()
+      const mappedPeran =
+        normalizedPeran && normalizedPeran !== "pegawai"
+          ? PERAN_LABEL_MAP[normalizedPeran] ?? (rawPeran as PeranTambahan)
+          : undefined
+      const unitNama =
+        nonPegawaiRole?.unit_nama ||
+        item.unit?.nama ||
+        (item.unit_asal && item.unit_asal !== "-" ? item.unit_asal : undefined)
+
+      return {
+        id: String(item.id),
+        pegawaiId: String(item.pegawai_id || item.NIP || item.id),
+        nama: item.nama || item.username,
+        nip: item.NIP || "-",
+        email: item.email || item.username,
+        peranDasar: "Pegawai",
+        peranTambahan: mappedPeran,
+        unit: unitNama,
+        status: (item.aktif ? "aktif" : "nonaktif") as StatusEntitas,
+        terakhirMasuk: item.last_login || "Aktif",
+        pegawaiStatusAktif: (item.pegawai?.aktif ?? item.aktif ? "aktif" : "nonaktif") as StatusEntitas,
+        tanggalDibuat: item.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
+      }
+    })
+
+  const refreshAkunList = async () => {
+    const response = await uptRemunerasiService.getAkunList()
+    const rawList = Array.isArray(response?.data)
+      ? response.data
+      : Array.isArray(response)
+      ? response
+      : []
+    setData(mapAkunItems(rawList))
+  }
+
+  // Fetch akun, pegawai, and unit list from API
   useEffect(() => {
-    const fetchAkunList = async () => {
+    const fetchInitial = async () => {
       try {
         setLoading(true)
-        const response = await uptRemunerasiService.getAkunList()
-        const rawList = Array.isArray(response?.data)
-          ? response.data
-          : Array.isArray(response)
-          ? response
+        const [akunRes, pegRes, unitRes] = await Promise.all([
+          uptRemunerasiService.getAkunList(),
+          uptRemunerasiService.getMasterPegawai(),
+          uptRemunerasiService.getMasterUnits(),
+        ])
+
+        const rawList = Array.isArray(akunRes?.data)
+          ? akunRes.data
+          : Array.isArray(akunRes)
+          ? akunRes
           : []
+        setData(mapAkunItems(rawList))
 
-        const peranLabelMap: Record<string, PeranTambahan> = {
-          bendahara: "Bendahara Unit",
-          kepegawaian: "Bidang Kepegawaian Unit",
-          penanggung_jawab: "Penanggung Jawab Remunerasi Unit",
-          verifikator: "Verifikator",
-          upt_remunerasi: "UPT Remunerasi",
-        }
+        const rawPegawai = Array.isArray(pegRes?.data) ? pegRes.data : []
+        setPegawaiList(
+          rawPegawai.map((p: any) => ({
+            id: String(p.id || p.nip),
+            nip: String(p.nip),
+            nama: p.nama,
+            unit: p.unit || "-",
+            unit_id: p.unit_id ?? null,
+            jabatan: p.jabatan || "-",
+            grade: p.grade ?? "-",
+            statusAktif: (p.statusAktif === "aktif" ? "aktif" : "nonaktif") as StatusEntitas,
+          }))
+        )
 
-        const mappedData: AkunUserItem[] = rawList.map((item: any) => {
-          const rawPeran = item.peran || item.peran_utama || item.role_units?.[0]?.peran
-          const mappedPeran = rawPeran ? peranLabelMap[String(rawPeran)] ?? rawPeran : undefined
-          const unitNama =
-            item.unit?.nama ||
-            item.role_units?.[0]?.unit_nama ||
-            (item.unit_asal && item.unit_asal !== "-" ? item.unit_asal : undefined)
-
-          return {
-            id: String(item.id),
-            pegawaiId: String(item.pegawai_id || item.NIP || item.id),
-            nama: item.nama || item.username,
-            nip: item.NIP || "-",
-            email: item.email || item.username,
-            peranDasar: "Pegawai",
-            peranTambahan: mappedPeran as PeranTambahan | undefined,
-            unit: unitNama,
-            status: (item.aktif ? "aktif" : "nonaktif") as StatusEntitas,
-            terakhirMasuk: item.last_login || "Aktif",
-            pegawaiStatusAktif: (item.pegawai?.aktif ?? item.aktif ? "aktif" : "nonaktif") as StatusEntitas,
-            tanggalDibuat: item.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
-          }
-        })
-        setData(mappedData)
+        const rawUnits = Array.isArray(unitRes?.data) ? unitRes.data : []
+        setUnitList(
+          rawUnits.map((u: any) => ({
+            id: Number(u.id),
+            kode: u.kode || `UNIT-${u.id}`,
+            nama: u.nama,
+            tipe: u.jenis || u.tipe || "Unit Kerja",
+          }))
+        )
       } catch (error) {
         console.error("Error fetching akun list:", error)
         toast.error("Gagal memuat daftar akun.")
@@ -129,7 +201,7 @@ export default function AkunHakAksesPage() {
       }
     }
 
-    fetchAkunList()
+    fetchInitial()
   }, [])
 
   const [addStep, setAddStep] = useState(1)
@@ -185,10 +257,10 @@ export default function AkunHakAksesPage() {
   }
 
   const handleSelectPegawai = (pegId: string) => {
-    const peg = daftarPegawai.find((p) => p.id === pegId)
+    const peg = pegawaiList.find((p) => p.id === pegId)
     if (!peg) return
 
-    const existing = data.find((a) => a.pegawaiId === pegId)
+    const existing = data.find((a) => a.pegawaiId === pegId || a.nip === peg.nip)
     if (existing) {
       setAddErrors({ pegawai: `Pegawai ${peg.nama} sudah memiliki akun aktif (${existing.email}).` })
       return
@@ -204,7 +276,7 @@ export default function AkunHakAksesPage() {
       .replace(/\.+/g, ".")
       .replace(/^\.|\.$/g, "")
     setNewEmail(`${cleanName}@unand.ac.id`)
-    setNewUnit(peg.unit)
+    setNewUnit(peg.unit_id ? String(peg.unit_id) : "")
   }
 
   const handleNextStep = () => {
@@ -254,48 +326,38 @@ export default function AkunHakAksesPage() {
   }
 
   const handleSaveNewAccount = async () => {
-    const peg = daftarPegawai.find((p) => p.id === newSelectedPegawaiId)
+    const peg = pegawaiList.find((p) => p.id === newSelectedPegawaiId)
     if (!peg) return
 
     try {
       setLoading(true)
-      
-      // Call API to create new account
+      const peranCode = PERAN_CODE_MAP[newPeranTambahan] || "pegawai"
+      const unitIdVal =
+        newPeranTambahan !== "none" &&
+        PERAN_TERIKAT_UNIT.includes(newPeranTambahan as PeranTambahan) &&
+        newUnit
+          ? parseInt(newUnit, 10)
+          : null
+
+      const usernameClean = newEmail.trim().toLowerCase().replace(/@unand\.ac\.id$/i, "")
       const payload = {
-        username: newEmail.trim().toLowerCase(),
+        username: usernameClean,
         NIP: peg.nip,
-        password: undefined, // System will send activation email
-        peran: newPeranTambahan === "none" ? "Pegawai" : newPeranTambahan,
-        unit_id: newPeranTambahan !== "none" && PERAN_TERIKAT_UNIT.includes(newPeranTambahan as PeranTambahan) 
-          ? parseInt(newUnit) 
-          : null,
+        password: "password",
+        peran: peranCode,
+        unit_id: unitIdVal,
+        roles: peranCode !== "pegawai" ? [{ peran: peranCode, unit_id: unitIdVal }] : [],
       }
 
       const response = await uptRemunerasiService.storeAkun(payload)
 
-      if (response.success) {
-        // Add to local state
-        const newAccount: AkunUserItem = {
-          id: response.data.id.toString(),
-          pegawaiId: peg.id,
-          nama: peg.nama,
-          nip: peg.nip,
-          email: newEmail.trim().toLowerCase(),
-          peranDasar: "Pegawai",
-          peranTambahan: newPeranTambahan === "none" ? undefined : (newPeranTambahan as PeranTambahan),
-          unit: newPeranTambahan !== "none" && PERAN_TERIKAT_UNIT.includes(newPeranTambahan as PeranTambahan) ? newUnit : undefined,
-          status: "aktif",
-          terakhirMasuk: "Belum pernah",
-          pegawaiStatusAktif: peg.statusAktif,
-          tanggalDibuat: new Date().toISOString().split("T")[0],
-        }
-
-        setData((prev) => [newAccount, ...prev])
+      if (response?.success || response?.akun) {
+        await refreshAkunList()
         setIsAddOpen(false)
         resetAddForm()
-        toast.success(`Akun ${newAccount.nama} berhasil dibuat. Undangan aktivasi telah dikirim ke ${newAccount.email}.`)
+        toast.success(`Akun ${peg.nama} berhasil dibuat (${usernameClean}@unand.ac.id, password default: password).`)
       } else {
-        toast.error(response.message || "Gagal membuat akun baru.")
+        toast.error(response?.message || "Gagal membuat akun baru.")
       }
     } catch (error: any) {
       console.error("Error creating account:", error)
@@ -308,7 +370,8 @@ export default function AkunHakAksesPage() {
   const handleOpenEdit = (akun: AkunUserItem) => {
     setSelectedAkun(akun)
     setEditPeranTambahan(akun.peranTambahan || "none")
-    setEditUnit(akun.unit || "")
+    const matchedUnit = unitList.find((u) => u.nama === akun.unit)
+    setEditUnit(matchedUnit ? String(matchedUnit.id) : "")
     setEditError("")
     setIsEditOpen(true)
   }
@@ -339,38 +402,28 @@ export default function AkunHakAksesPage() {
 
     try {
       setLoading(true)
-      
+      const peranCode = PERAN_CODE_MAP[editPeranTambahan] || "pegawai"
+      const unitIdVal =
+        editPeranTambahan !== "none" &&
+        PERAN_TERIKAT_UNIT.includes(editPeranTambahan as PeranTambahan) &&
+        editUnit
+          ? parseInt(editUnit, 10)
+          : null
+
       const payload = {
-        peran: editPeranTambahan === "none" ? "Pegawai" : editPeranTambahan,
-        unit_id: editPeranTambahan !== "none" && PERAN_TERIKAT_UNIT.includes(editPeranTambahan as PeranTambahan)
-          ? parseInt(editUnit)
-          : null,
+        peran: peranCode,
+        unit_id: unitIdVal,
+        roles: peranCode !== "pegawai" ? [{ peran: peranCode, unit_id: unitIdVal }] : [],
       }
 
       const response = await uptRemunerasiService.updateAkun(selectedAkun.id, payload)
 
-      if (response.success) {
-        // Update local state
-        setData((prev) =>
-          prev.map((item) => {
-            if (item.id === selectedAkun.id) {
-              return {
-                ...item,
-                peranTambahan: editPeranTambahan === "none" ? undefined : (editPeranTambahan as PeranTambahan),
-                unit:
-                  editPeranTambahan !== "none" && PERAN_TERIKAT_UNIT.includes(editPeranTambahan as PeranTambahan)
-                    ? editUnit
-                    : undefined,
-              }
-            }
-            return item
-          })
-        )
-
+      if (response?.success || response?.akun) {
+        await refreshAkunList()
         setIsEditOpen(false)
-        toast.success(`Hak akses akun ${selectedAkun.nama} berhasil diperbarui. Menu pengguna akan berubah langsung.`)
+        toast.success(`Hak akses akun ${selectedAkun.nama} berhasil diperbarui.`)
       } else {
-        setEditError(response.message || "Gagal memperbarui akun.")
+        setEditError(response?.message || "Gagal memperbarui akun.")
       }
     } catch (error: any) {
       console.error("Error updating account:", error)
@@ -387,9 +440,9 @@ export default function AkunHakAksesPage() {
       setLoading(true)
       const response = await uptRemunerasiService.resetPasswordAkun(selectedAkun.id)
       
-      if (response.success) {
+      if (response?.success || response?.message) {
         setIsResetOpen(false)
-        toast.success(`Tautan pembaruan kata sandi telah dikirim ke ${selectedAkun.email}. Kata sandi lama tetap berlaku sampai diganti.`)
+        toast.success(`Kata sandi akun ${selectedAkun.nama} berhasil direset ke default ("password").`)
       } else {
         toast.error(response.message || "Gagal mengirim tautan reset password.")
       }
@@ -420,7 +473,7 @@ export default function AkunHakAksesPage() {
       setLoading(true)
       const response = await uptRemunerasiService.toggleAkunStatus(selectedAkun.id)
       
-      if (response.success) {
+      if (response?.success || typeof response?.aktif === "boolean") {
         const nextStatus: StatusEntitas = selectedAkun.status === "aktif" ? "nonaktif" : "aktif"
         
         // Update local state
@@ -597,13 +650,13 @@ export default function AkunHakAksesPage() {
   ]
 
   const filteredPegawaiList = useMemo(() => {
-    return daftarPegawai.filter(
+    return pegawaiList.filter(
       (p) =>
         p.nama.toLowerCase().includes(newPegawaiSearch.toLowerCase()) ||
         p.nip.includes(newPegawaiSearch) ||
         p.unit.toLowerCase().includes(newPegawaiSearch.toLowerCase())
     )
-  }, [newPegawaiSearch])
+  }, [pegawaiList, newPegawaiSearch])
 
   return (
     <div className="space-y-6">
@@ -727,8 +780,8 @@ export default function AkunHakAksesPage() {
               className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:ring-1 focus:ring-ring"
             >
               <option value="semua">Semua Unit Kerja</option>
-              {unitKerja.map((u) => (
-                <option key={u.kode} value={u.nama}>
+              {unitList.map((u) => (
+                <option key={u.id} value={u.nama}>
                   {u.nama}
                 </option>
               ))}
@@ -959,8 +1012,8 @@ export default function AkunHakAksesPage() {
                   }`}
                 >
                   <option value="">-- Pilih Unit Kerja --</option>
-                  {unitKerja.map((u) => (
-                    <option key={u.kode} value={u.nama}>
+                  {unitList.map((u) => (
+                    <option key={u.id} value={String(u.id)}>
                       {u.nama} ({u.tipe})
                     </option>
                   ))}
@@ -981,12 +1034,12 @@ export default function AkunHakAksesPage() {
               <div className="grid grid-cols-2 gap-2 text-muted-foreground">
                 <span>Nama Pegawai:</span>
                 <span className="font-medium text-foreground">
-                  {daftarPegawai.find((p) => p.id === newSelectedPegawaiId)?.nama}
+                  {pegawaiList.find((p) => p.id === newSelectedPegawaiId)?.nama}
                 </span>
 
                 <span>NIP:</span>
                 <span className="font-mono text-foreground">
-                  {daftarPegawai.find((p) => p.id === newSelectedPegawaiId)?.nip}
+                  {pegawaiList.find((p) => p.id === newSelectedPegawaiId)?.nip}
                 </span>
 
                 <span>Email Institusi:</span>
@@ -1086,8 +1139,8 @@ export default function AkunHakAksesPage() {
                   className="mt-1 w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
                 >
                   <option value="">-- Pilih Unit Kerja --</option>
-                  {unitKerja.map((u) => (
-                    <option key={u.kode} value={u.nama}>
+                  {unitList.map((u) => (
+                    <option key={u.id} value={String(u.id)}>
                       {u.nama} ({u.tipe})
                     </option>
                   ))}
