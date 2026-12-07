@@ -20,9 +20,6 @@ class Amprah extends Model
         'status',
         'total_remunerasi',
         'total_pengurangan',
-        'total_pajak',
-        'total_lkb_pajak',
-        'total_netto',
         'total_bruto',
         'psk_nama',
         'psk_nip',
@@ -38,9 +35,6 @@ class Amprah extends Model
             'tanggal_terbit' => 'date',
             'total_remunerasi' => 'decimal:2',
             'total_pengurangan' => 'decimal:2',
-            'total_pajak' => 'decimal:2',
-            'total_lkb_pajak' => 'decimal:2',
-            'total_netto' => 'decimal:2',
             'total_bruto' => 'decimal:2',
         ];
     }

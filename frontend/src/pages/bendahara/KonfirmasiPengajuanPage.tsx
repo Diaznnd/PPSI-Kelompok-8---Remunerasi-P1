@@ -385,7 +385,7 @@ export default function KonfirmasiPengajuanPage() {
                 <p className="font-semibold text-foreground">Tahap Selanjutnya:</p>
                 <ol className="list-inside list-decimal space-y-1 text-muted-foreground">
                   <li>Verifikator memeriksa kelengkapan &amp; kepatuhan data bruto unit</li>
-                  <li>Jika disetujui, lanjut ke UPT Remunerasi untuk penetapan pajak &amp; netto</li>
+                  <li>Jika disetujui, lanjut ke UPT Remunerasi untuk penetapan pajak</li>
                   <li>Setelah disahkan, dokumen Amprah &amp; Slip P1 diterbitkan</li>
                 </ol>
               </div>

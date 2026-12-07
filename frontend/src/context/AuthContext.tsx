@@ -35,10 +35,10 @@ export const useAuth = () => useContext(Ctx)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [akun, setAkun] = useState<Akun | null>(null)
-  const [loading, setLoading] = useState<boolean>(() => !!localStorage.getItem("token"))
+  const [loading, setLoading] = useState<boolean>(() => !!sessionStorage.getItem("token"))
 
   useEffect(() => {
-    const token = localStorage.getItem("token")
+    const token = sessionStorage.getItem("token")
     if (!token) {
       setLoading(false)
       return
@@ -62,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         })
       })
       .catch(() => {
-        localStorage.removeItem("token")
+        sessionStorage.removeItem("token")
         setAkun(null)
       })
       .finally(() => setLoading(false))
@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (username: string, password: string): Promise<Akun> => {
     // Autentikasi langsung ke database melalui POST /api/login
     const { data } = await api.post("/login", { username, password })
-    localStorage.setItem("token", data.token)
+    sessionStorage.setItem("token", data.token)
 
     const user: Akun = {
       id: data.akun.id,
@@ -91,11 +91,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const logout = () => {
-    // Logout dengan menghapus token di backend dan local storage
+    // Logout dengan menghapus token di backend dan session storage
     api.post("/logout")
       .catch(() => {})
       .finally(() => {
-        localStorage.removeItem("token")
+        sessionStorage.removeItem("token")
         setAkun(null)
         window.location.href = "/login"
       })

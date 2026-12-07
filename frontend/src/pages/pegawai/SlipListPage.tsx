@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom"
 import { useEffect, useMemo, useState } from "react"
-import { ArrowRight, CalendarCheck, Download, FileText, TrendingUp, Wallet } from "lucide-react"
+import { AlertCircle, ArrowRight, CalendarCheck, Download, FileText, TrendingUp, Wallet } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -32,8 +32,8 @@ export default function SlipListPage() {
 
   const ringkasan = useMemo(() => {
     const terbaru = slips[0]
-    const totalNetto = slips.reduce((sum, s) => sum + Number(s.JumlahNetto || 0), 0)
-    const rataNetto = slips.length > 0 ? Math.round(totalNetto / slips.length) : 0
+    const totalBruto = slips.reduce((sum, s) => sum + Number(s.JumlahBruto || s.JumlahNetto || 0), 0)
+    const rataBruto = slips.length > 0 ? Math.round(totalBruto / slips.length) : 0
     const avgKehadiran =
       slips.length > 0
         ? (
@@ -42,7 +42,7 @@ export default function SlipListPage() {
           ).toFixed(1)
         : "0.0"
 
-    return { terbaru, totalNetto, rataNetto, avgKehadiran }
+    return { terbaru, totalBruto, rataBruto, avgKehadiran }
   }, [slips])
 
   const unduhPdf = async (idSlip: string, _nomorSlip: string) => {
@@ -62,41 +62,53 @@ export default function SlipListPage() {
   return (
     <>
       <PageHeading
-        title="Slip Remunerasi P1"
-        desc="Riwayat pembayaran P1, analisis komponen penghasilan, dan laporan absensi resmi Anda."
+        title="Slip Remunerasi P1 (Bruto Terverifikasi)"
+        desc="Riwayat perhitungan P1 Bruto yang telah diverifikasi, komponen potongan kehadiran, dan laporan absensi resmi Anda."
       />
+
+      <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+        <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+        <div>
+          <p className="font-semibold">Informasi Perhitungan Bruto</p>
+          <p className="mt-0.5">
+            Nominal yang ditampilkan pada slip P1 ini masih merupakan <strong>perhitungan Bruto</strong> (P1 setelah
+            potongan kehadiran/hukdis) yang telah diverifikasi oleh Tim Verifikator UPT Remunerasi. Perhitungan
+            pajak PPh 21 dan transfer dana dilakukan oleh unit kerja masing-masing di luar sistem SIREMUN-P1.
+          </p>
+        </div>
+      </div>
 
       {/* KPI Ringkasan Nilai Bisnis */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Panel className="border-l-4 border-l-emerald-500">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>P1 Netto Terbaru</span>
+            <span>P1 Bruto Terbaru</span>
             <Wallet className="size-4 text-emerald-600" />
           </div>
           <p className="mt-2 text-xl font-bold text-foreground">
-            {ringkasan.terbaru ? rupiah(ringkasan.terbaru.JumlahNetto) : "Rp 0"}
+            {ringkasan.terbaru ? rupiah(ringkasan.terbaru.JumlahBruto ?? ringkasan.terbaru.JumlahNetto) : "Rp 0"}
           </p>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {ringkasan.terbaru ? `Periode ${ringkasan.terbaru.Periode}` : "Belum ada periode terbit"}
+            {ringkasan.terbaru ? `Periode ${ringkasan.terbaru.Periode} (Bruto)` : "Belum ada periode terbit"}
           </p>
         </Panel>
 
         <Panel className="border-l-4 border-l-primary">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Akumulasi P1 Netto</span>
+            <span>Akumulasi P1 Bruto</span>
             <TrendingUp className="size-4 text-primary" />
           </div>
-          <p className="mt-2 text-xl font-bold text-foreground">{rupiah(ringkasan.totalNetto)}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">Dari {slips.length} periode tercatat</p>
+          <p className="mt-2 text-xl font-bold text-foreground">{rupiah(ringkasan.totalBruto)}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Dari {slips.length} periode terverifikasi</p>
         </Panel>
 
         <Panel className="border-l-4 border-l-sky-500">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Rata-rata per Periode</span>
+            <span>Rata-rata Bruto per Periode</span>
             <FileText className="size-4 text-sky-600" />
           </div>
-          <p className="mt-2 text-xl font-bold text-foreground">{rupiah(ringkasan.rataNetto)}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">Estimasi penerimaan bulanan</p>
+          <p className="mt-2 text-xl font-bold text-foreground">{rupiah(ringkasan.rataBruto)}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Nilai Bruto sebelum potongan pajak</p>
         </Panel>
 
         <Panel className="border-l-4 border-l-amber-500">
@@ -136,9 +148,9 @@ export default function SlipListPage() {
                 <TableHead className="pl-6">Periode</TableHead>
                 <TableHead>Nomor Slip</TableHead>
                 <TableHead>Kehadiran</TableHead>
-                <TableHead>Bruto P1</TableHead>
-                <TableHead>Pajak &amp; Potongan</TableHead>
-                <TableHead>Jumlah Netto</TableHead>
+                <TableHead>P1 Awal</TableHead>
+                <TableHead>Potongan Kehadiran</TableHead>
+                <TableHead>Jumlah Bruto</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="pr-6 text-right">Aksi</TableHead>
               </TableRow>
@@ -154,11 +166,11 @@ export default function SlipListPage() {
                     </span>{" "}
                     <span className="text-muted-foreground">({s.absensi?.persen_kehadiran ?? 100}%)</span>
                   </TableCell>
-                  <TableCell className="text-xs">{rupiah(s.JumlahBruto)}</TableCell>
+                  <TableCell className="text-xs">{rupiah(s.RemunerasiP1 ?? s.JumlahBruto)}</TableCell>
                   <TableCell className="text-xs text-rose-600">
-                    - {rupiah(Number(s.PenguranganKehadiran || 0) + Number(s.PajakPPh21 || 0))}
+                    - {rupiah(Number(s.PenguranganKehadiran || 0))}
                   </TableCell>
-                  <TableCell className="font-bold text-primary">{rupiah(s.JumlahNetto)}</TableCell>
+                  <TableCell className="font-bold text-primary">{rupiah(s.JumlahBruto ?? s.JumlahNetto)}</TableCell>
                   <TableCell>
                     <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
                       {s.StatusSlip}

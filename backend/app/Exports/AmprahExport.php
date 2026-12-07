@@ -43,10 +43,6 @@ class AmprahExport implements FromCollection, WithHeadings, WithMapping, WithSty
             'Remunerasi P1',
             'Pengurangan Kehadiran',
             'Jumlah Bruto',
-            'Pajak PPh 21',
-            'Pajak TER',
-            'Tab Pajak',
-            'Jumlah Netto',
             'No Rekening',
             'Tanda Tangan',
         ];
@@ -70,10 +66,6 @@ class AmprahExport implements FromCollection, WithHeadings, WithMapping, WithSty
             $row['p1_gross'] ?? 0,
             $row['total_potongan'] ?? 0,
             $row['bruto'] ?? $row['p1_setelah_potongan'] ?? 0,
-            $row['pajak'] ?? 0,
-            $row['pajak_ter'] ?? $row['pajak'] ?? 0,
-            $row['tab_pajak'] ?? 0,
-            $row['netto'] ?? $row['p1_netto'] ?? 0,
             $row['rekening'] ?? '-',
             $index . '. ...........',
         ];
@@ -82,7 +74,7 @@ class AmprahExport implements FromCollection, WithHeadings, WithMapping, WithSty
     public function styles(Worksheet $sheet): ?array
     {
         // Header styling
-        $sheet->getStyle('A1:R1')->applyFromArray([
+        $sheet->getStyle('A1:N1')->applyFromArray([
             'font' => [
                 'bold' => true,
                 'color' => ['rgb' => 'FFFFFF'],

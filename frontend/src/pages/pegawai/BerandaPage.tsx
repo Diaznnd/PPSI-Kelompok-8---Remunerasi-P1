@@ -107,7 +107,7 @@ export default function BerandaPage() {
           <div>
             <PanelTitle
               icon={FileText}
-              title="Slip P1 Terbaru"
+              title="Slip P1 Terbaru (Bruto)"
               desc={slip ? `Periode ${slip.Periode} • ${slip.NomorSlip || "-"}` : "Belum ada slip P1 terbit"}
               right={
                 slip && (
@@ -115,7 +115,7 @@ export default function BerandaPage() {
                     variant="outline"
                     className="border-emerald-200 bg-emerald-50 font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
                   >
-                    {slip.StatusSlip || "Terbit"}
+                    {slip.StatusSlip || "Terverifikasi (Bruto)"}
                   </Badge>
                 )
               }
@@ -125,9 +125,12 @@ export default function BerandaPage() {
               <div className="mt-5 space-y-4 border-t pt-5">
                 <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border bg-slate-50/70 p-4 dark:bg-slate-900/40">
                   <div>
-                    <p className="text-xs font-medium text-muted-foreground">Jumlah Netto P1 Diterima</p>
+                    <p className="text-xs font-medium text-muted-foreground">Jumlah Bruto P1 (Terverifikasi)</p>
                     <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-foreground">
-                      {rupiah(slip.JumlahNetto)}
+                      {rupiah(slip.JumlahBruto ?? slip.JumlahNetto)}
+                    </p>
+                    <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+                      Nilai Bruto setelah verifikasi UPT Remunerasi. Pajak &amp; transfer dilakukan oleh unit masing-masing.
                     </p>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">

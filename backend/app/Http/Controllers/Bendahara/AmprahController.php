@@ -55,7 +55,7 @@ class AmprahController extends Controller
             'nomor' => $a->nomor_amprah ?? '—',
             'kelompok' => $a->kelompok ?? 'Semua Pegawai',
             'jumlah' => (int) ($a->jumlah_pegawai ?? 0),
-            'netto' => (float) ($a->total_netto ?? 0),
+            'bruto' => (float) ($a->total_bruto ?? 0),
             'terbit' => $a->tanggal_terbit?->translatedFormat('d F Y') ?? '—',
             'tersedia' => in_array($a->status, ['terbit', 'dibayar']),
         ]);
@@ -104,8 +104,6 @@ class AmprahController extends Controller
                     'remP1' => (float) $h->p1_gross,
                     'pengurangan' => (float) $h->potongan_total,
                     'bruto' => (float) $h->p1_setelah_potongan,
-                    'pajak' => (float) $h->pajak_pph21,
-                    'netto' => (float) $h->p1_netto,
                     'no_rekening' => $h->pegawai?->no_rekening ?? '-',
                 ];
             });
@@ -120,8 +118,6 @@ class AmprahController extends Controller
         $totalRemP1 = (float) $hasilList->sum('remP1');
         $totalPengurangan = (float) $hasilList->sum('pengurangan');
         $totalBruto = (float) ($amprah?->total_bruto ?? $hasilList->sum('bruto'));
-        $totalPajak = (float) ($amprah?->total_pajak ?? $hasilList->sum('pajak'));
-        $totalNetto = (float) ($amprah?->total_netto ?? $hasilList->sum('netto'));
         $nomorAmprah = $amprah?->nomor_amprah ?? ('AMP-' . $id);
         $kelompok = $amprah?->kelompok ?? 'Semua Pegawai';
         $tglTerbit = $amprah?->tanggal_terbit?->translatedFormat('d F Y') ?? '-';
@@ -135,6 +131,7 @@ class AmprahController extends Controller
             'nomor' => $nomorAmprah,
             'kelompok' => $kelompok,
             'periode' => $periodeLabel,
+            'periode_kode' => $periodeKode,
             'bulan_bayar' => $bulanBayar,
             'terbit' => $tglTerbit,
             'ppk_nama' => $amprah?->psk_nama ?? 'Pejabat Pembuat Komitmen (PPK)',
@@ -144,8 +141,6 @@ class AmprahController extends Controller
                 'remP1' => $totalRemP1,
                 'pengurangan' => $totalPengurangan,
                 'bruto' => $totalBruto,
-                'pajak' => $totalPajak,
-                'netto' => $totalNetto,
             ],
             'data' => $hasilList,
             'amprah' => [
@@ -155,8 +150,6 @@ class AmprahController extends Controller
                 'periode' => $periodeLabel,
                 'tanggal_terbit' => $tglTerbit,
                 'total_bruto' => $totalBruto,
-                'total_pajak' => $totalPajak,
-                'total_netto' => $totalNetto,
                 'jumlah_pegawai' => $hasilList->count(),
             ],
             'daftar_pegawai' => $hasilList,

@@ -90,7 +90,7 @@ export default function AmprahListPage() {
       toast.error("Tidak ada data amprah untuk diekspor.")
       return
     }
-    const headers = ["Periode", "Nomor Amprah", "Kelompok", "Jumlah Pegawai", "Total Jumlah Netto", "Tanggal Terbit", "Status"]
+    const headers = ["Periode", "Nomor Amprah", "Kelompok", "Jumlah Pegawai", "Total Bruto (Rp)", "Tanggal Terbit", "Status"]
     const csvRows = [
       headers,
       ...filteredDaftar.map((a) => [
@@ -98,7 +98,7 @@ export default function AmprahListPage() {
         a.nomor,
         a.kelompok,
         a.tersedia ? String(a.jumlah) : "0",
-        a.tersedia ? String(a.netto ?? 0) : "0",
+        a.tersedia ? String(a.bruto ?? 0) : "0",
         a.terbit,
         a.tersedia ? "Amprah Tersedia" : "Belum Tersedia",
       ]),
@@ -208,7 +208,7 @@ export default function AmprahListPage() {
                         "Nomor Amprah",
                         "Kelompok",
                         "Jumlah Pegawai",
-                        "Total Jumlah Netto",
+                        "Total Bruto (Rp)",
                         "Tanggal Terbit",
                         "Status",
                         "Aksi",
@@ -242,7 +242,7 @@ export default function AmprahListPage() {
                         <td className="px-4 py-4 text-muted-foreground">{a.kelompok}</td>
                         <td className="px-4 py-4 tabular-nums">{a.tersedia ? `${a.jumlah} org` : "—"}</td>
                         <td className="px-4 py-4 font-semibold tabular-nums text-emerald-800">
-                          {a.tersedia ? rupiah(a.netto ?? 0) : "—"}
+                          {a.tersedia ? rupiah(a.bruto ?? 0) : "—"}
                         </td>
                         <td className="px-4 py-4 text-muted-foreground">{a.terbit}</td>
                         <td className="px-4 py-4">

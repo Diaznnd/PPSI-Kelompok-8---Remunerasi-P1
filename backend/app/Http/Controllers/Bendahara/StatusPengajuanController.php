@@ -48,23 +48,22 @@ class StatusPengajuanController extends Controller
 
         $result = $daftarPengajuan->map(function ($p) {
             $dikembalikan = $p->status === 'dikembalikan';
-            $done = 1;
+            $done = 0; // Default: belum ada langkah selesai
+            
             if ($p->status === 'draft') {
-                $done = 1;
+                $done = 2; // Step 2: Perhitungan selesai (presensi + perhitungan = 2 step)
             } elseif ($p->status === 'diajukan') {
-                $done = 2;
+                $done = 2; // Step 2: Diajukan ke verifikator
             } elseif ($p->status === 'diverifikasi' || $p->status === 'terverifikasi') {
-                $done = 3;
-            } elseif (in_array($p->status, ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia', 'netto_ditetapkan'])) {
-                $done = 4;
+                $done = 3; // Step 3: Diverifikasi
+            } elseif (in_array($p->status, ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia'])) {
+                $done = 4; // Step 4: Disetujui & selesai
             }
 
             $riwayatFormatted = $p->riwayatStatus->map(function ($r, $idx) use ($p) {
                 $keputusan = 'Diajukan';
                 if (in_array($r->ke_status, ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia'])) {
                     $keputusan = 'Disahkan & Amprah Terbit';
-                } elseif ($r->ke_status === 'netto_ditetapkan') {
-                    $keputusan = 'Netto Ditetapkan';
                 } elseif ($r->ke_status === 'dikembalikan') {
                     $keputusan = 'Dikembalikan';
                 } elseif (in_array($r->ke_status, ['diverifikasi', 'terverifikasi'])) {

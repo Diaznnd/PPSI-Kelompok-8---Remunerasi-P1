@@ -52,7 +52,7 @@ export const NAV_UPT: { to: string; label: string; icon: LucideIcon; grup: strin
   { to: "/upt-remunerasi/status", label: "Pantau Status Pengajuan", icon: Activity, grup: "APPROVAL & PENGESAHAN" },
 
   { to: "/upt-remunerasi/amprah", label: "Amprah & Lembar Verifikasi", icon: FileText, grup: "OUTPUT & PENERBITAN" },
-  { to: "/upt-remunerasi/slip", label: "Penerbitan Slip P1 Netto", icon: Receipt, grup: "OUTPUT & PENERBITAN" },
+  { to: "/upt-remunerasi/slip", label: "Penerbitan Slip P1 Bruto", icon: Receipt, grup: "OUTPUT & PENERBITAN" },
   { to: "/upt-remunerasi/rekapitulasi", label: "Rekapitulasi P1", icon: Table2, grup: "OUTPUT & PENERBITAN" },
 
   { to: "/upt-remunerasi/pengaduan", label: "Pengaduan Eskalasi", icon: AlertCircle, grup: "LAYANAN" },

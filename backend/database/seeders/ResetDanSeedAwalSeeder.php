@@ -60,9 +60,11 @@ class ResetDanSeedAwalSeeder extends Seeder
             MasterGradeJabatanSeeder::class,
         ]);
 
-        // 3. Ambil 2 Unit Kerja Utama (+ 1 Unit Pusat UPT untuk Admin UPT/Verifikator)
+        // 3. Ambil 4 Unit Kerja Utama (+ 1 Unit Pusat UPT untuk Admin UPT/Verifikator)
         $unitFti = UnitKerja::where('nama', 'Fakultas Teknologi Informasi')->firstOrFail();
         $unitFt = UnitKerja::where('nama', 'Fakultas Teknik')->firstOrFail();
+        $unitFeb = UnitKerja::where('nama', 'Fakultas Ekonomi dan Bisnis')->firstOrFail();
+        $unitFk = UnitKerja::where('nama', 'Fakultas Kedokteran')->firstOrFail();
         $unitUpt = UnitKerja::where('nama', 'UPT Remunerasi')->firstOrFail();
 
         // 4. Ambil Master Jabatan resmi dari MasterGradeJabatanSeeder (tanpa duplikasi)
@@ -86,7 +88,7 @@ class ResetDanSeedAwalSeeder extends Seeder
             ];
         }
 
-        // 5. Seed 50 Pegawai FTI + 50 Pegawai FT dengan Distribusi Role Masing-masing Unit:
+        // 5. Seed 50 Pegawai per Unit (FTI + FT + FEB + FK) dengan Distribusi Role Masing-masing Unit:
         //    - Index 0      : 1 Penanggung Jawab (penanggung_jawab)
         //    - Index 1 - 2  : 2 Bendahara (bendahara)
         //    - Index 3 - 4  : 2 Kepegawaian (kepegawaian)
@@ -109,6 +111,8 @@ class ResetDanSeedAwalSeeder extends Seeder
         $unitConfigs = [
             ['unit' => $unitFti, 'slug' => 'fti', 'prefix' => '1981'],
             ['unit' => $unitFt,  'slug' => 'ft',  'prefix' => '1982'],
+            ['unit' => $unitFeb, 'slug' => 'feb', 'prefix' => '1983'],
+            ['unit' => $unitFk,  'slug' => 'fk',  'prefix' => '1984'],
         ];
 
         $fixtureDir = storage_path('fixtures');
@@ -276,6 +280,6 @@ class ResetDanSeedAwalSeeder extends Seeder
         ]);
         RoleUnit::create(['role_id' => $akunUpt->id, 'unit_id' => $unitUpt->id, 'peran' => 'upt_remunerasi', 'aktif' => true]);
 
-        $this->command->info('Reset DB + AUTO_INCREMENT selesai! Seeded 50 pegawai FTI & 50 pegawai FT (1 PJ, 2 Bendahara, 2 Kepegawaian, 45 Pegawai per unit) + Verifikator & UPT.');
+        $this->command->info('Reset DB + AUTO_INCREMENT selesai! Seeded 50 pegawai per unit (FTI, FT, FEB, FK) = 200 pegawai total (1 PJ, 2 Bendahara, 2 Kepegawaian, 45 Pegawai per unit) + Verifikator & UPT.');
     }
 }

@@ -52,7 +52,7 @@ export default function StatusPengajuanUnitPage() {
     <>
       <PageHeading
         title="Status & Timeline Pengajuan P1 Unit"
-        desc="Pantau progres verifikasi real-time, riwayat evaluasi, dan prediksi jadwal pencairan P1 unit Anda (Mode Pemantauan)."
+        desc="Pantau progres verifikasi real-time, riwayat evaluasi, dan prediksi jadwal penerbitan Amprah P1 unit Anda (Mode Pemantauan)."
       />
       <div className="space-y-6 pb-10">
         {/* Hero Status Card */}
