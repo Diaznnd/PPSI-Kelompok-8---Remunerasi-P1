@@ -168,9 +168,11 @@ export function HasilPerhitunganView({
       setDownloading(true)
       toast.info("Menyiapkan dokumen rekapitulasi format resmi...")
       let blob: Blob
+      let isFallbackCsv = false
       try {
         blob = await bendaharaService.downloadRekapExcel(periodeKode)
       } catch {
+        isFallbackCsv = true
         const csvRows: string[][] = [
           ["REKAPITULASI PENGURANGAN REMUNERASI P1 UNIVERSITAS ANDALAS"],
           [`Unit / Fakultas: ${unitNama}`, `Periode: ${periodeLabel}`],
@@ -310,12 +312,16 @@ export function HasilPerhitunganView({
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
-      a.download = `Rekapitulasi_Pengurangan_Remunerasi_P1_${periodeKode}.csv`
+      a.download = `Rekapitulasi_Pengurangan_Remunerasi_P1_${periodeKode}.${isFallbackCsv ? "csv" : "xlsx"}`
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
       window.URL.revokeObjectURL(url)
-      toast.success("Dokumen Rekapitulasi Excel/CSV berhasil diunduh.")
+      toast.success(
+        isFallbackCsv
+          ? "Dokumen Rekapitulasi CSV (fallback) berhasil diunduh."
+          : "Dokumen Rekapitulasi Excel (.xlsx) berhasil diunduh."
+      )
     } catch (err) {
       console.error("Export error:", err)
       toast.error("Gagal mengunduh berkas rekapitulasi.")
@@ -432,7 +438,7 @@ export function HasilPerhitunganView({
                 ) : (
                   <FileSpreadsheet className="size-3.5 text-emerald-600" />
                 )}
-                Ekspor Rekap Format Excel (CSV)
+                Ekspor Rekap Format Excel (.xlsx)
               </Button>
             </div>
           </div>

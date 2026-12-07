@@ -165,27 +165,14 @@ class HitungPajakController extends Controller
 
             foreach ($hasilList as $h) {
                 $bruto = (float) $h->p1_setelah_potongan;
-                $pangkatGol = (string) ($h->pegawai?->pangkat_golongan ?? '');
-
-                // Hitung Pajak PPh 21 Berdasarkan Golongan (Tabel Potongan Pajak Page 2)
-                $tarifPersen = 5;
-                if (preg_match('/\bIV\/[a-e]\b/i', $pangkatGol) || str_contains($pangkatGol, 'IV/') || stripos($pangkatGol, 'Pembina') !== false) {
-                    $tarifPersen = 15;
-                } elseif (preg_match('/\bIII\/[a-d]\b/i', $pangkatGol) || str_contains($pangkatGol, 'III/') || stripos($pangkatGol, 'Penata') !== false) {
-                    $tarifPersen = 5;
-                } elseif (preg_match('/\bII\/[a-d]\b/i', $pangkatGol) || str_contains($pangkatGol, 'II/') || stripos($pangkatGol, 'Pengatur') !== false) {
-                    $tarifPersen = 5;
-                } elseif (preg_match('/\bI\/[a-d]\b/i', $pangkatGol) || str_contains($pangkatGol, 'I/') || stripos($pangkatGol, 'Juru') !== false) {
-                    $tarifPersen = 0;
-                }
-
-                $pajak = round(($bruto * $tarifPersen) / 100);
-                $netto = max(0, $bruto - $pajak);
+                // Sesuai alur bisnis UNAND: UPT memverifikasi hingga Bruto; PPh 21 & Netto final dihitung BPP di SAKU
+                $pajak = 0;
+                $netto = $bruto;
 
                 $h->pajak_pph21 = $pajak;
                 $h->p1_netto = $netto;
-                $h->tab_pajak = ['skema' => 'Golongan', 'tarif' => $tarifPersen . '%', 'golongan' => $pangkatGol, 'bruto' => $bruto];
-                $h->slip_terbit_at = $now; // Penerbitan Slip P1 Netto otomatis saat disahkan
+                $h->tab_pajak = ['skema' => 'SAKU', 'tarif' => '0%', 'catatan' => 'PPh 21 & Netto dihitung BPP di SAKU', 'bruto' => $bruto];
+                $h->slip_terbit_at = $now; // Penerbitan Slip P1 Bruto otomatis saat disahkan
                 $h->slip_file_path = 'slips/' . $pengajuan->periode . '_' . $h->NIP . '.pdf';
                 $h->amprah_terbit_at = $now;
                 $h->save();

@@ -74,8 +74,6 @@ class RekapitulasiController extends Controller
                 'remP1' => (float) ($h->p1_gross ?? $h->p1_pertimbang ?? 0),
                 'pengurangan' => (float) ($h->potongan_total ?? ($h->pengurangan_rp + $potongDisiplin)),
                 'bruto' => (float) $h->p1_setelah_potongan,
-                'pajak' => (float) $h->pajak_pph21,
-                'netto' => (float) $h->p1_netto,
             ];
         })->values();
 
@@ -83,35 +81,33 @@ class RekapitulasiController extends Controller
         $totalRemP1 = (float) $rows->sum('remP1');
         $totalPengurangan = (float) $rows->sum('pengurangan');
         $totalBruto = (float) $rows->sum('bruto');
-        $totalPajak = (float) $rows->sum('pajak');
-        $totalNetto = (float) $rows->sum('netto');
 
-        // Tren bulanan 6 bulan terakhir (Total Netto P1) dari data real di database
+        // Tren bulanan 6 bulan terakhir (Total Bruto P1) dari data real di database
         $namaBulanSingkat = [
             '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
             '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu',
             '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des',
         ];
-        $bulanNetto = [];
-        $trenNettoBulanan = [];
+        $bulanBruto = [];
+        $trenBrutoBulanan = [];
         $now = now()->startOfMonth();
         for ($i = 5; $i >= 0; $i--) {
             $d = (clone $now)->subMonths($i);
             $kodeB = $d->format('Y-m');
             $bulanSingkat = $namaBulanSingkat[$d->format('m')] ?? $d->format('m');
-            $nettoB = (float) HasilPerhitungan::whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id)->where('aktif', true))
+            $brutoB = (float) HasilPerhitungan::whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id)->where('aktif', true))
                 ->where('periode', $kodeB)
-                ->sum('p1_netto');
-            $nettoJuta = round($nettoB / 1000000, 2);
-            $bulanNetto[] = [
+                ->sum('p1_setelah_potongan');
+            $brutoJuta = round($brutoB / 1000000, 2);
+            $bulanBruto[] = [
                 $bulanSingkat,
-                $nettoJuta,
+                $brutoJuta,
             ];
-            $trenNettoBulanan[] = [
+            $trenBrutoBulanan[] = [
                 'bulan' => $bulanSingkat,
                 'periode' => $kodeB,
-                'total_netto_p1' => $nettoB,
-                'total_netto_juta' => $nettoJuta,
+                'total_bruto_p1' => $brutoB,
+                'total_bruto_juta' => $brutoJuta,
             ];
         }
 
@@ -150,11 +146,9 @@ class RekapitulasiController extends Controller
                 'remP1' => $totalRemP1,
                 'pengurangan' => $totalPengurangan,
                 'bruto' => $totalBruto,
-                'pajak' => $totalPajak,
-                'netto' => $totalNetto,
             ],
-            'tren_bulanan' => $bulanNetto,
-            'tren_netto_bulanan' => $trenNettoBulanan,
+            'tren_bulanan' => $bulanBruto,
+            'tren_bruto_bulanan' => $trenBrutoBulanan,
             'komposisi_potongan' => $komposisi,
             'data' => $rows,
         ]);

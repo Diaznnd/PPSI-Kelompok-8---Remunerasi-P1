@@ -180,8 +180,8 @@ export default function HitungPajakPage() {
       {!loading && (
         <>
       <PageHeader
-        title="Persetujuan Pengajuan P1 (Approval Bertingkat)"
-        subtitle="Approval bertingkat UPT atas hasil telaah verifikator, penetapan PPh 21 Golongan, serta pengesahan terbitnya Amprah & Slip Netto."
+        title="Pengesahan Pengajuan P1 & Lembar Verifikasi (Bruto)"
+        subtitle="Verifikasi dan pengesahan dokumen pengajuan P1 unit hingga nilai Bruto (Jumlah Kotor) sebelum pencairan di SAKU oleh Bendahara (BPP) unit."
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

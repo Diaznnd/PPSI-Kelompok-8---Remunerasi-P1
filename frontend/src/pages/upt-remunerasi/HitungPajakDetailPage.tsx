@@ -492,13 +492,14 @@ export default function HitungPajakDetailPage() {
       )}
 
       {isReadyToProcess && isCalculated && (
-        <WarningBanner variant="warning" title="Mode Pratinjau (Belum Disimpan)">
-          Hasil perhitungan pajak dan P1 Netto di bawah ini masih berupa pratinjau sementara. Klik{" "}
-          <strong>Tetapkan Netto</strong> untuk mengunci hasil dan menerbitkan slip P1 otomatis.
+        <WarningBanner variant="warning" title="Mode Pratinjau Pengesahan Bruto">
+          Verifikasi UPT Remunerasi mencakup sampai nilai <strong>Bruto (P1 Setelah Potongan)</strong>. Klik{" "}
+          <strong>Sahkan Bruto &amp; Terbitkan Lembar Verifikasi</strong> untuk menerbitkan Lembar Verifikasi Resmi
+          dan Slip P1 Bruto pegawai (pajak PPh 21 &amp; Netto final diproses BPP di SAKU).
         </WarningBanner>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="rounded-xl border bg-card p-4">
           <p className="text-[11px] text-muted-foreground">Total P1 Gross</p>
           <p className="mt-1 text-base font-bold text-foreground">{rupiah(totals.gross)}</p>
@@ -507,21 +508,13 @@ export default function HitungPajakDetailPage() {
           <p className="text-[11px] text-muted-foreground">Total Potongan</p>
           <p className="mt-1 text-base font-bold text-rose-700">{rupiah(totals.potongan)}</p>
         </div>
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-[11px] text-muted-foreground">P1 Setelah Potongan</p>
-          <p className="mt-1 text-base font-bold text-foreground">{rupiah(totals.setelahPotongan)}</p>
-        </div>
-        <div className="rounded-xl border bg-card p-4">
-          <p className="text-[11px] text-muted-foreground">Total Pajak (PPh 21)</p>
-          <p className="mt-1 text-base font-bold text-amber-700">
-            {isCalculated ? rupiah(totals.pajak) : <span className="text-xs italic font-normal text-muted-foreground">Belum dihitung</span>}
-          </p>
-        </div>
         <div className="rounded-xl border bg-emerald-50/50 border-emerald-200 p-4">
-          <p className="text-[11px] text-emerald-800 font-medium">Total P1 Netto</p>
-          <p className="mt-1 text-base font-bold text-emerald-700">
-            {isCalculated ? rupiah(totals.netto) : <span className="text-xs italic font-normal text-muted-foreground">Belum dihitung</span>}
-          </p>
+          <p className="text-[11px] text-emerald-800 font-medium">Jumlah Bruto (Terverifikasi UPT)</p>
+          <p className="mt-1 text-base font-bold text-emerald-700">{rupiah(totals.setelahPotongan)}</p>
+        </div>
+        <div className="rounded-xl border bg-amber-50/40 border-amber-200 p-4">
+          <p className="text-[11px] text-amber-800 font-medium">Pajak PPh 21 &amp; Netto Final</p>
+          <p className="mt-1 text-xs font-semibold text-amber-900">Dihitung oleh BPP di SAKU</p>
         </div>
       </div>
 
@@ -581,16 +574,15 @@ export default function HitungPajakDetailPage() {
               <span className="font-semibold">{pengajuan.unit}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Total Pajak PPh 21:</span>
-              <span className="font-semibold">{rupiah(totals.pajak)}</span>
+              <span className="text-muted-foreground">Jumlah Bruto (Terverifikasi):</span>
+              <span className="font-bold text-emerald-700">{rupiah(totals.setelahPotongan)}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Total P1 Netto:</span>
-              <span className="font-bold text-emerald-700">{rupiah(totals.netto)}</span>
-            </div>
+            <p className="text-[11px] text-amber-700 pt-1">
+              * PPh 21 &amp; Netto final diproses oleh Bendahara (BPP) unit di SAKU.
+            </p>
           </div>
         }
-        confirmText="Tetapkan Netto Final"
+        confirmText="Sahkan Bruto & Terbitkan Lembar Verifikasi"
         onConfirm={handleConfirmTetapkanNetto}
       />
 

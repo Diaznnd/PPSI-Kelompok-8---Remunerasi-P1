@@ -60,7 +60,7 @@ export default function StatusPengajuanPage() {
     fetchStatus()
   }, [])
 
-  const s = statusMap[periode] ?? { done: 1, dikembalikan: false, riwayat: [] }
+  const s = statusMap[periode] ?? { done: 0, dikembalikan: false, riwayat: [] }
   const latestHistory = s.riwayat?.[0]
 
   const statusBadgeClass = s.dikembalikan
@@ -136,7 +136,7 @@ export default function StatusPengajuanPage() {
                       {s.dikembalikan
                         ? "Verifikator mengembalikan pengajuan dengan catatan perbaikan yang perlu ditindaklanjuti."
                         : s.done === 4
-                        ? "Pengajuan telah disetujui dan dokumen pencairan telah tersedia."
+                        ? "Pengajuan telah disetujui dan dokumen Amprah telah tersedia untuk diunduh."
                         : "Progres pengajuan sedang berjalan sesuai alur verifikasi institusi."}
                     </p>
                   </div>

@@ -29,10 +29,8 @@ class AuthController extends Controller
             ]);
         }
 
-        // Hapus token lama
-        $akun->tokens()->delete();
-
         // Generate token baru dengan abilities gabungan dari seluruh peran yang dimiliki akun
+        // TIDAK menghapus token lama untuk mendukung multi-tab multi-akun
         $roles = collect($akun->daftar_peran)->pluck('peran')->unique();
         $abilities = [];
         foreach ($roles as $role) {

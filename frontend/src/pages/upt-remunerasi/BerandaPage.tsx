@@ -119,7 +119,7 @@ export default function BerandaUptRemunerasiPage() {
 
   const statCards = [
     {
-      label: "Menunggu Pajak / Netto",
+      label: "Menunggu Pengesahan Bruto",
       value: waitingHitungCount,
       sub: "Pengajuan Terverifikasi",
       icon: Settings2,
@@ -224,7 +224,7 @@ export default function BerandaUptRemunerasiPage() {
         items.push({
           id: p.id,
           unit: p.unit,
-          tugas: isVerif ? "Hitung Pajak & P1 Netto" : "Susun Amprah Pembayaran",
+          tugas: isVerif ? "Sahkan Bruto & Lembar Verifikasi" : "Siapkan Amprah ke SAKU",
           tanggal: p.diajukan_pada || "-",
           status: p.status,
           to: isVerif

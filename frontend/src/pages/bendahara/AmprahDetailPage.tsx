@@ -56,62 +56,27 @@ export default function AmprahDetailPage() {
   const unitNama = amprah.unit_nama || akun?.unit_nama || "Unit Kerja"
   const rows = Array.isArray(amprah.data) ? amprah.data : []
 
-  const unduhExcel = () => {
-    const headers = [
-      "No",
-      "Nama",
-      "NIP",
-      "Golongan",
-      "NPWP",
-      "Jabatan",
-      "Unit Kerja",
-      "Grade",
-      "Nilai Grade (Rp)",
-      "Remunerasi P1 (Rp)",
-      "Pengurangan Kehadiran (Rp)",
-      "Jumlah Bruto (Rp)",
-      "Pajak (Rp)",
-      "Pajak TER (Rp)",
-      "Tab. Pajak (Rp)",
-      "Jumlah Netto (Rp)",
-    ]
-    const csvRows = [
-      [`DAFTAR AMPRAH REMUNERASI P1 - ${unitNama}`],
-      [`Nomor: ${amprah.nomor}`, `Periode: ${amprah.periode}`, `Tanggal Terbit: ${amprah.terbit}`],
-      [],
-      headers,
-      ...rows.map((item: any, i: number) => [
-        String(i + 1),
-        item.nama || "",
-        item.nip || "",
-        item.pangkat || "",
-        item.npwp || "-",
-        item.jabatan || "",
-        unitNama,
-        `G${item.grade || ""}`,
-        String(item.remGrade || 0),
-        String(item.remP1 || 0),
-        String(item.pengurangan || 0),
-        String(item.bruto || 0),
-        String(item.pajak || 0),
-        String(item.pajakTer ?? item.pajak_ter ?? 0),
-        String(item.tabPajak ?? item.tab_pajak ?? 0),
-        String(item.netto || 0),
-      ]),
-    ]
-    const csvContent =
-      "\uFEFF" +
-      csvRows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n")
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `Amprah_${String(amprah.nomor || id).replace(/[^a-zA-Z0-9_-]/g, "_")}.csv`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
-    toast.success("Dokumen Amprah Excel (CSV) berhasil diunduh.")
+  const unduhExcel = async () => {
+    const periodeKode = amprah.periode_kode
+    if (!periodeKode) {
+      toast.error("Periode amprah tidak tersedia untuk ekspor Excel.")
+      return
+    }
+    try {
+      const blob = await bendaharaService.downloadRekapExcel(periodeKode)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `Amprah_${String(amprah.nomor || id).replace(/[^a-zA-Z0-9_-]/g, "_")}_${periodeKode}.xlsx`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+      toast.success("Dokumen Amprah Excel (.xlsx) berhasil diunduh.")
+    } catch (error) {
+      console.error("Error downloading amprah excel:", error)
+      toast.error("Gagal mengunduh dokumen Amprah Excel (.xlsx).")
+    }
   }
 
   const unduhPdf = async () => {

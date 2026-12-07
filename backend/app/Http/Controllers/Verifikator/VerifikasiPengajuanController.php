@@ -504,11 +504,56 @@ class VerifikasiPengajuanController extends Controller
         ]);
 
         return DB::transaction(function () use ($pengajuan, $user, $validated) {
+            $now = Carbon::now();
             $statusSebelum = $pengajuan->status;
-            $catatanAlasan = $validated['catatan'] ?? 'Seluruh validasi otomatis telah diperiksa dan sesuai. Pengajuan diteruskan ke UPT Remunerasi.';
+            $catatanAlasan = $validated['catatan'] ?? 'Seluruh validasi otomatis telah diperiksa dan sesuai. Pengajuan diverifikasi hingga nilai Bruto dan siap diterbitkan Lembar Verifikasi untuk proses pencairan BPP di SAKU.';
 
             $pengajuan->status = 'diverifikasi';
             $pengajuan->save();
+
+            // Terbitkan Slip P1 Bruto & siapkan Amprah Bruto otomatis setelah verifikasi selesai
+            $hasilList = \App\Models\HasilPerhitungan::with('pegawai')->where('pengajuan_id', $pengajuan->id)->get();
+            foreach ($hasilList as $h) {
+                $bruto = (float) $h->p1_setelah_potongan;
+                $h->pajak_pph21 = 0;
+                $h->p1_netto = $bruto;
+                $h->slip_terbit_at = $now;
+                $h->amprah_terbit_at = $now;
+                if (!$h->slip_file_path) {
+                    $h->slip_file_path = 'slips/' . $pengajuan->periode . '_' . $h->NIP . '.pdf';
+                }
+                $h->save();
+            }
+
+            $jenisList = $hasilList
+                ->map(fn ($h) => $h->pegawai?->jenis ?? $h->pegawai?->status_kepegawaian)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+            $kelompokAmprah = count($jenisList) > 0 ? implode(' / ', $jenisList) : 'Semua Pegawai';
+            $periodeClean = preg_replace('/[^0-9]/', '', (string) $pengajuan->periode) ?: $now->format('Ym');
+            $nomorAmprah = 'AMP' . $periodeClean . str_pad((string) $pengajuan->id, 6, '0', STR_PAD_LEFT);
+            $totalBruto = (float) ($pengajuan->total_bruto ?? $hasilList->sum('p1_setelah_potongan'));
+
+            \App\Models\Amprah::updateOrCreate(
+                ['pengajuan_id' => $pengajuan->id],
+                [
+                    'nomor_amprah' => $nomorAmprah,
+                    'kelompok' => $kelompokAmprah,
+                    'status' => 'terbit',
+                    'total_remunerasi' => (float) ($pengajuan->total_remunerasi ?? $hasilList->sum('p1_gross')),
+                    'total_pengurangan' => (float) ($pengajuan->total_pengurangan ?? $hasilList->sum('potongan_total')),
+                    'total_bruto' => $totalBruto,
+                    'total_pajak' => 0,
+                    'total_netto' => $totalBruto,
+                    'jumlah_pegawai' => $hasilList->count(),
+                    'tanggal_terbit' => $now,
+                    'psk_nama' => $user->nama ?? 'Tim Verifikator UPT Remunerasi',
+                    'psk_nip' => $user->NIP,
+                    'bendahara_nama' => $pengajuan->bendahara_nama ?? 'Bendahara Unit',
+                ]
+            );
 
             // Catat Riwayat Status
             RiwayatStatus::create([
@@ -517,25 +562,25 @@ class VerifikasiPengajuanController extends Controller
                 'dari_status' => $statusSebelum,
                 'ke_status' => 'diverifikasi',
                 'catatan_alasan' => $catatanAlasan,
-                'dicatat_at' => Carbon::now(),
+                'dicatat_at' => $now,
             ]);
 
             // Catat Jejak Audit (FR-26 & NFR-05)
             AuditLog::create([
                 'NIP' => $user->NIP,
                 'unit_id' => $pengajuan->unit_id,
-                'aksi' => 'Menyetujui pengajuan',
+                'aksi' => 'Menyetujui pengajuan (Verifikasi Bruto & Terbit Slip Bruto)',
                 'objek_type' => 'PengajuanP1',
                 'objek_id' => $pengajuan->id,
                 'nilai_sebelum' => ['status' => $statusSebelum, 'pengajuan_ke' => $pengajuan->pengajuan_ke],
-                'nilai_sesudah' => ['status' => 'diverifikasi', 'tujuan' => 'UPT Remunerasi'],
+                'nilai_sesudah' => ['status' => 'diverifikasi', 'total_bruto' => $totalBruto, 'nomor_amprah' => $nomorAmprah],
                 'alasan' => $catatanAlasan,
-                'dicatat_at' => Carbon::now(),
+                'dicatat_at' => $now,
             ]);
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Pengajuan P1 berhasil diverifikasi dan diteruskan ke UPT Remunerasi (FR-23).',
+                'message' => 'Pengajuan P1 berhasil diverifikasi hingga Bruto. Slip P1 Bruto pegawai dan Amprah untuk BPP siap.',
                 'data' => [
                     'id' => $pengajuan->nomor_pengajuan ?: $pengajuan->id,
                     'status' => 'Diverifikasi',

@@ -88,7 +88,7 @@ export function PegawaiNotificationBell() {
           items.push({
             id,
             judul: `Slip P1 ${s.Periode} (${s.StatusSlip || "Terbit"})`,
-            pesan: `Netto P1 sebesar ${rupiah(Number(s.JumlahNetto || 0))} telah tercatat (${s.NomorSlip || "-"}).`,
+            pesan: `Bruto P1 sebesar ${rupiah(Number(s.JumlahBruto || 0))} telah tercatat (${s.NomorSlip || "-"}).`,
             waktu: formatWaktu(tanggalRaw, s.Periode || "Terbaru"),
             link: `/pegawai/slip/${s.IDSlip}`,
             kategori: "slip",

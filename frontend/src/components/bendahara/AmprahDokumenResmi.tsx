@@ -13,16 +13,7 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
     remP1: 0,
     pengurangan: 0,
     bruto: 0,
-    pajak: 0,
-    pajakTer: 0,
-    tabPajak: 0,
-    netto: 0,
   }
-
-  const totalPajakTer =
-    ringkasan.pajakTer ?? rows.reduce((s: number, r: any) => s + Number(r.pajakTer ?? r.pajak_ter ?? 0), 0)
-  const totalTabPajak =
-    ringkasan.tabPajak ?? rows.reduce((s: number, r: any) => s + Number(r.tabPajak ?? r.tab_pajak ?? 0), 0)
 
   const kop = amprah.kop || {}
   const kementerian = kop.kementerian || "KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI"
@@ -128,16 +119,12 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
                 "Remunerasi P1",
                 "Pengurangan Kehadiran",
                 "Jumlah Bruto",
-                "Pajak",
-                "Pajak TER",
-                "Tab. Pajak",
-                "Jumlah Netto",
                 "Tanda Tangan",
               ].map((h, idx) => (
                 <th
                   key={h}
                   className={`border border-black p-1.5 ${
-                    idx >= 6 && idx <= 12 ? "text-right" : idx === 0 || idx === 4 || idx === 5 || idx === 13 ? "text-center" : "text-left"
+                    idx >= 6 && idx <= 8 ? "text-right" : idx === 0 || idx === 4 || idx === 5 || idx === 9 ? "text-center" : "text-left"
                   }`}
                 >
                   {h}
@@ -147,8 +134,6 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
           </thead>
           <tbody>
             {rows.map((item: any, i: number) => {
-              const pajakTer = Number(item.pajakTer ?? item.pajak_ter ?? 0)
-              const tabPajak = Number(item.tabPajak ?? item.tab_pajak ?? 0)
               return (
                 <tr key={item.nip || i}>
                   <td className="border border-black p-1.5 text-center">{i + 1}</td>
@@ -180,18 +165,6 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
                   <td className="border border-black p-1.5 text-right font-medium">
                     {(item.bruto || 0).toLocaleString("id-ID")}
                   </td>
-                  <td className="border border-black p-1.5 text-right">
-                    {(item.pajak || 0).toLocaleString("id-ID")}
-                  </td>
-                  <td className="border border-black p-1.5 text-right">
-                    {pajakTer.toLocaleString("id-ID")}
-                  </td>
-                  <td className="border border-black p-1.5 text-right">
-                    {tabPajak.toLocaleString("id-ID")}
-                  </td>
-                  <td className="border border-black p-1.5 text-right font-bold text-emerald-800">
-                    {(item.netto || 0).toLocaleString("id-ID")}
-                  </td>
                   <td className="border border-black p-1.5 text-center text-gray-500 italic">
                     {i + 1}. ............
                   </td>
@@ -208,20 +181,8 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
               <td className="border border-black p-1.5 text-right text-rose-700">
                 {(ringkasan.pengurangan || 0).toLocaleString("id-ID")}
               </td>
-              <td className="border border-black p-1.5 text-right">
-                {(ringkasan.bruto || 0).toLocaleString("id-ID")}
-              </td>
-              <td className="border border-black p-1.5 text-right">
-                {(ringkasan.pajak || 0).toLocaleString("id-ID")}
-              </td>
-              <td className="border border-black p-1.5 text-right">
-                {totalPajakTer.toLocaleString("id-ID")}
-              </td>
-              <td className="border border-black p-1.5 text-right">
-                {totalTabPajak.toLocaleString("id-ID")}
-              </td>
               <td className="border border-black p-1.5 text-right text-emerald-800">
-                {(ringkasan.netto || 0).toLocaleString("id-ID")}
+                {(ringkasan.bruto || 0).toLocaleString("id-ID")}
               </td>
               <td className="border border-black p-1.5" />
             </tr>
@@ -242,7 +203,7 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
           <p className="mt-1 text-[9px] text-gray-500">Pejabat penandatangan diatur oleh UPT Remunerasi.</p>
         </div>
         <p className="mt-6 border-t pt-2 text-[9px] text-gray-500">
-          Amprah menjadi dasar pencairan. Sistem tidak mentransfer dana.
+          Amprah menjadi dasar perhitungan pajak dan transfer. Sistem SIREMUN-P1 hanya mengelola data Bruto.
         </p>
       </div>
     </>

@@ -25,9 +25,10 @@ class SlipController extends Controller
         $remP1 = (float) ($item->p1_pertimbang ?? $item->p1_gross ?? 0);
         $pengurangan = (float) ($item->pengurangan_rp ?? 0);
         $bruto = (float) ($item->p1_setelah_potongan ?? max(0, $remP1 - $pengurangan));
-        $pph21 = (float) ($item->pajak_pph21 ?? 0);
-        $pphTer = (float) ($item->pajak_ter ?? 0);
-        $netto = (float) ($item->p1_netto ?? max(0, $bruto - $pph21));
+        // Sesuai alur bisnis: SIREMUN-P1 menghitung & memverifikasi hingga Bruto; pajak & Netto final dihitung BPP di SAKU
+        $pph21 = 0.0;
+        $pphTer = 0.0;
+        $netto = $bruto;
         $totalPersen = (float) ($item->total_persen_potongan ?? $item->persen_potongan_hadir ?? 0);
 
         $rawRincian = is_array($item->rincian_potongan) && count($item->rincian_potongan) > 0
@@ -109,7 +110,7 @@ class SlipController extends Controller
             'id' => $idSlip,
             'periode' => $periodeStr,
             'nomor' => $nomorSlip,
-            'status' => 'Terbit',
+            'status' => 'Terverifikasi (Bruto)',
             'remunerasiGrade' => $remGrade,
             'persenP1' => $persenP1,
             'pengali' => $pengali,
@@ -128,7 +129,7 @@ class SlipController extends Controller
             'IDSlip' => $idSlip,
             'Periode' => $periodeStr,
             'NomorSlip' => $nomorSlip,
-            'StatusSlip' => 'Terbit',
+            'StatusSlip' => 'Terverifikasi (Bruto)',
             'RemunerasiGrade' => $remGrade,
             'PersenP1' => $persenP1,
             'PengaliStatus' => $pengali,

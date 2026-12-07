@@ -50,6 +50,11 @@ class DashboardController extends Controller
 
         $periodeAktif = $request->query('periode', now()->format('Y-m'));
 
+        // Ambil presensi report terlebih dahulu untuk pengecekan step
+        $presensiReport = PresensiReport::where('unit_id', $unit->id)
+            ->where('periode', $periodeAktif)
+            ->first();
+
         // Cari pengajuan P1 unit untuk periode ini
         $pengajuan = PengajuanP1::where('unit_id', $unit->id)
             ->where('periode', $periodeAktif)
@@ -58,21 +63,27 @@ class DashboardController extends Controller
 
         // Tentukan tahapan stepper dan catatan pengembalian
         $statusLabel = $pengajuan ? $pengajuan->status : 'belum_mulai';
-        $doneStep = 1; // 1: Data Presensi Siap
+        $doneStep = 0; // Default: belum ada langkah selesai
         $dikembalikan = false;
         $catatanPengembalian = null;
 
+        // Step 1: Data Presensi Siap - hanya selesai jika presensi_report ada dan siap_perhitungan = true
+        $presensiSiap = $presensiReport && $presensiReport->siap_perhitungan === true;
+        if ($presensiSiap) {
+            $doneStep = 1;
+        }
+
         if ($pengajuan) {
             if ($pengajuan->status === 'draft') {
-                $doneStep = 2;
+                $doneStep = 2; // Step 2: Perhitungan selesai
             } elseif ($pengajuan->status === 'diajukan') {
-                $doneStep = 3;
+                $doneStep = 3; // Step 3: Pengajuan ke verifikator
             } elseif ($pengajuan->status === 'diverifikasi' || $pengajuan->status === 'terverifikasi') {
-                $doneStep = 4;
-            } elseif (in_array($pengajuan->status, ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia', 'netto_ditetapkan'])) {
-                $doneStep = 5;
+                $doneStep = 4; // Step 4: Verifikasi selesai
+            } elseif (in_array($pengajuan->status, ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia'])) {
+                $doneStep = 5; // Step 5: Amprah tersedia
             } elseif ($pengajuan->status === 'dikembalikan') {
-                $doneStep = 2;
+                $doneStep = 2; // Kembali ke step 2 untuk perbaikan
                 $dikembalikan = true;
                 $riwayatTerakhir = RiwayatStatus::where('pengajuan_id', $pengajuan->id)
                     ->where('ke_status', 'dikembalikan')
@@ -87,10 +98,7 @@ class DashboardController extends Controller
         $totalPegawaiAktif = (clone $pegawaiQuery)->where('aktif', true)->count();
         $nipList = (clone $pegawaiQuery)->where('aktif', true)->pluck('NIP');
 
-        // Presensi lengkap
-        $presensiReport = PresensiReport::where('unit_id', $unit->id)
-            ->where('periode', $periodeAktif)
-            ->first();
+        // Presensi lengkap (presensi_report sudah diambil di atas)
 
         $presensiLengkapCount = PresensiBulanan::whereIn('NIP', $nipList)
             ->when($presensiReport, fn ($q) => $q->where('presensi_report_id', $presensiReport->id))
@@ -141,7 +149,7 @@ class DashboardController extends Controller
             'jadwal' => [
                 ['tgl' => '1–5', 'judul' => 'Rekap absensi & Approval PJ Unit', 'status' => $presensiReport?->status_approval === 'disetujui' ? 'Selesai' : ($presensiReport ? 'Menunggu Approval' : 'Belum Selesai')],
                 ['tgl' => '6–8', 'judul' => 'Perhitungan & Pengajuan oleh Bendahara', 'status' => $presensiReport?->status_approval === 'disetujui' ? 'Siap Dijalankan' : 'Terkunci'],
-                ['tgl' => '9–13', 'judul' => 'Verifikasi dan Amprah', 'status' => 'Akan datang'],
+                ['tgl' => '9–13', 'judul' => 'Verifikasi UPT & Amprah Bruto', 'status' => 'Akan datang'],
             ],
         ]);
     }

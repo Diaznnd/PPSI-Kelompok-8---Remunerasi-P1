@@ -37,7 +37,7 @@ export default function BerandaBendaharaPage() {
 
         const alurApi = res?.alur_bulan_ini ?? {}
         const statusAlur = String(alurApi.status || "").toLowerCase()
-        const doneStep = Number(alurApi.done_step ?? 1)
+        const doneStep = Number(alurApi.done_step ?? 0) // Default 0 jika belum ada data
         const dikembalikan = Boolean(alurApi.dikembalikan)
         const presensiSiap = Boolean(res?.kesiapan?.presensi_siap)
 
@@ -70,11 +70,18 @@ export default function BerandaBendaharaPage() {
               const judulLower = String(j.judul || "").toLowerCase()
               let dynamicStatus = String(j.status || "Menunggu")
 
+              // Step 1: Presensi
               if (idx === 0 || judulLower.includes("absensi") || judulLower.includes("presensi")) {
-                if (presensiSiap || doneStep >= 2 || amprahPeriodeTersedia) {
+                if (presensiSiap && doneStep >= 1) {
                   dynamicStatus = "Selesai"
+                } else if (presensiSiap) {
+                  dynamicStatus = "Siap Dijalankan"
+                } else {
+                  dynamicStatus = "Menunggu"
                 }
-              } else if (
+              } 
+              // Step 2: Perhitungan & Pengajuan
+              else if (
                 idx === 1 ||
                 judulLower.includes("perhitungan") ||
                 judulLower.includes("pengajuan") ||
@@ -90,14 +97,19 @@ export default function BerandaBendaharaPage() {
                   dynamicStatus = "Selesai"
                 } else if (dikembalikan) {
                   dynamicStatus = "Perlu Perbaikan"
-                } else if (statusAlur === "draft" || doneStep >= 2 || presensiSiap) {
+                } else if (statusAlur === "draft" || doneStep >= 2) {
                   dynamicStatus = "Sedang Berjalan"
+                } else if (presensiSiap && doneStep >= 1) {
+                  dynamicStatus = "Siap Dijalankan"
+                } else {
+                  dynamicStatus = "Terkunci"
                 }
-              } else if (
+              } 
+              // Step 3: Verifikasi & Amprah
+              else if (
                 idx === 2 ||
                 judulLower.includes("verifikasi") ||
-                judulLower.includes("amprah") ||
-                judulLower.includes("pencairan")
+                judulLower.includes("amprah")
               ) {
                 if (amprahPeriodeTersedia) {
                   dynamicStatus = "Selesai"
@@ -108,6 +120,8 @@ export default function BerandaBendaharaPage() {
                   doneStep >= 3
                 ) {
                   dynamicStatus = "Sedang Berjalan"
+                } else {
+                  dynamicStatus = "Akan datang"
                 }
               }
 
@@ -132,8 +146,8 @@ export default function BerandaBendaharaPage() {
 
   const unitNama = data?.unit?.nama || akun?.unit_nama || "Unit Kerja"
   const alur = data?.alur_bulan_ini ?? {
-    status: "draft",
-    done_step: 1,
+    status: "belum_mulai",
+    done_step: 0, // Default 0 jika belum ada presensi
     dikembalikan: false,
     catatan_pengembalian: null,
   }
@@ -178,6 +192,10 @@ export default function BerandaBendaharaPage() {
               <Badge variant="outline" className="border-orange-200 bg-orange-100 text-orange-800">
                 Dikembalikan
               </Badge>
+            ) : alur.status === "belum_mulai" || alur.done_step === 0 ? (
+              <Badge variant="outline" className="border-slate-200 bg-slate-100 text-slate-700 uppercase">
+                Belum Mulai
+              </Badge>
             ) : (
               <Badge variant="outline" className="border-emerald-200 bg-emerald-100 text-emerald-800 uppercase">
                 {alur.status || "Draft"}
@@ -186,24 +204,26 @@ export default function BerandaBendaharaPage() {
           </div>
           <div className="border-t px-6 py-6">
             <Stepper
-              steps={["Data Presensi Siap", "Perhitungan", "Pengajuan", "Verifikasi", "Amprah"]}
-              done={alur.done_step ?? 1}
+              steps={["Data Presensi Siap", "Perhitungan Bruto", "Pengajuan", "Verifikasi UPT", "Amprah Bruto Terbit"]}
+              done={alur.done_step ?? 0}
             />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-b-xl bg-primary/5 px-6 py-3">
             <p className="text-xs text-muted-foreground">
               {alur.catatan_pengembalian ??
                 (alur.status === "amprah_tersedia" || alur.status === "disahkan" || alur.status === "selesai"
-                  ? "Pengajuan P1 telah disahkan UPT dan dokumen Amprah/Slip sudah tersedia."
+                  ? "Amprah Bruto sudah tersedia dan dapat diunduh. Proses perhitungan P1 Bruto selesai."
                   : alur.status === "diverifikasi" || alur.status === "terverifikasi"
-                  ? "Pengajuan P1 telah diverifikasi dan menunggu pengesahan UPT Remunerasi."
+                  ? "Pengajuan P1 telah diverifikasi UPT (Bruto). Amprah Bruto sedang diproses."
                   : alur.done_step >= 3
-                  ? "Pengajuan P1 sedang diproses oleh Tim Verifikator."
+                  ? "Pengajuan P1 sedang diproses oleh Tim Verifikator UPT Remunerasi."
                   : alur.status === "draft"
-                  ? "Perhitungan P1 sudah diproses (Draft). Tinjau hasil perhitungan sebelum diajukan."
-                  : "Periksa kelengkapan data dan jalankan perhitungan P1.")}
+                  ? "Perhitungan Bruto P1 sudah diproses (Draft). Tinjau hasil sebelum diajukan ke Verifikator."
+                  : alur.done_step === 0
+                  ? "Menunggu Bidang Kepegawaian mengunggah dan menyetujui rekap presensi."
+                  : "Periksa kelengkapan data dan jalankan perhitungan Bruto P1.")}
             </p>
-            <Button asChild>
+            <Button asChild disabled={alur.done_step === 0 && alur.status === "belum_mulai"}>
               <Link
                 to={
                   alur.dikembalikan || alur.status === "draft"
@@ -215,6 +235,8 @@ export default function BerandaBendaharaPage() {
                   ? "Perbaiki Pengajuan"
                   : alur.status && alur.status !== "belum_mulai"
                   ? "Lihat Hasil Perhitungan"
+                  : alur.done_step === 0
+                  ? "Menunggu Presensi"
                   : "Mulai Perhitungan"}
               </Link>
             </Button>

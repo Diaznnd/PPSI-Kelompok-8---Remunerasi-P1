@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Bendahara;
 
+use App\Exports\RekapitulasiPenguranganExport;
 use App\Http\Controllers\Controller;
 use App\Models\Grade;
 use App\Models\HasilPerhitungan;
@@ -20,6 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PerhitunganController extends Controller
@@ -113,9 +115,6 @@ class PerhitunganController extends Controller
                         'potongan_hukdis' => (float) ($h->potongan_hukdis ?? 0),
                         'total_potongan' => (float) $h->potongan_total,
                         'p1_setelah_potongan' => (float) $h->p1_setelah_potongan,
-                        'tarif_pajak' => $tarifPajak ?? '-',
-                        'pajak_pph21' => (float) $h->pajak_pph21,
-                        'p1_netto' => (float) $h->p1_netto,
                     ];
                 })->values();
 
@@ -125,8 +124,6 @@ class PerhitunganController extends Controller
                         'gross' => (float) $rekapPegawai->sum('p1_gross'),
                         'potongan' => (float) $rekapPegawai->sum('total_potongan'),
                         'bruto' => (float) $rekapPegawai->sum('p1_setelah_potongan'),
-                        'pajak' => (float) $rekapPegawai->sum('pajak_pph21'),
-                        'netto' => (float) $rekapPegawai->sum('p1_netto'),
                     ],
                     'pegawai' => $rekapPegawai,
                 ];
@@ -897,7 +894,7 @@ class PerhitunganController extends Controller
     }
 
     /**
-     * Ekspor Rekapitulasi Pengurangan Remunerasi P1 dalam Format Excel/CSV Resmi
+     * Ekspor Rekapitulasi Pengurangan Remunerasi P1 dalam Format Excel (.xlsx) Resmi sesuai FORM.xlsx
      */
     public function eksporExcel(Request $request): StreamedResponse|JsonResponse
     {
@@ -910,116 +907,23 @@ class PerhitunganController extends Controller
 
         $periode = $request->query('periode', now()->format('Y-m'));
 
-        $query = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade', 'presensiBulanan'])
+        $data = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade', 'presensiBulanan'])
             ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id))
-            ->where('periode', $periode);
+            ->where('periode', $periode)
+            ->get();
 
-        $data = $query->get();
+        $export = new RekapitulasiPenguranganExport($data, $unit->nama, $periode);
+        $spreadsheet = $export->buildSpreadsheet();
+        $writer = new Xlsx($spreadsheet);
 
-        $headers = [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="Rekapitulasi_Pengurangan_Remunerasi_P1_' . str_replace(' ', '_', $unit->nama) . '_' . $periode . '.csv"',
-        ];
+        $filename = 'Rekapitulasi_Pengurangan_Remunerasi_P1_' . str_replace(' ', '_', $unit->nama) . '_' . $periode . '.xlsx';
 
-        return response()->stream(function () use ($data, $unit, $periode) {
-            $handle = fopen('php://output', 'w');
-            // Write UTF-8 BOM agar Excel membukanya dengan karakter dan encoding yang tepat
-            fprintf($handle, chr(0xEF).chr(0xBB).chr(0xBF));
-
-            // Judul Dokumen Resmi (seperti di FORM.xlsx)
-            fputcsv($handle, ['REKAPITULASI PENGURANGAN REMUNERASI P1 UNIVERSITAS ANDALAS'], ';');
-            fputcsv($handle, ['Unit / Fakultas: ' . $unit->nama, 'Periode: ' . $periode], ';');
-            fputcsv($handle, [], ';');
-
-            // Baris Header Kolom Lengkap
-            fputcsv($handle, [
-                'No', 'Nama', 'NIP', 'Pangkat/Gol.', 'Nama Jabatan', 'Grade Jabatan', 'Unit/Fakultas',
-                'Remunerasi Per Grade Jabatan', 'Kehadiran (P1 40%)', 'P1/Bulan (Rp.)',
-                'TL.1 (0-60) Hari', 'TL.1 %', 'TL.2 (61-75) Hari', 'TL.2 %', 'TL.3 (76-90) Hari', 'TL.3 %',
-                'TL.4 (91-105) Hari', 'TL.4 %', 'TL.5 (106-120) Hari', 'TL.5 %', 'TL.6 (>120) Hari', 'TL.6 %',
-                'PSW.1 (0-60) Hari', 'PSW.1 %', 'PSW.2 (61-75) Hari', 'PSW.2 %', 'PSW.3 (76-90) Hari', 'PSW.3 %',
-                'PSW.4 (91-105) Hari', 'PSW.4 %', 'PSW.5 (106-120) Hari', 'PSW.5 %', 'PSW.6 (>120) Hari', 'PSW.6 %',
-                'Cuti Sakit Hari', 'Cuti Sakit %',
-                'Cuti Bersalin 1&2 Hari', 'Cuti Bersalin 1&2 %',
-                'Cuti Bersalin 3 Hari', 'Cuti Bersalin 3 %',
-                'Cuti Bersalin 4+ Hari', 'Cuti Bersalin 4+ %',
-                'Cuti Alasan Penting Hari', 'Cuti Alasan Penting %',
-                'Alfa Hari', 'Alfa %',
-                'Jumlah Ketidakhadiran (%)', 'Pengurangan Kehadiran (Rp)',
-                'CPNS (%)', 'Pengurangan CPNS (Rp)',
-                'Tugas Belajar (%)', 'Pengurangan Tugas Belajar (Rp)',
-                'SKP Capaian (%)', 'Pengurangan SKP (Rp)',
-                'Hukuman Disiplin (%)', 'Pengurangan Disiplin (Rp)',
-                'Total Pengurangan (Rp)', 'Jumlah Bruto (Rp)',
-                'Tarif PPh 21 (%)', 'Pungutan PPh 21 (Rp)', 'Jumlah Diterima / Netto (Rp)',
-            ], ';');
-
-            $no = 1;
-            foreach ($data as $h) {
-                $p = $h->pegawai;
-                $pr = $h->presensiBulanan;
-                $rinc = $h->rincian_potongan ?? [];
-
-                $tl = $rinc['tl'] ?? [(float)($pr?->s1 ?? 0), (float)($pr?->s2 ?? 0), (float)($pr?->s3 ?? 0), (float)($pr?->s4 ?? 0), (float)($pr?->s5 ?? 0), (float)($pr?->s6 ?? 0)];
-                $psw = $rinc['psw'] ?? [(float)($pr?->pw1 ?? 0), (float)($pr?->pw2 ?? 0), (float)($pr?->pw3 ?? 0), (float)($pr?->pw4 ?? 0), (float)($pr?->pw5 ?? 0), (float)($pr?->pw6 ?? 0)];
-                $sakit = (float)($pr?->cuti_sakit ?? 0);
-                $b12 = (float)($pr?->cuti_bersalin_1_2 ?? 0);
-                $b3 = (float)($pr?->cuti_bersalin_3 ?? 0);
-                $b4 = (float)($pr?->cuti_bersalin_4_plus ?? 0);
-                $penting = (float)($pr?->cuti_alasan_penting ?? 0);
-                $alfa = (float)($pr?->alfa ?? 0);
-
-                $tarifPajak = $rinc['tarif_pajak_persen'] ?? 5;
-
-                fputcsv($handle, [
-                    $no++,
-                    $p?->nama ?? '-',
-                    $h->NIP,
-                    $p?->pangkat_golongan ?? '-',
-                    $h->usulanJabatan?->jabatan?->nama_jabatan ?? 'Pegawai',
-                    $rinc['grade_kode'] ?? ($h->usulanJabatan?->jabatan?->grade?->kode_grade ?? 'Grade 10'),
-                    $unit->nama,
-                    (float)$h->nilai_jabatan,
-                    '40%',
-                    (float)$h->p1_gross,
-                    $tl[0], ($tl[0] * 0.25) . '%',
-                    $tl[1], ($tl[1] * 0.5) . '%',
-                    $tl[2], ($tl[2] * 1.0) . '%',
-                    $tl[3], ($tl[3] * 1.5) . '%',
-                    $tl[4], ($tl[4] * 2.0) . '%',
-                    $tl[5], ($tl[5] * 2.5) . '%',
-                    $psw[0], ($psw[0] * 0.25) . '%',
-                    $psw[1], ($psw[1] * 0.5) . '%',
-                    $psw[2], ($psw[2] * 1.0) . '%',
-                    $psw[3], ($psw[3] * 1.5) . '%',
-                    $psw[4], ($psw[4] * 2.0) . '%',
-                    $psw[5], ($psw[5] * 2.5) . '%',
-                    $sakit, ($sakit * 1.0) . '%',
-                    $b12, ($b12 * 1.0) . '%',
-                    $b3, ($b3 * 2.0) . '%',
-                    $b4, ($b4 * 3.0) . '%',
-                    $penting, ($penting * 3.0) . '%',
-                    $alfa, ($alfa * 5.0) . '%',
-                    (float)$h->persen_potongan_hadir . '%',
-                    $rinc['pengurangan_hadir_rp'] ?? (float)$h->pengurangan_rp,
-                    ($rinc['cpns_persen'] ?? 0) . '%',
-                    $rinc['cpns_rp'] ?? 0,
-                    ($rinc['tubel_persen'] ?? 0) . '%',
-                    $rinc['tubel_rp'] ?? 0,
-                    ($rinc['skp_capaian'] ?? 100) . '%',
-                    $rinc['skp_pengurangan_rp'] ?? 0,
-                    (float)$h->persen_hukdis . '%',
-                    $rinc['potong_disiplin_rp'] ?? 0,
-                    (float)$h->pengurangan_rp,
-                    (float)$h->p1_setelah_potongan,
-                    $tarifPajak . '%',
-                    (float)$h->pajak_pph21,
-                    (float)$h->p1_netto,
-                ], ';');
-            }
-
-            fclose($handle);
-        }, 200, $headers);
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'max-age=0',
+        ]);
     }
 
     /**

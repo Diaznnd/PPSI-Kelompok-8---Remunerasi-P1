@@ -122,21 +122,23 @@ class ProfilController extends Controller
             $tahunSlip = $parts[0] ?? date('Y');
             $bulanSlip = $parts[1] ?? date('m');
             $nomorSlip = 'SLP-P1/' . $tahunSlip . '/' . $bulanSlip . '/' . str_pad((string) $slipTerbaru->id, 6, '0', STR_PAD_LEFT);
-            $netto = (float) $slipTerbaru->p1_netto;
+            $bruto = (float) ($slipTerbaru->p1_setelah_potongan ?? $slipTerbaru->p1_netto ?? 0);
             $periodeSlipLabel = $this->formatPeriodeLabel((string) $slipTerbaru->periode);
 
             $slipFormatted = [
                 'id' => $idSlip,
                 'periode' => $periodeSlipLabel,
                 'nomor' => $nomorSlip,
-                'status' => 'Terbit',
-                'netto' => $netto,
+                'status' => 'Terverifikasi (Bruto)',
+                'bruto' => $bruto,
+                'netto' => $bruto,
                 // PascalCase keys untuk BerandaPage.tsx
                 'IDSlip' => $idSlip,
                 'Periode' => $periodeSlipLabel,
                 'NomorSlip' => $nomorSlip,
-                'StatusSlip' => 'Terbit',
-                'JumlahNetto' => $netto,
+                'StatusSlip' => 'Terverifikasi (Bruto)',
+                'JumlahBruto' => $bruto,
+                'JumlahNetto' => $bruto,
             ];
         }
 

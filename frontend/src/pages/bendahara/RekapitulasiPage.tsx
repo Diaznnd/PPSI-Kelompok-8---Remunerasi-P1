@@ -13,14 +13,14 @@ import { rupiah } from "@/lib/format"
 import { buatDaftarPeriode, getPeriodeSekarang } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 
-type TrenNettoItem = {
+type TrenBrutoItem = {
   bulan: string
   periode?: string
-  total_netto_p1: number
-  total_netto_juta: number
+  total_bruto_p1: number
+  total_bruto_juta: number
 }
 
-const TREN_DATA_KEY: "total_netto_p1" = "total_netto_p1"
+const TREN_DATA_KEY: "total_bruto_p1" = "total_bruto_p1"
 
 export default function RekapitulasiPage() {
   const { akun } = useAuth()
@@ -35,10 +35,8 @@ export default function RekapitulasiPage() {
     remP1: 0,
     pengurangan: 0,
     bruto: 0,
-    pajak: 0,
-    netto: 0,
   })
-  const [trenData, setTrenData] = useState<TrenNettoItem[]>([])
+  const [trenData, setTrenData] = useState<TrenBrutoItem[]>([])
   const [rows, setRows] = useState<any[]>([])
   const [komposisi, setKomposisi] = useState<{ label: string; persen: number; warna: string }[]>([])
 
@@ -64,21 +62,21 @@ export default function RekapitulasiPage() {
             ? await pjUnitService.getRekapitulasi({ periode })
             : await bendaharaService.getRekapitulasi(periode)
         if (res?.ringkasan) setRingkasan(res.ringkasan)
-        if (Array.isArray(res?.tren_netto_bulanan) && res.tren_netto_bulanan.length > 0) {
+        if (Array.isArray(res?.tren_bruto_bulanan) && res.tren_bruto_bulanan.length > 0) {
           setTrenData(
-            res.tren_netto_bulanan.map((item: any) => ({
+            res.tren_bruto_bulanan.map((item: any) => ({
               bulan: String(item.bulan || ""),
               periode: item.periode ? String(item.periode) : undefined,
-              total_netto_p1: Number(item.total_netto_p1 || 0),
-              total_netto_juta: Number(item.total_netto_juta || 0),
+              total_bruto_p1: Number(item.total_bruto_p1 || 0),
+              total_bruto_juta: Number(item.total_bruto_juta || 0),
             }))
           )
         } else if (Array.isArray(res?.tren_bulanan)) {
           setTrenData(
             res.tren_bulanan.map(([b, v]: [string, number]) => ({
               bulan: String(b || ""),
-              total_netto_p1: Math.round(Number(v || 0) * 1_000_000),
-              total_netto_juta: Number(v || 0),
+              total_bruto_p1: Math.round(Number(v || 0) * 1_000_000),
+              total_bruto_juta: Number(v || 0),
             }))
           )
         } else {
@@ -111,57 +109,46 @@ export default function RekapitulasiPage() {
     const totalTahun = trenData.reduce((sum, item) => sum + Number(item[TREN_DATA_KEY] || 0), 0)
     const bulanAktif = trenData.filter((item) => Number(item[TREN_DATA_KEY] || 0) > 0).length
     const rataBulan = bulanAktif > 0 ? Math.round(totalTahun / bulanAktif) : 0
-    const puncak = trenData.reduce<TrenNettoItem>(
+    const puncak = trenData.reduce<TrenBrutoItem>(
       (best, cur) => (Number(cur[TREN_DATA_KEY] || 0) > Number(best[TREN_DATA_KEY] || 0) ? cur : best),
-      trenData[0] || { bulan: "-", total_netto_p1: 0, total_netto_juta: 0 }
+      trenData[0] || { bulan: "-", total_bruto_p1: 0, total_bruto_juta: 0 }
     )
     return { totalTahun, bulanAktif, rataBulan, puncak }
   }, [trenData])
 
-  const exportCsv = () => {
+  const [downloadingExcel, setDownloadingExcel] = useState(false)
+
+  const exportExcel = async () => {
     if (rows.length === 0) {
       toast.error("Tidak ada data rekapitulasi P1 untuk diekspor.")
       return
     }
-    const headers = [
-      "NIP",
-      "Nama Pegawai",
-      "Jabatan",
-      "Grade",
-      "Remunerasi P1 Awal",
-      "Pengurangan Kehadiran",
-      "Jumlah Bruto P1",
-      "Pajak PPh 21",
-      "Jumlah Netto P1",
-    ]
-    const csvRows = [
-      headers.join(","),
-      ...rows.map((item: any) =>
-        [
-          `"${item.nip || ""}"`,
-          `"${item.nama || ""}"`,
-          `"${item.jabatan || ""}"`,
-          `"${item.grade || ""}"`,
-          item.remP1 || 0,
-          item.pengurangan || 0,
-          item.bruto || 0,
-          item.pajak || 0,
-          item.netto || 0,
-        ].join(",")
-      ),
-    ]
-    const blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement("a")
-    link.href = url
-    link.download = `Rekapitulasi_P1_${periode.replace(/\s+/g, "_")}.csv`
-    link.click()
-    URL.revokeObjectURL(url)
-    toast.success(`Rekapitulasi P1 ${periode} berhasil diekspor ke CSV.`)
+    const periodeKode =
+      periodeList.find((p) => p.label === periode)?.kode ||
+      (/^\d{4}-\d{2}$/.test(periode) ? periode : getPeriodeSekarang().kode)
+
+    try {
+      setDownloadingExcel(true)
+      const blob = await bendaharaService.downloadRekapExcel(periodeKode)
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `Rekapitulasi_Pengurangan_Remunerasi_P1_${periodeKode}.xlsx`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+      toast.success(`Rekapitulasi P1 ${periode} berhasil diekspor ke Excel (.xlsx).`)
+    } catch (error) {
+      console.error("Error exporting Excel:", error)
+      toast.error("Gagal mengekspor Rekapitulasi Excel (.xlsx).")
+    } finally {
+      setDownloadingExcel(false)
+    }
   }
 
   const nilaiTren = trenData.map((item) => Number(item[TREN_DATA_KEY] || 0))
-  const maksNetto = Math.max(...nilaiTren, 1)
+  const maksBruto = Math.max(...nilaiTren, 1)
   const unitNama = akun?.unit_nama || "Unit Kerja"
 
   return (
@@ -183,8 +170,19 @@ export default function RekapitulasiPage() {
                 : `Analisis rekapitulasi dan tren Remunerasi P1 ${unitNama} periode ${periode}.`
             }
             action={
-              <Button variant="outline" size="sm" onClick={exportCsv} className="h-9 gap-1.5 text-xs">
-                <Download className="size-3.5 text-emerald-600" /> Ekspor CSV
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={exportExcel}
+                disabled={downloadingExcel}
+                className="h-9 gap-1.5 text-xs"
+              >
+                {downloadingExcel ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Download className="size-3.5 text-emerald-600" />
+                )}
+                Ekspor Excel (.xlsx)
               </Button>
             }
           />
@@ -218,7 +216,7 @@ export default function RekapitulasiPage() {
                 </div>
 
                 <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700 text-[11px]">
-                  Ringkasan Lengkap s.d. Netto
+                  Ringkasan Bruto P1
                 </Badge>
               </div>
 
@@ -252,9 +250,9 @@ export default function RekapitulasiPage() {
               )}
             </Panel>
 
-            {/* Kartu Statistik Bersih (Lengkap dengan PPh 21 & Netto) */}
+            {/* Kartu Statistik Bruto P1 */}
             {tab === "periode" ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Panel className="p-5">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-[11px] font-medium text-muted-foreground">Total Pegawai P1</p>
@@ -290,33 +288,20 @@ export default function RekapitulasiPage() {
                   <p className="mt-1 text-[11px] text-muted-foreground">TL, PSW, Cuti &amp; Alfa</p>
                 </Panel>
 
-                <Panel className="p-5">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-[11px] font-medium text-muted-foreground">Bruto &amp; Pajak PPh 21</p>
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-                      <ShieldCheck className="size-4" />
-                    </span>
-                  </div>
-                  <p className="mt-2 text-lg font-bold tabular-nums text-foreground">{rupiah(ringkasan.bruto || 0)}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    PPh 21: -{rupiah(ringkasan.pajak || 0)}
-                  </p>
-                </Panel>
-
                 <Panel className="border-emerald-200 bg-emerald-50/40 p-5 dark:bg-emerald-950/20">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
-                      Total P1 Netto
+                      Total Bruto P1
                     </p>
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
                       <Wallet className="size-4" />
                     </span>
                   </div>
                   <p className="mt-2 text-lg font-bold tabular-nums text-emerald-800 dark:text-emerald-300">
-                    {rupiah(ringkasan.netto || 0)}
+                    {rupiah(ringkasan.bruto || 0)}
                   </p>
                   <p className="mt-1 text-[11px] text-emerald-700/80 dark:text-emerald-400">
-                    Netto dibayarkan
+                    Hasil verifikasi UPT
                   </p>
                 </Panel>
               </div>
@@ -324,7 +309,7 @@ export default function RekapitulasiPage() {
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Panel className="border-emerald-200 bg-emerald-50/40 p-5">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-[11px] font-semibold text-emerald-800">Akumulasi P1 Netto ({tahunAktif})</p>
+                    <p className="text-[11px] font-semibold text-emerald-800">Akumulasi Bruto P1 ({tahunAktif})</p>
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
                       <Wallet className="size-4" />
                     </span>
@@ -414,12 +399,6 @@ export default function RekapitulasiPage() {
                           -{rupiah(item.pengurangan || 0)}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums font-medium">{rupiah(item.bruto || 0)}</td>
-                        <td className="px-4 py-3 text-right tabular-nums text-amber-700">
-                          -{rupiah(item.pajak || 0)}
-                        </td>
-                        <td className="px-4 py-3 text-right font-bold tabular-nums text-emerald-800">
-                          {rupiah(item.netto || 0)}
-                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -429,7 +408,7 @@ export default function RekapitulasiPage() {
                   <thead className="bg-muted/50 text-left text-[11px] font-semibold text-muted-foreground">
                     <tr>
                       <th className="px-5 py-3">Bulan ({tahunAktif})</th>
-                      <th className="px-5 py-3 text-right">Total Jumlah Netto P1</th>
+                      <th className="px-5 py-3 text-right">Total Bruto P1</th>
                       <th className="px-5 py-3">Status</th>
                     </tr>
                   </thead>
@@ -476,12 +455,12 @@ export default function RekapitulasiPage() {
               <Panel className="p-5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-semibold">Tren Total Netto P1</h2>
+                    <h2 className="text-sm font-semibold">Tren Total Bruto P1</h2>
                     <p className="text-xs text-muted-foreground">Tahun {tahunAktif} (dalam Juta Rupiah)</p>
                   </div>
                   {trenData.some((d) => Number(d[TREN_DATA_KEY] || 0) > 0) && (
                     <span className="rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700">
-                      Puncak: {ringkasanTahunan.puncak.bulan} ({ringkasanTahunan.puncak.total_netto_juta.toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt)
+                      Puncak: {ringkasanTahunan.puncak.bulan} ({ringkasanTahunan.puncak.total_bruto_juta.toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt)
                     </span>
                   )}
                 </div>
@@ -496,7 +475,7 @@ export default function RekapitulasiPage() {
                       <div className="flex h-full flex-col justify-between pb-6 text-right text-[10px] tabular-nums text-muted-foreground">
                         {[1, 0.75, 0.5, 0.25, 0].map((ratio) => (
                           <span key={ratio} className="leading-none">
-                            {((maksNetto * ratio) / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt
+                            {((maksBruto * ratio) / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt
                           </span>
                         ))}
                       </div>
@@ -518,7 +497,7 @@ export default function RekapitulasiPage() {
 
                         {trenData.map((item, idx) => {
                           const nilai = Number(item[TREN_DATA_KEY] || 0)
-                          const heightPct = nilai > 0 ? Math.max(4, (nilai / maksNetto) * 100) : 0
+                          const heightPct = nilai > 0 ? Math.max(4, (nilai / maksBruto) * 100) : 0
                           const isHovered = hoveredTrenIdx === idx
                           const labelTahun = item.periode ? item.periode.slice(0, 4) : tahunAktif
 
@@ -543,7 +522,7 @@ export default function RekapitulasiPage() {
                                     {rupiah(nilai)}
                                   </p>
                                   <p className="text-[10px] text-muted-foreground">
-                                    ({item.total_netto_juta.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Juta)
+                                    ({item.total_bruto_juta.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Juta)
                                   </p>
                                 </div>
                               )}
@@ -552,7 +531,7 @@ export default function RekapitulasiPage() {
                               <div className="flex w-full flex-1 flex-col items-center justify-end pb-0">
                                 <span className="mb-1 whitespace-nowrap text-[10px] font-medium tabular-nums text-muted-foreground">
                                   {nilai > 0
-                                    ? `${item.total_netto_juta.toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt`
+                                    ? `${item.total_bruto_juta.toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt`
                                     : "0"}
                                 </span>
                                 <div className="flex w-full flex-1 items-end justify-center">

@@ -178,11 +178,13 @@ export default function SlipDetailPage() {
 
           <div className="rounded-xl border bg-slate-50/80 px-5 py-4 dark:bg-slate-900/50 md:min-w-[280px] md:text-right">
             <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Total P1 Netto Diterima
+              Total P1 Bruto (Terverifikasi)
             </p>
-            <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-foreground">{rupiah(netto)}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Rekening: {pegawai.NamaBank ? `${pegawai.NamaBank} ${pegawai.NoRekening}` : pegawai.NoRekening || "-"}
+            <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-foreground">
+              {rupiah(slip.JumlahBruto || netto)}
+            </p>
+            <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+              Masih perhitungan Bruto • PPh 21 &amp; Netto final diproses di SAKU
             </p>
           </div>
         </div>
@@ -194,11 +196,7 @@ export default function SlipDetailPage() {
             <div className="flex flex-wrap items-center gap-4 text-[11px]">
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2 rounded-full bg-slate-700 dark:bg-slate-300" />
-                Netto {pctNetto}%
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-amber-500" />
-                Pajak {pctPajak}%
+                Bruto Terverifikasi {pctNetto}%
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2 rounded-full bg-rose-500" />
@@ -210,14 +208,26 @@ export default function SlipDetailPage() {
             <div
               className="bg-slate-700 dark:bg-slate-300"
               style={{ width: `${pctNetto}%` }}
-              title={`Netto: ${rupiah(netto)}`}
+              title={`Bruto: ${rupiah(slip.JumlahBruto || netto)}`}
             />
-            <div className="bg-amber-500" style={{ width: `${pctPajak}%` }} title={`Pajak: ${rupiah(pajak)}`} />
             <div
               className="bg-rose-500"
               style={{ width: `${pctPotongan}%` }}
               title={`Potongan: ${rupiah(pengurangan)}`}
             />
+          </div>
+        </div>
+
+        <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+          <div>
+            <p className="font-semibold">Notice: Perhitungan Masih Berupa Nilai Bruto</p>
+            <p className="mt-0.5">
+              Slip ini menampilkan hasil perhitungan <strong>Bruto</strong> (P1 Awal dikurangi potongan kehadiran/hukdis)
+              yang telah diverifikasi oleh Tim Verifikator UPT Remunerasi. Pemotongan pajak PPh 21 dan penetapan
+              nominal <strong>Netto</strong> final yang ditransfer ke rekening Anda dilakukan oleh Bendahara Unit (BPP)
+              melalui sistem <strong>SAKU</strong>.
+            </p>
           </div>
         </div>
       </Panel>
@@ -414,22 +424,24 @@ export default function SlipDetailPage() {
                 <dd className="font-semibold tabular-nums">- {rupiah(pengurangan)}</dd>
               </div>
               <div className="flex justify-between border-t pt-2.5">
-                <dt className="text-muted-foreground">Jumlah Bruto</dt>
+                <dt className="font-medium text-foreground">Jumlah Bruto (Terverifikasi)</dt>
                 <dd className="font-semibold tabular-nums">{rupiah(slip.JumlahBruto || 0)}</dd>
               </div>
-              <div className="flex justify-between text-rose-700 dark:text-rose-400">
-                <dt className="text-muted-foreground">Potongan Pajak PPh 21</dt>
-                <dd className="font-semibold tabular-nums">- {rupiah(pajak)}</dd>
-              </div>
+              <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                * Pajak PPh 21 dan Netto final dihitung &amp; dicairkan oleh BPP unit di SAKU.
+              </p>
             </dl>
           </div>
 
           <div className="flex flex-col justify-between gap-4 rounded-xl border bg-slate-50/80 p-5 dark:bg-slate-900/50 lg:w-96">
             <div>
               <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Jumlah Netto Diterima
+                Jumlah Bruto Terverifikasi
               </span>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">{rupiah(netto)}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                {rupiah(slip.JumlahBruto || netto)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">Belum termasuk potongan pajak di SAKU</p>
             </div>
             <Button onClick={ajukan} className="w-full bg-emerald-700 text-white hover:bg-emerald-800 shadow-xs">
               <MessageSquare className="mr-1.5 size-4" /> Ajukan Pengaduan atas Slip Ini
