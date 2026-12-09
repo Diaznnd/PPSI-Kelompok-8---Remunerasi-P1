@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react"
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom"
+import { useState, useSyncExternalStore, type ReactNode } from "react"
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom"
 import {
+  ArrowRightLeft,
   Bell,
   ChevronDown,
   GraduationCap,
@@ -12,6 +13,8 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
+import { labelPeran, prefixPeran } from "@/lib/peran"
+import { getActiveGetCount, subscribeApiLoading } from "@/lib/api"
 import { getPeriodeSekarang } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -44,8 +47,15 @@ export default function PortalShell({
   outletContext,
   lebar = "max-w-7xl",
 }: Props) {
-  const { logout } = useAuth()
+  const { akun, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const activeGetCount = useSyncExternalStore(subscribeApiLoading, getActiveGetCount, () => 0)
+  const isFetching = activeGetCount > 0
+  const canSwitchPortal = Boolean(akun && akun.peran !== "pegawai" && (akun.NIP || akun.pegawai_id || akun.peran !== "upt_remunerasi"))
+  const isInPegawaiPortal = location.pathname.startsWith("/pegawai")
+  const switchTargetUrl = isInPegawaiPortal && akun ? `${prefixPeran[akun.peran]}/dashboard` : "/pegawai/dashboard"
+  const switchTargetLabel = isInPegawaiPortal && akun ? `Portal ${labelPeran[akun.peran]}` : "Portal Pegawai"
   const [konfirmasi, setKonfirmasi] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -264,6 +274,19 @@ export default function PortalShell({
 
           {/* Kanan header */}
           <div className="flex items-center gap-3">
+            {canSwitchPortal && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(switchTargetUrl)}
+                className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium"
+                title={`Beralih ke ${switchTargetLabel}`}
+              >
+                <ArrowRightLeft className="size-3.5 text-muted-foreground" />
+                <span>{switchTargetLabel}</span>
+              </Button>
+            )}
             {notificationSlot ?? (
               <Button variant="outline" size="icon" aria-label="Notifikasi">
                 <Bell className="size-4" />
@@ -285,6 +308,14 @@ export default function PortalShell({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                {canSwitchPortal && (
+                  <>
+                    <DropdownMenuItem onSelect={() => navigate(switchTargetUrl)}>
+                      <ArrowRightLeft /> Beralih ke {switchTargetLabel}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 {profileUrl && (
                   <>
                     <DropdownMenuItem onSelect={() => navigate(profileUrl)}>
@@ -300,6 +331,12 @@ export default function PortalShell({
             </DropdownMenu>
           </div>
         </header>
+
+        {isFetching && (
+          <div className="sticky top-16 z-20 h-0.5 w-full overflow-hidden bg-emerald-100">
+            <div className="h-full w-full animate-pulse bg-emerald-600/80" />
+          </div>
+        )}
 
         <main className={cn("mx-auto w-full flex-1 p-4 md:p-8", lebar)}>
           <Outlet context={outletContext} />

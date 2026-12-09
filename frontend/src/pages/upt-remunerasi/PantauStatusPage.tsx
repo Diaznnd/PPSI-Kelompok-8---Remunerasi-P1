@@ -139,12 +139,13 @@ export default function PantauStatusUPTPage() {
     return pengajuanList.filter((item) => {
       const matchPeriode = periodeFilter === "semua" || item.periode === periodeFilter
       const matchUnit = unitFilter === "semua" || item.unit === unitFilter
+      const stLower = String(item.status || "").toLowerCase()
       const matchStatus =
         statusFilter === "semua" ||
-        item.status === statusFilter ||
-        (statusFilter === "terverifikasi" && item.status === "diverifikasi") ||
-        (statusFilter === "diverifikasi" && item.status === "terverifikasi") ||
-        (statusFilter === "amprah_tersedia" && ["selesai", "disetujui"].includes(item.status))
+        stLower === statusFilter ||
+        (statusFilter === "terverifikasi" && stLower === "diverifikasi") ||
+        (statusFilter === "diverifikasi" && stLower === "terverifikasi") ||
+        (statusFilter === "amprah_tersedia" && ["selesai", "disetujui", "disahkan", "netto_ditetapkan"].includes(stLower))
       return matchPeriode && matchUnit && matchStatus
     })
   }, [pengajuanList, periodeFilter, unitFilter, statusFilter])
@@ -318,25 +319,25 @@ export default function PantauStatusUPTPage() {
             done: idx >= 2,
           },
           {
-            tahap: "Netto Ditetapkan",
+            tahap: "Disahkan (P1 Bruto)",
             tanggal: idx >= 3 ? selectedPengajuan.terakhirDiperbarui || "-" : "-",
             jam: "-",
             pelaku: selectedPengajuan.ditetapkanOleh || "UPT Remunerasi",
             catatan:
               idx >= 3
-                ? "Pajak & P1 Netto ditetapkan."
-                : "Menunggu penetapan Netto UPT.",
+                ? "P1 Bruto disahkan dan siap diterbitkan ke Amprah."
+                : "Menunggu pengesahan P1 Bruto oleh UPT Remunerasi.",
             done: idx >= 3,
           },
           {
-            tahap: "Amprah Tersedia",
+            tahap: "Amprah Bruto Terbit",
             tanggal: idx >= 4 ? selectedPengajuan.terakhirDiperbarui || "-" : "-",
             jam: "-",
             pelaku: "UPT Remunerasi",
             catatan:
               idx >= 4
-                ? "Dokumen amprah siap diunduh Bendahara untuk SAKU."
-                : "Belum disusun.",
+                ? "Dokumen Amprah Bruto dan slip P1 pegawai telah terbit."
+                : "Belum diterbitkan.",
             done: idx >= 4,
           },
         ],
@@ -428,16 +429,14 @@ export default function PantauStatusUPTPage() {
                 <option value="diajukan">Menunggu Verifikasi</option>
                 <option value="dikembalikan">Dikembalikan</option>
                 <option value="diverifikasi">Diverifikasi</option>
-                <option value="netto_ditetapkan">Netto Ditetapkan</option>
-                <option value="amprah_tersedia">Amprah Tersedia</option>
+                <option value="amprah_tersedia">Amprah Bruto Terbit</option>
               </>
             ) : (
               <>
-                <option value="diajukan">Menunggu Verifikasi</option>
-                <option value="terverifikasi">Terverifikasi</option>
+                <option value="menunggu_pj">Menunggu PJ Unit</option>
+                <option value="menunggu_kepegawaian_tujuan">Menunggu Unit Tujuan</option>
                 <option value="ditetapkan">Ditetapkan</option>
-                <option value="dikembalikan">Dikembalikan</option>
-                <option value="ditolak">Ditolak</option>
+                <option value="ditolak_pj">Ditolak PJ Unit</option>
               </>
             )}
           </select>
@@ -455,7 +454,7 @@ export default function PantauStatusUPTPage() {
                 </span>
               </p>
               <Stepper
-                steps={["Diajukan", "Diverifikasi", "Netto Ditetapkan", "Amprah Tersedia"]}
+                steps={["Diajukan", "Diverifikasi", "Disahkan (Bruto)", "Amprah Bruto Terbit"]}
                 currentStep={stepIdx}
               />
             </div>
@@ -580,26 +579,24 @@ export default function PantauStatusUPTPage() {
                     tanggal: selectedUsulan.tanggalPengajuan,
                   },
                   {
-                    tahap: "Terverifikasi",
+                    tahap: "Persetujuan PJ Unit",
                     status:
-                      selectedUsulan.status === "diverifikasi" ||
-                      selectedUsulan.status === "terverifikasi" ||
-                      selectedUsulan.status === "ditetapkan"
+                      ["ditetapkan", "menunggu_kepegawaian_tujuan"].includes(String(selectedUsulan.status || "").toLowerCase())
                         ? "selesai"
                         : "berjalan",
-                    pelaku: "Verifikator Universitas",
+                    pelaku: "Penanggung Jawab Unit",
                     tanggal: selectedUsulan.tanggalSK || "-",
                   },
                   {
-                    tahap: "Ditetapkan",
+                    tahap: "Ditetapkan ke Master Pegawai",
                     status:
-                      selectedUsulan.status === "ditetapkan"
+                      String(selectedUsulan.status || "").toLowerCase() === "ditetapkan"
                         ? "selesai"
-                        : selectedUsulan.status === "diverifikasi" || selectedUsulan.status === "terverifikasi"
+                        : String(selectedUsulan.status || "").toLowerCase() === "menunggu_kepegawaian_tujuan"
                         ? "berjalan"
                         : "belum",
-                    pelaku: "UPT Remunerasi",
-                    tanggal: selectedUsulan.status === "ditetapkan" ? selectedUsulan.mulai : "-",
+                    pelaku: "Sistem / Unit Tujuan",
+                    tanggal: String(selectedUsulan.status || "").toLowerCase() === "ditetapkan" ? selectedUsulan.mulai : "-",
                   },
                 ]}
               />

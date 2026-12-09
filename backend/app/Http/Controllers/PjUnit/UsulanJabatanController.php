@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\RoleUnit;
 use App\Models\UsulanJabatan;
+use App\Services\NotifikasiService;
 use App\Services\UsulanJabatanService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -316,7 +317,53 @@ class UsulanJabatanController extends Controller
             $statusSebelum = $usulan->status;
             $catatan = $validated['catatan'] ?? 'Usulan perubahan jabatan telah diperiksa dan disetujui.';
 
-            // Update status usulan
+            // Jika mutasi ke unit lain, teruskan ke Kepegawaian unit tujuan untuk persetujuan penerimaan
+            $isMutasiLuarUnit = $usulan->unit_baru_id && (int) $usulan->unit_baru_id !== (int) $usulan->unit_id;
+            if ($isMutasiLuarUnit) {
+                $usulan->update([
+                    'status' => 'menunggu_kepegawaian_tujuan',
+                    'approved_by_pj_id' => $user->id,
+                    'approved_by_pj_at' => now(),
+                    'catatan_pj' => $catatan,
+                ]);
+
+                AuditLog::create([
+                    'NIP' => $user->NIP,
+                    'unit_id' => $usulan->unit_id,
+                    'aksi' => 'Menyetujui Usulan Mutasi (Teruskan ke Unit Tujuan)',
+                    'objek_type' => 'UsulanJabatan',
+                    'objek_id' => $usulan->id,
+                    'nilai_sebelum' => ['status' => $statusSebelum],
+                    'nilai_sesudah' => ['status' => 'menunggu_kepegawaian_tujuan', 'unit_baru_id' => $usulan->unit_baru_id],
+                    'alasan' => $catatan,
+                    'dicatat_at' => now(),
+                ]);
+
+                $namaPeg = $usulan->pegawai?->nama ?? $usulan->NIP;
+                $unitAsal = $usulan->unitKerja?->nama ?? 'Unit Asal';
+                $unitTujuan = $usulan->unitBaru?->nama ?? 'Unit Tujuan';
+
+                NotifikasiService::kirimKeRole(
+                    'kepegawaian',
+                    (int) $usulan->unit_baru_id,
+                    'Mutasi Pegawai Masuk Menunggu Persetujuan',
+                    "Usulan mutasi {$namaPeg} ({$usulan->NIP}) dari {$unitAsal} telah disetujui PJ Unit asal dan menunggu persetujuan penerimaan Anda."
+                );
+                NotifikasiService::kirimKeRole(
+                    'kepegawaian',
+                    (int) $usulan->unit_id,
+                    'Usulan Mutasi Disetujui PJ Unit',
+                    "Usulan mutasi {$namaPeg} ke {$unitTujuan} telah disetujui PJ Unit dan diteruskan ke Kepegawaian unit tujuan."
+                );
+
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Usulan mutasi disetujui PJ Unit dan diteruskan ke Bidang Kepegawaian unit tujuan.',
+                    'data' => $this->formatUsulan($usulan->fresh()),
+                ]);
+            }
+
+            // Non-mutasi / internal unit: langsung update status & tetapkan ke data master
             $usulan->update([
                 'status' => 'disetujui_pj',
                 'approved_by_pj_id' => $user->id,

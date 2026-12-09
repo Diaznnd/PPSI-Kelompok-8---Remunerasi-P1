@@ -16,12 +16,11 @@ class Pengaduan extends Model
     protected $fillable = [
         'NIP',
         'unit_id',
-        'hasil_id',
-        'kategori',
+        'presensi_report_id',
         'judul',
         'uraian',
         'lampiran_path',
-        'tingkat',
+        'lampiran_nama',
         'status',
         'diajukan_at',
         'diselesaikan_at',
@@ -46,9 +45,9 @@ class Pengaduan extends Model
         return $this->belongsTo(UnitKerja::class, 'unit_id');
     }
 
-    public function hasilPerhitungan(): BelongsTo
+    public function presensiReport(): BelongsTo
     {
-        return $this->belongsTo(HasilPerhitungan::class, 'hasil_id');
+        return $this->belongsTo(PresensiReport::class, 'presensi_report_id');
     }
 
     public function tanggapan(): HasMany

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Amprah;
 use App\Models\AuditLog;
 use App\Models\HasilPerhitungan;
+use App\Services\NotifikasiService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -123,6 +124,13 @@ class AmprahUniversitasController extends Controller
                 'dicatat_at' => Carbon::now(),
             ]);
 
+            $nips = $hasilList->pluck('NIP')->filter()->all();
+            NotifikasiService::kirimKeBanyakPegawai(
+                $nips,
+                'Amprah & Slip P1 Telah Terbit',
+                "Dokumen Amprah ({$nomorAmprah}) dan Slip P1 periode {$periode} telah diterbitkan oleh UPT Remunerasi."
+            );
+
             return response()->json([
                 'message' => 'Dokumen amprah '.$kelompok.' berhasil disusun dan diterbitkan.',
                 'amprah' => [
@@ -145,7 +153,7 @@ class AmprahUniversitasController extends Controller
         $periodeKode = $amprah?->pengajuanP1?->periode ?? now()->format('Y-m');
         $unitNama = $amprah?->pengajuanP1?->unitKerja?->nama ?? 'Universitas Andalas';
 
-        $hasilQuery = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade'])
+        $hasilQuery = HasilPerhitungan::with(['pegawai.unitKerja', 'pegawai.jabatan.grade', 'usulanJabatan.jabatan.grade'])
             ->where('periode', $periodeKode);
 
         if ($amprah?->pengajuan_id) {
@@ -157,7 +165,9 @@ class AmprahUniversitasController extends Controller
         }
 
         $daftarPegawai = $hasilQuery->get()->map(function ($h) use ($unitNama) {
-            $kodeGrade = $h->usulanJabatan?->jabatan?->grade?->kode_grade ?? '10';
+            $jabatanObj = $h->usulanJabatan?->jabatan ?? $h->pegawai?->jabatan;
+            $gradeObj = $jabatanObj?->grade;
+            $kodeGrade = $gradeObj?->kode_grade ?? ($h->rincian_potongan['grade_kode'] ?? '10');
             $gradeNum = (int) preg_replace('/[^0-9]/', '', (string) $kodeGrade) ?: 10;
 
             return [
@@ -168,13 +178,13 @@ class AmprahUniversitasController extends Controller
                 'pangkat' => $h->pegawai?->pangkat_golongan ?? '-',
                 'pangkat_golongan' => $h->pegawai?->pangkat_golongan ?? '-',
                 'npwp' => $h->pegawai?->npwp ?? '-',
-                'jabatan' => $h->usulanJabatan?->jabatan?->nama_jabatan ?? 'Pegawai',
-                'nama_jabatan' => $h->usulanJabatan?->jabatan?->nama_jabatan ?? 'Pegawai',
+                'jabatan' => $jabatanObj?->nama_jabatan ?? 'Pegawai',
+                'nama_jabatan' => $jabatanObj?->nama_jabatan ?? 'Pegawai',
                 'grade' => $gradeNum,
                 'kode_grade' => $kodeGrade,
-                'nilai_grade' => (float) ($h->nilai_jabatan ?? $h->usulanJabatan?->jabatan?->grade?->nilai ?? 0),
+                'nilai_grade' => (float) ($h->nilai_jabatan ?? $gradeObj?->nilai ?? 0),
                 'p1_gross' => (float) $h->p1_gross,
-                'total_potongan' => (float) $h->potongan_total,
+                'total_potongan' => (float) $h->pengurangan_rp,
                 'p1_setelah_potongan' => (float) $h->p1_setelah_potongan,
                 'bruto' => (float) $h->p1_setelah_potongan,
                 'pajak' => 0.0,

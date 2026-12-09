@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Calendar, CheckCircle2, Clock, FileCheck2, RotateCcw, TriangleAlert } from "lucide-react"
+import { Calendar, CheckCircle2, Clock, FileCheck2, Loader2, RotateCcw, TriangleAlert } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -19,96 +19,116 @@ const warna = (s: string) => {
 }
 
 export default function StatusPengajuanUnitPage() {
+  const [loading, setLoading] = useState(true)
   const [riwayatList, setRiwayatList] = useState<RiwayatUnit[]>([])
   const [periode, setPeriode] = useState(getPeriodeSekarang().label)
   const [info, setInfo] = useState<RiwayatUnit | null>(null)
 
   useEffect(() => {
+    setLoading(true)
     pjUnitService
       .getStatusPengajuan()
       .then((res) => {
         if (res?.data?.length) {
           setRiwayatList(res.data)
           setPeriode(res.data[0].periode)
+        } else {
+          setRiwayatList([])
         }
       })
-      .catch(() => {})
+      .catch(() => setRiwayatList([]))
+      .finally(() => setLoading(false))
   }, [])
 
-  const r = riwayatList.find((x) => x.periode === periode) ??
-    riwayatList[0] ?? {
-      periode: "Oktober 2026",
-      status: "Draft" as const,
-      diajukan: "-",
-      keputusan: "-",
-      kembali: 0,
-      catatan: "",
-      terkini: "Belum diajukan",
-    }
+  if (loading) {
+    return (
+      <Panel className="flex flex-col items-center justify-center gap-2.5 py-16 text-muted-foreground">
+        <Loader2 className="size-6 animate-spin text-primary" />
+        <p className="text-xs font-medium">Memuat status pengajuan P1 unit...</p>
+      </Panel>
+    )
+  }
 
-  const doneStep = (r as any).done_step || (r.status === "Disetujui" ? 4 : r.status === "Diajukan" ? 2 : 1)
+  if (riwayatList.length === 0) {
+    return (
+      <>
+        <PageHeading
+          title="Status & Timeline Pengajuan P1 Unit"
+          desc="Pantau progres verifikasi dan penerbitan Amprah P1 Bruto unit Anda."
+        />
+        <Panel className="flex flex-col items-center justify-center gap-2 py-14 text-center">
+          <FileCheck2 className="size-8 text-muted-foreground/50" />
+          <p className="text-sm font-semibold text-foreground">Belum ada pengajuan P1</p>
+          <p className="max-w-md text-xs text-muted-foreground">
+            Bendahara unit kerja Anda belum membuat atau mengajukan perhitungan P1 ke Verifikator.
+          </p>
+        </Panel>
+      </>
+    )
+  }
+
+  const r = riwayatList.find((x) => x.periode === periode) ?? riwayatList[0]
+
+  const doneStep = (r as any).done_step || (r.status === "Disetujui" || r.status === "Amprah Bruto Terbit" ? 4 : r.status === "Diverifikasi" ? 3 : r.status === "Diajukan" || r.status === "Dikembalikan" ? 2 : 1)
 
   return (
     <>
       <PageHeading
         title="Status & Timeline Pengajuan P1 Unit"
-        desc="Pantau progres verifikasi real-time, riwayat evaluasi, dan prediksi jadwal penerbitan Amprah P1 unit Anda (Mode Pemantauan)."
+        desc="Pantau progres verifikasi dan penerbitan Amprah P1 unit Anda."
       />
       <div className="space-y-6 pb-10">
-        {/* Hero Status Card */}
-        <div className="relative overflow-hidden rounded-xl border bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 p-6 text-white shadow-lg">
-          <div className="relative z-10">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-2 text-sm text-emerald-200">
-                  <Calendar className="size-4" />
-                  Periode: {periode || "Belum ada pengajuan"}
-                </div>
-                <h2 className="mt-2 text-2xl font-bold">
-                  {r.status === "Dikembalikan" ? "⚠️ Pengajuan Memerlukan Perbaikan" : r.status}
-                </h2>
-                <p className="mt-1 text-sm text-emerald-100/90">
-                  {r.status === "Dikembalikan"
-                    ? "Verifikator telah mengembalikan pengajuan dengan catatan perbaikan"
-                    : r.status === "Disetujui"
-                    ? "Pengajuan telah disetujui dan slip P1 sudah terbit ke pegawai"
-                    : "Progres pengajuan sedang berjalan sesuai alur verifikasi"}
-                </p>
+        {/* Ringkasan Status Pengajuan */}
+        <Panel className="p-6">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                <Calendar className="size-3.5" />
+                Periode: {periode || "Belum ada pengajuan"}
               </div>
-              <div className="hidden sm:block">
-                {r.status === "Dikembalikan" ? (
-                  <div className="flex size-20 items-center justify-center rounded-full bg-amber-500/20 text-amber-300 border-2 border-amber-500/40">
-                    <TriangleAlert className="size-10" />
-                  </div>
-                ) : r.status === "Disetujui" ? (
-                  <div className="flex size-20 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300 border-2 border-emerald-500/40">
-                    <CheckCircle2 className="size-10" />
-                  </div>
-                ) : (
-                  <div className="flex size-20 items-center justify-center rounded-full bg-sky-500/20 text-sky-300 border-2 border-sky-500/40">
-                    <Clock className="size-10" />
-                  </div>
+              <h2 className="mt-1.5 text-xl font-bold tracking-tight text-foreground">
+                {r.status === "Dikembalikan" ? "Pengajuan Memerlukan Perbaikan" : r.status}
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {r.status === "Dikembalikan"
+                  ? "Verifikator telah mengembalikan pengajuan dengan catatan perbaikan"
+                  : r.status === "Disetujui" || r.status === "Amprah Bruto Terbit"
+                  ? "Pengajuan telah disahkan dan Amprah Bruto serta slip P1 sudah terbit ke pegawai"
+                  : "Progres pengajuan sedang berjalan sesuai alur verifikasi"}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className="border-slate-200 bg-muted/50 text-foreground">
+                  Tahap {doneStep} dari 4
+                </Badge>
+                {r.kembali > 0 && (
+                  <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800">
+                    {r.kembali} Kali Dikembalikan
+                  </Badge>
+                )}
+                {r.diajukan && r.diajukan !== "-" && (
+                  <Badge variant="outline" className="border-slate-200 bg-muted/50 text-muted-foreground">
+                    Diajukan: {r.diajukan}
+                  </Badge>
                 )}
               </div>
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Badge className="bg-white/20 text-white hover:bg-white/25 border-white/30">
-                Tahap {doneStep} dari 4
-              </Badge>
-              {r.kembali > 0 && (
-                <Badge className="bg-white/20 text-white hover:bg-white/25 border-white/30">
-                  {r.kembali} Kali Dikembalikan
-                </Badge>
-              )}
-              {r.diajukan && (
-                <Badge className="bg-white/20 text-white hover:bg-white/25 border-white/30">
-                  Diajukan: {r.diajukan}
-                </Badge>
+            <div className="hidden sm:flex">
+              {r.status === "Dikembalikan" ? (
+                <div className="flex size-14 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-700">
+                  <TriangleAlert className="size-7" />
+                </div>
+              ) : r.status === "Disetujui" || r.status === "Amprah Bruto Terbit" ? (
+                <div className="flex size-14 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700">
+                  <CheckCircle2 className="size-7" />
+                </div>
+              ) : (
+                <div className="flex size-14 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
+                  <Clock className="size-7" />
+                </div>
               )}
             </div>
           </div>
-          <div className="absolute right-0 top-0 h-full w-1/3 bg-gradient-to-l from-white/10 to-transparent"></div>
-        </div>
+        </Panel>
 
         {/* KPI Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -178,7 +198,7 @@ export default function StatusPengajuanUnitPage() {
             </Badge>
           </div>
           <div className="px-6 py-8">
-            <Stepper steps={["Draft", "Diajukan", "Diverifikasi", "Disetujui"]} done={doneStep} />
+            <Stepper steps={["Draft", "Diajukan", "Diverifikasi", "Amprah Bruto Terbit"]} done={doneStep} />
           </div>
         </Panel>
 

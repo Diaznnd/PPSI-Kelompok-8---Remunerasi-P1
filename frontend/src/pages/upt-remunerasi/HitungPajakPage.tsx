@@ -114,12 +114,16 @@ export default function HitungPajakPage() {
 
   const columns: ColumnDef<UPTPengajuan>[] = [
     {
+      header: "No",
+      cell: (_item, idx) => (
+        <span className="font-mono text-xs text-muted-foreground">{(idx ?? 0) + 1}</span>
+      ),
+      className: "w-12 text-center",
+    },
+    {
       header: "Unit Kerja",
       cell: (item) => (
-        <div>
-          <p className="font-semibold text-sm text-foreground">{item.unit}</p>
-          <p className="text-[11px] font-mono text-muted-foreground">{item.id}</p>
-        </div>
+        <p className="font-semibold text-sm text-foreground">{item.unit}</p>
       ),
     },
     {

@@ -1,10 +1,13 @@
 export type JenisPegawai = "Dosen" | "Tenaga Kependidikan"
-export type StatusPegawai = "PNS" | "CPNS" | "CPT-PTNBH"
+export type StatusPegawai = "PNS" | "PT" | "CPNS" | "CPT" | "CPT-PTNBH" | "PTT"
 export const JENIS_PEGAWAI: JenisPegawai[] = ["Dosen", "Tenaga Kependidikan"]
 export const STATUS_PEGAWAI: [StatusPegawai, number][] = [
   ["PNS", 100],
+  ["PT", 100],
   ["CPNS", 80],
-  ["CPT-PTNBH", 100],
+  ["CPT", 80],
+  ["CPT-PTNBH", 80],
+  ["PTT", 0],
 ]
 export const pengaliDari = (s: StatusPegawai) =>
   STATUS_PEGAWAI.find(([k]) => k === s)?.[1] ?? 100

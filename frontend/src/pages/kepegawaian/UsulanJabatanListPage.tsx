@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { Loader2, Plus, Search, XCircle, FileText } from "lucide-react"
+import { ArrowRightLeft, CheckCircle2, Clock, FileText, Loader2, Plus, Search, XCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -16,8 +16,10 @@ import { kepegawaianService } from "@/services/kepegawaianService"
 const statusMap: Record<string, string> = {
   "diajukan": "Diajukan",
   "menunggu_pj": "Menunggu PJ Unit",
+  "menunggu_kepegawaian_tujuan": "Menunggu Kepegawaian Tujuan",
   "disetujui_pj": "Disetujui PJ Unit",
   "ditolak_pj": "Ditolak PJ Unit",
+  "ditolak_tujuan": "Ditolak Unit Tujuan",
   "dikembalikan": "Dikembalikan",
   "disetujui_verifikator": "Disetujui Verifikator",
   "ditetapkan": "Ditetapkan",
@@ -28,46 +30,81 @@ export default function UsulanJabatanListPage() {
   const [usulan, setUsulan] = useState<any[]>([])
   const [tab, setTab] = useState<"semua" | StatusUsulan>("semua")
   const [q, setQ] = useState("")
+  const [processingId, setProcessingId] = useState<number | string | null>(null)
+
+  const fetchUsulan = async () => {
+    try {
+      setLoading(true)
+      const res = await kepegawaianService.getUsulanList()
+
+      const mappedData = res.data.map((u: any) => ({
+        id: u.kode_usulan || u.nomor_urutan || `USL-${u.id}`,
+        nama: u.nama_pegawai || u.nama,
+        lama: {
+          jabatan: u.jabatan_lama?.nama || u.lama?.jabatan || "",
+          grade: u.jabatan_lama?.grade_num || u.lama?.grade || u.jabatan_lama?.grade || "",
+        },
+        baru: {
+          jabatan: u.jabatan_baru?.nama || u.baru?.jabatan || "",
+          grade: u.jabatan_baru?.grade_num || u.baru?.grade || u.jabatan_baru?.grade || "",
+        },
+        jenis: u.jenis || "Promosi",
+        mulai: u.mulai || (u.tanggal_berlaku ? new Date(u.tanggal_berlaku).toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'}) : ""),
+        status: u.status_label || (statusMap[u.status] || u.status),
+        catatanKembali: u.catatan_verifikator || u.catatanKembali || "",
+        diajukan_at: u.diajukan_at,
+        rawId: u.id,
+        dokumen_sk: u.dokumen ?? null,
+        dokumen_spmt: u.dokumen_spmt ?? null,
+        isMutasiMasuk: Boolean(u.is_mutasi_masuk),
+        bisaTerimaMutasi: Boolean(u.bisa_terima_mutasi),
+        unitBaruNama: u.unit_baru_nama || "",
+      }))
+
+      setUsulan(mappedData)
+    } catch (error) {
+      console.error("Error fetching usulan:", error)
+      toast.error("Gagal memuat usulan dari database.")
+      setUsulan([])
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
-    const fetchUsulan = async () => {
-      try {
-        setLoading(true)
-        const res = await kepegawaianService.getUsulanList()
-        
-        // Backend sudah mengirim data dalam format yang sesuai
-        // Mapping ulang hanya untuk memastikan kompatibilitas
-        const mappedData = res.data.map((u: any) => ({
-          id: u.kode_usulan || u.nomor_urutan || `USL-${u.id}`,
-          nama: u.nama_pegawai || u.nama,
-          lama: {
-            jabatan: u.jabatan_lama?.nama || u.lama?.jabatan || "",
-            grade: u.jabatan_lama?.grade_num || u.lama?.grade || u.jabatan_lama?.grade || "",
-          },
-          baru: {
-            jabatan: u.jabatan_baru?.nama || u.baru?.jabatan || "",
-            grade: u.jabatan_baru?.grade_num || u.baru?.grade || u.jabatan_baru?.grade || "",
-          },
-          jenis: u.jenis || "Promosi",
-          mulai: u.mulai || (u.tanggal_berlaku ? new Date(u.tanggal_berlaku).toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'}) : ""),
-          status: u.status_label || (statusMap[u.status] || u.status),
-          catatanKembali: u.catatan_verifikator || u.catatanKembali || "",
-          diajukan_at: u.diajukan_at,
-          rawId: u.id,
-        }))
-        
-        setUsulan(mappedData)
-      } catch (error) {
-        console.error("Error fetching usulan:", error)
-        toast.error("Gagal memuat usulan dari database.")
-        setUsulan([])
-      } finally {
-        setLoading(false)
-      }
-    }
-
     fetchUsulan()
   }, [])
+
+  const handleTerimaMutasi = async (rawId: number | string) => {
+    try {
+      setProcessingId(rawId)
+      const res = await kepegawaianService.terimaMutasiUsulan(rawId)
+      toast.success(res?.message || "Mutasi pegawai disetujui dan ditetapkan.")
+      await fetchUsulan()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Gagal menyetujui mutasi pegawai.")
+    } finally {
+      setProcessingId(null)
+    }
+  }
+
+  const handleTolakMutasi = async (rawId: number | string) => {
+    const alasan = window.prompt("Masukkan alasan penolakan mutasi (minimal 5 karakter):")
+    if (!alasan || alasan.trim().length < 5) {
+      if (alasan !== null) toast.error("Alasan penolakan minimal 5 karakter.")
+      return
+    }
+    try {
+      setProcessingId(rawId)
+      const res = await kepegawaianService.tolakMutasiUsulan(rawId, alasan.trim())
+      toast.success(res?.message || "Usulan mutasi ditolak.")
+      await fetchUsulan()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Gagal menolak mutasi pegawai.")
+    } finally {
+      setProcessingId(null)
+    }
+  }
 
   const hitung = (s: StatusUsulan) => usulan.filter((u) => u.status === s).length
   const kembali = usulan.filter((u) => u.status === "Dikembalikan")
@@ -105,77 +142,65 @@ export default function UsulanJabatanListPage() {
         action={<Button asChild><Link to="/kepegawaian/usulan/baru"><Plus /> Buat Usulan</Link></Button>}
       />
       <div className="space-y-5">
-        {/* Ringkasan Status Usulan - Per Tahap (Updated Flow) */}
+        {/* Ringkasan Status Usulan - Selaras Tema Beranda */}
         <Panel>
           <h2 className="mb-3 font-semibold">Ringkasan Status Usulan</h2>
-          <div className="grid gap-3 sm:grid-cols-4">
-            {/* Card 1: Menunggu PJ Unit */}
-            <div className="rounded-lg border border-sky-200 bg-sky-50/50 p-4">
-              <div className="flex items-start justify-between mb-2">
-                <div className="flex-1">
-                  <p className="text-xs text-sky-700 mb-1">Menunggu PJ Unit</p>
-                  <p className="text-3xl font-bold text-sky-900">
-                    {usulan.filter(u => u.status === "Menunggu PJ Unit" || u.status === "menunggu_pj").length}
-                  </p>
-                </div>
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sky-200/70 text-sky-800 font-bold text-sm">
-                  1
-                </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border bg-card p-5">
+              <div className="flex items-start justify-between">
+                <p className="text-xs font-medium text-muted-foreground">Menunggu PJ Unit</p>
+                <span className="rounded-lg bg-primary/10 p-2 text-primary">
+                  <Clock className="size-4" />
+                </span>
               </div>
-              <p className="mt-2 text-xs text-sky-600">Approval PJ Unit</p>
+              <p className="mt-3 text-2xl font-bold text-foreground">
+                {usulan.filter(u => u.status === "Menunggu PJ Unit" || u.status === "menunggu_pj").length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Menunggu persetujuan PJ Unit</p>
             </div>
 
-            {/* Card 2: Disetujui PJ Unit */}
-            <div className="rounded-lg border border-purple-200 bg-purple-50/50 p-4">
-              <div className="flex items-start justify-between mb-2">
-                <div className="flex-1">
-                  <p className="text-xs text-purple-700 mb-1">Disetujui PJ Unit</p>
-                  <p className="text-3xl font-bold text-purple-900">
-                    {usulan.filter(u => u.status === "Disetujui PJ Unit" || u.status === "disetujui_pj").length}
-                  </p>
-                </div>
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-purple-200/70 text-purple-800 font-bold text-sm">
-                  2
-                </div>
+            <div className="rounded-xl border bg-card p-5">
+              <div className="flex items-start justify-between">
+                <p className="text-xs font-medium text-muted-foreground">Menunggu Unit Tujuan</p>
+                <span className="rounded-lg bg-primary/10 p-2 text-primary">
+                  <ArrowRightLeft className="size-4" />
+                </span>
               </div>
-              <p className="mt-2 text-xs text-purple-600">Sedang diproses</p>
+              <p className="mt-3 text-2xl font-bold text-foreground">
+                {usulan.filter(u => u.status === "Menunggu Kepegawaian Tujuan" || u.status === "menunggu_kepegawaian_tujuan").length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Mutasi menunggu persetujuan tujuan</p>
             </div>
 
-            {/* Card 3: Ditetapkan */}
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-4">
-              <div className="flex items-start justify-between mb-2">
-                <div className="flex-1">
-                  <p className="text-xs text-emerald-700 mb-1">Ditetapkan</p>
-                  <p className="text-3xl font-bold text-emerald-900">
-                    {usulan.filter(u => u.status === "Ditetapkan" || u.status === "ditetapkan").length}
-                  </p>
-                </div>
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-200/70 text-emerald-800 font-bold">
-                  ✓
-                </div>
+            <div className="rounded-xl border bg-card p-5">
+              <div className="flex items-start justify-between">
+                <p className="text-xs font-medium text-muted-foreground">Ditetapkan</p>
+                <span className="rounded-lg bg-primary/10 p-2 text-primary">
+                  <CheckCircle2 className="size-4" />
+                </span>
               </div>
-              <p className="mt-2 text-xs text-emerald-600">Dipakai perhitungan P1</p>
+              <p className="mt-3 text-2xl font-bold text-foreground">
+                {usulan.filter(u => u.status === "Ditetapkan" || u.status === "ditetapkan").length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Dipakai perhitungan P1</p>
             </div>
 
-            {/* Card 4: Ditolak */}
-            <div className="rounded-lg border border-red-200 bg-red-50/50 p-4">
-              <div className="flex items-start justify-between mb-2">
-                <div className="flex-1">
-                  <p className="text-xs text-red-700 mb-1">Ditolak</p>
-                  <p className="text-3xl font-bold text-red-900">
-                    {usulan.filter(u => u.status === "Ditolak PJ Unit" || u.status === "Dikembalikan").length}
-                  </p>
-                </div>
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-200/70 text-red-800 font-bold text-lg">
-                  ×
-                </div>
+            <div className="rounded-xl border bg-card p-5">
+              <div className="flex items-start justify-between">
+                <p className="text-xs font-medium text-muted-foreground">Ditolak / Revisi</p>
+                <span className="rounded-lg bg-primary/10 p-2 text-primary">
+                  <XCircle className="size-4" />
+                </span>
               </div>
-              <p className="mt-2 text-xs text-red-600">Perlu revisi</p>
+              <p className="mt-3 text-2xl font-bold text-foreground">
+                {usulan.filter(u => u.status === "Ditolak PJ Unit" || u.status === "Ditolak Unit Tujuan" || u.status === "Dikembalikan").length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Perlu perbaikan berkas/data</p>
             </div>
           </div>
           <p className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="inline-block size-1.5 rounded-full bg-muted-foreground/40"></span>
-            Alur baru: Kepegawaian → PJ Unit → Auto Penetapan. Lihat detail untuk progress spesifik.
+            <span className="inline-block size-1.5 rounded-full bg-primary/60"></span>
+            Alur: Kepegawaian → PJ Unit → (Mutasi: Kepegawaian Tujuan) → Pembaruan Data Master Otomatis.
           </p>
         </Panel>
 
@@ -283,17 +308,47 @@ export default function UsulanJabatanListPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge variant="outline" className={cn("text-[10px] px-2 py-0.5", warnaUsulan[u.status])}>
-                        {u.status}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="outline" className={cn("text-[10px] px-2 py-0.5", warnaUsulan[u.status] || "border-slate-200 bg-slate-100 text-slate-700")}>
+                          {u.status}
+                        </Badge>
+                        {u.isMutasiMasuk && (
+                          <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px] px-1.5 py-0.5">
+                            Mutasi Masuk
+                          </Badge>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
-                      <Link 
-                        to={`/kepegawaian/usulan/${u.rawId || u.id}`} 
-                        className="text-[11px] font-semibold text-primary hover:underline"
-                      >
-                        {(u.status === "Ditolak PJ Unit" || u.status === "Dikembalikan") ? "Perbaiki" : "Lihat"}
-                      </Link>
+                      <div className="flex items-center gap-2">
+                        {u.bisaTerimaMutasi && (
+                          <>
+                            <Button
+                              size="sm"
+                              disabled={processingId === (u.rawId || u.id)}
+                              onClick={() => handleTerimaMutasi(u.rawId || u.id)}
+                              className="h-7 px-2.5 text-[11px] gap-1"
+                            >
+                              <CheckCircle2 className="size-3.5" /> Terima
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={processingId === (u.rawId || u.id)}
+                              onClick={() => handleTolakMutasi(u.rawId || u.id)}
+                              className="h-7 px-2 text-[11px] text-rose-700 border-rose-200 hover:bg-rose-50"
+                            >
+                              Tolak
+                            </Button>
+                          </>
+                        )}
+                        <Link
+                          to={`/kepegawaian/usulan/${u.rawId || u.id}`}
+                          className="text-[11px] font-semibold text-primary hover:underline"
+                        >
+                          {(u.status === "Ditolak PJ Unit" || u.status === "Ditolak Unit Tujuan" || u.status === "Dikembalikan") ? "Perbaiki" : "Lihat"}
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}

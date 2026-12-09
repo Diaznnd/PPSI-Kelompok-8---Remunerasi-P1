@@ -69,6 +69,11 @@ class HasilPerhitungan extends Model
         ];
     }
 
+    public function getPotonganTotalAttribute(): float
+    {
+        return (float) ($this->attributes['pengurangan_rp'] ?? 0);
+    }
+
     public function pegawai(): BelongsTo
     {
         return $this->belongsTo(Pegawai::class, 'NIP', 'NIP');
@@ -102,10 +107,5 @@ class HasilPerhitungan extends Model
     public function amprah(): HasMany
     {
         return $this->hasMany(Amprah::class, 'hasil_id');
-    }
-
-    public function pengaduan(): HasMany
-    {
-        return $this->hasMany(Pengaduan::class, 'hasil_id');
     }
 }

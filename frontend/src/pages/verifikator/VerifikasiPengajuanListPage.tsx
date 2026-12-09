@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, Clock, Eye, FileCheck2, RotateCcw, Search } from "lucide-react";
-import { usePengajuan } from "@/data/store-verifikator";
+import { CheckCircle2, Clock, Eye, FileCheck2, Loader2, RotateCcw, Search } from "lucide-react"
+import { usePengajuanState } from "@/data/store-verifikator"
 import { FilterSelect, StatusVerifBadge, Tag, TH } from "@/components/verifikator/shared";
 import { PageHeading, Panel } from "@/components/pegawai/shared";
 import { rupiah } from "@/lib/format";
@@ -11,7 +11,7 @@ const formatPeriode = (periode: string) =>
   /^\d{4}-\d{2}$/.test(periode) ? kodeKeLabelPeriode(periode) : periode;
 
 export function VerifikasiPengajuanListPage() {
-  const list = usePengajuan();
+  const { data: list, loading } = usePengajuanState();
   const [unitFilter, setUnitFilter] = useState("semua");
   const [statusFilter, setStatusFilter] = useState("semua");
   const [searchQuery, setSearchQuery] = useState("");
@@ -62,49 +62,66 @@ export function VerifikasiPengajuanListPage() {
     });
   }, [list, unitFilter, statusFilter, searchQuery]);
 
+  if (loading) {
+    return (
+      <Panel className="flex flex-col items-center justify-center gap-2.5 py-16 text-muted-foreground">
+        <Loader2 className="size-6 animate-spin text-primary" />
+        <p className="text-xs font-medium">Memuat daftar pengajuan P1...</p>
+      </Panel>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <PageHeading
         title="Verifikasi Pengajuan P1"
-        description="Periksa kelengkapan, kesesuaian nominal, dan validasi perhitungan remunerasi P1 yang diajukan Bendahara unit."
+        desc="Periksa kelengkapan, kesesuaian nominal, dan validasi perhitungan remunerasi P1 yang diajukan Bendahara unit."
       />
 
       {/* Ringkasan KPI */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Total Pengajuan</span>
-            <FileCheck2 className="h-4 w-4 text-slate-400" />
+            <span className="text-xs font-medium text-muted-foreground">Total Pengajuan</span>
+            <span className="rounded-lg bg-muted p-1.5 text-muted-foreground">
+              <FileCheck2 className="h-4 w-4" />
+            </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{stats.total}</p>
-          <p className="mt-0.5 text-xs text-slate-500">Seluruh pengajuan unit</p>
+          <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{stats.total}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Seluruh pengajuan unit</p>
         </div>
 
-        <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 shadow-sm">
+        <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-amber-800">Menunggu Verifikasi</span>
-            <Clock className="h-4 w-4 text-amber-600" />
+            <span className="text-xs font-medium text-muted-foreground">Menunggu Verifikasi</span>
+            <span className="rounded-lg bg-amber-50 p-1.5 text-amber-700">
+              <Clock className="h-4 w-4" />
+            </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-amber-900">{stats.menunggu}</p>
-          <p className="mt-0.5 text-xs text-amber-700">Perlu segera diperiksa</p>
+          <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{stats.menunggu}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Perlu segera diperiksa</p>
         </div>
 
-        <div className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 shadow-sm">
+        <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-rose-800">Dikembalikan</span>
-            <RotateCcw className="h-4 w-4 text-rose-600" />
+            <span className="text-xs font-medium text-muted-foreground">Dikembalikan</span>
+            <span className="rounded-lg bg-rose-50 p-1.5 text-rose-700">
+              <RotateCcw className="h-4 w-4" />
+            </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-rose-900">{stats.dikembalikan}</p>
-          <p className="mt-0.5 text-xs text-rose-700">Menunggu perbaikan unit</p>
+          <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{stats.dikembalikan}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Menunggu perbaikan unit</p>
         </div>
 
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 shadow-sm">
+        <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-emerald-800">Diverifikasi</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <span className="text-xs font-medium text-muted-foreground">Diverifikasi</span>
+            <span className="rounded-lg bg-emerald-50 p-1.5 text-emerald-700">
+              <CheckCircle2 className="h-4 w-4" />
+            </span>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-emerald-900">{stats.diverifikasi}</p>
-          <p className="mt-0.5 text-xs text-emerald-700">Selesai divalidasi</p>
+          <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{stats.diverifikasi}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Selesai divalidasi</p>
         </div>
       </div>
 
@@ -153,7 +170,7 @@ export function VerifikasiPengajuanListPage() {
       </Panel>
 
       {/* Tabel Pengajuan */}
-      <Panel padding="p-0" className="overflow-hidden">
+      <Panel className="overflow-hidden p-0">
         <div className="overflow-x-auto">
           <table className="w-full min-w-max border-collapse text-left text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
             <thead className="border-b border-slate-200 bg-slate-50/80">
@@ -183,15 +200,11 @@ export function VerifikasiPengajuanListPage() {
                   const benarMenunggu = ('sudah_diverifikasi' in p) 
                     ? !p.sudah_diverifikasi && p.status !== "Dikembalikan"
                     : p.status === "Diajukan";
-                  
+
                   return (
                   <tr
                     key={p.id}
-                    className={
-                      benarMenunggu
-                        ? "bg-amber-50/20 hover:bg-amber-50/50 transition-colors"
-                        : "hover:bg-slate-50/70 transition-colors"
-                    }
+                    className="hover:bg-muted/30 transition-colors"
                   >
                     <td className="px-4 py-3.5 font-mono text-xs font-semibold text-slate-900">
                       <div className="flex items-center gap-2">

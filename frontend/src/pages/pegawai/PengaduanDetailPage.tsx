@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button"
 import { PageHeading, Panel, StatusBadge } from "@/components/pegawai/shared"
 import { cn } from "@/lib/utils"
 import { pegawaiService } from "@/services/pegawaiService"
+import { api } from "@/lib/api"
+import { toast } from "sonner"
 
 type TanggapanItem = {
   dari: string
@@ -27,6 +29,7 @@ export default function PengaduanDetailPage() {
   const { id } = useParams()
   const [p, setP] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  const [openingFile, setOpeningFile] = useState(false)
   const [tanggapanPetugas, setTanggapanPetugas] = useState<TanggapanItem[]>([])
 
   useEffect(() => {
@@ -38,14 +41,15 @@ export default function PengaduanDetailPage() {
         setP(result)
 
         if (result?.tanggapan && Array.isArray(result.tanggapan)) {
-          // Hanya tampilkan tanggapan resmi dari petugas (Kepegawaian/UPT), bukan keluhan awal / pesan pegawai
+          // Tampilkan tanggapan resmi dari Bidang Kepegawaian (tipe === "jawaban" atau pengirim bukan pegawai/anda)
           const filtered = result.tanggapan
             .filter((t: any) => {
+              if (t?.tipe === "jawaban") return true
               const role = String(t?.DariRole || "").trim().toLowerCase()
               return role !== "pegawai" && role !== "anda"
             })
             .map((t: any) => ({
-              dari: t.DariRole || "Petugas",
+              dari: t.DariRole || "Bidang Kepegawaian Unit",
               waktu: new Date(t.TanggalTanggapan).toLocaleString("id-ID"),
               teks: t.Isi,
               lampiran: t.FileLampiran,
@@ -84,6 +88,22 @@ export default function PengaduanDetailPage() {
         </Panel>
       </div>
     )
+  }
+
+  async function bukaLampiran() {
+    if (!p || openingFile) return
+    try {
+      setOpeningFile(true)
+      const res = await api.get(`/pegawai/pengaduan/${p.IDPengaduan}/lampiran`, {
+        responseType: "blob",
+      })
+      const blobUrl = URL.createObjectURL(res.data)
+      window.open(blobUrl, "_blank", "noopener,noreferrer")
+    } catch {
+      toast.error("Gagal membuka berkas lampiran.")
+    } finally {
+      setOpeningFile(false)
+    }
   }
 
   const selesai = p.StatusPengaduan === "Selesai"
@@ -157,11 +177,7 @@ export default function PengaduanDetailPage() {
               <StatusBadge status={p.StatusPengaduan} />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <p className="text-xs text-muted-foreground">Kategori</p>
-                <p className="mt-0.5 text-sm font-semibold text-foreground">{p.Kategori}</p>
-              </div>
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <p className="text-xs text-muted-foreground">Periode Terkait</p>
                 <p className="mt-0.5 text-sm font-semibold text-foreground">{p.Periode}</p>
@@ -193,11 +209,16 @@ export default function PengaduanDetailPage() {
             {p.FileLampiran && (
               <div className="border-t pt-4">
                 <p className="mb-1.5 text-xs text-muted-foreground">Lampiran Bukti</p>
-                <span className="inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-foreground">
+                <button
+                  type="button"
+                  onClick={bukaLampiran}
+                  disabled={openingFile}
+                  className="inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-primary hover:bg-muted/40 transition-colors"
+                >
                   <Paperclip className="size-3.5 text-slate-500" />
                   <span>{p.FileLampiran}</span>
-                  <ExternalLink className="size-3 text-muted-foreground" />
-                </span>
+                  <ExternalLink className="size-3" />
+                </button>
               </div>
             )}
           </Panel>
@@ -212,7 +233,7 @@ export default function PengaduanDetailPage() {
                 <div>
                   <h2 className="text-sm font-semibold text-foreground">Tanggapan Petugas</h2>
                   <p className="text-[11px] text-muted-foreground">
-                    Balasan dan tindak lanjut resmi dari Kepegawaian / UPT Remunerasi.
+                    Balasan dan tindak lanjut resmi dari Bidang Kepegawaian Unit.
                   </p>
                 </div>
               </div>

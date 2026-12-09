@@ -156,21 +156,21 @@ export const KATEGORI_PENGADUAN_SAYA: {
   value: KategoriPengaduanSaya
   bantuan: string
 }[] = [
-  {
-    value: "Data presensi atau kehadiran",
-    bantuan: "Sebutkan tanggal yang tidak sesuai. Ditangani Bidang Kepegawaian unit Anda.",
-  },
-  {
-    value: "Perubahan jabatan atau grade belum sesuai",
-    bantuan:
-      "Lampirkan SK/SPMT dan sebutkan tanggal mulai tugas. Penyesuaian P1 mengacu pada surat pernyataan melaksanakan tugas yang terhitung dalam 15 hari kalender awal bulan terkait (Pedoman 2.3 butir 4).",
-  },
-  {
-    value: "Hasil perhitungan P1",
-    bantuan: "Bandingkan dengan slip Anda dan sebutkan komponen yang dianggap keliru.",
-  },
-  {
-    value: "Slip P1",
-    bantuan: "Sebutkan bagian slip yang dipertanyakan.",
-  },
-]
+    {
+      value: "Data presensi atau kehadiran",
+      bantuan: "Sebutkan tanggal yang tidak sesuai. Ditangani Bidang Kepegawaian unit Anda.",
+    },
+    {
+      value: "Perubahan jabatan atau grade belum sesuai",
+      bantuan:
+        "Lampirkan SK/SPMT dan sebutkan tanggal mulai tugas. Penyesuaian P1 mengacu pada surat pernyataan melaksanakan tugas yang terhitung dalam 15 hari kalender awal bulan terkait (Pedoman 2.3 butir 4).",
+    },
+    {
+      value: "Hasil perhitungan P1",
+      bantuan: "Bandingkan dengan slip Anda dan sebutkan komponen yang dianggap keliru.",
+    },
+    {
+      value: "Slip P1",
+      bantuan: "Sebutkan bagian slip yang dipertanyakan.",
+    },
+  ]

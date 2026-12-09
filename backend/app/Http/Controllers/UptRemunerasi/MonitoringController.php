@@ -87,10 +87,8 @@ class MonitoringController extends Controller
             $tahap = match($pengajuan->status) {
                 'draft' => 'Persiapan',
                 'diajukan' => 'Menunggu Verifikasi',
-                'diverifikasi', 'terverifikasi' => 'Perhitungan Pajak',
-                'netto_ditetapkan', 'disahkan' => 'Disahkan / Penerbitan Slip',
-                'disetujui' => 'Penerbitan Slip',
-                'selesai', 'amprah_tersedia' => 'Selesai',
+                'diverifikasi', 'terverifikasi' => 'Menunggu Pengesahan P1 Bruto',
+                'netto_ditetapkan', 'disahkan', 'disetujui', 'selesai', 'amprah_tersedia' => 'Amprah Bruto Terbit',
                 'ditolak', 'dikembalikan' => 'Dikembalikan',
                 default => 'Dalam Proses',
             };
@@ -273,24 +271,6 @@ class MonitoringController extends Controller
                 'kategori' => 'penetapan_jabatan',
                 'judul' => 'Usulan Jabatan Menunggu',
                 'pesan' => $usulanMenunggu . ' usulan jabatan menunggu penetapan lebih dari 14 hari',
-                'prioritas' => 'sedang',
-            ];
-        }
-
-        // Pengaduan eskalasi belum ditangani
-        $pengaduanMenunggu = \App\Models\Pengaduan::where('status', '!=', 'Selesai')
-            ->where(function ($q) {
-                $q->where('tingkat', 'universitas')
-                    ->orWhere('status', 'diteruskan');
-            })
-            ->count();
-
-        if ($pengaduanMenunggu > 0) {
-            $alerts[] = [
-                'tipe' => 'info',
-                'kategori' => 'pengaduan',
-                'judul' => 'Pengaduan Menunggu Tanggapan',
-                'pesan' => $pengaduanMenunggu . ' pengaduan eskalasi memerlukan tanggapan UPT',
                 'prioritas' => 'sedang',
             ];
         }

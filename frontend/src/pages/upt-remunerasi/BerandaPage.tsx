@@ -3,16 +3,15 @@ import { Link, useNavigate } from "react-router-dom"
 import {
   AlertCircle,
   BarChart3,
+  Building2,
   CheckCircle2,
   FileText,
   Settings2,
   ShieldAlert,
   Users,
-  Calendar,
   RefreshCw,
   ArrowRight,
   Receipt,
-  BriefcaseBusiness,
 } from "lucide-react"
 import {
   PageHeader,
@@ -58,11 +57,6 @@ export default function BerandaUptRemunerasiPage() {
   const navigate = useNavigate()
   const { akun } = useAuth()
   const { periode } = usePeriode()
-  const todayLabel = new Date().toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })
   const [statusFilter, setStatusFilter] = useState("semua")
   const [loading, setLoading] = useState(true)
   const [dashboard, setDashboard] = useState<any>(null)
@@ -104,16 +98,16 @@ export default function BerandaUptRemunerasiPage() {
       ).length,
     [dashboard]
   )
-  const totalNettoUniv = useMemo(
-    () => dashboard?.statistik?.total_netto || 0,
+  const totalBrutoUniv = useMemo(
+    () => dashboard?.statistik?.total_bruto ?? dashboard?.statistik?.total_netto ?? 0,
     [dashboard]
   )
-  const eskalasiCount = useMemo(
-    () => dashboard?.statistik?.pengaduan_eskalasi || 0,
+  const unitMengajukanCount = useMemo(
+    () => dashboard?.statistik?.unit_mengajukan || 0,
     [dashboard]
   )
-  const usulanMenungguCount = useMemo(
-    () => dashboard?.statistik?.menunggu_penetapan_jabatan || 0,
+  const totalUnitCount = useMemo(
+    () => dashboard?.statistik?.total_unit || 0,
     [dashboard]
   )
 
@@ -133,25 +127,18 @@ export default function BerandaUptRemunerasiPage() {
       to: "/upt-remunerasi/amprah",
     },
     {
-      label: "Total P1 Netto",
-      value: rupiah(totalNettoUniv),
+      label: "Total P1 Bruto",
+      value: rupiah(totalBrutoUniv),
       sub: "Otomatis terbit ke slip pegawai",
       icon: Receipt,
       to: "/upt-remunerasi/amprah",
     },
     {
-      label: "Pengaduan Eskalasi",
-      value: eskalasiCount,
-      sub: "Diteruskan ke UPT",
-      icon: AlertCircle,
-      to: "/upt-remunerasi/pengaduan",
-    },
-    {
-      label: "Usulan Jabatan Menunggu",
-      value: usulanMenungguCount,
-      sub: "Siap ditetapkan SK",
-      icon: BriefcaseBusiness,
-      to: "/upt-remunerasi/penetapan",
+      label: "Unit Mengajukan P1",
+      value: `${unitMengajukanCount} / ${totalUnitCount}`,
+      sub: "Progres unit periode ini",
+      icon: Building2,
+      to: "/upt-remunerasi/status",
     },
   ]
 
@@ -269,61 +256,7 @@ export default function BerandaUptRemunerasiPage() {
         subtitle={`Ringkasan operasional dan tugas UPT Remunerasi untuk periode ${periode}.`}
       />
 
-      <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="rounded-lg bg-primary/10 p-2 text-primary">
-            <Calendar className="size-5" />
-          </div>
-          <div>
-            <p className="text-sm font-bold text-foreground">
-              Periode Aktif: {periode} • <span className="text-primary">Hari ini: {todayLabel}</span>
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Pantau jadwal tahapan siklus pembayaran bulanan (Pedoman Tabel 5.1).
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2 text-xs">
-          {(() => {
-            const tgl = new Date().getDate()
-            const phase = tgl <= 5 ? 1 : tgl <= 8 ? 2 : 3
-            return (
-              <>
-                <span
-                  className={
-                    phase === 1
-                      ? "rounded-lg border border-primary bg-primary text-primary-foreground px-3 py-1.5 font-semibold shadow-xs"
-                      : "rounded-lg border bg-card px-3 py-1.5 text-muted-foreground"
-                  }
-                >
-                  1–5: Rekap Absensi{phase === 1 ? " (Berjalan)" : ""}
-                </span>
-                <span
-                  className={
-                    phase === 2
-                      ? "rounded-lg border border-primary bg-primary text-primary-foreground px-3 py-1.5 font-semibold shadow-xs"
-                      : "rounded-lg border bg-card px-3 py-1.5 text-muted-foreground"
-                  }
-                >
-                  6–8: SK Penetapan{phase === 2 ? " (Berjalan)" : ""}
-                </span>
-                <span
-                  className={
-                    phase === 3
-                      ? "rounded-lg border border-primary bg-primary text-primary-foreground px-3 py-1.5 font-semibold shadow-xs"
-                      : "rounded-lg border bg-card px-3 py-1.5 text-muted-foreground"
-                  }
-                >
-                  9–13: Pencairan SAKU{phase === 3 ? " (Berjalan)" : ""}
-                </span>
-              </>
-            )
-          })()}
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {statCards.map((card) => {
           const Icon = card.icon
           return (
@@ -355,10 +288,10 @@ export default function BerandaUptRemunerasiPage() {
             <div className="flex items-center justify-between mb-5">
               <div>
                 <h3 className="font-semibold text-sm flex items-center gap-2">
-                  <BarChart3 className="size-4 text-primary" /> Total P1 Netto per Unit (Tertinggi)
+                  <BarChart3 className="size-4 text-primary" /> Total P1 Bruto per Unit (Tertinggi)
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  7 unit teratas berdasarkan total P1 Netto • Periode {periode}
+                  7 unit teratas berdasarkan total P1 Bruto • Periode {periode}
                 </p>
               </div>
               <Link to="/upt-remunerasi/rekapitulasi" className="text-xs font-medium text-primary hover:underline">
@@ -457,7 +390,7 @@ export default function BerandaUptRemunerasiPage() {
                 <option value="dikembalikan">Dikembalikan</option>
                 <option value="terverifikasi">Terverifikasi</option>
                 <option value="disahkan">Disahkan UPT</option>
-                <option value="netto_ditetapkan">Netto Ditetapkan</option>
+                <option value="netto_ditetapkan">Disahkan (Bruto)</option>
                 <option value="amprah_tersedia">Amprah Tersedia</option>
               </select>
             </div>

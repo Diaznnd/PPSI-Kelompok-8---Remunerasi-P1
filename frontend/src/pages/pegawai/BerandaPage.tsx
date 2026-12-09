@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom"
-import { ArrowRight, Building2, FileText, Info, MessageSquare, Plus, User, Wallet } from "lucide-react"
+import { ArrowRight, Building2, CalendarCheck2, FileText, Info, Lock, MessageSquare, Plus, User, Wallet } from "lucide-react"
 import { useEffect, useState } from "react"
 import { usePeriode } from "@/layouts/PegawaiShell"
 import { Button } from "@/components/ui/button"
@@ -12,6 +12,7 @@ export default function BerandaPage() {
   const { periode } = usePeriode()
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  const [rekapMode, setRekapMode] = useState<"ringkasan" | "harian">("ringkasan")
 
   useEffect(() => {
     const fetchData = async () => {
@@ -52,6 +53,7 @@ export default function BerandaPage() {
 
   const pegawai = data?.profil || {}
   const slip = data?.slip_terbaru
+  const rekapAbsensi = data?.rekap_absensi
   const aktif = Number(data?.pengaduan_aktif || 0)
 
   if (!pegawai || !pegawai.Nama) {
@@ -99,6 +101,150 @@ export default function BerandaPage() {
           <Field label="Pangkat / Golongan" value={pegawai.Pangkat || "-"} />
           <Field label="NPWP" value={<span className="font-mono">{pegawai.NPWP || "-"}</span>} />
         </div>
+      </Panel>
+
+      {/* Rekap Absensi Terbaru (Draft vs ACC PJ Unit) */}
+      <Panel>
+        <PanelTitle
+          icon={CalendarCheck2}
+          title="Rekap Absensi Anda (Dasar P1)"
+          desc={
+            rekapAbsensi
+              ? `Periode ${rekapAbsensi.periode} • Data hasil impor Bidang Kepegawaian`
+              : "Belum ada data rekap absensi yang diimpor oleh Bidang Kepegawaian"
+          }
+          right={
+            rekapAbsensi && (
+              <Badge
+                variant="outline"
+                className={
+                  rekapAbsensi.status_approval === "disetujui"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : rekapAbsensi.status_approval === "menunggu_approval"
+                    ? "border-amber-200 bg-amber-50 text-amber-800"
+                    : "border-sky-200 bg-sky-50 text-sky-800"
+                }
+              >
+                {rekapAbsensi.status_approval === "disetujui"
+                  ? "Disetujui PJ Unit (Final)"
+                  : rekapAbsensi.status_approval === "menunggu_approval"
+                  ? "Menunggu Persetujuan PJ Unit"
+                  : rekapAbsensi.status_approval === "ditolak"
+                  ? "Ditolak PJ Unit (Sedang Diperbaiki)"
+                  : "Draft (Belum Diajukan ke PJ Unit)"}
+              </Badge>
+            )
+          }
+        />
+
+        {rekapAbsensi ? (
+          <div className="mt-4 space-y-4 border-t pt-4">
+            {rekapAbsensi.daily_cells && Object.keys(rekapAbsensi.daily_cells).length > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  {rekapMode === "ringkasan"
+                    ? "Ringkasan jumlah hari kehadiran, cuti/izin, dan TL/PSW."
+                    : "Rincian status kehadiran per tanggal (termasuk jam IN/OUT bila Tendik)."}
+                </p>
+                <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setRekapMode("ringkasan")}
+                    className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                      rekapMode === "ringkasan" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Ringkasan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRekapMode("harian")}
+                    className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                      rekapMode === "harian" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Rincian Harian
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {rekapMode === "harian" && rekapAbsensi.daily_cells && Object.keys(rekapAbsensi.daily_cells).length > 0 ? (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7">
+                {Object.entries(rekapAbsensi.daily_cells as Record<string, string>).map(([tgl, val]) => {
+                  const text = String(val || "-").trim()
+                  const upper = text.toUpperCase()
+                  const isOff = upper.startsWith("OFF") || text === "-"
+                  const isAbsent = upper === "A"
+                  const isLeave = ["C", "I", "S"].includes(upper)
+                  const isTd = upper === "TD"
+                  return (
+                    <div
+                      key={tgl}
+                      className={`rounded-lg border p-2 text-center text-[11px] ${
+                        isOff
+                          ? "border-border/60 bg-muted/30 text-muted-foreground"
+                          : isAbsent
+                          ? "border-rose-200 bg-rose-50/60 text-rose-800"
+                          : isLeave
+                          ? "border-amber-200 bg-amber-50/50 text-amber-900"
+                          : isTd
+                          ? "border-emerald-200 bg-emerald-50/50 text-emerald-900"
+                          : "border-border bg-card text-foreground"
+                      }`}
+                    >
+                      <p className="text-[10px] font-medium text-muted-foreground">
+                        {tgl.replace(/\b([a-z])/g, (m) => m.toUpperCase())}
+                      </p>
+                      <p className="mt-1 whitespace-pre-line font-mono text-[10px] font-semibold leading-tight">
+                        {text}
+                      </p>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-4 lg:grid-cols-6">
+                <Field label="Hari Kerja" value={`${rekapAbsensi.hari_kerja} hari`} />
+                <Field label="Hadir" value={`${rekapAbsensi.hadir} hari`} />
+                <Field label="Tidak Hadir" value={`${rekapAbsensi.tidak_hadir} hari`} />
+                <Field label="Cuti / Izin" value={`${rekapAbsensi.cuti_izin} hari`} />
+                {String(rekapAbsensi.jenis || "").toLowerCase() !== "dosen" && (
+                  <>
+                    <Field label="Terlambat (TL)" value={`${rekapAbsensi.tl_total} hari`} />
+                    <Field label="Pulang Cepat (PSW)" value={`${rekapAbsensi.psw_total} hari`} />
+                  </>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/25 px-4 py-3 text-xs">
+              {rekapAbsensi.bisa_pengaduan ? (
+                <>
+                  <span className="text-muted-foreground">
+                    Rekap absensi masih berstatus <strong>{rekapAbsensi.status_approval === "draft" ? "Draft" : "Belum Di-ACC PJ Unit"}</strong>. Jika ada ketidaksesuaian kehadiran, segera ajukan pengaduan beserta bukti sebelum disahkan PJ Unit.
+                  </span>
+                  <Button asChild size="sm" variant="outline" className="shrink-0">
+                    <Link to={`/pegawai/pengaduan/baru?kategori=${encodeURIComponent("Kesalahan data presensi/absensi")}&periode=${encodeURIComponent(rekapAbsensi.periode)}`}>
+                      Ajukan Pengaduan Absensi
+                    </Link>
+                  </Button>
+                </>
+              ) : (
+                <div className="flex items-center gap-2 text-emerald-800">
+                  <Lock className="size-4 shrink-0" />
+                  <span>
+                    Rekap absensi periode ini telah <strong>Disetujui (ACC) oleh Penanggung Jawab Unit</strong> sehingga sudah final dan tidak dapat diubah lagi.
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <p className="mt-4 border-t pt-4 text-xs text-muted-foreground">
+            Rekap absensi akan tampil di sini setelah Bidang Kepegawaian Unit mengimpor data presensi bulanan.
+          </p>
+        )}
       </Panel>
 
       {/* Slip P1 Terbaru & Pengaduan Saya */}

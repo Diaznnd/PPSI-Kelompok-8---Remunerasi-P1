@@ -15,6 +15,7 @@ use App\Models\PresensiReport;
 use App\Models\RoleUnit;
 use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
+use App\Services\NotifikasiService;
 use App\Services\UsulanJabatanService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -92,18 +93,22 @@ class UsulanJabatanController extends Controller
         $gradeLamaNum = $jabatanLama?->grade?->kode_grade ? (int) preg_replace('/\D/', '', $jabatanLama->grade->kode_grade) : 0;
         $gradeBaruNum = $jabatanBaru?->grade?->kode_grade ? (int) preg_replace('/\D/', '', $jabatanBaru->grade->kode_grade) : 0;
 
-        $statusNormalized = match (strtolower($u->status ?? 'diajukan')) {
-            'dikembalikan', 'ditolak' => 'dikembalikan',
+        $statusNormalized = match (strtolower($u->status ?? 'menunggu_pj')) {
+            'dikembalikan', 'ditolak', 'ditolak_pj' => 'ditolak_pj',
+            'ditolak_tujuan' => 'ditolak_tujuan',
+            'menunggu_kepegawaian_tujuan' => 'menunggu_kepegawaian_tujuan',
             'disetujui_verifikator', 'diverifikasi', 'terverifikasi' => 'disetujui_verifikator',
             'ditetapkan' => 'ditetapkan',
-            default => 'diajukan',
+            default => 'menunggu_pj',
         };
 
         $statusLabel = match ($statusNormalized) {
-            'dikembalikan' => 'Dikembalikan',
-            'disetujui_verifikator' => 'Disetujui Verifikator',
+            'ditolak_pj' => 'Ditolak PJ Unit',
+            'ditolak_tujuan' => 'Ditolak Unit Tujuan',
+            'menunggu_kepegawaian_tujuan' => 'Menunggu Kepegawaian Tujuan',
+            'disetujui_verifikator' => 'Disetujui',
             'ditetapkan' => 'Ditetapkan',
-            default => 'Diajukan',
+            default => 'Menunggu PJ Unit',
         };
 
         $jenisMap = [
@@ -192,9 +197,13 @@ class UsulanJabatanController extends Controller
             'mulai' => $u->tanggal_berlaku ? $u->tanggal_berlaku->translatedFormat('j F Y') : '-',
             'alasan' => $u->alasan ?? 'Pengajuan perubahan jabatan/grade berdasarkan SK dan SPMT.',
             'status' => $statusNormalized,
+            'status_raw' => $u->status,
             'status_label' => $statusLabel,
-            'catatan_verifikator' => $u->catatan_verifikator,
-            'catatanKembali' => $u->catatan_verifikator,
+            'unit_id' => $u->unit_id,
+            'unit_baru_id' => $u->unit_baru_id,
+            'unit_baru_nama' => $u->unitBaru?->nama,
+            'catatan_verifikator' => $u->catatan_pj ?? $u->catatan_verifikator,
+            'catatanKembali' => $u->catatan_pj ?? $u->catatan_verifikator,
             'diajukan_at' => $u->diajukan_at?->format('Y-m-d H:i:s'),
             'sk' => $skNama,
             'spmt' => $spmtNama,
@@ -306,14 +315,20 @@ class UsulanJabatanController extends Controller
         $roleUnit = $this->getKepegawaianRoleUnit($request);
         $unitId = $roleUnit?->unit_id ?? $request->user()?->pegawai?->unit_id;
 
-        $query = UsulanJabatan::with(['pegawai', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt'])
+        $query = UsulanJabatan::with(['pegawai', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'unitBaru', 'dokumen', 'dokumenSpmt'])
             ->where(function ($q) {
                 $q->whereNull('jenis_perubahan')
                     ->orWhere('jenis_perubahan', '!=', 'Penetapan Awal');
             });
 
         if ($unitId) {
-            $query->where('unit_id', $unitId);
+            $query->where(function ($q) use ($unitId) {
+                $q->where('unit_id', $unitId)
+                    ->orWhere(function ($sub) use ($unitId) {
+                        $sub->where('unit_baru_id', $unitId)
+                            ->whereIn('status', ['menunggu_kepegawaian_tujuan', 'ditetapkan', 'ditolak_tujuan']);
+                    });
+            });
         }
 
         if ($request->filled('status') && $request->query('status') !== 'semua') {
@@ -343,7 +358,14 @@ class UsulanJabatanController extends Controller
         }
 
         $usulanList = $query->orderByDesc('diajukan_at')->orderByDesc('id')->get()
-            ->map(fn ($u) => $this->formatUsulan($u));
+            ->map(function ($u) use ($unitId) {
+                $row = $this->formatUsulan($u);
+                $isMutasiMasuk = $unitId && $u->unit_baru_id && (int) $u->unit_baru_id === (int) $unitId && (int) $u->unit_id !== (int) $unitId;
+                $row['is_mutasi_masuk'] = $isMutasiMasuk;
+                $row['bisa_terima_mutasi'] = $isMutasiMasuk && strtolower($u->status ?? '') === 'menunggu_kepegawaian_tujuan';
+
+                return $row;
+            });
 
         return response()->json([
             'unit_kerja' => $roleUnit?->unitKerja?->nama ?? 'Fakultas Teknologi Informasi',
@@ -362,7 +384,7 @@ class UsulanJabatanController extends Controller
 
         $usulan = $this->resolveUsulan($id);
 
-        if ($unitId && $usulan->unit_id !== $unitId) {
+        if ($unitId && (int) $usulan->unit_id !== (int) $unitId && (int) $usulan->unit_baru_id !== (int) $unitId) {
             return response()->json([
                 'message' => 'Akses ditolak: Usulan ini bukan berasal dari unit kerja Anda.',
             ], 403);
@@ -547,15 +569,30 @@ class UsulanJabatanController extends Controller
 
         // Cek apakah pegawai masih memiliki usulan yang sedang berjalan (belum ditetapkan)
         $usulanMenggantung = UsulanJabatan::where('NIP', $pegawai->NIP)
-            ->whereIn('status', ['diajukan', 'menunggu_pj', 'disetujui_pj'])
+            ->whereIn('status', ['diajukan', 'menunggu_pj', 'disetujui_pj', 'menunggu_kepegawaian_tujuan'])
             ->exists();
         if ($usulanMenggantung) {
             return response()->json([
-                'message' => 'Pegawai ini masih memiliki usulan perubahan jabatan/grade yang sedang menunggu persetujuan PJ Unit.',
+                'message' => 'Pegawai ini masih memiliki usulan perubahan jabatan/grade yang sedang diproses.',
                 'errors' => [
                     'NIP' => ['Masih terdapat usulan aktif yang sedang diproses untuk pegawai ini.'],
                 ],
             ], 422);
+        }
+
+        if ($validated['jenis_perubahan'] === 'kenaikan_grade') {
+            $pegawai->loadMissing(['jabatan.grade', 'jabatanFungsional.grade', 'grade']);
+            $jabatanBaruCheck = Jabatan::with('grade')->find($validated['jabatan_id']);
+            $nilaiLama = (float) ($pegawai->jabatanFungsional?->grade?->nilai ?? $pegawai->jabatan?->grade?->nilai ?? $pegawai->grade?->nilai ?? 0);
+            $nilaiBaru = (float) ($jabatanBaruCheck?->grade?->nilai ?? 0);
+            if ($nilaiLama > 0 && $nilaiBaru > 0 && $nilaiBaru <= $nilaiLama) {
+                return response()->json([
+                    'message' => 'Kenaikan Jabatan Fungsional hanya dapat dipilih ke jabatan dengan grade lebih tinggi dari jabatan saat ini.',
+                    'errors' => [
+                        'jabatan_id' => ['Grade tujuan harus lebih tinggi dari grade saat ini.'],
+                    ],
+                ], 422);
+            }
         }
 
         $unitBaruIdInput = ! empty($validated['unit_baru_id']) ? (int) $validated['unit_baru_id'] : null;
@@ -658,13 +695,7 @@ class UsulanJabatanController extends Controller
                 ],
             ];
 
-            // Logika Pasal 16 ayat (4): tanggal 1–15 berlaku efektif P1 bulan berjalan (unit baru); 16–31 bulan berikutnya (tetap unit lama bulan ini)
             $unitBaruId = ! empty($validated['unit_baru_id']) ? (int) $validated['unit_baru_id'] : null;
-            $effectiveUnitId = $pegawai->unit_id;
-            if ($unitBaruId && $unitBaruId !== (int) $pegawai->unit_id) {
-                $tglBerlaku = Carbon::parse($validated['tanggal_berlaku']);
-                $effectiveUnitId = $tglBerlaku->day <= 15 ? $unitBaruId : (int) $pegawai->unit_id;
-            }
 
             // FR-04: Usulan tersimpan dengan status 'menunggu_pj' menunggu approval PJ Unit
             $tanggalBerlakuCarbon = Carbon::parse($validated['tanggal_berlaku']);
@@ -739,13 +770,14 @@ class UsulanJabatanController extends Controller
 
         $usulan = $this->resolveUsulan($id);
 
-        if ($unitId && $usulan->unit_id !== $unitId) {
+        if ($unitId && (int) $usulan->unit_id !== (int) $unitId && (int) $usulan->unit_baru_id !== (int) $unitId) {
             return response()->json([
                 'message' => 'Akses ditolak: Usulan ini bukan berasal dari unit kerja Anda.',
             ], 403);
         }
 
-        if (! in_array(strtolower($usulan->status), ['diajukan', 'dikembalikan', 'ditolak'], true)) {
+        $statusLama = $usulan->status;
+        if (! in_array(strtolower($statusLama), ['menunggu_pj', 'ditolak_pj', 'diajukan', 'dikembalikan', 'ditolak'], true)) {
             return response()->json([
                 'message' => 'Usulan dengan status '.$usulan->status.' tidak dapat diubah atau diajukan ulang.',
             ], 422);
@@ -762,9 +794,21 @@ class UsulanJabatanController extends Controller
             $request->merge(['tanggal_berlaku' => $tanggalBerlaku]);
         }
 
+        $jenisMapInput = [
+            'kenaikan jabatan fungsional' => 'kenaikan_grade',
+            'promosi / tugas tambahan' => 'promosi',
+            'mutasi unit kerja' => 'mutasi',
+            'selesai tugas tambahan' => 'selesai_tugas',
+        ];
+        if ($request->filled('jenis_perubahan')) {
+            $rawJenis = strtolower(trim((string) $request->input('jenis_perubahan')));
+            $request->merge(['jenis_perubahan' => $jenisMapInput[$rawJenis] ?? $rawJenis]);
+        }
+
         $validated = $request->validate([
             'jabatan_id' => ['sometimes', 'exists:jabatan,id'],
-            'jenis_perubahan' => ['sometimes', 'in:promosi,mutasi,kenaikan_grade,penyesuaian'],
+            'unit_baru_id' => ['nullable', 'exists:unit_kerja,id'],
+            'jenis_perubahan' => ['sometimes', 'in:promosi,mutasi,kenaikan_grade,penyesuaian,selesai_tugas'],
             'tanggal_berlaku' => ['nullable', 'date'],
             'alasan' => ['nullable', 'string', 'max:2000'],
             'catatan' => ['nullable', 'string', 'max:1000'],
@@ -809,11 +853,20 @@ class UsulanJabatanController extends Controller
             if (isset($validated['jabatan_id'])) {
                 $usulan->jabatan_id = $validated['jabatan_id'];
             }
+            if (array_key_exists('unit_baru_id', $validated)) {
+                $usulan->unit_baru_id = $validated['unit_baru_id'];
+            }
             if (isset($validated['jenis_perubahan'])) {
                 $usulan->jenis_perubahan = $validated['jenis_perubahan'];
             }
             if (! empty($validated['tanggal_berlaku'])) {
                 $usulan->tanggal_berlaku = $validated['tanggal_berlaku'];
+            }
+            if ($usulan->unit_baru_id && $usulan->tanggal_berlaku) {
+                $tgl = (int) \Illuminate\Support\Carbon::parse($usulan->tanggal_berlaku)->day;
+                $usulan->effective_unit_id = $tgl <= 15 ? $usulan->unit_id : $usulan->unit_baru_id;
+            } elseif (! $usulan->unit_baru_id) {
+                $usulan->effective_unit_id = $usulan->unit_id;
             }
             if (array_key_exists('alasan', $validated) && $validated['alasan'] !== null) {
                 $usulan->alasan = $validated['alasan'];
@@ -823,15 +876,16 @@ class UsulanJabatanController extends Controller
             $jejak = is_array($usulan->jejak) ? $usulan->jejak : [];
             $catatanPerbaikan = $validated['catatan'] ?? $request->input('catatan_perbaikan');
 
-            if (in_array(strtolower($statusLama), ['dikembalikan', 'ditolak'], true)) {
-                $usulan->status = 'diajukan';
+            if (in_array(strtolower($statusLama), ['dikembalikan', 'ditolak', 'ditolak_pj'], true)) {
+                $usulan->status = 'menunggu_pj';
                 $usulan->catatan_verifikator = null;
+                $usulan->catatan_pj = null;
                 $usulan->catatan_perbaikan = $catatanPerbaikan;
                 $jejak[] = [
                     'label' => 'Diajukan ulang',
                     'waktu' => now()->translatedFormat('d F Y \p\u\k\u\l H.i'),
                     'oleh' => "{$pelakuNama} (Bidang Kepegawaian)",
-                    'catatan' => $catatanPerbaikan ?: 'Perbaikan usulan telah diajukan ulang ke Verifikator.',
+                    'catatan' => $catatanPerbaikan ?: 'Perbaikan usulan telah diajukan ulang ke Penanggung Jawab Unit.',
                 ];
             } else {
                 $jejak[] = [
@@ -863,10 +917,14 @@ class UsulanJabatanController extends Controller
                 'dicatat_at' => now(),
             ]);
 
+            if (in_array(strtolower($statusLama), ['dikembalikan', 'ditolak', 'ditolak_pj'], true)) {
+                $this->usulanService->kirimNotifikasiKepadaPj($usulan);
+            }
+
             $usulan->load(['pegawai', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt']);
 
             return response()->json([
-                'message' => 'Usulan jabatan berhasil diperbarui dan diajukan ke Verifikator.',
+                'message' => 'Usulan jabatan berhasil diperbarui dan diajukan ke Penanggung Jawab Unit.',
                 'usulan' => $this->formatUsulan($usulan),
             ]);
         });
@@ -885,7 +943,7 @@ class UsulanJabatanController extends Controller
 
         $usulan = $this->resolveUsulan($id);
 
-        if ($unitId && $usulan->unit_id !== $unitId) {
+        if ($unitId && (int) $usulan->unit_id !== (int) $unitId && (int) $usulan->unit_baru_id !== (int) $unitId) {
             return response()->json([
                 'message' => 'Akses ditolak: Usulan ini bukan berasal dari unit kerja Anda.',
             ], 403);
@@ -1001,13 +1059,14 @@ class UsulanJabatanController extends Controller
 
         $usulan = $this->resolveUsulan($id);
 
-        if ($unitId && $usulan->unit_id !== $unitId) {
+        if ($unitId && (int) $usulan->unit_id !== (int) $unitId && (int) $usulan->unit_baru_id !== (int) $unitId) {
             return response()->json([
                 'message' => 'Akses ditolak: Usulan ini bukan berasal dari unit kerja Anda.',
             ], 403);
         }
 
-        if (! in_array(strtolower($usulan->status), ['diajukan', 'dikembalikan', 'ditolak'], true)) {
+        $statusLama = $usulan->status;
+        if (! in_array(strtolower($statusLama), ['menunggu_pj', 'ditolak_pj', 'diajukan', 'dikembalikan', 'ditolak'], true)) {
             return response()->json([
                 'message' => 'Usulan dengan status '.$usulan->status.' tidak dapat dihapus.',
             ], 422);
@@ -1076,6 +1135,86 @@ class UsulanJabatanController extends Controller
             'grades' => $gradeList,
             'units' => $unitsList,
             'persen_p1' => $persenP1,
+        ]);
+    }
+
+    /**
+     * Kepegawaian Unit Tujuan menyetujui mutasi masuk -> tetapkan ke data master pegawai
+     */
+    public function terimaMutasi(Request $request, string $id): JsonResponse
+    {
+        $roleUnit = $this->getKepegawaianRoleUnit($request);
+        $unitId = $roleUnit?->unit_id ?? $request->user()?->pegawai?->unit_id;
+        if (! $unitId) {
+            return response()->json(['message' => 'Unit kerja kepegawaian tidak ditemukan.'], 403);
+        }
+
+        $usulan = $this->resolveUsulan($id, null);
+        if ((int) $usulan->unit_baru_id !== (int) $unitId) {
+            return response()->json(['message' => 'Hanya Kepegawaian unit tujuan yang dapat menyetujui mutasi ini.'], 403);
+        }
+
+        if (strtolower($usulan->status ?? '') !== 'menunggu_kepegawaian_tujuan') {
+            return response()->json(['message' => 'Status usulan tidak berada pada tahap persetujuan unit tujuan.'], 422);
+        }
+
+        $this->usulanService->tetapkanUsulan($usulan);
+
+        return response()->json([
+            'message' => 'Mutasi pegawai berhasil diterima dan data master pegawai telah diperbarui ke unit Anda.',
+            'usulan' => $this->formatUsulan($usulan->fresh()),
+        ]);
+    }
+
+    /**
+     * Kepegawaian Unit Tujuan menolak mutasi masuk
+     */
+    public function tolakMutasi(Request $request, string $id): JsonResponse
+    {
+        $roleUnit = $this->getKepegawaianRoleUnit($request);
+        $unitId = $roleUnit?->unit_id ?? $request->user()?->pegawai?->unit_id;
+        if (! $unitId) {
+            return response()->json(['message' => 'Unit kerja kepegawaian tidak ditemukan.'], 403);
+        }
+
+        $usulan = $this->resolveUsulan($id, null);
+        if ((int) $usulan->unit_baru_id !== (int) $unitId) {
+            return response()->json(['message' => 'Hanya Kepegawaian unit tujuan yang dapat menolak mutasi ini.'], 403);
+        }
+
+        if (strtolower($usulan->status ?? '') !== 'menunggu_kepegawaian_tujuan') {
+            return response()->json(['message' => 'Status usulan tidak berada pada tahap persetujuan unit tujuan.'], 422);
+        }
+
+        $validated = $request->validate([
+            'alasan' => 'required|string|min:5|max:1000',
+        ]);
+
+        $alasan = trim($validated['alasan']);
+        $usulan->update([
+            'status' => 'ditolak_tujuan',
+            'catatan_pj' => $alasan,
+        ]);
+
+        $namaPeg = $usulan->pegawai?->nama ?? $usulan->NIP;
+        $unitTujuan = $usulan->unitBaru?->nama ?? 'Unit Tujuan';
+
+        NotifikasiService::kirimKeRole(
+            'kepegawaian',
+            (int) $usulan->unit_id,
+            'Mutasi Pegawai Ditolak Unit Tujuan',
+            "Usulan mutasi {$namaPeg} ke {$unitTujuan} ditolak oleh Kepegawaian unit tujuan. Alasan: {$alasan}"
+        );
+        NotifikasiService::kirimKeRole(
+            'penanggung_jawab',
+            (int) $usulan->unit_id,
+            'Mutasi Pegawai Ditolak Unit Tujuan',
+            "Usulan mutasi {$namaPeg} ke {$unitTujuan} ditolak oleh Kepegawaian unit tujuan. Alasan: {$alasan}"
+        );
+
+        return response()->json([
+            'message' => 'Usulan mutasi ditolak dan dikembalikan ke unit asal.',
+            'usulan' => $this->formatUsulan($usulan->fresh()),
         ]);
     }
 }

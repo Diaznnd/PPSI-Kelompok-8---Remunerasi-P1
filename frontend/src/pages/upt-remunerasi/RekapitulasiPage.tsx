@@ -137,7 +137,7 @@ export default function RekapitulasiUPTPage() {
     )
   }, [filteredUnits])
 
-  const maxTrenNetto = Math.max(1, ...trenBulanan.map((t) => t.netto))
+  const maxTrenBruto = Math.max(1, ...trenBulanan.map((t) => (t as { bruto?: number; netto: number }).bruto ?? t.netto))
   const todayFormatted = new Date().toLocaleDateString("id-ID", {
     day: "numeric",
     month: "long",
@@ -187,9 +187,7 @@ export default function RekapitulasiUPTPage() {
             <th className="border border-[#044e3b] p-2 text-right">Pegawai</th>
             <th className="border border-[#044e3b] p-2 text-right">P1 Gross</th>
             <th className="border border-[#044e3b] p-2 text-right">Potongan</th>
-            <th className="border border-[#044e3b] p-2 text-right">Bruto</th>
-            <th className="border border-[#044e3b] p-2 text-right">Pajak</th>
-            <th className="border border-[#044e3b] p-2 text-right">Netto</th>
+            <th className="border border-[#044e3b] p-2 text-right">P1 Bruto</th>
             <th className="border border-[#044e3b] p-2 text-center">Status</th>
           </tr>
         </thead>
@@ -200,9 +198,7 @@ export default function RekapitulasiUPTPage() {
               <td className="border border-slate-300 p-2 text-right">{item.pegawai}</td>
               <td className="border border-slate-300 p-2 text-right">{rupiah(item.gross)}</td>
               <td className="border border-slate-300 p-2 text-right">{rupiah(item.pengurangan)}</td>
-              <td className="border border-slate-300 p-2 text-right">{rupiah(item.bruto)}</td>
-              <td className="border border-slate-300 p-2 text-right">{rupiah(item.pajak)}</td>
-              <td className="border border-slate-300 p-2 text-right font-semibold">{rupiah(item.netto)}</td>
+              <td className="border border-slate-300 p-2 text-right font-semibold">{rupiah(item.bruto)}</td>
               <td className="border border-slate-300 p-2 text-center">{item.status}</td>
             </tr>
           ))}
@@ -214,8 +210,6 @@ export default function RekapitulasiUPTPage() {
             <td className="border border-slate-300 p-2 text-right">{rupiah(summary.totalGross)}</td>
             <td className="border border-slate-300 p-2 text-right">{rupiah(summary.totalPengurangan)}</td>
             <td className="border border-slate-300 p-2 text-right">{rupiah(summary.totalBruto)}</td>
-            <td className="border border-slate-300 p-2 text-right">{rupiah(summary.totalPajak)}</td>
-            <td className="border border-slate-300 p-2 text-right">{rupiah(summary.totalNetto)}</td>
             <td className="border border-slate-300 p-2" />
           </tr>
         </tfoot>
@@ -350,7 +344,7 @@ export default function RekapitulasiUPTPage() {
       </div>
 
       {/* Ringkasan KPI */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border bg-card p-3.5">
           <p className="text-[11px] text-muted-foreground">Total Pegawai</p>
           <p className="mt-1 text-base font-bold">{summary.totalPegawai} orang</p>
@@ -363,17 +357,9 @@ export default function RekapitulasiUPTPage() {
           <p className="text-[11px] text-muted-foreground">Total Pengurangan</p>
           <p className="mt-1 text-sm font-bold text-rose-700">{rupiah(summary.totalPengurangan)}</p>
         </div>
-        <div className="rounded-xl border bg-card p-3.5">
-          <p className="text-[11px] text-muted-foreground">Total Bruto</p>
-          <p className="mt-1 text-sm font-bold">{rupiah(summary.totalBruto)}</p>
-        </div>
-        <div className="rounded-xl border bg-card p-3.5">
-          <p className="text-[11px] text-muted-foreground">Total Pajak</p>
-          <p className="mt-1 text-sm font-bold text-amber-700">{rupiah(summary.totalPajak)}</p>
-        </div>
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
-          <p className="text-[11px] font-medium text-emerald-800">Total Netto</p>
-          <p className="mt-1 text-sm font-bold text-emerald-700">{rupiah(summary.totalNetto)}</p>
+          <p className="text-[11px] font-medium text-emerald-800">Total P1 Bruto</p>
+          <p className="mt-1 text-sm font-bold text-emerald-700">{rupiah(summary.totalBruto)}</p>
         </div>
       </div>
 
@@ -391,16 +377,14 @@ export default function RekapitulasiUPTPage() {
                   <th className="px-4 py-3 text-right font-medium">Pegawai</th>
                   <th className="px-4 py-3 text-right font-medium">P1 Gross</th>
                   <th className="px-4 py-3 text-right font-medium">Potongan</th>
-                  <th className="px-4 py-3 text-right font-medium">Bruto</th>
-                  <th className="px-4 py-3 text-right font-medium">Pajak</th>
-                  <th className="px-4 py-3 text-right font-medium">Netto</th>
+                  <th className="px-4 py-3 text-right font-medium">P1 Bruto</th>
                   <th className="px-4 py-3 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {filteredUnits.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-10 text-center text-xs text-muted-foreground">
+                    <td colSpan={6} className="px-4 py-10 text-center text-xs text-muted-foreground">
                       Belum ada pengajuan P1 pada periode {selectedPeriode}.
                     </td>
                   </tr>
@@ -427,9 +411,7 @@ export default function RekapitulasiUPTPage() {
                       <td className="px-4 py-3 text-right text-xs">{item.pegawai}</td>
                       <td className="px-4 py-3 text-right text-xs"><RupiahText value={item.gross} /></td>
                       <td className="px-4 py-3 text-right text-xs text-rose-700"><RupiahText value={item.pengurangan} /></td>
-                      <td className="px-4 py-3 text-right text-xs"><RupiahText value={item.bruto} /></td>
-                      <td className="px-4 py-3 text-right text-xs text-amber-700"><RupiahText value={item.pajak} /></td>
-                      <td className="px-4 py-3 text-right text-xs font-bold text-emerald-700"><RupiahText value={item.netto} /></td>
+                      <td className="px-4 py-3 text-right text-xs font-bold text-emerald-700"><RupiahText value={item.bruto} /></td>
                       <td className="px-4 py-3"><StatusBadge status={item.status} /></td>
                     </tr>
                   ))
@@ -442,9 +424,7 @@ export default function RekapitulasiUPTPage() {
                     <td className="px-4 py-3 text-right">{summary.totalPegawai}</td>
                     <td className="px-4 py-3 text-right">{rupiah(summary.totalGross)}</td>
                     <td className="px-4 py-3 text-right text-rose-700">{rupiah(summary.totalPengurangan)}</td>
-                    <td className="px-4 py-3 text-right">{rupiah(summary.totalBruto)}</td>
-                    <td className="px-4 py-3 text-right text-amber-700">{rupiah(summary.totalPajak)}</td>
-                    <td className="px-4 py-3 text-right text-emerald-700">{rupiah(summary.totalNetto)}</td>
+                    <td className="px-4 py-3 text-right text-emerald-700">{rupiah(summary.totalBruto)}</td>
                     <td className="px-4 py-3" />
                   </tr>
                 </tfoot>
@@ -454,20 +434,20 @@ export default function RekapitulasiUPTPage() {
 
           <div className="space-y-4 rounded-xl border bg-card p-5">
             <div className="flex items-center gap-2 text-sm font-semibold">
-              <PieChart className="size-4 text-primary" /> Proporsi P1 Netto per Unit ({selectedPeriode})
+              <PieChart className="size-4 text-primary" /> Proporsi P1 Bruto per Unit ({selectedPeriode})
             </div>
             {filteredUnits.length === 0 ? (
               <p className="text-xs text-muted-foreground">Belum ada data untuk ditampilkan.</p>
             ) : (
               <div className="space-y-3">
                 {filteredUnits.map((item) => {
-                  const pct = summary.totalNetto > 0 ? Math.round((item.netto / summary.totalNetto) * 100) : 0
+                  const pct = summary.totalBruto > 0 ? Math.round((item.bruto / summary.totalBruto) * 100) : 0
                   return (
                     <div key={item.id} className="space-y-1">
                       <div className="flex justify-between text-xs">
                         <span className="font-medium">{item.unit}</span>
                         <span className="text-muted-foreground">
-                          {rupiah(item.netto)} ({pct}%)
+                          {rupiah(item.bruto)} ({pct}%)
                         </span>
                       </div>
                       <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
@@ -492,9 +472,7 @@ export default function RekapitulasiUPTPage() {
                 <th className="px-4 py-3 text-right font-medium">Pegawai</th>
                 <th className="px-4 py-3 text-right font-medium">P1 Gross</th>
                 <th className="px-4 py-3 text-right font-medium">Potongan</th>
-                <th className="px-4 py-3 text-right font-medium">Bruto</th>
-                <th className="px-4 py-3 text-right font-medium">Pajak</th>
-                <th className="px-4 py-3 text-right font-medium">Netto</th>
+                <th className="px-4 py-3 text-right font-medium">P1 Bruto</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -504,9 +482,7 @@ export default function RekapitulasiUPTPage() {
                   <td className="px-4 py-3 text-right text-xs">{k.jumlah_pegawai}</td>
                   <td className="px-4 py-3 text-right text-xs"><RupiahText value={k.total_remunerasi} /></td>
                   <td className="px-4 py-3 text-right text-xs text-rose-700"><RupiahText value={k.total_pengurangan} /></td>
-                  <td className="px-4 py-3 text-right text-xs"><RupiahText value={k.total_bruto} /></td>
-                  <td className="px-4 py-3 text-right text-xs text-amber-700"><RupiahText value={k.total_pajak} /></td>
-                  <td className="px-4 py-3 text-right text-xs font-bold text-emerald-700"><RupiahText value={k.total_netto} /></td>
+                  <td className="px-4 py-3 text-right text-xs font-bold text-emerald-700"><RupiahText value={k.total_bruto} /></td>
                 </tr>
               ))}
             </tbody>
@@ -515,23 +491,24 @@ export default function RekapitulasiUPTPage() {
       ) : (
         <div className="space-y-6 rounded-xl border bg-card p-6">
           <div className="flex items-center gap-2 font-semibold">
-            <BarChart3 className="size-4 text-primary" /> Tren Realisasi P1 Netto Tahun {tahunTren} (12 Bulan)
+            <BarChart3 className="size-4 text-primary" /> Tren Realisasi P1 Bruto Tahun {tahunTren} (12 Bulan)
           </div>
           <div className="flex h-64 items-end gap-2 border-b pb-2 sm:gap-4 overflow-x-auto">
             {trenBulanan.map((item) => {
-              const hPct = item.netto > 0 ? Math.max(10, Math.round((item.netto / maxTrenNetto) * 100)) : 4
+              const nilaiBruto = (item as { bruto?: number; netto: number }).bruto ?? item.netto
+              const hPct = nilaiBruto > 0 ? Math.max(10, Math.round((nilaiBruto / maxTrenBruto) * 100)) : 4
               return (
                 <div key={item.kode} className="flex h-full min-w-[52px] flex-1 flex-col items-center justify-end gap-2">
                   <span className="whitespace-nowrap text-[10px] font-semibold text-muted-foreground">
-                    {Math.round(item.netto / 1_000_000)} jt
+                    {Math.round(nilaiBruto / 1_000_000)} jt
                   </span>
                   <div className="flex w-full flex-1 items-end justify-center">
                     <div
                       className={`w-full max-w-[36px] rounded-t-md transition-all ${
-                        item.netto > 0 ? "bg-primary hover:bg-primary/80" : "bg-muted"
+                        nilaiBruto > 0 ? "bg-primary hover:bg-primary/80" : "bg-muted"
                       }`}
                       style={{ height: `${hPct}%` }}
-                      title={`${item.bulan}: ${rupiah(item.netto)}`}
+                      title={`${item.bulan}: ${rupiah(nilaiBruto)}`}
                     />
                   </div>
                   <span className="whitespace-nowrap text-[10px] font-medium text-muted-foreground">
@@ -576,17 +553,9 @@ export default function RekapitulasiUPTPage() {
                   <span>Total Pengurangan (Kehadiran &amp; Hukdis)</span>
                   <span>- {rupiah(selectedUnit.pengurangan)}</span>
                 </div>
-                <div className="flex justify-between border-b py-1.5">
-                  <span className="text-muted-foreground">Jumlah Bruto</span>
-                  <span className="font-medium">{rupiah(selectedUnit.bruto)}</span>
-                </div>
-                <div className="flex justify-between border-b py-1.5 text-amber-700">
-                  <span>Pajak PPh 21</span>
-                  <span>- {rupiah(selectedUnit.pajak)}</span>
-                </div>
                 <div className="flex justify-between py-2 text-sm font-bold text-emerald-700">
-                  <span>Total P1 Netto</span>
-                  <span>{rupiah(selectedUnit.netto)}</span>
+                  <span>Total P1 Bruto</span>
+                  <span>{rupiah(selectedUnit.bruto)}</span>
                 </div>
               </div>
             </DrawerSection>
@@ -598,21 +567,19 @@ export default function RekapitulasiUPTPage() {
         open={isExportOpen}
         onOpenChange={setIsExportOpen}
         title={`Ekspor Rekapitulasi P1 (${selectedPeriode})`}
-        columns={["Unit Kerja", "Pegawai", "P1 Gross", "Potongan", "Bruto", "Pajak", "Netto", "Status"]}
+        columns={["Unit Kerja", "Pegawai", "P1 Gross", "Potongan", "Total P1 Bruto", "Status"]}
         onExport={(format) => {
           if (format === "pdf") {
             setIsPrintOpen(true)
             return
           }
-          const header = ["Unit Kerja", "Pegawai", "P1 Gross", "Potongan", "Bruto", "Pajak", "Netto", "Status"]
+          const header = ["Unit Kerja", "Pegawai", "P1 Gross", "Potongan", "Total P1 Bruto", "Status"]
           const rows = filteredUnits.map((u) => [
             u.unit,
             String(u.pegawai),
             String(u.gross),
             String(u.pengurangan),
             String(u.bruto),
-            String(u.pajak),
-            String(u.netto),
             u.status,
           ])
           const csv = [header, ...rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n")

@@ -8,18 +8,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PageHeading, Panel, StatusBadge } from "@/components/pegawai/shared"
 import { pegawaiService } from "@/services/pegawaiService"
 
-const STATUS = ["Diajukan", "Ditindaklanjuti", "Diteruskan", "Selesai"]
-const KATEGORI_PENGADUAN = [
-  "Kesalahan data pribadi",
-  "Kesalahan perhitungan",
-  "Ketidaksesuaian jabatan/grade",
-  "Masalah pembayaran",
-  "Lainnya"
-]
+const STATUS = ["Diajukan", "Selesai"]
 
 export default function PengaduanListPage() {
   const [status, setStatus] = useState("semua")
-  const [kategori, setKategori] = useState("semua")
   const [allPengaduan, setAllPengaduan] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -39,18 +31,18 @@ export default function PengaduanListPage() {
   }, [])
 
   const data = allPengaduan.filter(
-    (p) => (status === "semua" || p.StatusPengaduan === status) && (kategori === "semua" || p.Kategori === kategori)
+    (p) => status === "semua" || p.StatusPengaduan === status
   )
 
   return (
     <div className="w-full space-y-6 pb-8">
       <PageHeading
-        title="Pengaduan Saya"
-        desc="Pantau seluruh pengaduan terkait remunerasi P1 Anda."
+        title="Pengaduan Absensi Saya"
+        desc="Pantau pengaduan data absensi Anda sebelum disahkan oleh Penanggung Jawab Unit."
         action={
           <Button asChild>
             <Link to="/pegawai/pengaduan/baru">
-              <Plus className="mr-1.5 size-4" /> Buat Pengaduan Baru
+              <Plus className="mr-1.5 size-4" /> Ajukan Pengaduan Absensi
             </Link>
           </Button>
         }
@@ -68,16 +60,6 @@ export default function PengaduanListPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Kategori</Label>
-            <Select value={kategori} onValueChange={setKategori}>
-              <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="semua">Semua kategori</SelectItem>
-                {KATEGORI_PENGADUAN.map((k) => <SelectItem key={k} value={k}>{k}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
         </div>
 
         {loading ? (
@@ -90,7 +72,7 @@ export default function PengaduanListPage() {
               <TableRow className="bg-muted/40">
                 <TableHead className="pl-4">Nomor</TableHead>
                 <TableHead>Tanggal</TableHead>
-                <TableHead>Kategori</TableHead>
+                <TableHead>Judul</TableHead>
                 <TableHead>Periode</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="pr-4 text-right">Aksi</TableHead>
@@ -108,7 +90,7 @@ export default function PengaduanListPage() {
                 <TableRow key={p.IDPengaduan}>
                   <TableCell className="pl-4 font-semibold">{p.NomorPengaduan}</TableCell>
                   <TableCell>{new Date(p.TanggalPengaduan).toLocaleDateString('id-ID')}</TableCell>
-                  <TableCell className="max-w-56 whitespace-normal">{p.Kategori}</TableCell>
+                  <TableCell className="max-w-56 whitespace-normal">{p.Judul || p.Isi}</TableCell>
                   <TableCell>{p.Periode}</TableCell>
                   <TableCell><StatusBadge status={p.StatusPengaduan} /></TableCell>
                   <TableCell className="pr-4 text-right">

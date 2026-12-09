@@ -8,6 +8,7 @@ use App\Models\DokumenPendukung;
 use App\Models\HasilPerhitungan;
 use App\Models\Pegawai;
 use App\Models\UsulanJabatan;
+use App\Services\NotifikasiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -307,6 +308,20 @@ class PenetapanJabatanController extends Controller
                 'alasan' => $validated['catatan'] ?? 'Penetapan resmi oleh UPT Remunerasi',
                 'dicatat_at' => Carbon::now(),
             ]);
+
+            $namaPegawai = $usulan->pegawai?->nama ?? $usulan->NIP;
+            $jabatanBaru = $usulan->jabatan?->nama_jabatan ?? 'Jabatan Baru';
+            NotifikasiService::kirimKeRole(
+                'kepegawaian',
+                (int) $usulan->unit_id,
+                'Penetapan SK Jabatan/Grade Selesai',
+                "Usulan jabatan/grade atas nama {$namaPegawai} ({$jabatanBaru}) telah ditetapkan resmi oleh UPT Remunerasi."
+            );
+            NotifikasiService::kirimKePegawai(
+                $usulan->NIP,
+                'Perubahan Jabatan/Grade Anda Ditetapkan',
+                "Selamat, penetapan jabatan/grade Anda menjadi {$jabatanBaru} telah resmi disahkan oleh UPT Remunerasi."
+            );
 
             return response()->json([
                 'message' => 'Usulan jabatan dan grade pegawai berhasil ditetapkan.',

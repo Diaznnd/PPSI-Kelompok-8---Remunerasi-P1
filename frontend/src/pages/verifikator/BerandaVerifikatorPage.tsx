@@ -8,6 +8,7 @@ import {
   GitCompareArrows,
   History,
   ListChecks,
+  Loader2,
   RotateCcw,
   TrendingUp,
   type LucideIcon,
@@ -16,7 +17,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { Tag } from "@/components/verifikator/shared"
-import { usePengajuan, useStatistik, useUsulan } from "@/data/store-verifikator"
+import { usePengajuanState, useStatistikState, useUsulanState } from "@/data/store-verifikator"
 import { getPeriodeSekarang } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 
@@ -28,10 +29,19 @@ const PINTASAN: [string, string, LucideIcon][] = [
 ]
 
 export default function BerandaVerifikatorPage() {
-  const pengajuan = usePengajuan()
-  const usulan = useUsulan()
-  const st = useStatistik()
+  const { data: pengajuan, loading: loadingP1 } = usePengajuanState()
+  const { data: usulan, loading: loadingUsulan } = useUsulanState()
+  const { stats: st, loading: loadingStats } = useStatistikState()
   const periodeAktif = getPeriodeSekarang()
+
+  if (loadingP1 || loadingUsulan || loadingStats) {
+    return (
+      <Panel className="flex flex-col items-center justify-center gap-2.5 py-16 text-muted-foreground">
+        <Loader2 className="size-6 animate-spin text-primary" />
+        <p className="text-xs font-medium">Memuat data beranda verifikator...</p>
+      </Panel>
+    )
+  }
 
   // Filter pengajuan yang benar-benar menunggu verifikasi
   const p1Menunggu = pengajuan.filter((p) => {
@@ -88,19 +98,17 @@ export default function BerandaVerifikatorPage() {
       <div className="space-y-6 pb-10">
         {/* Banner Indikator Aksi Diperlukan */}
         {totalMenunggu > 0 ? (
-          <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-4 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
+          <div className="rounded-lg border border-border border-l-4 border-l-amber-500 bg-card px-4 py-3.5 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-start gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-amber-200/80 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
-                  <AlertCircle className="size-5" />
-                </span>
+                <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-semibold text-sm text-amber-950 dark:text-amber-100">
+                    <p className="font-semibold text-sm text-foreground">
                       <strong>{totalMenunggu}</strong> Aksi Verifikasi Diperlukan
                     </p>
                   </div>
-                  <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     Terdapat <strong>{jumlahP1Menunggu} Pengajuan P1</strong> dan{" "}
                     <strong>{jumlahUsulanMenunggu} Usulan Perubahan Jabatan/Grade</strong> yang menunggu pemeriksaan Anda.
                   </p>

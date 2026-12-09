@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { buatDaftarPeriode, labelKeKodePeriode } from "@/lib/periode"
-import { Download, FileText, TrendingUp, PieChart, DollarSign, Clock, Loader2, AlertCircle } from "lucide-react"
+import { Download, FileText, TrendingUp, PieChart, Clock, Loader2, AlertCircle } from "lucide-react"
 import { toast } from "sonner"
 
 // Helper function untuk format tanggal
@@ -142,10 +142,6 @@ export default function LaporanPage() {
             <TrendingUp className="h-4 w-4 mr-2" />
             Tren Remunerasi
           </TabsTrigger>
-          <TabsTrigger value="pajak">
-            <DollarSign className="h-4 w-4 mr-2" />
-            Laporan Pajak
-          </TabsTrigger>
           <TabsTrigger value="keterlambatan">
             <Clock className="h-4 w-4 mr-2" />
             Keterlambatan
@@ -245,43 +241,6 @@ export default function LaporanPage() {
               </Button>
 
               {activeReport === "tren" && renderReportPreview()}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Laporan Pajak */}
-        <TabsContent value="pajak">
-          <Card>
-            <CardHeader>
-              <CardTitle>Laporan Pajak PPh21</CardTitle>
-              <CardDescription>Rekapitulasi pajak PPh21 per unit kerja</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Periode</Label>
-                  <Select value={periode} onValueChange={setPeriode}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {buatDaftarPeriode(6).map((label) => (
-                        <SelectItem key={label} value={labelKeKodePeriode(label)}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <Button onClick={() => handleViewReport("pajak")} disabled={loading["pajak"]}>
-                {loading["pajak"] && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                {!loading["pajak"] && <DollarSign className="h-4 w-4 mr-2" />}
-                Lihat Laporan Pajak
-              </Button>
-
-              {activeReport === "pajak" && renderReportPreview()}
             </CardContent>
           </Card>
         </TabsContent>

@@ -18,6 +18,11 @@ export const pegawaiService = {
     return res.data
   },
 
+  async getPresensiSaya() {
+    const res = await api.get("/pegawai/presensi")
+    return res.data
+  },
+
   /**
    * Mengambil daftar seluruh slip P1 milik pegawai dari database
    */
@@ -70,7 +75,7 @@ export const pegawaiService = {
    * Mengirimkan pengaduan baru ke database
    */
   async kirimPengaduan(payload: {
-    kategori: string
+    kategori?: string
     judul: string
     deskripsi?: string
     uraian?: string
@@ -79,7 +84,9 @@ export const pegawaiService = {
     berkas?: File | null
   }) {
     const formData = new FormData()
-    formData.append("kategori", payload.kategori)
+    if (payload.kategori) {
+      formData.append("kategori", payload.kategori)
+    }
     formData.append("judul", payload.judul)
     formData.append("uraian", payload.uraian || payload.deskripsi || "")
     if (payload.periode) {

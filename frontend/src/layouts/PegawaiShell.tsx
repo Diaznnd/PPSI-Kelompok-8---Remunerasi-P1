@@ -1,16 +1,16 @@
 import { useOutletContext } from "react-router-dom"
-import { FileText, Gauge, MessageSquare } from "lucide-react"
+import { CalendarCheck2, FileText, Gauge, MessageSquare } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import PortalShell from "@/layouts/PortalShell"
-import { labelPeran, prefixPeran } from "@/lib/peran"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
-import { PegawaiNotificationBell } from "@/components/pegawai/PegawaiNotificationBell"
+import { NotificationBell } from "@/components/NotificationBell"
 import { getPeriodeSekarang } from "@/lib/periode"
 
 const PERIODE_AKTIF = getPeriodeSekarang().label
 
 const NAV = [
   { to: "/pegawai/dashboard", label: "Beranda", icon: Gauge },
+  { to: "/pegawai/presensi", label: "Rekap Absensi", icon: CalendarCheck2 },
   { to: "/pegawai/slip", label: "Slip P1", icon: FileText },
   { to: "/pegawai/pengaduan", label: "Pengaduan", icon: MessageSquare },
 ]
@@ -24,23 +24,10 @@ export default function PegawaiShell() {
   const { akun } = useAuth()
   const periode = PERIODE_AKTIF
 
-  // Jika akun memiliki peran operasional selain pegawai, sediakan menu tugas unit dengan URL prefix yang benar
-  const secondaryNav = akun && akun.peran !== "pegawai" ? {
-    title: `TUGAS ${labelPeran[akun.peran]?.toUpperCase() || akun.peran.toUpperCase()} (${akun.unit_nama || 'UNIT'})`,
-    items: [
-      {
-        to: `${prefixPeran[akun.peran] || `/${akun.peran.replace(/_/g, "-")}`}/dashboard`,
-        label: `Dashboard ${labelPeran[akun.peran] || akun.peran}`,
-        icon: Gauge,
-      },
-    ],
-  } : undefined
-
   return (
     <PortalShell
       home="/pegawai/dashboard"
       nav={NAV}
-      secondaryNav={secondaryNav}
       user={{
         nama: akun?.nama || "Pegawai",
         inisial: (akun?.nama || "Pegawai")
@@ -56,7 +43,7 @@ export default function PegawaiShell() {
       outletContext={{ periode }}
       profileUrl="/pegawai/akun-saya"
       headerLeft={<NavbarTimePhaseIndicator />}
-      notificationSlot={<PegawaiNotificationBell />}
+      notificationSlot={<NotificationBell notifikasiUrl="/pegawai/notifikasi" />}
     />
   )
 }

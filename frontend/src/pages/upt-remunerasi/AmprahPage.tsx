@@ -172,7 +172,7 @@ export default function AmprahPage() {
     <div className="space-y-6">
       <PageHeader
         title="Amprah Pembayaran P1"
-        subtitle="Daftar amprah per unit dan periode. Amprah dapat disusun setelah P1 Netto ditetapkan."
+        subtitle="Daftar amprah per unit dan periode. Amprah dapat disusun setelah P1 Bruto disahkan."
         actions={
           <Button size="sm" className="gap-2" onClick={() => setIsSusunOpen(true)}>
             <Plus className="size-4" /> Susun Amprah
@@ -240,7 +240,7 @@ export default function AmprahPage() {
           "Unit",
           "Periode",
           "Jumlah Pegawai",
-          "Total Netto",
+          "Total Bruto",
           "Status",
           "Aksi",
         ]}
@@ -277,7 +277,7 @@ export default function AmprahPage() {
         open={isSusunOpen}
         onOpenChange={setIsSusunOpen}
         title="Susun Amprah Pembayaran P1"
-        description="Pilih unit kerja dan periode untuk memeriksa kesiapan P1 Netto sebelum menyusun amprah."
+        description="Pilih unit kerja dan periode untuk memeriksa kesiapan P1 Bruto sebelum menyusun amprah."
         footer={
           <div className="flex justify-end gap-2 w-full">
             <Button variant="outline" size="sm" onClick={() => setIsSusunOpen(false)}>
@@ -355,7 +355,7 @@ export default function AmprahPage() {
           </div>
 
           <div className="rounded-xl border bg-muted/20 p-4 space-y-2.5">
-            <h4 className="font-semibold text-foreground">Panel Kesiapan Netto</h4>
+            <h4 className="font-semibold text-foreground">Panel Kesiapan Bruto</h4>
             {!targetRecord ? (
               <p className="text-rose-600 flex items-center gap-1.5">
                 <AlertCircle className="size-4 shrink-0" /> Tidak ada pengajuan pada unit dan periode ini.
@@ -371,10 +371,10 @@ export default function AmprahPage() {
             ) : isNettoReady ? (
               <ul className="space-y-1.5 text-emerald-800">
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="size-4 text-emerald-600" /> P1 Netto unit sudah ditetapkan ({rupiah(targetRecord.pengajuan.netto)})
+                  <CheckCircle2 className="size-4 text-emerald-600" /> P1 Bruto unit sudah disahkan ({rupiah(targetRecord.pengajuan.netto)})
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="size-4 text-emerald-600" /> Seluruh {targetRecord.pengajuan.pegawai} pegawai memiliki nilai Netto valid
+                  <CheckCircle2 className="size-4 text-emerald-600" /> Seluruh {targetRecord.pengajuan.pegawai} pegawai memiliki nilai P1 Bruto valid
                 </li>
               </ul>
             ) : (

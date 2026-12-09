@@ -15,7 +15,7 @@ export type PegawaiUnit = {
 
 export type RiwayatUnit = {
   periode: string
-  status: "Diverifikasi" | "Disetujui" | "Diajukan" | "Dikembalikan"
+  status: "Draft" | "Diverifikasi" | "Disetujui" | "Amprah Bruto Terbit" | "Diajukan" | "Dikembalikan"
   diajukan: string
   keputusan: string
   kembali: number

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\Bendahara\AmprahController as BendaharaAmprahController;
 use App\Http\Controllers\Bendahara\DashboardController as BendaharaDashboardController;
 use App\Http\Controllers\Bendahara\PerhitunganController as BendaharaPerhitunganController;
@@ -32,7 +33,6 @@ use App\Http\Controllers\UptRemunerasi\MonitoringController as UptMonitoringCont
 use App\Http\Controllers\UptRemunerasi\NotifikasiController as UptNotifikasiController;
 use App\Http\Controllers\UptRemunerasi\PenerbitanSlipController as UptPenerbitanSlipController;
 use App\Http\Controllers\UptRemunerasi\PenetapanJabatanController as UptPenetapanJabatanController;
-use App\Http\Controllers\UptRemunerasi\PengaduanEskalasiController as UptPengaduanEskalasiController;
 use App\Http\Controllers\Verifikator\AuditLogVerifikatorController as VerifikatorAuditLogController;
 use App\Http\Controllers\Verifikator\DashboardController as VerifikatorDashboardController;
 use App\Http\Controllers\Verifikator\PantauStatusController as VerifikatorPantauStatusController;
@@ -53,6 +53,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/check-ability/{ability}', [AuthController::class, 'checkAbility']);
     Route::put('/update-password', [AuthController::class, 'updatePassword']);
 
+    // Notifikasi Terpadu (Semua Role)
+    Route::get('/notifikasi', [NotifikasiController::class, 'index']);
+    Route::patch('/notifikasi/baca-semua', [NotifikasiController::class, 'markAllAsRead']);
+    Route::patch('/notifikasi/{id}/baca', [NotifikasiController::class, 'markAsRead']);
+    Route::delete('/notifikasi/{id}', [NotifikasiController::class, 'destroy']);
+
     // ========================================================
     // ROLE PEGAWAI (PORTAL MANDIRI)
     // ========================================================
@@ -60,6 +66,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // Profil & Beranda Pegawai
         Route::get('/profil', [PegawaiProfilController::class, 'show']);
         Route::get('/beranda', [PegawaiProfilController::class, 'beranda']);
+        Route::get('/presensi', [PegawaiProfilController::class, 'presensi']);
 
         // Slip Gaji P1
         Route::get('/slip', [PegawaiSlipController::class, 'index']);
@@ -71,6 +78,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/pengaduan', [PegawaiPengaduanController::class, 'index']);
         Route::post('/pengaduan', [PegawaiPengaduanController::class, 'store']);
         Route::get('/pengaduan/{id}', [PegawaiPengaduanController::class, 'show']);
+        Route::get('/pengaduan/{id}/lampiran', [PegawaiPengaduanController::class, 'downloadLampiran']);
         Route::post('/pengaduan/{id}/tanggapan', [PegawaiPengaduanController::class, 'storeTanggapan']);
         Route::post('/pengaduan/{id}/pesan', [PegawaiPengaduanController::class, 'storeTanggapan']);
     });
@@ -105,6 +113,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/presensi', [KepegawaianPresensiController::class, 'index']);
         Route::post('/presensi/preview', [KepegawaianPresensiController::class, 'previewImport']); // Preview before save
         Route::post('/presensi/import', [KepegawaianPresensiController::class, 'import']);
+        Route::post('/presensi/ajukan-approval', [KepegawaianPresensiController::class, 'ajukanApproval']);
+        Route::post('/presensi/batalkan-pengajuan', [KepegawaianPresensiController::class, 'batalkanPengajuan']);
         Route::get('/presensi/template-excel', [KepegawaianPresensiController::class, 'downloadTemplateExcel']); // Download template from DB
         Route::put('/presensi/baris-gagal/{reportId}/{barisIndex}', [KepegawaianPresensiController::class, 'koreksiBarisGagal']);
         Route::put('/presensi/{nip}', [KepegawaianPresensiController::class, 'koreksiPresensi']);
@@ -129,6 +139,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/usulan/{id}', [KepegawaianUsulanJabatanController::class, 'update']);
         Route::post('/usulan/{id}', [KepegawaianUsulanJabatanController::class, 'update']);
         Route::post('/usulan/{id}/ajukan-ulang', [KepegawaianUsulanJabatanController::class, 'update']);
+        Route::post('/usulan/{id}/terima-mutasi', [KepegawaianUsulanJabatanController::class, 'terimaMutasi']);
+        Route::post('/usulan/{id}/tolak-mutasi', [KepegawaianUsulanJabatanController::class, 'tolakMutasi']);
         Route::delete('/usulan/{id}', [KepegawaianUsulanJabatanController::class, 'destroy']);
         Route::post('/usulan/{id}/dokumen', [KepegawaianUsulanJabatanController::class, 'uploadDokumen']);
         Route::get('/dokumen/{dokumenId}', [KepegawaianUsulanJabatanController::class, 'downloadDokumen']);
@@ -138,6 +150,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // FR-08: Menindaklanjuti Pengaduan Pegawai
         Route::get('/pengaduan', [KepegawaianPengaduanController::class, 'index']);
         Route::get('/pengaduan/{id}', [KepegawaianPengaduanController::class, 'show']);
+        Route::get('/pengaduan/{id}/lampiran', [KepegawaianPengaduanController::class, 'downloadLampiran']);
         Route::post('/pengaduan/{id}/tanggapi', [KepegawaianPengaduanController::class, 'tanggapi']);
         Route::post('/pengaduan/{id}/tanggapan', [KepegawaianPengaduanController::class, 'tanggapi']);
     });
@@ -292,11 +305,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/akun/{id}', [UptManajemenAkunController::class, 'update']);
         Route::patch('/akun/{id}/status', [UptManajemenAkunController::class, 'toggleStatus']);
         Route::post('/akun/{id}/reset-password', [UptManajemenAkunController::class, 'resetPassword']);
-
-        // Pengaduan Eskalasi
-        Route::get('/pengaduan', [UptPengaduanEskalasiController::class, 'index']);
-        Route::get('/pengaduan/{id}', [UptPengaduanEskalasiController::class, 'show']);
-        Route::post('/pengaduan/{id}/tanggapi', [UptPengaduanEskalasiController::class, 'tanggapi']);
 
         // Jejak Audit
         Route::get('/audit-log', [UptAuditLogController::class, 'index']);

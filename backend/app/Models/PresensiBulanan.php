@@ -37,12 +37,14 @@ class PresensiBulanan extends Model
         'alfa',
         'dikoreksi',
         'alasan_koreksi',
+        'daily_cells',
     ];
 
     protected function casts(): array
     {
         return [
             'dikoreksi' => 'boolean',
+            'daily_cells' => 'array',
             'menit_terlambat' => 'integer',
             'menit_pulang_cepat' => 'integer',
             'hari_kerja' => 'decimal:1',

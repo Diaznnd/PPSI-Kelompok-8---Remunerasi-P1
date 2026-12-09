@@ -63,45 +63,45 @@ class UsulanJabatanService
         DB::transaction(function () use ($usulan) {
             // 1. Update master data pegawai
             $pegawai = Pegawai::where('NIP', $usulan->NIP)->firstOrFail();
+            $usulan->loadMissing(['jabatan', 'unitKerja', 'effectiveUnit']);
 
             $updateData = [
                 'jabatan_id' => $usulan->jabatan_id,
-                'grade_id' => $usulan->jabatan->grade_id ?? null,
+                'grade_id' => $usulan->jabatan?->kode_id ?? $usulan->jabatan?->grade_id ?? $pegawai->grade_id,
             ];
 
-            // Jika mutasi, hitung cut-off dan tentukan effective unit
+            // Jika mutasi / pindah unit (unit_baru_id berbeda dari unit_id), hitung cut-off Pasal 16 (1-15 unit lama, 16-31 unit baru)
             $effectiveUnitId = null;
-            if ($usulan->jenis_perubahan === 'mutasi' && $usulan->unit_baru_id && $usulan->tanggal_berlaku) {
-                // Hitung cut-off mutasi
-                $cutoff = $this->hitungCutoffMutasi($usulan->tanggal_berlaku);
+            $jenisLower = strtolower($usulan->jenis_perubahan ?? '');
+            $isMutasi = $usulan->unit_baru_id && (int) $usulan->unit_baru_id !== (int) $usulan->unit_id;
 
-                // Tentukan effective unit untuk P1 bulan ini
+            if ($isMutasi && $usulan->tanggal_berlaku) {
+                $cutoff = $this->hitungCutoffMutasi($usulan->tanggal_berlaku);
                 $effectiveUnitId = $this->tentukanEffectiveUnit(
                     $usulan->unit_id,
                     $usulan->unit_baru_id,
                     $usulan->tanggal_berlaku
                 );
 
-                // Update usulan dengan effective_unit_id dan minggu_mutasi
                 $usulan->update([
                     'effective_unit_id' => $effectiveUnitId,
                     'minggu_mutasi' => $cutoff,
                 ]);
 
-                // Master data pegawai: unit_id SELALU update ke unit baru (untuk bulan berikutnya)
+                // Master data pegawai pindah ke unit baru
                 $updateData['unit_id'] = $usulan->unit_baru_id;
-
-                // Catatan: effective_unit_id di usulan digunakan untuk perhitungan P1 bulan ini
-                // unit_id di pegawai digunakan untuk bulan berikutnya
             }
 
-            // Jika promosi struktural, update jabatan struktural
-            if (str_contains(strtolower($usulan->jenis_perubahan ?? ''), 'promosi')) {
+            // Penanganan 4 jenis perubahan jabatan sesuai Peraturan Rektor
+            if (str_contains($jenisLower, 'selesai')) {
+                // Selesai Tugas Tambahan: hapus jabatan struktural dan kembalikan ke jabatan fungsional tujuan
+                $updateData['jabatan_struktural_id'] = null;
+                $updateData['jabatan_fungsional_id'] = $usulan->jabatan_id;
+            } elseif (str_contains($jenisLower, 'promosi') || str_contains($jenisLower, 'tugas tambahan')) {
+                // Promosi / Tugas Tambahan: simpan jabatan struktural baru, pertahankan jabatan fungsional lama
                 $updateData['jabatan_struktural_id'] = $usulan->jabatan_id;
-            }
-
-            // Jika kenaikan fungsional, update jabatan fungsional
-            if (str_contains(strtolower($usulan->jenis_perubahan ?? ''), 'fungsional')) {
+            } elseif (str_contains($jenisLower, 'fungsional')) {
+                // Kenaikan Jabatan Fungsional
                 $updateData['jabatan_fungsional_id'] = $usulan->jabatan_id;
             }
 
@@ -171,41 +171,50 @@ class UsulanJabatanService
         $pegawai = $usulan->pegawai;
         $unitNama = $usulan->unitKerja?->nama ?? 'unit';
 
-        // Cari semua akun PJ Unit di unit ini
-        $pjUnitAkuns = RoleUnit::where('unit_id', $usulan->unit_id)
-            ->where('peran', 'pj_unit')
-            ->with('akun')
-            ->get();
-
-        foreach ($pjUnitAkuns as $roleUnit) {
-            if ($roleUnit->akun) {
-                Notifikasi::create([
-                    'akun_id' => $roleUnit->akun_id,
-                    'judul' => 'Usulan Perubahan Jabatan Menunggu Persetujuan',
-                    'pesan' => "Usulan perubahan jabatan {$usulan->jenis_perubahan} untuk {$pegawai?->nama} ({$usulan->NIP}) di {$unitNama} menunggu persetujuan Anda.",
-                    'dibaca' => false,
-                    'dibuat_at' => now(),
-                ]);
-            }
-        }
+        NotifikasiService::kirimKeRole(
+            'penanggung_jawab',
+            (int) $usulan->unit_id,
+            'Usulan Perubahan Jabatan Menunggu Persetujuan',
+            "Usulan perubahan jabatan {$usulan->jenis_perubahan} untuk {$pegawai?->nama} ({$usulan->NIP}) di {$unitNama} menunggu persetujuan Anda."
+        );
     }
 
     /**
-     * Kirim notifikasi ke Kepegawaian saat usulan ditetapkan
+     * Kirim notifikasi ke Kepegawaian & Pegawai saat usulan ditetapkan
      */
     protected function kirimNotifikasiPenetapan(UsulanJabatan $usulan): void
     {
         $pegawai = $usulan->pegawai;
+        $jabatanBaru = $usulan->jabatan?->nama_jabatan ?? 'Jabatan Baru';
 
-        // Kirim ke akun yang mengajukan usulan (Kepegawaian)
-        if ($usulan->akun_id) {
-            Notifikasi::create([
-                'akun_id' => $usulan->akun_id,
-                'judul' => 'Usulan Perubahan Jabatan Telah Ditetapkan',
-                'pesan' => "Usulan perubahan jabatan {$usulan->jenis_perubahan} untuk {$pegawai?->nama} ({$usulan->NIP}) telah disetujui PJ Unit dan ditetapkan otomatis.",
-                'dibaca' => false,
-                'dibuat_at' => now(),
-            ]);
+        NotifikasiService::kirimKeRole(
+            'kepegawaian',
+            (int) $usulan->unit_id,
+            'Usulan Perubahan Jabatan Telah Ditetapkan',
+            "Usulan perubahan jabatan {$usulan->jenis_perubahan} untuk {$pegawai?->nama} ({$usulan->NIP}) menjadi {$jabatanBaru} telah disetujui PJ Unit dan ditetapkan ke data master."
+        );
+
+        NotifikasiService::kirimKePegawai(
+            $usulan->NIP,
+            'Perubahan Jabatan/Grade Anda Ditetapkan',
+            "Perubahan jabatan/grade Anda menjadi {$jabatanBaru} telah disetujui PJ Unit dan resmi diperbarui."
+        );
+
+        // Jika mutasi ke unit baru, beri tahu Kepegawaian & PJ Unit tujuan
+        if ($usulan->unit_baru_id && (int) $usulan->unit_baru_id !== (int) $usulan->unit_id) {
+            $unitAsal = $usulan->unitKerja?->nama ?? 'unit asal';
+            NotifikasiService::kirimKeRole(
+                'kepegawaian',
+                (int) $usulan->unit_baru_id,
+                'Pegawai Mutasi Masuk ke Unit Anda',
+                "{$pegawai?->nama} ({$usulan->NIP}) telah resmi mutasi dari {$unitAsal} ke unit Anda sebagai {$jabatanBaru}."
+            );
+            NotifikasiService::kirimKeRole(
+                'penanggung_jawab',
+                (int) $usulan->unit_baru_id,
+                'Pegawai Mutasi Masuk ke Unit Anda',
+                "{$pegawai?->nama} ({$usulan->NIP}) telah resmi mutasi dari {$unitAsal} ke unit Anda sebagai {$jabatanBaru}."
+            );
         }
     }
 
@@ -216,15 +225,11 @@ class UsulanJabatanService
     {
         $pegawai = $usulan->pegawai;
 
-        // Kirim ke akun yang mengajukan usulan (Kepegawaian)
-        if ($usulan->akun_id) {
-            Notifikasi::create([
-                'akun_id' => $usulan->akun_id,
-                'judul' => 'Usulan Perubahan Jabatan Ditolak',
-                'pesan' => "Usulan perubahan jabatan {$usulan->jenis_perubahan} untuk {$pegawai?->nama} ({$usulan->NIP}) ditolak oleh PJ Unit. Alasan: {$alasan}",
-                'dibaca' => false,
-                'dibuat_at' => now(),
-            ]);
-        }
+        NotifikasiService::kirimKeRole(
+            'kepegawaian',
+            (int) $usulan->unit_id,
+            'Usulan Perubahan Jabatan Ditolak PJ Unit',
+            "Usulan perubahan jabatan {$usulan->jenis_perubahan} untuk {$pegawai?->nama} ({$usulan->NIP}) ditolak oleh PJ Unit. Alasan: {$alasan}"
+        );
     }
 }

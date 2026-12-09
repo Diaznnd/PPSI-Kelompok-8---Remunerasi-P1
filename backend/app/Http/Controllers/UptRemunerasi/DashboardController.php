@@ -5,10 +5,8 @@ namespace App\Http\Controllers\UptRemunerasi;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\HasilPerhitungan;
-use App\Models\Pengaduan;
 use App\Models\PengajuanP1;
 use App\Models\UnitKerja;
-use App\Models\UsulanJabatan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -44,14 +42,8 @@ class DashboardController extends Controller
         $menungguHitungPajak = $pengajuanList->filter(fn ($p) => in_array($p->status, ['diverifikasi', 'terverifikasi']))->count();
         $selesaiHitungPajak = $pengajuanList->filter(fn ($p) => in_array($p->status, ['disetujui', 'selesai', 'netto_ditetapkan', 'disahkan', 'amprah_tersedia']))->count();
 
-        // Usulan jabatan & grade yang menunggu penetapan resmi
-        $menungguPenetapanJabatan = UsulanJabatan::whereIn('status', ['diverifikasi', 'terverifikasi'])->count();
-
-        // Tiket pengaduan eskalasi tingkat universitas
-        $pengaduanEskalasi = Pengaduan::where(function ($q) {
-            $q->where('tingkat', 'universitas')
-                ->orWhere('status', 'diteruskan');
-        })->where('status', '!=', 'Selesai')->count();
+        // Usulan jabatan ditangani langsung di tingkat unit (Kepegawaian <-> PJ Unit)
+        $menungguPenetapanJabatan = 0;
 
         // Akumulasi anggaran P1 se-universitas
         $totalRemunerasi = (float) $pengajuanList->sum('total_remunerasi');
@@ -116,7 +108,6 @@ class DashboardController extends Controller
                 'menunggu_hitung_pajak' => $menungguHitungPajak,
                 'selesai_hitung_pajak' => $selesaiHitungPajak,
                 'menunggu_penetapan_jabatan' => $menungguPenetapanJabatan,
-                'pengaduan_eskalasi' => $pengaduanEskalasi,
                 'total_remunerasi' => $totalRemunerasi,
                 'total_pengurangan' => $totalPengurangan,
                 'total_bruto' => $totalBruto,

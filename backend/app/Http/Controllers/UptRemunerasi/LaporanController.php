@@ -54,7 +54,7 @@ class LaporanController extends Controller
                 'periode' => $this->formatPeriodeLabel((string) $pengajuan->periode),
                 'jumlah_pegawai' => $hasilList->count(),
                 'total_remunerasi' => (float) ($pengajuan->total_remunerasi ?? $hasilList->sum('p1_gross')),
-                'total_pengurangan' => (float) ($pengajuan->total_pengurangan ?? $hasilList->sum('potongan_total')),
+                'total_pengurangan' => (float) ($pengajuan->total_pengurangan ?? $hasilList->sum('pengurangan_rp')),
                 'total_bruto' => (float) $pengajuan->total_bruto,
                 'status' => $pengajuan->status,
                 'diajukan_pada' => $pengajuan->diajukan_at?->translatedFormat('d F Y') ?? '-',
@@ -89,7 +89,7 @@ class LaporanController extends Controller
                 'kelompok' => $label,
                 'jumlah_pegawai' => $rows->count(),
                 'total_remunerasi' => (float) $rows->sum('p1_gross'),
-                'total_pengurangan' => (float) $rows->sum('potongan_total'),
+                'total_pengurangan' => (float) $rows->sum('pengurangan_rp'),
                 'total_bruto' => (float) $rows->sum('p1_setelah_potongan'),
             ];
         })->values();

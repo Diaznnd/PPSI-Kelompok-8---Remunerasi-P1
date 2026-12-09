@@ -115,7 +115,7 @@ export default function SlipP1Page() {
     <div className="space-y-6">
       <PageHeader
         title="Slip P1 Pegawai"
-        subtitle="Pantau daftar dan status slip P1 pegawai per unit yang otomatis terbit setelah Netto ditetapkan."
+        subtitle="Pantau daftar dan status slip P1 pegawai per unit yang otomatis terbit setelah P1 Bruto disahkan."
       />
 
       <div className="rounded-xl border bg-card p-4">
@@ -175,7 +175,7 @@ export default function SlipP1Page() {
             <tr>
               <th className="px-4 py-3 font-medium">Unit Kerja</th>
               <th className="px-4 py-3 font-medium">Periode</th>
-              <th className="px-4 py-3 font-medium">Status Netto</th>
+              <th className="px-4 py-3 font-medium">Status Pengesahan</th>
               <th className="px-4 py-3 font-medium">Slip Terbit / Total</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium text-right">Aksi</th>
@@ -213,7 +213,7 @@ export default function SlipP1Page() {
                         <StatusBadge status={item.status} />
                         {!nettoSiap && (
                           <p className="text-[10px] text-muted-foreground italic">
-                            Netto belum ditetapkan
+                            P1 Bruto belum disahkan
                           </p>
                         )}
                       </div>

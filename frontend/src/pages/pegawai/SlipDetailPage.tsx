@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Link, useNavigate, useParams } from "react-router-dom"
+import { Link, useParams } from "react-router-dom"
 import {
   AlertTriangle,
   ArrowLeft,
@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
-  MessageSquare,
   ShieldCheck,
 } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -56,7 +55,6 @@ function Seksi({
 
 export default function SlipDetailPage() {
   const { id } = useParams()
-  const navigate = useNavigate()
   const [slip, setSlip] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [downloading, setDownloading] = useState(false)
@@ -132,8 +130,6 @@ export default function SlipDetailPage() {
       setDownloadingAbsensi(false)
     }
   }
-
-  const ajukan = () => navigate(`/pegawai/pengaduan/baru?periode=${encodeURIComponent(slip.Periode)}`)
 
   return (
     <div className="w-full space-y-6 pb-10">
@@ -441,9 +437,6 @@ export default function SlipDetailPage() {
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">Belum termasuk potongan pajak di SAKU</p>
             </div>
-            <Button onClick={ajukan} className="w-full bg-emerald-700 text-white hover:bg-emerald-800 shadow-xs">
-              <MessageSquare className="mr-1.5 size-4" /> Ajukan Pengaduan atas Slip Ini
-            </Button>
           </div>
         </div>
       </Panel>
