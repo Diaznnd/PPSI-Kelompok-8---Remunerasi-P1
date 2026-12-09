@@ -102,7 +102,7 @@ export default function SlipSayaPage() {
                             Slip periode ini belum terbit. Slip terbit setelah proses verifikasi dan penetapan selesai.
                           </span>
                         ) : (
-                          <RupiahText value={s.jumlahNetto || s.netto || 0} className="font-semibold text-emerald-700" />
+                          <RupiahText value={s.jumlahBruto || s.bruto || 0} className="font-semibold text-emerald-700" />
                         )}
                       </TableCell>
                       <TableCell>

@@ -17,7 +17,7 @@ class PenerbitanSlipController extends Controller
     protected function authorizeUpt(Request $request): void
     {
         $user = $request->user();
-        if (!$user || !$user->hasRole('upt_remunerasi')) {
+        if (! $user || ! $user->hasRole('upt_remunerasi')) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang sebagai UPT Remunerasi.');
         }
     }
@@ -34,7 +34,7 @@ class PenerbitanSlipController extends Controller
         $periode = $isSemua ? 'semua' : $this->normalizePeriode($periodeParam);
 
         $query = PengajuanP1::with('unitKerja');
-        if (!$isSemua) {
+        if (! $isSemua) {
             $query->where('periode', $periode);
         }
 
@@ -59,7 +59,7 @@ class PenerbitanSlipController extends Controller
                     $kodeGrade = $h->usulanJabatan?->jabatan?->grade?->kode_grade ?? '10';
                     $gradeNum = (int) preg_replace('/[^0-9]/', '', (string) $kodeGrade) ?: 10;
                     $rek = $h->pegawai?->no_rekening;
-                    $rekMasked = $rek ? ('•••• ' . substr($rek, -4)) : ('•••• ' . substr($h->NIP, -4));
+                    $rekMasked = $rek ? ('•••• '.substr($rek, -4)) : ('•••• '.substr($h->NIP, -4));
 
                     return [
                         'nip' => $h->NIP,
@@ -71,11 +71,8 @@ class PenerbitanSlipController extends Controller
                         'pengali_status' => (int) round((float) ($h->persen_status ?? 100)),
                         'p1_bruto' => (float) $h->p1_gross,
                         'p1_setelah_potongan' => (float) $h->p1_setelah_potongan,
-                        'pajak' => (float) $h->pajak_pph21,
-                        'pajak_ter' => (float) $h->pajak_pph21,
-                        'tab_pajak' => 0,
-                        'tarif_pajak_persen' => isset($h->tab_pajak['tarif']) ? (float) $h->tab_pajak['tarif'] : 5,
-                        'p1_netto' => (float) $h->p1_netto,
+                        'pajak' => 0.0,
+                        'tarif_pajak_persen' => (float) ($h->rincian_potongan['tarif_pajak_persen'] ?? 0),
                         'slip_terbit' => $h->slip_terbit_at !== null,
                         'slip_gagal' => false,
                         'rekening_masked' => $rekMasked,
@@ -90,7 +87,7 @@ class PenerbitanSlipController extends Controller
                 return [
                     'id' => (string) $p->id,
                     'pengajuan_id' => (string) $p->id,
-                    'nomor_pengajuan' => $p->nomor_pengajuan ?? ('P1-' . $p->id),
+                    'nomor_pengajuan' => $p->nomor_pengajuan ?? ('P1-'.$p->id),
                     'unit_id' => $p->unit_id,
                     'unit' => $p->unitKerja?->nama ?? 'Unit',
                     'periode' => $this->formatPeriodeLabel((string) $p->periode),
@@ -131,7 +128,7 @@ class PenerbitanSlipController extends Controller
 
             foreach ($hasilList as $h) {
                 $h->slip_terbit_at = $waktuTerbit;
-                $h->slip_file_path = 'slips/' . $pengajuan->periode . '_' . $h->NIP . '.pdf';
+                $h->slip_file_path = 'slips/'.$pengajuan->periode.'_'.$h->NIP.'.pdf';
                 $h->save();
             }
 
@@ -163,7 +160,7 @@ class PenerbitanSlipController extends Controller
             ]);
 
             return response()->json([
-                'message' => 'Slip P1 untuk ' . $pengajuan->unitKerja?->nama . ' berhasil diterbitkan.',
+                'message' => 'Slip P1 untuk '.$pengajuan->unitKerja?->nama.' berhasil diterbitkan.',
                 'jumlah_pegawai' => $hasilList->count(),
                 'status' => 'terbit',
                 'terbit_pada' => $waktuTerbit->translatedFormat('d F Y, H.i'),

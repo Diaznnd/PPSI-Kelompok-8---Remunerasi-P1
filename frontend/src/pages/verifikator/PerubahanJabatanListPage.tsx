@@ -48,38 +48,61 @@ export default function PerubahanJabatanListPage() {
   return (
     <>
       <PageHeading
-        title="Verifikasi Perubahan Jabatan/Grade"
-        desc="Periksa usulan perubahan jabatan dan mutasi unit dari Bidang Kepegawaian, dikelompokkan per unit kerja."
+        title="Log Usulan Perubahan Jabatan/Grade"
+        desc="Pantau riwayat usulan perubahan jabatan yang sudah diproses PJ Unit. Halaman ini hanya untuk audit dan monitoring."
       />
 
       <div className="space-y-6 pb-10">
-        {/* KPI Ringkasan */}
+        {/* READ-ONLY Badge */}
+        <div className="flex items-center justify-between gap-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
+          <div className="flex items-center gap-3">
+            <div className="rounded-full bg-blue-100 p-2">
+              <Clock className="size-5 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-blue-900">Mode Monitoring - Read Only</p>
+              <p className="text-xs text-blue-700">
+                Approval usulan jabatan sekarang dilakukan oleh PJ Unit. Verifikator hanya memantau log audit.
+              </p>
+            </div>
+          </div>
+          <Badge variant="outline" className="border-blue-300 bg-blue-100 text-blue-700 font-medium">
+            Audit Trail
+          </Badge>
+        </div>
+        {/* KPI Ringkasan - Updated untuk read-only */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Panel className="border-l-4 border-l-primary p-4">
             <p className="text-xs text-muted-foreground">Total Usulan</p>
             <p className="mt-1 text-2xl font-bold">{summary.total}</p>
             <p className="text-[11px] text-muted-foreground">Dari {groupedByUnit.length} unit kerja</p>
           </Panel>
-          <Panel className="border-l-4 border-l-blue-500 p-4">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Menunggu Verifikasi</span>
-              <Clock className="size-4 text-blue-600" />
-            </div>
-            <p className="mt-1 text-2xl font-bold text-blue-700 dark:text-blue-400">{summary.diajukan}</p>
-          </Panel>
           <Panel className="border-l-4 border-l-amber-500 p-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Dikembalikan</span>
-              <RotateCcw className="size-4 text-amber-600" />
+              <span>Menunggu PJ Unit</span>
+              <Clock className="size-4 text-amber-600" />
             </div>
-            <p className="mt-1 text-2xl font-bold text-amber-700 dark:text-amber-400">{summary.dikembalikan}</p>
+            <p className="mt-1 text-2xl font-bold text-amber-700 dark:text-amber-400">
+              {rows.filter((r) => r.status === "Diajukan" || r.status === "Menunggu PJ Unit").length}
+            </p>
+          </Panel>
+          <Panel className="border-l-4 border-l-purple-500 p-4">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Disetujui PJ</span>
+              <CheckCircle2 className="size-4 text-purple-600" />
+            </div>
+            <p className="mt-1 text-2xl font-bold text-purple-700 dark:text-purple-400">
+              {rows.filter((r) => r.status === "Disetujui PJ Unit").length}
+            </p>
           </Panel>
           <Panel className="border-l-4 border-l-emerald-500 p-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Sudah Diverifikasi</span>
+              <span>Ditetapkan</span>
               <CheckCircle2 className="size-4 text-emerald-600" />
             </div>
-            <p className="mt-1 text-2xl font-bold text-emerald-700 dark:text-emerald-400">{summary.diverifikasi}</p>
+            <p className="mt-1 text-2xl font-bold text-emerald-700 dark:text-emerald-400">
+              {rows.filter((r) => r.status === "Ditetapkan" || r.status === "Diverifikasi").length}
+            </p>
           </Panel>
         </div>
 
@@ -106,7 +129,7 @@ export default function PerubahanJabatanListPage() {
               value={status}
               onChange={setStatus}
               semua="Semua status"
-              opsi={["Diajukan", "Dikembalikan", "Diverifikasi"]}
+              opsi={["Menunggu PJ Unit", "Disetujui PJ Unit", "Ditolak PJ Unit", "Ditetapkan"]}
               lebar="w-44"
             />
           </div>

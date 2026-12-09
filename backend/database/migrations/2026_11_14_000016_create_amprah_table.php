@@ -17,10 +17,7 @@ return new class extends Migration
             $table->string('status')->default('draft'); // draft, terbit, dibayar
             $table->decimal('total_remunerasi', 20, 2)->default(0);
             $table->decimal('total_pengurangan', 20, 2)->default(0);
-            $table->decimal('total_pajak', 20, 2)->default(0);
-            $table->decimal('total_lkb_pajak', 20, 2)->default(0); // LKB = Lebih Kasur Bayar
-            $table->decimal('total_netto', 20, 2)->default(0);
-            $table->decimal('total_bruto', 20, 2)->default(0);
+            $table->decimal('total_bruto', 20, 2)->default(0); // Total P1 Bruto (Gross)
             $table->string('psk_nama')->nullable();
             $table->string('psk_nip')->nullable();
             $table->string('bendahara_nama')->nullable();
@@ -36,4 +33,3 @@ return new class extends Migration
         Schema::dropIfExists('amprah');
     }
 };
-

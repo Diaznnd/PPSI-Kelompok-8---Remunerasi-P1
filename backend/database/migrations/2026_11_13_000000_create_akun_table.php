@@ -10,12 +10,14 @@ return new class extends Migration
     {
         Schema::create('akun', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('pegawai_id')->nullable();
+            $table->string('NIP', 30)->nullable();
             $table->string('username')->unique();
             $table->string('password');
             $table->string('peran'); // enum stored as string
             $table->boolean('aktif')->default(true);
             $table->timestamps();
+
+            // Foreign key akan ditambahkan setelah tabel pegawai dibuat
         });
     }
 

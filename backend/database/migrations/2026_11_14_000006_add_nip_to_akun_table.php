@@ -7,19 +7,12 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Tabel role (akun pengguna sistem).
-     * FK NIP → pegawai.NIP
+     * Tambahkan foreign key NIP → pegawai.NIP setelah tabel pegawai dibuat
      */
     public function up(): void
     {
-        // Tambah FK ke tabel akun (NIP → pegawai) dan update tabel akun jika perlu
         Schema::table('akun', function (Blueprint $table) {
-            // Rename kolom pegawai_id → NIP jika belum ada kolom NIP
-            // Karena ERD menunjukkan Role memiliki NIP sebagai FK ke Pegawai
-            if (!Schema::hasColumn('akun', 'NIP')) {
-                $table->string('NIP', 30)->nullable()->after('id');
-                $table->foreign('NIP')->references('NIP')->on('pegawai')->nullOnDelete();
-            }
+            $table->foreign('NIP')->references('NIP')->on('pegawai')->nullOnDelete();
         });
     }
 
@@ -27,8 +20,6 @@ return new class extends Migration
     {
         Schema::table('akun', function (Blueprint $table) {
             $table->dropForeign(['NIP']);
-            $table->dropColumn('NIP');
         });
     }
 };
-

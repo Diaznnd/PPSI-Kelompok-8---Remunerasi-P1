@@ -7,9 +7,6 @@ use App\Models\AuditLog;
 use App\Models\DokumenPendukung;
 use App\Models\Grade;
 use App\Models\Jabatan;
-use App\Models\Pegawai;
-use App\Models\RoleUnit;
-use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -68,21 +65,28 @@ class VerifikasiJabatanController extends Controller
 
     /**
      * Format status ke bentuk TitleCase untuk frontend
-     * "Ditetapkan" = status final (usulan sudah ditetapkan oleh UPT)
+     * "Ditetapkan" = status final (usulan sudah ditetapkan oleh sistem setelah PJ approve)
+     * Verifikator & UPT READ-ONLY - hanya melihat log audit usulan
      */
     protected function formatStatus(?string $status): string
     {
         $st = strtolower(trim($status ?? 'diajukan'));
+
         return match ($st) {
-            'diverifikasi', 'terverifikasi', 'disetujui_verifikator' => 'Diverifikasi',
-            'dikembalikan', 'ditolak' => 'Dikembalikan',
-            'ditetapkan', 'disetujui' => 'Ditetapkan',
+            'menunggu_pj' => 'Menunggu Persetujuan PJ',
+            'disetujui_pj' => 'Disetujui PJ Unit',
+            'ditolak_pj' => 'Ditolak PJ Unit',
+            'ditetapkan' => 'Ditetapkan',
+            'diverifikasi', 'terverifikasi', 'disetujui_verifikator' => 'Ditetapkan',
+            'dikembalikan', 'ditolak' => 'Ditolak',
             default => 'Diajukan',
         };
     }
 
     /**
-     * FR-24: Daftar Usulan Perubahan Jabatan/Grade dari Bidang Kepegawaian
+     * FR-24: Daftar Usulan Perubahan Jabatan/Grade (READ-ONLY LOG AUDIT)
+     * Verifikator & UPT Remunerasi hanya melihat log usulan yang sudah diproses PJ Unit
+     * Approval flow baru: Kepegawaian → PJ Unit → Auto Penetapan
      */
     public function index(Request $request): JsonResponse
     {
@@ -169,7 +173,7 @@ class VerifikasiJabatanController extends Controller
                     'status' => $statusFormatted,
                     'status_raw' => $u->status,
                     'catatan_verifikator' => $u->catatan_verifikator,
-                    'diperbarui' => Carbon::parse($u->updated_at ?? $tglDiajukan)->translatedFormat('d F Y, H.i') . ' WIB',
+                    'diperbarui' => Carbon::parse($u->updated_at ?? $tglDiajukan)->translatedFormat('d F Y, H.i').' WIB',
                 ];
             });
 
@@ -181,7 +185,8 @@ class VerifikasiJabatanController extends Controller
     }
 
     /**
-     * FR-24: Detail Usulan Perubahan Jabatan/Grade beserta perbandingan dan dokumen SK/SPMT
+     * FR-24: Detail Usulan Perubahan Jabatan/Grade (READ-ONLY LOG AUDIT)
+     * Verifikator & UPT hanya melihat detail log tanpa action buttons
      */
     public function show(Request $request, string|int $id): JsonResponse
     {
@@ -210,10 +215,11 @@ class VerifikasiJabatanController extends Controller
 
         // Dokumen Pendukung asli yang diunggah Kepegawaian (SK & SPMT)
         $formatDok = function (?DokumenPendukung $doc, string $labelDefault) {
-            if (!$doc) {
+            if (! $doc) {
                 return null;
             }
             $adaFile = $doc->file_path && Storage::disk('public')->exists($doc->file_path);
+
             return [
                 'id' => $doc->id,
                 'judul' => $doc->nama_file ?? $labelDefault,
@@ -221,7 +227,7 @@ class VerifikasiJabatanController extends Controller
                 'ukuran_kb' => $doc->ukuran_kb,
                 'ada_file' => $adaFile,
                 'preview_url' => "/verifikator/dokumen/{$doc->id}",
-                'download_url' => $adaFile ? url('/storage/' . $doc->file_path) : null,
+                'download_url' => $adaFile ? url('/storage/'.$doc->file_path) : null,
             ];
         };
 
@@ -256,7 +262,7 @@ class VerifikasiJabatanController extends Controller
             [
                 'ke' => 1,
                 'judul' => 'Diajukan Kepegawaian',
-                'waktu' => Carbon::parse($tglDiajukan)->translatedFormat('d F Y, H.i') . ' WIB',
+                'waktu' => Carbon::parse($tglDiajukan)->translatedFormat('d F Y, H.i').' WIB',
                 'oleh' => "Bidang Kepegawaian {$unitNama}",
                 'selesai' => true,
             ],
@@ -266,8 +272,8 @@ class VerifikasiJabatanController extends Controller
             $riwayat[] = [
                 'ke' => 1,
                 'judul' => 'Dikembalikan Verifikator',
-                'waktu' => Carbon::parse($usulan->updated_at)->translatedFormat('d F Y, H.i') . ' WIB',
-                'oleh' => ($request->user()?->nama ?? 'Rizki Maulana') . ' • Verifikator',
+                'waktu' => Carbon::parse($usulan->updated_at)->translatedFormat('d F Y, H.i').' WIB',
+                'oleh' => ($request->user()?->nama ?? 'Rizki Maulana').' • Verifikator',
                 'catatan' => $usulan->catatan_verifikator,
                 'selesai' => false,
             ];
@@ -275,8 +281,8 @@ class VerifikasiJabatanController extends Controller
             $riwayat[] = [
                 'ke' => 1,
                 'judul' => 'Disetujui dan Diteruskan',
-                'waktu' => Carbon::parse($usulan->updated_at)->translatedFormat('d F Y, H.i') . ' WIB',
-                'oleh' => ($request->user()?->nama ?? 'Rizki Maulana') . ' • Verifikator',
+                'waktu' => Carbon::parse($usulan->updated_at)->translatedFormat('d F Y, H.i').' WIB',
+                'oleh' => ($request->user()?->nama ?? 'Rizki Maulana').' • Verifikator',
                 'catatan' => $usulan->catatan_verifikator ?? 'Seluruh dokumen pendukung SK/SPMT dan data jabatan telah sesuai.',
                 'selesai' => true,
             ];
@@ -314,8 +320,9 @@ class VerifikasiJabatanController extends Controller
                 'penanda' => $penanda,
                 'dampak' => $dampak,
                 'catatan_verifikator' => $usulan->catatan_verifikator,
-                'bisa_memutuskan' => strtolower($usulan->status ?? '') === 'diajukan',
-                'diperbarui' => Carbon::parse($usulan->updated_at ?? $tglDiajukan)->translatedFormat('d F Y, H.i') . ' WIB',
+                'catatan_pj' => $usulan->catatan_pj,
+                'bisa_memutuskan' => false, // Verifikator READ-ONLY, tidak bisa approve/reject
+                'diperbarui' => Carbon::parse($usulan->updated_at ?? $tglDiajukan)->translatedFormat('d F Y, H.i').' WIB',
                 'riwayat' => $riwayat,
             ],
         ]);
@@ -328,7 +335,7 @@ class VerifikasiJabatanController extends Controller
     {
         $dokumen = DokumenPendukung::findOrFail($dokumenId);
 
-        if (!$dokumen->file_path || !Storage::disk('public')->exists($dokumen->file_path)) {
+        if (! $dokumen->file_path || ! Storage::disk('public')->exists($dokumen->file_path)) {
             return response()->json([
                 'message' => 'Berkas PDF tidak ditemukan di server. Pastikan file sudah diunggah.',
             ], 404);
@@ -348,7 +355,7 @@ class VerifikasiJabatanController extends Controller
             Storage::disk('public')->path($dokumen->file_path),
             [
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'inline; filename="' . $namaFile . '"',
+                'Content-Disposition' => 'inline; filename="'.$namaFile.'"',
             ]
         );
     }

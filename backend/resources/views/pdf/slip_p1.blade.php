@@ -431,26 +431,20 @@
                 <td>Potongan Pajak Penghasilan (PPh Pasal 21)</td>
                 <td class="text-right" style="color: #b91c1c;">(Rp {{ $pajakPph21 }})</td>
             </tr>
-            @if((float) str_replace(['.', ','], '', $pajakTer) > 0)
-            <tr>
-                <td>Potongan Pajak TER (Tarif Efektif Rata-rata)</td>
-                <td class="text-right" style="color: #b91c1c;">(Rp {{ $pajakTer }})</td>
-            </tr>
-            @endif
         </tbody>
     </table>
 
     <!-- KOTAK SOROTAN NETTO -->
     <div class="netto-box">
-        <table class="netto-table">
+        <table class="bruto-table">
             <tr>
                 <td style="vertical-align: middle;">
-                    <div class="netto-title">TOTAL P1 NETTO DITERIMA</div>
-                    <div class="netto-terbilang">Terbilang: # {{ $terbilang }} #</div>
-                    <div class="netto-rekening">Rekening Tujuan: <strong>{{ $rekening }}</strong></div>
+                    <div class="bruto-title">TOTAL P1 BRUTO DITERIMA</div>
+                    <div class="bruto-terbilang">Terbilang: # {{ $terbilang }} #</div>
+                    <div class="bruto-rekening">Rekening Tujuan: <strong>{{ $rekening }}</strong></div>
                 </td>
                 <td style="vertical-align: middle; text-align: right; width: 45%;">
-                    <div class="netto-amount">Rp {{ $jumlahNetto }}</div>
+                    <div class="bruto-amount">Rp {{ $jumlahBruto }}</div>
                 </td>
             </tr>
         </table>

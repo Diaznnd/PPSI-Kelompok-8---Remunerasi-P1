@@ -15,6 +15,7 @@ class PresensiReport extends Model
 
     protected $fillable = [
         'unit_id',
+        'jenis_pegawai',
         'NIP',
         'nama_file',
         'masa_file',
@@ -31,6 +32,13 @@ class PresensiReport extends Model
         'approved_at',
         'catatan_approval',
         'alasan_penolakan',
+        'diajukan_by_nip',
+        'diajukan_at',
+        'dikembalikan_by_nip',
+        'dikembalikan_at',
+        'catatan_dikembalikan',
+        'dibatalkan_by_nip',
+        'dibatalkan_at',
         'siap_perhitungan',
     ];
 
@@ -40,6 +48,9 @@ class PresensiReport extends Model
             'baris_gagal' => 'array',
             'dimpor_at' => 'datetime',
             'approved_at' => 'datetime',
+            'diajukan_at' => 'datetime',
+            'dikembalikan_at' => 'datetime',
+            'dibatalkan_at' => 'datetime',
             'jumlah_valid' => 'integer',
             'jumlah_gagal' => 'integer',
             'siap_perhitungan' => 'boolean',
@@ -61,6 +72,21 @@ class PresensiReport extends Model
         return $this->belongsTo(Pegawai::class, 'approved_by_nip', 'NIP');
     }
 
+    public function pengaju(): BelongsTo
+    {
+        return $this->belongsTo(Pegawai::class, 'diajukan_by_nip', 'NIP');
+    }
+
+    public function pengembalikan(): BelongsTo
+    {
+        return $this->belongsTo(Pegawai::class, 'dikembalikan_by_nip', 'NIP');
+    }
+
+    public function pembatal(): BelongsTo
+    {
+        return $this->belongsTo(Pegawai::class, 'dibatalkan_by_nip', 'NIP');
+    }
+
     public function presensiBulanan(): HasMany
     {
         return $this->hasMany(PresensiBulanan::class, 'presensi_report_id');
@@ -71,7 +97,7 @@ class PresensiReport extends Model
      */
     public function canBeApproved(): bool
     {
-        return $this->status === 'valid' && $this->status_approval === 'menunggu_approval';
+        return $this->status === 'valid' && $this->status_approval === 'diajukan';
     }
 
     /**
@@ -80,5 +106,45 @@ class PresensiReport extends Model
     public function isReadyForCalculation(): bool
     {
         return $this->status_approval === 'disetujui' && $this->siap_perhitungan;
+    }
+
+    /**
+     * Check if report is locked (status = disetujui)
+     */
+    public function isLocked(): bool
+    {
+        return $this->status_approval === 'disetujui';
+    }
+
+    /**
+     * Check if report can be submitted to PJ
+     */
+    public function canBeSubmitted(): bool
+    {
+        return $this->status_approval === 'draft' && $this->jumlah_valid > 0;
+    }
+
+    /**
+     * Check if report can be cancelled (pengajuan can be withdrawn)
+     */
+    public function canBeCancelled(): bool
+    {
+        return $this->status_approval === 'diajukan';
+    }
+
+    /**
+     * Check if report can be edited
+     */
+    public function canBeEdited(): bool
+    {
+        return in_array($this->status_approval, ['draft', 'dikembalikan']);
+    }
+
+    /**
+     * Check if report can be deleted
+     */
+    public function canBeDeleted(): bool
+    {
+        return $this->status_approval === 'draft';
     }
 }

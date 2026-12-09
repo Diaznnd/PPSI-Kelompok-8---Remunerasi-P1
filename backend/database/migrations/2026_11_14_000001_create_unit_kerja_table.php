@@ -10,8 +10,11 @@ return new class extends Migration
     {
         Schema::create('unit_kerja', function (Blueprint $table) {
             $table->id();
+            $table->string('kode', 30)->nullable();
             $table->string('nama');
             $table->string('jenis')->nullable(); // e.g. Fakultas, Unit Kerja, dll.
+            $table->string('induk', 100)->nullable();
+            $table->text('keterangan')->nullable();
             $table->boolean('aktif')->default(true);
             $table->timestamps();
         });
@@ -22,4 +25,3 @@ return new class extends Migration
         Schema::dropIfExists('unit_kerja');
     }
 };
-

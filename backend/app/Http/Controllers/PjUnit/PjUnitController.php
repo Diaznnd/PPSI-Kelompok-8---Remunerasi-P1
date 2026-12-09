@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\PjUnit;
 
+use App\Exports\RekapitulasiPenguranganExport;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Kepegawaian\PengaduanKepegawaianController;
+use App\Models\Akun;
 use App\Models\Amprah;
 use App\Models\HasilPerhitungan;
 use App\Models\HukumanDisiplin;
@@ -11,12 +13,16 @@ use App\Models\ParameterRemunerasi;
 use App\Models\Pegawai;
 use App\Models\PengajuanP1;
 use App\Models\PresensiBulanan;
+use App\Models\PresensiReport;
 use App\Models\RoleUnit;
 use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PjUnitController extends Controller
@@ -26,9 +32,9 @@ class PjUnitController extends Controller
      */
     protected function getPjUnit(Request $request): ?UnitKerja
     {
-        /** @var \App\Models\Akun|null $user */
+        /** @var Akun|null $user */
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return null;
         }
 
@@ -38,7 +44,7 @@ class PjUnitController extends Controller
             ->first();
 
         $unitId = $roleUnit?->unit_id ?? $user->pegawai?->unit_id;
-        if (!$unitId) {
+        if (! $unitId) {
             return null;
         }
 
@@ -62,13 +68,14 @@ class PjUnitController extends Controller
             '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
         ];
 
-        if (!$input) {
+        if (! $input) {
             return ['kode' => '2026-10', 'label' => 'Oktober 2026'];
         }
 
         $trimmed = trim($input);
         if (preg_match('/^(\d{4})-(\d{2})$/', $trimmed, $m)) {
             $bulan = $kodeKeLabel[$m[2]] ?? 'Oktober';
+
             return ['kode' => "{$m[1]}-{$m[2]}", 'label' => "{$bulan} {$m[1]}"];
         }
 
@@ -76,6 +83,7 @@ class PjUnitController extends Controller
             if (stripos($trimmed, $key) !== false) {
                 preg_match('/(\d{4})/', $trimmed, $ym);
                 $tahun = $ym[1] ?? '2026';
+
                 return ['kode' => "{$tahun}-{$num}", 'label' => "{$label} {$tahun}"];
             }
         }
@@ -89,7 +97,7 @@ class PjUnitController extends Controller
     public function dashboard(Request $request): JsonResponse
     {
         $unit = $this->getPjUnit($request);
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
         }
 
@@ -99,11 +107,11 @@ class PjUnitController extends Controller
             ->count();
 
         // Rekap presensi yang menunggu approval PJ Unit
-        $presensiMenungguApproval = \App\Models\PresensiReport::where('unit_id', $unit->id)
+        $presensiMenungguApproval = PresensiReport::where('unit_id', $unit->id)
             ->where('status_approval', 'menunggu_approval')
             ->count();
 
-        $presensiTerakhir = \App\Models\PresensiReport::where('unit_id', $unit->id)
+        $presensiTerakhir = PresensiReport::where('unit_id', $unit->id)
             ->latest('id')
             ->first();
 
@@ -155,7 +163,7 @@ class PjUnitController extends Controller
                     'periode' => $presensiTerakhir->masa_file ?? $presensiTerakhir->periode,
                     'status_approval' => $presensiTerakhir->status_approval,
                     'jumlah_valid' => (int) $presensiTerakhir->jumlah_valid,
-                    'dimpor_at' => $presensiTerakhir->dimpor_at?->translatedFormat('j F Y, H:i') . ' WIB',
+                    'dimpor_at' => $presensiTerakhir->dimpor_at?->translatedFormat('j F Y, H:i').' WIB',
                 ] : null,
             ],
             'pengajuan_terkini' => [
@@ -163,7 +171,7 @@ class PjUnitController extends Controller
                 'nomor_pengajuan' => $pengajuanTerakhir?->nomor_pengajuan ?? 'P1-FTI-2026-10',
                 'periode' => $this->parsePeriodeWithLabel($pengajuanTerakhir?->periode ?? '2026-10')['label'],
                 'status' => $statusLabel,
-                'diajukan_at' => $pengajuanTerakhir?->diajukan_at?->translatedFormat('j F Y, H.i') . ' WIB' ?? '8 Oktober 2026, 14.20 WIB',
+                'diajukan_at' => $pengajuanTerakhir?->diajukan_at?->translatedFormat('j F Y, H.i').' WIB' ?? '8 Oktober 2026, 14.20 WIB',
             ],
         ]);
     }
@@ -174,7 +182,7 @@ class PjUnitController extends Controller
     public function pegawai(Request $request): JsonResponse
     {
         $unit = $this->getPjUnit($request);
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
         }
 
@@ -231,7 +239,7 @@ class PjUnitController extends Controller
 
         if ($request->filled('q')) {
             $q = strtolower(trim((string) $request->query('q')));
-            $filtered = $filtered->filter(fn ($p) => str_contains(strtolower($p['nama'] . $p['nip']), $q));
+            $filtered = $filtered->filter(fn ($p) => str_contains(strtolower($p['nama'].$p['nip']), $q));
         }
 
         if ($request->filled('status') && $request->query('status') !== 'semua') {
@@ -256,6 +264,7 @@ class PjUnitController extends Controller
 
         $reindexed = $filtered->values()->map(function ($item, $i) {
             $item['no'] = $i + 1;
+
             return $item;
         });
 
@@ -276,7 +285,7 @@ class PjUnitController extends Controller
     public function statusPengajuan(Request $request): JsonResponse
     {
         $unit = $this->getPjUnit($request);
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
         }
 
@@ -356,26 +365,59 @@ class PjUnitController extends Controller
     public function rekapitulasi(Request $request): JsonResponse
     {
         $unit = $this->getPjUnit($request);
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
         }
 
-        $periodeInfo = $this->parsePeriodeWithLabel($request->query('periode', $request->query('periode_id', '2026-10')));
+        $pengajuanIdParam = $request->query('pengajuan_id');
+        $pengajuan = null;
+        if ($pengajuanIdParam) {
+            $pengajuan = PengajuanP1::where('unit_id', $unit->id)
+                ->where('id', $pengajuanIdParam)
+                ->first();
+        }
+
+        $periodeInfo = $this->parsePeriodeWithLabel($pengajuan ? (string) $pengajuan->periode : $request->query('periode', $request->query('periode_id', '2026-10')));
         $periodeKode = $periodeInfo['kode'];
         $periodeLabel = $periodeInfo['label'];
 
+        if (! $pengajuan) {
+            $pengajuan = PengajuanP1::where('unit_id', $unit->id)
+                ->where('periode', $periodeKode)
+                ->latest('id')
+                ->first();
+        }
+
+        $daftarPengajuan = PengajuanP1::where('unit_id', $unit->id)
+            ->orderByDesc('periode')
+            ->orderByDesc('id')
+            ->get()
+            ->map(function ($p) {
+                $jmlPegawai = HasilPerhitungan::where('pengajuan_id', $p->id)->count();
+                if ($jmlPegawai === 0) {
+                    $jmlPegawai = HasilPerhitungan::whereHas('pegawai', fn ($q) => $q->where('unit_id', $p->unit_id)->where('aktif', true))
+                        ->where('periode', $p->periode)
+                        ->count();
+                }
+
+                return [
+                    'id' => $p->id,
+                    'nomor_pengajuan' => $p->nomor_pengajuan ?? ('P1-'.$p->id),
+                    'periode' => $this->parsePeriodeWithLabel((string) $p->periode)['label'],
+                    'periode_kode' => (string) $p->periode,
+                    'status' => $p->status,
+                    'jumlah_pegawai' => $jmlPegawai,
+                    'total_remunerasi' => (float) $p->total_remunerasi,
+                    'total_pengurangan' => (float) $p->total_pengurangan,
+                    'total_bruto' => (float) $p->total_bruto,
+                    'diajukan_pada' => $p->diajukan_at?->translatedFormat('d F Y, H.i') ?? '-',
+                ];
+            })->values();
+
         $hasilList = HasilPerhitungan::with(['pegawai', 'usulanJabatan.jabatan.grade'])
             ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id)->where('aktif', true))
-            ->where('periode', $periodeKode)
+            ->when($pengajuanIdParam && $pengajuan, fn ($q) => $q->where('pengajuan_id', $pengajuan->id), fn ($q) => $q->where('periode', $periodeKode))
             ->get();
-
-        // Jika periode belum memiliki rekaman di hasil_perhitungan, ambil dari periode 2026-10 unit tersebut
-        if ($hasilList->isEmpty()) {
-            $hasilList = HasilPerhitungan::with(['pegawai', 'usulanJabatan.jabatan.grade'])
-                ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id)->where('aktif', true))
-                ->where('periode', '2026-10')
-                ->get();
-        }
 
         $rows = $hasilList->map(function ($h) {
             $jabatan = $h->usulanJabatan?->jabatan;
@@ -397,10 +439,8 @@ class PjUnitController extends Controller
                 'pengurangan_hadir' => (float) $h->pengurangan_rp,
                 'potongan_disiplin' => $potongDisiplin,
                 'bruto' => (float) $h->p1_setelah_potongan,
-                'pajak' => (float) $h->pajak_pph21,
-                'pajakTer' => (float) ($h->pajak_ter ?? 0),
-                'tabPajak' => 0,
-                'netto' => (float) $h->p1_netto,
+                'pajak' => 0.0,
+                'netto' => (float) $h->p1_setelah_potongan,
             ];
         })->values();
 
@@ -408,19 +448,58 @@ class PjUnitController extends Controller
         $totalRemP1 = (float) $rows->sum('remP1');
         $totalPengurangan = (float) $rows->sum('pengurangan');
         $totalBruto = (float) $rows->sum('bruto');
-        $totalPajak = (float) $rows->sum('pajak');
-        $totalNetto = (float) $rows->sum('netto');
+        $totalPajak = 0.0;
+        $totalNetto = $totalBruto;
 
-        $trenBulanan = [
-            ['Jan', 13.10], ['Feb', 13.25], ['Mar', 13.40], ['Apr', 13.50], ['Mei', 13.60],
-            ['Jun', 13.55], ['Jul', 13.70], ['Agu', 13.80], ['Sep', 13.75], ['Okt', round($totalBruto / 1000000, 2)],
+        // Tren bulanan 12 bulan (Jan-Des) pada tahun terpilih dari data real di database
+        $namaBulanSingkat = [
+            '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
+            '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu',
+            '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des',
         ];
+        $tahun = substr($periodeKode, 0, 4) ?: date('Y');
+        $brutoPerPeriode = HasilPerhitungan::whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id)->where('aktif', true))
+            ->where('periode', 'like', "{$tahun}-%")
+            ->selectRaw('periode, SUM(p1_setelah_potongan) as total_bruto')
+            ->groupBy('periode')
+            ->pluck('total_bruto', 'periode');
 
-        $komposisi = [
-            ['label' => 'Ketidakhadiran (>50% / Alfa)', 'persen' => 76, 'warna' => '#ef4444'],
-            ['label' => 'Hukuman Disiplin', 'persen' => 21, 'warna' => '#f59e0b'],
-            ['label' => 'Cuti Sakit & Alasan Penting', 'persen' => 3, 'warna' => '#3b82f6'],
-        ];
+        $trenBulanan = [];
+        $trenBrutoBulanan = [];
+        foreach ($namaBulanSingkat as $mm => $bulanSingkat) {
+            $kodeB = "{$tahun}-{$mm}";
+            $brutoB = (float) ($brutoPerPeriode[$kodeB] ?? 0);
+            $brutoJuta = round($brutoB / 1000000, 2);
+            $trenBulanan[] = [$bulanSingkat, $brutoJuta];
+            $trenBrutoBulanan[] = [
+                'bulan' => $bulanSingkat,
+                'periode' => $kodeB,
+                'total_bruto_p1' => $brutoB,
+                'total_bruto_juta' => $brutoJuta,
+            ];
+        }
+
+        $totalPotHadir = (float) $hasilList->sum('potongan_hadir');
+        $totalPotHukdis = (float) $hasilList->sum('potongan_hukdis');
+        $totalPotStatus = max(0, $totalPengurangan - $totalPotHadir - $totalPotHukdis);
+        $sumPotKomp = $totalPotHadir + $totalPotHukdis + $totalPotStatus;
+
+        if ($sumPotKomp > 0) {
+            $pctHadir = (int) round(($totalPotHadir / $sumPotKomp) * 100);
+            $pctHukdis = (int) round(($totalPotHukdis / $sumPotKomp) * 100);
+            $pctStatus = max(0, 100 - $pctHadir - $pctHukdis);
+            $komposisi = [
+                ['label' => 'Kehadiran & Ketidakhadiran', 'persen' => $pctHadir, 'warna' => '#14532d'],
+                ['label' => 'Hukuman Disiplin', 'persen' => $pctHukdis, 'warna' => '#d9701c'],
+                ['label' => 'Status Kepegawaian', 'persen' => $pctStatus, 'warna' => '#2e8b57'],
+            ];
+        } else {
+            $komposisi = [
+                ['label' => 'Kehadiran & Ketidakhadiran', 'persen' => 0, 'warna' => '#14532d'],
+                ['label' => 'Hukuman Disiplin', 'persen' => 0, 'warna' => '#d9701c'],
+                ['label' => 'Status Kepegawaian', 'persen' => 0, 'warna' => '#2e8b57'],
+            ];
+        }
 
         return response()->json([
             'unit' => [
@@ -429,6 +508,9 @@ class PjUnitController extends Controller
             ],
             'periode' => $periodeLabel,
             'periode_kode' => $periodeKode,
+            'pengajuan_id' => $pengajuan?->id,
+            'nomor_pengajuan' => $pengajuan?->nomor_pengajuan,
+            'status_pengajuan' => $pengajuan?->status,
             'readonly' => true,
             'ringkasan' => [
                 'pegawai' => $totalPegawai,
@@ -439,7 +521,9 @@ class PjUnitController extends Controller
                 'netto' => $totalNetto,
             ],
             'tren_bulanan' => $trenBulanan,
+            'tren_bruto_bulanan' => $trenBrutoBulanan,
             'komposisi_potongan' => $komposisi,
+            'daftar_pengajuan' => $daftarPengajuan,
             'data' => $rows,
         ]);
     }
@@ -489,7 +573,7 @@ class PjUnitController extends Controller
 
             fputcsv($out, [
                 'TOTAL',
-                $ringkasan['pegawai'] . ' Pegawai',
+                $ringkasan['pegawai'].' Pegawai',
                 '-',
                 '-',
                 '-',
@@ -526,7 +610,7 @@ class PjUnitController extends Controller
         $fti = UnitKerja::where('nama', 'Fakultas Teknologi Informasi')->firstOrFail();
 
         // 1. Ambil data acuan manual L0 (10 pegawai sampel)
-        $acuanController = new PengaduanKepegawaianController();
+        $acuanController = new PengaduanKepegawaianController;
         $acuanData = $acuanController->acuanUjiP1()->getData(true);
         $sampelManual = collect($acuanData['data'])->keyBy('NIP');
 
@@ -537,7 +621,7 @@ class PjUnitController extends Controller
         $pengajuan = PengajuanP1::firstOrCreate(
             ['unit_id' => $fti->id, 'periode' => $periode],
             [
-                'nomor_pengajuan' => 'P1-FTI-' . $periode,
+                'nomor_pengajuan' => 'P1-FTI-'.$periode,
                 'pengajuan_ke' => 1,
                 'status' => 'selesai',
             ]
@@ -559,7 +643,7 @@ class PjUnitController extends Controller
                 $deskripsiStatus = 'Tugas Belajar (60%)';
             } elseif (in_array($p->status_kepegawaian, ['CPNS', 'CPT-PTNBH'], true)) {
                 $persenStatus = 80.0;
-                $deskripsiStatus = $p->status_kepegawaian . ' (80%)';
+                $deskripsiStatus = $p->status_kepegawaian.' (80%)';
             }
 
             $p1Base = round(($p1Gross * $persenStatus) / 100);
@@ -607,7 +691,7 @@ class PjUnitController extends Controller
                 $penguranganRp = $p1Base;
                 $potonganDisiplinRp = 0.0;
                 $p1Bruto = 0.0;
-                $alasanNol = 'Ketidakhadiran fisik di atas 50% hari kerja (' . round($persenFisik, 1) . '%)';
+                $alasanNol = 'Ketidakhadiran fisik di atas 50% hari kerja ('.round($persenFisik, 1).'%)';
             } else {
                 $penguranganRp = round(($p1Base * $persenPotongHadir) / 100);
                 $potonganDisiplinRp = round(($p1Base * $persenHukdis) / 100);
@@ -642,17 +726,14 @@ class PjUnitController extends Controller
                     'total_persen_potongan' => $persenPotongHadir + $persenHukdis,
                     'alasan_nol' => $alasanNol,
                     'p1_setelah_potongan' => $p1Bruto,
-                    'pajak_pph21' => $pajakPPh21,
-                    'p1_netto' => $p1Netto,
                 ]
             );
 
             $selisihBruto = (float) $p1Bruto - (float) $manual['p1_bruto'];
-            $selisihPajak = (float) $pajakPPh21 - (float) $manual['pajak_pph21_5_persen'];
-            $selisihNetto = (float) $p1Netto - (float) $manual['p1_netto'];
-            $cocok = ($selisihBruto == 0 && $selisihPajak == 0 && $selisihNetto == 0);
+            // Pajak dan netto sudah tidak dihitung oleh sistem
+            $cocok = ($selisihBruto == 0);
 
-            if (!$cocok) {
+            if (! $cocok) {
                 $semuaCocok = false;
             }
 
@@ -665,8 +746,6 @@ class PjUnitController extends Controller
                     'potongan_hadir_rp' => (float) $manual['potongan_hadir_rp'],
                     'potongan_hukdis_rp' => (float) $manual['potongan_hukdis_rp'],
                     'p1_bruto' => (float) $manual['p1_bruto'],
-                    'pajak_pph21' => (float) $manual['pajak_pph21_5_persen'],
-                    'p1_netto' => (float) $manual['p1_netto'],
                 ],
                 'engine_d8' => [
                     'p1_gross' => (float) $p1Gross,
@@ -674,10 +753,8 @@ class PjUnitController extends Controller
                     'potongan_hadir_rp' => (float) $penguranganRp,
                     'potongan_hukdis_rp' => (float) $potonganDisiplinRp,
                     'p1_bruto' => (float) $p1Bruto,
-                    'pajak_pph21' => (float) $pajakPPh21,
-                    'p1_netto' => (float) $p1Netto,
                 ],
-                'selisih_netto' => $selisihNetto,
+                'selisih_bruto' => $selisihBruto,
                 'cocok' => $cocok,
             ];
         }
@@ -689,8 +766,6 @@ class PjUnitController extends Controller
             ->get();
 
         $jumlahBrutoUnit = (float) $hasilUnit->sum('p1_setelah_potongan');
-        $jumlahPajakUnit = (float) $hasilUnit->sum('pajak_pph21');
-        $jumlahNettoUnit = (float) $hasilUnit->sum('p1_netto');
 
         $amprahUnit = Amprah::updateOrCreate(
             [
@@ -702,8 +777,6 @@ class PjUnitController extends Controller
                 'status' => 'terbit',
                 'jumlah_pegawai' => $hasilUnit->count(),
                 'total_bruto' => $jumlahBrutoUnit,
-                'total_pajak' => $jumlahPajakUnit,
-                'total_netto' => $jumlahNettoUnit,
                 'tanggal_terbit' => now(),
                 'psk_nama' => 'Prof. Dr. Ir. Dekan FTI',
                 'psk_nip' => '197505102000031001',
@@ -720,7 +793,7 @@ class PjUnitController extends Controller
 
         return response()->json([
             'kode_tugas' => 'L11',
-            'judul' => 'Uji Silang Engine D8 vs Sampel Manual L0 & Verifikasi Total Amprah = Jumlah Netto',
+            'judul' => 'Uji Silang Engine D8 vs Sampel Manual L0 & Verifikasi Total Amprah',
             'periode' => $periode,
             'unit' => $fti->nama,
             'total_sampel_diuji' => count($perbandingan),
@@ -729,13 +802,323 @@ class PjUnitController extends Controller
                 'nomor_amprah' => $amprahUnit->nomor_amprah,
                 'jumlah_pegawai' => (int) $amprahUnit->jumlah_pegawai,
                 'total_bruto_amprah' => (float) $amprahUnit->total_bruto,
-                'total_pajak_amprah' => (float) $amprahUnit->total_pajak,
-                'total_netto_amprah' => (float) $amprahUnit->total_netto,
-                'jumlah_netto_pegawai' => $jumlahNettoUnit,
-                'selisih_amprah_vs_netto' => (float) $amprahUnit->total_netto - $jumlahNettoUnit,
-                'amprah_sama_dengan_jumlah_netto' => ((float) $amprahUnit->total_netto === $jumlahNettoUnit),
             ],
             'perbandingan_per_pegawai' => $perbandingan,
         ]);
+    }
+
+    /**
+     * Daftar dokumen amprah P1 untuk unit kerja Penanggung Jawab (Hanya Baca)
+     */
+    public function amprahIndex(Request $request): JsonResponse
+    {
+        $unit = $this->getPjUnit($request);
+        if (! $unit) {
+            return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
+        }
+
+        $pengajuanIds = PengajuanP1::where('unit_id', $unit->id)->pluck('id');
+
+        $amprahList = Amprah::with('pengajuanP1')
+            ->whereIn('pengajuan_id', $pengajuanIds)
+            ->orderByDesc('tanggal_terbit')
+            ->get();
+
+        $formatted = $amprahList->map(function ($a) {
+            $periodeKode = (string) ($a->pengajuanP1?->periode ?? now()->format('Y-m'));
+            $periodeInfo = $this->parsePeriodeWithLabel($periodeKode);
+
+            return [
+                'id' => (string) $a->id,
+                'periode' => $periodeInfo['label'],
+                'periode_kode' => $periodeInfo['kode'],
+                'nomor' => $a->nomor_amprah ?? '—',
+                'kelompok' => $a->kelompok ?? 'Semua Pegawai',
+                'jumlah' => (int) ($a->jumlah_pegawai ?? 0),
+                'total_bruto' => (float) ($a->total_bruto ?? 0),
+                'terbit' => $a->tanggal_terbit?->translatedFormat('d F Y') ?? '—',
+                'tersedia' => in_array($a->status, ['terbit', 'dibayar']),
+            ];
+        });
+
+        return response()->json([
+            'unit' => [
+                'id' => $unit->id,
+                'nama' => $unit->nama,
+            ],
+            'readonly' => true,
+            'data' => $formatted,
+        ]);
+    }
+
+    /**
+     * Detail satu dokumen amprah beserta daftar pegawai penerima untuk PJ Unit (Hanya Baca)
+     */
+    public function amprahShow(Request $request, string $id): JsonResponse
+    {
+        $unit = $this->getPjUnit($request);
+        if (! $unit) {
+            return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
+        }
+
+        $amprah = Amprah::with('pengajuanP1')
+            ->where('id', $id)
+            ->whereHas('pengajuanP1', fn ($q) => $q->where('unit_id', $unit->id))
+            ->first();
+
+        if (! $amprah) {
+            return response()->json(['message' => 'Dokumen amprah tidak ditemukan pada unit Anda.'], 404);
+        }
+
+        $periodeKode = (string) ($amprah->pengajuanP1?->periode ?? now()->format('Y-m'));
+        $periodeInfo = $this->parsePeriodeWithLabel($periodeKode);
+
+        $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade'])
+            ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id))
+            ->where('pengajuan_id', $amprah->pengajuan_id)
+            ->get()
+            ->map(function ($h) {
+                $kodeGrade = $h->usulanJabatan?->jabatan?->grade?->kode_grade ?? '10';
+                $gradeNum = (int) preg_replace('/[^0-9]/', '', (string) $kodeGrade) ?: 10;
+
+                return [
+                    'nip' => $h->NIP,
+                    'nama' => $h->pegawai?->nama ?? $h->NIP,
+                    'pangkat' => $h->pegawai?->pangkat_golongan ?? '-',
+                    'npwp' => $h->pegawai?->npwp ?? '-',
+                    'jabatan' => $h->usulanJabatan?->jabatan?->nama_jabatan ?? 'Pegawai',
+                    'grade' => $gradeNum,
+                    'remGrade' => (float) ($h->nilai_jabatan ?? $h->usulanJabatan?->jabatan?->grade?->nilai ?? 0),
+                    'remP1' => (float) $h->p1_gross,
+                    'pengurangan' => (float) $h->potongan_total,
+                    'bruto' => (float) $h->p1_setelah_potongan,
+                    'pajak' => (float) $h->pajak_pph21,
+                    'netto' => (float) $h->p1_netto,
+                    'no_rekening' => $h->pegawai?->no_rekening ?? '-',
+                ];
+            });
+
+        $periodeLabel = $periodeInfo['label'];
+        $bulanBayar = $periodeLabel;
+        if (preg_match('/^(\d{4})-(\d{2})$/', $periodeKode, $m)) {
+            $nextMonth = Carbon::createFromDate((int) $m[1], (int) $m[2], 1)->addMonth();
+            $bulanBayar = $this->parsePeriodeWithLabel($nextMonth->format('Y-m'))['label'];
+        }
+
+        $totalRemP1 = (float) $hasilList->sum('remP1');
+        $totalPengurangan = (float) $hasilList->sum('pengurangan');
+        $totalBruto = (float) ($amprah->total_bruto ?? $hasilList->sum('bruto'));
+        $nomorAmprah = $amprah->nomor_amprah ?? ('AMP-'.$id);
+        $kelompok = $amprah->kelompok ?? 'Semua Pegawai';
+        $tglTerbit = $amprah->tanggal_terbit?->translatedFormat('d F Y') ?? '-';
+
+        return response()->json([
+            'unit' => [
+                'id' => $unit->id,
+                'nama' => $unit->nama,
+            ],
+            'readonly' => true,
+            'id' => (string) $amprah->id,
+            'pengajuan_id' => $amprah->pengajuan_id,
+            'nomor' => $nomorAmprah,
+            'kelompok' => $kelompok,
+            'periode' => $periodeLabel,
+            'periode_kode' => $periodeKode,
+            'bulan_bayar' => $bulanBayar,
+            'terbit' => $tglTerbit,
+            'ppk_nama' => $amprah->psk_nama ?? 'Pejabat Pembuat Komitmen (PPK)',
+            'ppk_nip' => $amprah->psk_nip ?? '-',
+            'ringkasan' => [
+                'pegawai' => $hasilList->count(),
+                'remP1' => $totalRemP1,
+                'pengurangan' => $totalPengurangan,
+                'bruto' => $totalBruto,
+            ],
+            'data' => $hasilList,
+            'amprah' => [
+                'id' => $amprah->id,
+                'nomor' => $nomorAmprah,
+                'kelompok' => $kelompok,
+                'periode' => $periodeLabel,
+                'tanggal_terbit' => $tglTerbit,
+                'total_bruto' => $totalBruto,
+                'jumlah_pegawai' => $hasilList->count(),
+            ],
+            'daftar_pegawai' => $hasilList,
+        ]);
+    }
+
+    /**
+     * Ekspor Rekapitulasi Pengurangan Remunerasi P1 (.xlsx) untuk PJ Unit
+     */
+    public function eksporExcel(Request $request): StreamedResponse|JsonResponse
+    {
+        $unit = $this->getPjUnit($request);
+        if (! $unit) {
+            return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
+        }
+
+        $periode = $this->parsePeriodeWithLabel($request->query('periode', now()->format('Y-m')))['kode'];
+
+        $data = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade', 'presensiBulanan'])
+            ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id))
+            ->where('periode', $periode)
+            ->get();
+
+        $export = new RekapitulasiPenguranganExport($data, $unit->nama, $periode);
+        $spreadsheet = $export->buildSpreadsheet();
+        $writer = new Xlsx($spreadsheet);
+
+        $filename = 'Rekapitulasi_Pengurangan_Remunerasi_P1_'.str_replace(' ', '_', $unit->nama).'_'.$periode.'.xlsx';
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'max-age=0',
+        ]);
+    }
+
+    /**
+     * Susun payload Lembar Verifikasi untuk pengajuan P1 milik unit PJ Unit
+     */
+    protected function buildLembarVerifikasiPayload(UnitKerja $unit, string $id): ?array
+    {
+        $pengajuan = PengajuanP1::with(['unitKerja', 'hasilPerhitungan.pegawai', 'riwayatStatus'])
+            ->where('id', $id)
+            ->where('unit_id', $unit->id)
+            ->first();
+
+        if (! $pengajuan) {
+            return null;
+        }
+
+        $hasil = $pengajuan->hasilPerhitungan;
+        $totalPenerima = $hasil->count();
+        $totalGross = (float) ($pengajuan->total_remunerasi ?? $hasil->sum('p1_gross'));
+        $totalPotongan = (float) ($pengajuan->total_pengurangan ?? $hasil->sum('potongan_total'));
+        $totalKotor = (float) ($pengajuan->total_bruto ?? $hasil->sum('p1_setelah_potongan'));
+        $totalPajak = (float) $hasil->sum('pajak_pph21');
+        $totalNetto = (float) $hasil->sum('p1_netto');
+
+        $jenisList = $hasil
+            ->map(fn ($h) => $h->pegawai?->jenis_pegawai ?? $h->pegawai?->status_kepegawaian)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $kelompok = count($jenisList) > 0 ? implode(' / ', $jenisList) : 'Pegawai Universitas Andalas';
+
+        $periodeStr = $this->parsePeriodeWithLabel((string) $pengajuan->periode)['label'];
+        $tglVerif = Carbon::parse($pengajuan->disahkan_at ?? $pengajuan->updated_at ?? now())
+            ->locale('id')
+            ->translatedFormat('d F Y');
+
+        $riwayatVerif = $pengajuan->riwayatStatus
+            ->first(fn ($r) => in_array(strtolower((string) $r->ke_status), ['diverifikasi', 'terverifikasi']));
+
+        return [
+            'kop' => [
+                'kementerian' => 'KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI',
+                'universitas' => 'UNIVERSITAS ANDALAS',
+                'upt' => 'UPT REMUNERASI',
+                'alamat' => 'Gedung Rektorat, Limau Manis Padang Kode Pos 25163',
+                'kontak' => 'Telepon : 0751-71181,71175,71086,71087,71699 Faksimile : 0751-71085',
+                'web_email' => 'Website: www.unand.ac.id  e-mail : sekretariatrektor@unand.ac.id',
+            ],
+            'judul' => 'LEMBAR VERIFIKASI',
+            'pejabat' => [
+                'nama' => 'Ketua UPT Remunerasi',
+                'nip' => '-',
+                'jabatan' => 'Ketua UPT Remunerasi Universitas Andalas',
+            ],
+            'pengajuan' => [
+                'id' => $pengajuan->id,
+                'nomor_pengajuan' => $pengajuan->nomor_pengajuan ?? ('P1-'.$pengajuan->id),
+                'unit' => $pengajuan->unitKerja?->nama ?? $unit->nama,
+                'periode' => $periodeStr,
+                'periode_kode' => $pengajuan->periode,
+                'status' => $pengajuan->status,
+                'jumlah_penerima' => $totalPenerima,
+                'jumlah_kotor' => $totalKotor,
+                'kelompok' => $kelompok,
+            ],
+            'ringkasan' => [
+                'total_gross' => $totalGross,
+                'total_potongan' => $totalPotongan,
+                'total_bruto' => $totalKotor,
+                'bendahara' => $pengajuan->bendahara_nama ?? 'Bendahara Unit',
+                'verifikator' => $riwayatVerif?->NIP ?? '-',
+                'tanggal_diajukan' => $pengajuan->diajukan_at
+                    ? Carbon::parse($pengajuan->diajukan_at)->locale('id')->translatedFormat('d F Y, H.i').' WIB'
+                    : '-',
+                'tanggal_disahkan' => $pengajuan->disahkan_at
+                    ? Carbon::parse($pengajuan->disahkan_at)->locale('id')->translatedFormat('d F Y, H.i').' WIB'
+                    : '-',
+            ],
+            'titimangsa' => [
+                'tempat' => 'Padang',
+                'tanggal' => $tglVerif,
+            ],
+        ];
+    }
+
+    /**
+     * Lihat Lembar Verifikasi pengajuan P1 milik unit PJ Unit (Hanya Baca)
+     */
+    public function lembarVerifikasi(Request $request, string $id): JsonResponse
+    {
+        $unit = $this->getPjUnit($request);
+        if (! $unit) {
+            return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
+        }
+
+        $payload = $this->buildLembarVerifikasiPayload($unit, $id);
+        if (! $payload) {
+            return response()->json(['message' => 'Pengajuan P1 tidak ditemukan pada unit Anda.'], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'readonly' => true,
+            'data' => $payload,
+        ]);
+    }
+
+    /**
+     * Unduh PDF Lembar Verifikasi pengajuan P1 milik unit PJ Unit
+     */
+    public function exportLembarVerifikasiPdf(Request $request, string $id): Response|JsonResponse
+    {
+        $unit = $this->getPjUnit($request);
+        if (! $unit) {
+            return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
+        }
+
+        $payload = $this->buildLembarVerifikasiPayload($unit, $id);
+        if (! $payload) {
+            return response()->json(['message' => 'Pengajuan P1 tidak ditemukan pada unit Anda.'], 404);
+        }
+
+        $logoBase64 = null;
+        $logoPng = public_path('LOGO UNAND.png');
+        $logoSvg = base_path('../frontend/public/LOGO UNAND.svg');
+        if (file_exists($logoPng)) {
+            $logoBase64 = 'data:image/png;base64,'.base64_encode(file_get_contents($logoPng));
+        } elseif (file_exists($logoSvg)) {
+            $logoBase64 = 'data:image/svg+xml;base64,'.base64_encode(file_get_contents($logoSvg));
+        }
+
+        $pdf = Pdf::loadView('pdf.lembar-verifikasi', [
+            'kop' => $payload['kop'],
+            'pejabat' => $payload['pejabat'],
+            'pengajuan' => $payload['pengajuan'],
+            'titimangsa' => $payload['titimangsa'],
+            'logoBase64' => $logoBase64,
+        ])->setPaper('a4', 'portrait');
+
+        $nomor = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) ($payload['pengajuan']['nomor_pengajuan'] ?? $id));
+
+        return $pdf->download("Lembar-Verifikasi-{$nomor}.pdf");
     }
 }

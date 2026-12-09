@@ -127,7 +127,7 @@ export default function BerandaPage() {
                   <div>
                     <p className="text-xs font-medium text-muted-foreground">Jumlah Bruto P1 (Terverifikasi)</p>
                     <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-foreground">
-                      {rupiah(slip.JumlahBruto ?? slip.JumlahNetto)}
+                      {rupiah(slip.JumlahBruto)}
                     </p>
                     <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
                       Nilai Bruto setelah verifikasi UPT Remunerasi. Pajak &amp; transfer dilakukan oleh unit masing-masing.

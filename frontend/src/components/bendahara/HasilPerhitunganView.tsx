@@ -61,7 +61,6 @@ export function mapHasilRekapToPegawaiP1(pegawaiList: any[]): PegawaiP1[] {
     pengali: Number(row.persen_status ?? 100) / 100,
     pengali_status: row.status_kepegawaian,
     hukdis: Number(row.potongan_hukdis_persen || 0),
-    pajak: Number(row.pajak_pph21 || 0),
     npwp: String(row.npwp || "-"),
     presensi: row.presensi || {
       hariKerja: Number(row.hari_kerja ?? 22),
@@ -598,22 +597,13 @@ export function HasilPerhitunganView({
                             >
                               Rincian
                             </button>
-                            <span className="text-muted-foreground/40">•</span>
-                            {locked ? (
+                            {locked && (
                               <span
                                 className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground"
                                 title="Data terkunci karena sudah diajukan"
                               >
                                 <Lock className="size-3" /> Terkunci
                               </span>
-                            ) : (
-                              <button
-                                type="button"
-                                className="text-xs font-semibold text-amber-600 hover:underline dark:text-amber-400"
-                                onClick={() => bukaKoreksi(p)}
-                              >
-                                Koreksi
-                              </button>
                             )}
                           </div>
                         </td>
@@ -898,68 +888,7 @@ export function HasilPerhitunganView({
         </SheetContent>
       </Sheet>
 
-      {/* Koreksi data presensi sumber */}
-      {!locked && (
-        <Sheet open={!!pKoreksi} onOpenChange={(o) => !o && setKoreksi(null)}>
-          <SheetContent className="overflow-y-auto sm:max-w-2xl!">
-            {pKoreksi && draft && (
-              <>
-                <SheetHeader className="border-b pb-3">
-                  <p className="text-[10px] font-semibold tracking-wide text-primary">KOREKSI DATA SUMBER PRESENSI</p>
-                  <SheetTitle className="text-lg">{pKoreksi.nama}</SheetTitle>
-                  <SheetDescription>Koreksi hanya berlaku pada data presensi bulanan pegawai di unit Anda.</SheetDescription>
-                </SheetHeader>
-                <div className="grid gap-4 px-4 py-4 sm:grid-cols-2">
-                  {CUTI.map(([k, l, t]) => (
-                    <div key={k} className="space-y-1.5">
-                      <label className="text-[11px] text-muted-foreground">
-                        {l} - {t} (hari)
-                      </label>
-                      <Input
-                        type="number"
-                        min={0}
-                        value={draft[k] as number}
-                        onChange={(e) => ubahCuti(k, e.target.value)}
-                      />
-                    </div>
-                  ))}
-                  {TARIF_LABEL.map((l, i) => (
-                    <div key={l} className="space-y-1.5">
-                      <label className="text-[11px] text-muted-foreground">Keterlambatan {l} (hari)</label>
-                      <Input
-                        type="number"
-                        min={0}
-                        value={draft.tl[i]}
-                        onChange={(e) => ubahArr("tl", i, e.target.value)}
-                      />
-                    </div>
-                  ))}
-                  {PSW_LABEL.map((l, i) => (
-                    <div key={l} className="space-y-1.5">
-                      <label className="text-[11px] text-muted-foreground">Pulang Cepat {l} (hari)</label>
-                      <Input
-                        type="number"
-                        min={0}
-                        value={draft.psw[i]}
-                        onChange={(e) => ubahArr("psw", i, e.target.value)}
-                      />
-                    </div>
-                  ))}
-                </div>
-                <SheetFooter className="flex-row justify-end border-t pt-3">
-                  <Button variant="outline" onClick={() => setKoreksi(null)} disabled={savingKoreksi}>
-                    Batal
-                  </Button>
-                  <Button onClick={simpanKoreksi} disabled={savingKoreksi}>
-                    {savingKoreksi ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : null}
-                    Simpan Koreksi
-                  </Button>
-                </SheetFooter>
-              </>
-            )}
-          </SheetContent>
-        </Sheet>
-      )}
+      {/* Koreksi data presensi sumber dinonaktifkan: wewenang Kepegawaian */}
     </>
   )
 }

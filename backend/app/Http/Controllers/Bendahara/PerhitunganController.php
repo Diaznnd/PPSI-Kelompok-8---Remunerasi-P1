@@ -15,7 +15,6 @@ use App\Models\PresensiReport;
 use App\Models\RiwayatStatus;
 use App\Models\RoleUnit;
 use App\Models\UnitKerja;
-use App\Models\UsulanJabatan;
 use App\Services\PeriodeLockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,7 +35,7 @@ class PerhitunganController extends Controller
             ->where('aktif', true)
             ->first();
 
-        if (!$roleUnit || !$roleUnit->unit_id) {
+        if (! $roleUnit || ! $roleUnit->unit_id) {
             return null;
         }
 
@@ -51,7 +50,7 @@ class PerhitunganController extends Controller
         $user = $request->user();
         $unit = $this->getBendaharaUnit($user);
 
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
@@ -74,7 +73,7 @@ class PerhitunganController extends Controller
         $isTerkunci = in_array($statusPengajuan, $lockedStatuses, true);
         $catatanPengembalian = null;
         if ($statusPengajuan === 'dikembalikan' && $pengajuan) {
-            $riwayatKembali = \App\Models\RiwayatStatus::where('pengajuan_id', $pengajuan->id)
+            $riwayatKembali = RiwayatStatus::where('pengajuan_id', $pengajuan->id)
                 ->where('ke_status', 'dikembalikan')
                 ->latest('id')
                 ->first();
@@ -92,7 +91,6 @@ class PerhitunganController extends Controller
                 $rekapPegawai = $hasilRows->map(function ($h) {
                     $jabatan = $h->usulanJabatan?->jabatan;
                     $kodeGrade = $jabatan?->grade?->kode_grade ?? '-';
-                    $tarifPajak = isset($h->tab_pajak['tarif']) ? (string) $h->tab_pajak['tarif'] : null;
 
                     return [
                         'id' => $h->id,
@@ -162,7 +160,7 @@ class PerhitunganController extends Controller
                 ['grade' => 'Grade 5', 'nilai' => 2709000.00],
                 ['grade' => 'Grade 3', 'nilai' => 2430000.00],
             ]);
-        } else if (!$grades->contains(fn ($g) => str_contains($g['grade'], '8-S'))) {
+        } elseif (! $grades->contains(fn ($g) => str_contains($g['grade'], '8-S'))) {
             $grades->push([
                 'grade' => 'Grade 8-S (Kasubbag)',
                 'nilai' => 3936000.00,
@@ -193,6 +191,8 @@ class PerhitunganController extends Controller
                         'cuti_izin' => (float) ($pb->cuti_izin ?? $totalCuti),
                         'tl' => $totalTl,
                         'psw' => $totalPsw,
+                        'tl_detail' => [(int) $pb->s1, (int) $pb->s2, (int) $pb->s3, (int) $pb->s4, (int) $pb->s5, (int) $pb->s6],
+                        'psw_detail' => [(int) $pb->pw1, (int) $pb->pw2, (int) $pb->pw3, (int) $pb->pw4, (int) $pb->pw5, (int) $pb->pw6],
                         'status_validasi' => $pb->status_validasi ?? 'valid',
                     ];
                 });
@@ -225,7 +225,7 @@ class PerhitunganController extends Controller
                 'catatan_pengembalian' => $catatanPengembalian,
                 'terkunci' => $isTerkunci,
                 'alasan_terkunci' => $isTerkunci
-                    ? 'Perhitungan periode ini telah dikunci (' . str_replace('_', ' ', $statusPengajuan) . ') demi menjaga keutuhan hasil perhitungan.'
+                    ? 'Perhitungan periode ini telah dikunci ('.str_replace('_', ' ', $statusPengajuan).') demi menjaga keutuhan hasil perhitungan.'
                     : null,
             ],
             'hasil_rekap' => $hasilRekap,
@@ -280,7 +280,7 @@ class PerhitunganController extends Controller
         $user = $request->user();
         $unit = $this->getBendaharaUnit($user);
 
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
@@ -298,7 +298,7 @@ class PerhitunganController extends Controller
             'disetujui', 'selesai',
         ], true)) {
             return response()->json([
-                'message' => 'Perhitungan P1 periode ini sudah dikunci (' . str_replace('_', ' ', $existingPengajuan->status) . ') demi menjaga keutuhan hasil perhitungan.',
+                'message' => 'Perhitungan P1 periode ini sudah dikunci ('.str_replace('_', ' ', $existingPengajuan->status).') demi menjaga keutuhan hasil perhitungan.',
                 'blocked' => true,
                 'reason' => 'locked_submission',
             ], 409);
@@ -309,7 +309,7 @@ class PerhitunganController extends Controller
             ->where('periode', $periode)
             ->first();
 
-        if (!$presensiReport) {
+        if (! $presensiReport) {
             return response()->json([
                 'message' => 'Rekap absensi periode ini belum diunggah oleh Kepegawaian.',
                 'blocked' => true,
@@ -319,7 +319,7 @@ class PerhitunganController extends Controller
 
         if ($presensiReport->status !== 'valid') {
             return response()->json([
-                'message' => 'Rekap absensi masih memiliki data yang perlu dikoreksi. Status: ' . $presensiReport->status,
+                'message' => 'Rekap absensi masih memiliki data yang perlu dikoreksi. Status: '.$presensiReport->status,
                 'blocked' => true,
                 'reason' => 'invalid_presensi',
             ], 400);
@@ -331,15 +331,16 @@ class PerhitunganController extends Controller
                 'menunggu_approval' => 'menunggu persetujuan Penanggung Jawab Unit',
                 'ditolak' => 'ditolak oleh Penanggung Jawab Unit',
             ];
+
             return response()->json([
-                'message' => 'Rekap absensi ' . ($statusMsg[$presensiReport->status_approval] ?? 'belum disetujui') . '. Perhitungan tidak dapat dilanjutkan.',
+                'message' => 'Rekap absensi '.($statusMsg[$presensiReport->status_approval] ?? 'belum disetujui').'. Perhitungan tidak dapat dilanjutkan.',
                 'blocked' => true,
                 'reason' => 'not_approved',
                 'status_approval' => $presensiReport->status_approval,
             ], 400);
         }
 
-        if (!$presensiReport->siap_perhitungan) {
+        if (! $presensiReport->siap_perhitungan) {
             return response()->json([
                 'message' => 'Rekap absensi belum siap untuk perhitungan.',
                 'blocked' => true,
@@ -379,24 +380,24 @@ class PerhitunganController extends Controller
             // Generate nomor pengajuan unik dengan nama unit penuh (tanpa spasi)
             $unitNama = str_replace(' ', '', $unit->nama); // Contoh: "FakultasTeknologiInformasi"
             $baseNomor = "P1-{$unitNama}-{$periode}";
-            
+
             // Cari pengajuan terakhir dengan prefix yang sama untuk dapat counter
             $lastPengajuan = PengajuanP1::where('unit_id', $unit->id)
                 ->where('periode', $periode)
                 ->where('nomor_pengajuan', 'like', "{$baseNomor}%")
                 ->orderByDesc('id')
                 ->first();
-            
+
             // Tentukan counter berikutnya
             if ($lastPengajuan && preg_match('/-(\d+)$/', $lastPengajuan->nomor_pengajuan, $matches)) {
-                $counter = (int)$matches[1] + 1;
+                $counter = (int) $matches[1] + 1;
             } else {
                 // Hitung berapa kali unit ini sudah buat pengajuan periode ini
                 $counter = PengajuanP1::where('unit_id', $unit->id)
                     ->where('periode', $periode)
                     ->count() + 1;
             }
-            
+
             $nomorPengajuan = sprintf('%s-%03d', $baseNomor, $counter);
 
             // Cari draft pengajuan yang sudah ada untuk periode ini
@@ -406,7 +407,7 @@ class PerhitunganController extends Controller
                 ->first();
 
             // Jika tidak ada draft, buat baru
-            if (!$pengajuan) {
+            if (! $pengajuan) {
                 $pengajuan = PengajuanP1::create([
                     'unit_id' => $unit->id,
                     'periode' => $periode,
@@ -421,7 +422,7 @@ class PerhitunganController extends Controller
             // Jika status sudah diajukan atau selesai, kembalikan data pratinjau yang ada
             if ($pengajuan->status !== 'draft' && $pengajuan->status !== 'dikembalikan') {
                 return response()->json([
-                    'message' => 'Pengajuan periode ini sudah dalam status ' . $pengajuan->status . ' dan terkunci.',
+                    'message' => 'Pengajuan periode ini sudah dalam status '.$pengajuan->status.' dan terkunci.',
                     'pengajuan_id' => $pengajuan->id,
                 ]);
             }
@@ -519,7 +520,7 @@ class PerhitunganController extends Controller
                 $totalFisik = $cutiSakit + $cutiBersalin12 + $cutiBersalin3 + $cutiBersalin4 + $cutiPenting + $cutiBesar + $alfa;
                 $persenFisik = ($hariKerja > 0) ? ($totalFisik / $hariKerja) * 100 : 0;
                 $remNol = $persenFisik > $batasKetidakhadiranMax;
-                $alasanNol = $remNol ? "Ketidakhadiran fisik di atas {$batasKetidakhadiranMax}% hari kerja (" . round($persenFisik, 1) . '%)' : null;
+                $alasanNol = $remNol ? "Ketidakhadiran fisik di atas {$batasKetidakhadiranMax}% hari kerja (".round($persenFisik, 1).'%)' : null;
 
                 $penguranganHadirRp = round(($p1Gross * $persenPotongHadir) / 100);
 
@@ -539,7 +540,7 @@ class PerhitunganController extends Controller
                 if ($isTubel) {
                     $deskripsiStatus = "Tugas Belajar ({$persenStatusTubel}% / Potongan {$tubelPersen}%)";
                 } elseif ($isCpns) {
-                    $deskripsiStatus = ($p->status_kepegawaian ?: 'CPNS') . " ({$persenStatusCpns}% / Potongan {$cpnsPersen}%)";
+                    $deskripsiStatus = ($p->status_kepegawaian ?: 'CPNS')." ({$persenStatusCpns}% / Potongan {$cpnsPersen}%)";
                 }
 
                 // Penyetaraan Penilaian SKP / Kinerja / Perilaku Individu (Sheet FORM.xlsx)
@@ -547,7 +548,7 @@ class PerhitunganController extends Controller
                 $skpNilai = 100.0;
                 if (is_numeric($skpNilaiRaw)) {
                     $skpNilai = (float) $skpNilaiRaw;
-                } elseif (is_string($skpNilaiRaw) && !empty($skpNilaiRaw)) {
+                } elseif (is_string($skpNilaiRaw) && ! empty($skpNilaiRaw)) {
                     if (preg_match('/(\d+(\.\d+)?)/', $skpNilaiRaw, $m)) {
                         $skpNilai = (float) $m[1];
                     } elseif (stripos($skpNilaiRaw, 'sangat baik') !== false) {
@@ -638,9 +639,6 @@ class PerhitunganController extends Controller
                     $tarifPersen = 0;
                 }
 
-                $pajakPPh21 = round(($p1Bruto * $tarifPersen) / 100);
-                $p1Netto = max(0, $p1Bruto - $pajakPPh21);
-
                 // Detail lengkap potongan untuk disimpan
                 $rincianPotongan = [
                     'grade_kode' => $gradeKode,
@@ -675,10 +673,7 @@ class PerhitunganController extends Controller
                     'persen_hukdis' => $persenHukdis,
                     'potong_disiplin_rp' => $potonganDisiplinRp,
                     'total_pengurangan_rp' => $totalPenguranganRp,
-                    'tarif_pajak_persen' => $tarifPersen,
-                    'pajak_pph21' => $pajakPPh21,
                     'p1_bruto' => $p1Bruto,
-                    'p1_netto' => $p1Netto,
                 ];
 
                 // Buat / Update rekaman HasilPerhitungan
@@ -707,17 +702,12 @@ class PerhitunganController extends Controller
                         'rincian_potongan' => $rincianPotongan,
                         'alasan_nol' => $alasanNol,
                         'p1_setelah_potongan' => $p1Bruto,
-                        'pajak_pph21' => $pajakPPh21,
-                        'tab_pajak' => ['tarif_persen' => $tarifPersen, 'golongan' => $pangkatGol, 'pajak' => $pajakPPh21],
-                        'p1_netto' => $p1Netto,
                     ]
                 );
 
                 $totalRemP1 += $p1Gross;
                 $totalPengurangan += $totalPenguranganRp;
                 $totalBruto += $p1Bruto;
-                $totalPajak += $pajakPPh21;
-                $totalNetto += $p1Netto;
             }
 
             // Update total di pengajuan
@@ -728,7 +718,7 @@ class PerhitunganController extends Controller
             ]);
 
             return response()->json([
-                'message' => 'Perhitungan P1 untuk unit ' . $unit->nama . ' berhasil dijalankan.',
+                'message' => 'Perhitungan P1 untuk unit '.$unit->nama.' berhasil dijalankan.',
                 'pengajuan_id' => $pengajuan->id,
                 'periode' => $periode,
                 'ringkasan' => [
@@ -736,8 +726,6 @@ class PerhitunganController extends Controller
                     'total_rem_p1' => $totalRemP1,
                     'total_pengurangan' => $totalPengurangan,
                     'total_bruto' => $totalBruto,
-                    'total_pajak' => $totalPajak,
-                    'total_netto' => $totalNetto,
                 ],
             ]);
         });
@@ -753,7 +741,7 @@ class PerhitunganController extends Controller
         $user = $request->user();
         $unit = $this->getBendaharaUnit($user);
 
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
@@ -805,8 +793,6 @@ class PerhitunganController extends Controller
                 'pengali' => (float) ($h->persen_status ?? 100),
                 'pengali_status' => $h->pengali_status,
                 'hukdis' => (float) ($h->persen_hukdis ?? 0),
-                'pajak' => (float) ($h->pajak_pph21 ?? 0),
-                'tarifPajakPersen' => (float) ($rinc['tarif_pajak_persen'] ?? 5),
                 'npwp' => $p?->npwp ?? '-',
                 'remGrade' => (float) $h->nilai_jabatan,
                 'p1' => (float) $h->p1_gross,
@@ -826,7 +812,6 @@ class PerhitunganController extends Controller
                 'pengurangan' => (float) $h->pengurangan_rp,
                 'potongDisiplin' => (float) ($rinc['potong_disiplin_rp'] ?? 0),
                 'bruto' => (float) $h->p1_setelah_potongan,
-                'netto' => (float) $h->p1_netto,
                 'remNol' => $h->alasan_nol !== null,
                 'alasan_nol' => $h->alasan_nol,
                 'rincianPotongan' => $rinc,
@@ -850,8 +835,6 @@ class PerhitunganController extends Controller
         $totalRemP1 = $hasilList->sum('remP1');
         $totalPengurangan = $hasilList->sum('pengurangan');
         $totalBruto = $hasilList->sum('bruto');
-        $totalPajak = $hasilList->sum('pajak');
-        $totalNetto = $hasilList->sum('netto');
         $nolCount = $hasilList->where('remNol', true)->count();
         $disiplinCount = $hasilList->where('hukdis', '>', 0)->count();
 
@@ -883,8 +866,6 @@ class PerhitunganController extends Controller
                 'remP1' => $totalRemP1,
                 'pengurangan' => $totalPengurangan,
                 'bruto' => $totalBruto,
-                'pajak' => $totalPajak,
-                'netto' => $totalNetto,
                 'nolCount' => $nolCount,
                 'disiplinCount' => $disiplinCount,
                 'fisik50' => $nolCount,
@@ -901,7 +882,7 @@ class PerhitunganController extends Controller
         $user = $request->user();
         $unit = $this->getBendaharaUnit($user);
 
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
@@ -916,7 +897,7 @@ class PerhitunganController extends Controller
         $spreadsheet = $export->buildSpreadsheet();
         $writer = new Xlsx($spreadsheet);
 
-        $filename = 'Rekapitulasi_Pengurangan_Remunerasi_P1_' . str_replace(' ', '_', $unit->nama) . '_' . $periode . '.xlsx';
+        $filename = 'Rekapitulasi_Pengurangan_Remunerasi_P1_'.str_replace(' ', '_', $unit->nama).'_'.$periode.'.xlsx';
 
         return response()->streamDownload(function () use ($writer) {
             $writer->save('php://output');
@@ -927,14 +908,24 @@ class PerhitunganController extends Controller
     }
 
     /**
-     * Koreksi data presensi pegawai oleh bendahara sebelum diajukan
+     * Koreksi data presensi adalah wewenang Kepegawaian (ditolak untuk Bendahara)
      */
     public function koreksiPresensi(Request $request, string $nip): JsonResponse
+    {
+        return response()->json([
+            'message' => 'Akses ditolak: Koreksi data presensi merupakan wewenang bagian Kepegawaian.',
+        ], 403);
+    }
+
+    /**
+     * Koreksi data presensi pegawai oleh bendahara sebelum diajukan (nonaktif)
+     */
+    protected function koreksiPresensiLegacy(Request $request, string $nip): JsonResponse
     {
         $user = $request->user();
         $unit = $this->getBendaharaUnit($user);
 
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
@@ -991,7 +982,7 @@ class PerhitunganController extends Controller
         );
 
         return response()->json([
-            'message' => 'Presensi pegawai ' . $pegawai->nama . ' berhasil dikoreksi.',
+            'message' => 'Presensi pegawai '.$pegawai->nama.' berhasil dikoreksi.',
             'presensi' => $presensi,
         ]);
     }
@@ -1004,7 +995,7 @@ class PerhitunganController extends Controller
         $user = $request->user();
         $unit = $this->getBendaharaUnit($user);
 
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 

@@ -33,15 +33,8 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
     pengurangan: 0,
     bruto: 0,
     pajak: 0,
-    pajakTer: 0,
-    tabPajak: 0,
     netto: 0,
   }
-
-  const totalPajakTer =
-    ringkasan.pajakTer ?? rows.reduce((s: number, r: any) => s + Number(r.pajakTer ?? r.pajak_ter ?? 0), 0)
-  const totalTabPajak =
-    ringkasan.tabPajak ?? rows.reduce((s: number, r: any) => s + Number(r.tabPajak ?? r.tab_pajak ?? 0), 0)
 
   const kop = amprah?.kop || {}
   const kementerian = kop.kementerian || "KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI"
@@ -124,16 +117,12 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
         "Pengurangan",
         "Jumlah Bruto",
         "Pajak",
-        "Pajak TER",
-        "Tab. Pajak",
         "Jumlah Netto",
         "Tanda Tangan",
       ],
     ],
     body: [
       ...rows.map((item: any, i: number) => {
-        const pajakTer = Number(item.pajakTer ?? item.pajak_ter ?? 0)
-        const tabPajak = Number(item.tabPajak ?? item.tab_pajak ?? 0)
         return [
           String(i + 1),
           `${item.nama || "-"}\n${item.nip || "-"}`,
@@ -145,8 +134,6 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
           (item.pengurangan || 0).toLocaleString("id-ID"),
           (item.bruto || 0).toLocaleString("id-ID"),
           (item.pajak || 0).toLocaleString("id-ID"),
-          pajakTer.toLocaleString("id-ID"),
-          tabPajak.toLocaleString("id-ID"),
           (item.netto || 0).toLocaleString("id-ID"),
           `${i + 1}. ........`,
         ]
@@ -161,8 +148,6 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
         { content: (ringkasan.pengurangan || 0).toLocaleString("id-ID"), styles: { halign: "right", fontStyle: "bold" } },
         { content: (ringkasan.bruto || 0).toLocaleString("id-ID"), styles: { halign: "right", fontStyle: "bold" } },
         { content: (ringkasan.pajak || 0).toLocaleString("id-ID"), styles: { halign: "right", fontStyle: "bold" } },
-        { content: totalPajakTer.toLocaleString("id-ID"), styles: { halign: "right", fontStyle: "bold" } },
-        { content: totalTabPajak.toLocaleString("id-ID"), styles: { halign: "right", fontStyle: "bold" } },
         { content: (ringkasan.netto || 0).toLocaleString("id-ID"), styles: { halign: "right", fontStyle: "bold" } },
         { content: "", styles: { fontStyle: "bold" } },
       ],

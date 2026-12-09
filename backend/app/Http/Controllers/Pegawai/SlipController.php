@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Pegawai;
 use App\Http\Controllers\Controller;
 use App\Models\HasilPerhitungan;
 use App\Models\Pegawai;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Symfony\Component\HttpFoundation\Response;
 
 class SlipController extends Controller
 {
@@ -18,7 +21,7 @@ class SlipController extends Controller
         $tahun = $parts[0] ?? date('Y');
         $bb = $parts[1] ?? date('m');
         $idSlip = (string) ($item->periode ?: $item->id);
-        $nomorSlip = 'SLP-P1/' . $tahun . '/' . $bb . '/' . str_pad((string) $item->id, 6, '0', STR_PAD_LEFT);
+        $nomorSlip = 'SLP-P1/'.$tahun.'/'.$bb.'/'.str_pad((string) $item->id, 6, '0', STR_PAD_LEFT);
         $remGrade = (float) ($item->nilai_jabatan ?? 0);
         $persenP1 = (float) ($item->persen_p1 ?? 40);
         $pengali = (float) ($item->persen_status ?? 100);
@@ -116,12 +119,11 @@ class SlipController extends Controller
             'pengali' => $pengali,
             'pengaliStatus' => $item->pengali_status ?? 'PNS (100%)',
             'remunerasiP1' => $remP1,
-            'totalPersen' => $totalPersen . '%',
+            'totalPersen' => $totalPersen.'%',
             'pengurangan' => $pengurangan,
             'bruto' => $bruto,
             'pph21' => $pph21,
             'pphTer' => $pphTer,
-            'tabPajak' => 0,
             'netto' => $netto,
             'komponen' => $komponen,
             'pegawai' => $profilPegawai,
@@ -137,10 +139,6 @@ class SlipController extends Controller
             'TotalPersenPengurangan' => $totalPersen,
             'PenguranganKehadiran' => $pengurangan,
             'JumlahBruto' => $bruto,
-            'PajakPPh21' => $pph21,
-            'PajakTER' => $pphTer,
-            'TabPajak' => 0,
-            'JumlahNetto' => $netto,
             // Rincian tambahan untuk transparansi (dari rincian_potongan associative)
             'rincianTambahan' => $this->extractRincianTambahan($rawRincian),
             'absensi' => $absensiData,
@@ -153,21 +151,21 @@ class SlipController extends Controller
     public function index(Request $request): JsonResponse
     {
         $akun = $request->user();
-        if (!$akun || !$akun->NIP) {
+        if (! $akun || ! $akun->NIP) {
             return response()->json([
                 'message' => 'Akses ditolak: Akun Anda belum ditautkan dengan NIP pegawai.',
             ], 403);
         }
 
         $nip = $akun->NIP;
-        $profilCtrl = new ProfilController();
+        $profilCtrl = new ProfilController;
         $profilData = $profilCtrl->show($request)->getData(true)['profil'] ?? [];
 
         // Optimasi: Hanya ambil kolom yang diperlukan dan eager load relasi
         $slips = HasilPerhitungan::with([
-                'presensiBulanan',
-                'usulanJabatan.jabatan.grade',
-            ])
+            'presensiBulanan',
+            'usulanJabatan.jabatan.grade',
+        ])
             ->where('NIP', $nip)
             ->whereNotNull('slip_terbit_at')
             ->orderByDesc('id')
@@ -188,7 +186,7 @@ class SlipController extends Controller
     public function show(Request $request, string $id): JsonResponse
     {
         $akun = $request->user();
-        if (!$akun || !$akun->NIP) {
+        if (! $akun || ! $akun->NIP) {
             return response()->json([
                 'message' => 'Akses ditolak: Akun Anda belum ditautkan dengan NIP pegawai.',
             ], 403);
@@ -211,9 +209,9 @@ class SlipController extends Controller
 
         // Optimasi: Eager load relasi yang dibutuhkan untuk menghindari N+1 query
         $slip = HasilPerhitungan::with([
-                'pegawai',
-                'presensiBulanan',
-            ])
+            'pegawai',
+            'presensiBulanan',
+        ])
             ->where('NIP', $nip)
             ->where(function ($q) use ($id) {
                 $q->where('periode', $id)
@@ -221,14 +219,14 @@ class SlipController extends Controller
             })
             ->first();
 
-        if (!$slip) {
+        if (! $slip) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Slip P1 tidak ditemukan untuk periode atau ID tersebut.',
             ], 404);
         }
 
-        $profilCtrl = new ProfilController();
+        $profilCtrl = new ProfilController;
         $profilData = $profilCtrl->show($request)->getData(true)['profil'] ?? [];
 
         return response()->json([
@@ -241,10 +239,10 @@ class SlipController extends Controller
      * FR-43: Download / preview PDF slip P1 milik pegawai
      * Jika mencoba mengunduh slip pegawai lain -> DITOLAK (403 Forbidden)
      */
-    public function downloadPdf(Request $request, string $id): \Symfony\Component\HttpFoundation\Response
+    public function downloadPdf(Request $request, string $id): Response
     {
         $akun = $request->user();
-        if (!$akun || !$akun->NIP) {
+        if (! $akun || ! $akun->NIP) {
             return response()->json([
                 'message' => 'Akses ditolak: Akun Anda belum ditautkan dengan NIP pegawai.',
             ], 403);
@@ -266,9 +264,9 @@ class SlipController extends Controller
 
         // Optimasi: Eager load relasi yang dibutuhkan untuk PDF generation
         $slip = HasilPerhitungan::with([
-                'pegawai',
-                'presensiBulanan',
-            ])
+            'pegawai',
+            'presensiBulanan',
+        ])
             ->where('NIP', $nip)
             ->where(function ($q) use ($id) {
                 $q->where('periode', $id)
@@ -276,26 +274,27 @@ class SlipController extends Controller
             })
             ->first();
 
-        if (!$slip) {
+        if (! $slip) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Slip P1 tidak ditemukan.',
             ], 404);
         }
 
-        $profilCtrl = new ProfilController();
+        $profilCtrl = new ProfilController;
         $profilData = $profilCtrl->show($request)->getData(true)['profil'] ?? [];
         $slipFormatted = $this->formatSlipItem($slip, $profilData, 0);
 
         if ($request->header('Accept') === 'application/pdf' || $request->has('download') || str_contains($request->header('Accept', ''), 'application/octet-stream')) {
-            $isPdf = class_exists(\Barryvdh\DomPDF\Facade\Pdf::class);
+            $isPdf = class_exists(Pdf::class);
             $content = $this->generatePdfContent($slip, $slipFormatted);
             $ext = $isPdf ? '.pdf' : '.html';
             $mime = $isPdf ? 'application/pdf' : 'text/html';
-            $filename = 'Slip-P1-' . $slip->NIP . '-' . str_replace(' ', '-', $slipFormatted['Periode'] ?? $slip->periode) . $ext;
+            $filename = 'Slip-P1-'.$slip->NIP.'-'.str_replace(' ', '-', $slipFormatted['Periode'] ?? $slip->periode).$ext;
+
             return response($content, 200, [
                 'Content-Type' => $mime,
-                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+                'Content-Disposition' => 'attachment; filename="'.$filename.'"',
                 'Content-Length' => strlen($content),
             ]);
         }
@@ -303,19 +302,19 @@ class SlipController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Dokumen PDF slip P1 berhasil disiapkan.',
-            'url' => url('/api/pegawai/slip/' . $slip->id . '/pdf?download=1'),
-            'nomor' => 'SLP-P1/2026/10/' . sprintf('%06d', $slip->id),
+            'url' => url('/api/pegawai/slip/'.$slip->id.'/pdf?download=1'),
+            'nomor' => 'SLP-P1/2026/10/'.sprintf('%06d', $slip->id),
             'periode' => $slip->periode,
-            'netto' => (float) $slip->p1_netto,
+            'bruto' => (float) $slip->p1_setelah_potongan,
         ]);
     }
 
     private function generatePdfContent(HasilPerhitungan $slip, array $data = []): string
     {
         $pegawai = $data['pegawai'] ?? [];
-        $nomorSlip = $data['NomorSlip'] ?? ('SLP-P1/2026/10/' . sprintf('%06d', $slip->id));
+        $nomorSlip = $data['NomorSlip'] ?? ('SLP-P1/2026/10/'.sprintf('%06d', $slip->id));
         $nip = $pegawai['NIP'] ?? $slip->NIP;
-        $rekening = ($pegawai['NamaBank'] ?? 'Bank') . ' ' . ($pegawai['NoRekening'] ?? ($slip->pegawai?->no_rekening ?? '-'));
+        $rekening = ($pegawai['NamaBank'] ?? 'Bank').' '.($pegawai['NoRekening'] ?? ($slip->pegawai?->no_rekening ?? '-'));
 
         $logoBase64 = '';
         $kandidatLogo = [
@@ -332,7 +331,7 @@ class SlipController extends Controller
             if (file_exists($path) && is_file($path)) {
                 $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
                 $mime = ($ext === 'jpg' || $ext === 'jpeg') ? 'image/jpeg' : 'image/png';
-                $logoBase64 = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($path));
+                $logoBase64 = 'data:'.$mime.';base64,'.base64_encode(file_get_contents($path));
                 break;
             }
         }
@@ -343,49 +342,50 @@ class SlipController extends Controller
         $hariKerja = (int) ($absensi['hari_kerja'] ?? $presensi?->hari_kerja ?? 22);
         $hadir = (float) ($absensi['hadir'] ?? $presensi?->hadir ?? $presensi?->hari_hadir ?? $hariKerja);
         $tidakHadir = max(0, $hariKerja - $hadir);
-        $nettoFloat = (float) ($data['JumlahNetto'] ?? 2488860);
+        $brutoFloat = (float) ($data['JumlahBruto'] ?? 2488860);
 
         $viewData = [
-            'slip'                 => $slip,
-            'data'                 => $data,
-            'pegawai'              => $pegawai,
-            'logoBase64'           => $logoBase64,
-            'nomorSlip'            => $nomorSlip,
-            'periode'              => $data['Periode'] ?? $this->formatPeriodeLabel((string) ($slip->periode ?? now()->format('Y-m'))),
-            'nama'                 => $pegawai['Nama'] ?? ($slip->pegawai?->nama ?? 'Pegawai'),
-            'nip'                  => $nip,
-            'npwp'                 => $pegawai['NPWP'] ?? ($slip->pegawai?->npwp ?? '-'),
-            'pangkat'              => $pegawai['Pangkat'] ?? ($slip->pegawai?->pangkat_golongan ?? '-'),
-            'jabatan'              => $pegawai['NamaJabatan'] ?? ($slip->usulanJabatan?->jabatan?->nama_jabatan ?? 'Dosen / Tenaga Kependidikan'),
-            'grade'                => $pegawai['KodeGrade'] ?? ($slip->usulanJabatan?->jabatan?->grade?->kode_grade ?? '-'),
-            'unitKerja'            => $pegawai['NamaUnit'] ?? ($slip->pegawai?->unitKerja?->nama ?? 'Universitas Andalas'),
-            'statusPegawai'        => $pegawai['StatusPegawai'] ?? ($slip->pegawai?->status_kepegawaian ?? 'PNS'),
-            'rekening'             => $rekening,
-            'remGrade'             => number_format((float) ($data['RemunerasiGrade'] ?? 0), 0, ',', '.'),
-            'persenP1'             => $data['PersenP1'] ?? 40,
-            'pengaliStatus'        => $data['PengaliStatus'] ?? 100,
-            'remP1'                => number_format((float) ($data['RemunerasiP1'] ?? 0), 0, ',', '.'),
-            'hariKerja'            => $hariKerja,
-            'hadir'                => $hadir,
-            'tidakHadir'           => $tidakHadir,
-            'statusHukdis'         => 'Tidak Ada Hukuman Disiplin',
-            'totalPersenPotongan'  => $data['TotalPersenPengurangan'] ?? 0,
+            'slip' => $slip,
+            'data' => $data,
+            'pegawai' => $pegawai,
+            'logoBase64' => $logoBase64,
+            'nomorSlip' => $nomorSlip,
+            'periode' => $data['Periode'] ?? $this->formatPeriodeLabel((string) ($slip->periode ?? now()->format('Y-m'))),
+            'nama' => $pegawai['Nama'] ?? ($slip->pegawai?->nama ?? 'Pegawai'),
+            'nip' => $nip,
+            'npwp' => $pegawai['NPWP'] ?? ($slip->pegawai?->npwp ?? '-'),
+            'pangkat' => $pegawai['Pangkat'] ?? ($slip->pegawai?->pangkat_golongan ?? '-'),
+            'jabatan' => $pegawai['NamaJabatan'] ?? ($slip->usulanJabatan?->jabatan?->nama_jabatan ?? 'Dosen / Tenaga Kependidikan'),
+            'grade' => $pegawai['KodeGrade'] ?? ($slip->usulanJabatan?->jabatan?->grade?->kode_grade ?? '-'),
+            'unitKerja' => $pegawai['NamaUnit'] ?? ($slip->pegawai?->unitKerja?->nama ?? 'Universitas Andalas'),
+            'statusPegawai' => $pegawai['StatusPegawai'] ?? ($slip->pegawai?->status_kepegawaian ?? 'PNS'),
+            'rekening' => $rekening,
+            'remGrade' => number_format((float) ($data['RemunerasiGrade'] ?? 0), 0, ',', '.'),
+            'persenP1' => $data['PersenP1'] ?? 40,
+            'pengaliStatus' => $data['PengaliStatus'] ?? 100,
+            'remP1' => number_format((float) ($data['RemunerasiP1'] ?? 0), 0, ',', '.'),
+            'hariKerja' => $hariKerja,
+            'hadir' => $hadir,
+            'tidakHadir' => $tidakHadir,
+            'statusHukdis' => 'Tidak Ada Hukuman Disiplin',
+            'totalPersenPotongan' => $data['TotalPersenPengurangan'] ?? 0,
             'penguranganKehadiran' => number_format((float) ($data['PenguranganKehadiran'] ?? 0), 0, ',', '.'),
-            'jumlahBruto'          => number_format((float) ($data['JumlahBruto'] ?? 0), 0, ',', '.'),
-            'pajakPph21'           => number_format((float) ($data['PajakPPh21'] ?? 0), 0, ',', '.'),
-            'pajakTer'             => number_format((float) ($data['PajakTER'] ?? 0), 0, ',', '.'),
-            'jumlahNetto'          => number_format($nettoFloat, 0, ',', '.'),
-            'terbilang'            => trim($this->angkaKeTerbilang((int) round($nettoFloat))) . ' Rupiah',
-            'waktuCetak'           => date('d/m/Y H:i:s'),
-            'tanggalSurat'         => \Illuminate\Support\Carbon::now()->translatedFormat('d F Y'),
-            'kodeVerifikasi'       => 'UA-SLIP-' . strtoupper(substr(md5($nomorSlip . $nip), 0, 12)),
-            'komponen'             => $data['komponen'] ?? $this->transformRincianToKomponen(null),
-            'absensi'              => $absensi,
+            'jumlahBruto' => number_format((float) ($data['JumlahBruto'] ?? 0), 0, ',', '.'),
+            'pajakPph21' => number_format((float) ($data['PajakPPh21'] ?? 0), 0, ',', '.'),
+            'pajakTer' => number_format((float) ($data['PajakTER'] ?? 0), 0, ',', '.'),
+            'jumlahBruto' => number_format($brutoFloat, 0, ',', '.'),
+            'terbilang' => trim($this->angkaKeTerbilang((int) round($brutoFloat))).' Rupiah',
+            'waktuCetak' => date('d/m/Y H:i:s'),
+            'tanggalSurat' => Carbon::now()->translatedFormat('d F Y'),
+            'kodeVerifikasi' => 'UA-SLIP-'.strtoupper(substr(md5($nomorSlip.$nip), 0, 12)),
+            'komponen' => $data['komponen'] ?? $this->transformRincianToKomponen(null),
+            'absensi' => $absensi,
         ];
 
-        if (class_exists(\Barryvdh\DomPDF\Facade\Pdf::class)) {
-            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.slip_p1', $viewData)
+        if (class_exists(Pdf::class)) {
+            $pdf = Pdf::loadView('pdf.slip_p1', $viewData)
                 ->setPaper('a4', 'portrait');
+
             return $pdf->output();
         }
 
@@ -396,10 +396,10 @@ class SlipController extends Controller
     /**
      * Download Laporan Absensi Resmi (PDF) milik pegawai untuk periode slip terkait
      */
-    public function downloadAbsensiPdf(Request $request, string $id): \Symfony\Component\HttpFoundation\Response
+    public function downloadAbsensiPdf(Request $request, string $id): Response
     {
         $akun = $request->user();
-        if (!$akun || !$akun->NIP) {
+        if (! $akun || ! $akun->NIP) {
             return response()->json([
                 'message' => 'Akses ditolak: Akun Anda belum ditautkan dengan NIP pegawai.',
             ], 403);
@@ -420,27 +420,27 @@ class SlipController extends Controller
 
         // Optimasi: Eager load semua relasi yang dibutuhkan untuk PDF absensi
         $slip = HasilPerhitungan::with([
-                'presensiBulanan:id,NIP,periode,hari_kerja,hadir,alfa,tidak_hadir,cuti_izin,cuti_sakit,cuti_bersalin_1_2,cuti_bersalin_3,cuti_bersalin_4_plus,cuti_alasan_penting,cuti_besar,cuti_tahunan,s1,s2,s3,s4,s5,s6,pw1,pw2,pw3,pw4,pw5,pw6',
-                'usulanJabatan:id,pegawai_nip,jabatan_id',
-                'usulanJabatan.jabatan:id,nama_jabatan,grade_id',
-                'usulanJabatan.jabatan.grade:id,kode_grade,nama_grade',
-                'pegawai:NIP,nama,pangkat_golongan,unit_id',
-                'pegawai.unitKerja:id,nama'
-            ])
+            'presensiBulanan:id,NIP,periode,hari_kerja,hadir,alfa,tidak_hadir,cuti_izin,cuti_sakit,cuti_bersalin_1_2,cuti_bersalin_3,cuti_bersalin_4_plus,cuti_alasan_penting,cuti_besar,cuti_tahunan,s1,s2,s3,s4,s5,s6,pw1,pw2,pw3,pw4,pw5,pw6',
+            'usulanJabatan:id,pegawai_nip,jabatan_id',
+            'usulanJabatan.jabatan:id,nama_jabatan,grade_id',
+            'usulanJabatan.jabatan.grade:id,kode_grade,nama_grade',
+            'pegawai:NIP,nama,pangkat_golongan,unit_id',
+            'pegawai.unitKerja:id,nama',
+        ])
             ->where('NIP', $nip)
             ->where(function ($q) use ($id) {
                 $q->where('periode', $id)->orWhere('id', $id);
             })
             ->first();
 
-        if (!$slip) {
+        if (! $slip) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Data slip/absensi tidak ditemukan.',
             ], 404);
         }
 
-        $profilCtrl = new ProfilController();
+        $profilCtrl = new ProfilController;
         $profilData = $profilCtrl->show($request)->getData(true)['profil'] ?? [];
         $slipFormatted = $this->formatSlipItem($slip, $profilData, 0);
         $pegawai = $slipFormatted['pegawai'] ?? [];
@@ -450,13 +450,13 @@ class SlipController extends Controller
             if (file_exists($found) && is_file($found)) {
                 $ext = strtolower(pathinfo($found, PATHINFO_EXTENSION));
                 $mime = ($ext === 'jpg' || $ext === 'jpeg') ? 'image/jpeg' : 'image/png';
-                $logoBase64 = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($found));
+                $logoBase64 = 'data:'.$mime.';base64,'.base64_encode(file_get_contents($found));
                 break;
             }
         }
 
         $unitKerja = $pegawai['NamaUnit'] ?? ($slip->pegawai?->unitKerja?->nama ?? 'Fakultas Teknologi Informasi');
-        $nomorSurat = 'ABS-P1/2026/' . (explode('-', (string) $slip->periode)[1] ?? '10') . '/' . sprintf('%04d', $slip->id);
+        $nomorSurat = 'ABS-P1/2026/'.(explode('-', (string) $slip->periode)[1] ?? '10').'/'.sprintf('%04d', $slip->id);
 
         $viewData = [
             'logoBase64' => $logoBase64,
@@ -469,14 +469,14 @@ class SlipController extends Controller
             'grade' => $pegawai['KodeGrade'] ?? ($slip->usulanJabatan?->jabatan?->grade?->kode_grade ?? '-'),
             'unitKerja' => $unitKerja,
             'absensi' => $slipFormatted['absensi'],
-            'tanggalSurat' => \Illuminate\Support\Carbon::now()->translatedFormat('d F Y'),
+            'tanggalSurat' => Carbon::now()->translatedFormat('d F Y'),
             'waktuCetak' => date('d/m/Y H:i:s'),
-            'kodeVerifikasi' => 'UA-ABS-' . strtoupper(substr(md5($nomorSurat . $nip), 0, 10)),
+            'kodeVerifikasi' => 'UA-ABS-'.strtoupper(substr(md5($nomorSurat.$nip), 0, 10)),
         ];
 
-        $isPdf = class_exists(\Barryvdh\DomPDF\Facade\Pdf::class);
+        $isPdf = class_exists(Pdf::class);
         if ($isPdf) {
-            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.laporan_absensi', $viewData)->setPaper('a4', 'portrait');
+            $pdf = Pdf::loadView('pdf.laporan_absensi', $viewData)->setPaper('a4', 'portrait');
             $content = $pdf->output();
             $ext = '.pdf';
             $mime = 'application/pdf';
@@ -486,10 +486,11 @@ class SlipController extends Controller
             $mime = 'text/html';
         }
 
-        $filename = 'Laporan-Absensi-' . $slip->NIP . '-' . str_replace(' ', '-', $viewData['periode']) . $ext;
+        $filename = 'Laporan-Absensi-'.$slip->NIP.'-'.str_replace(' ', '-', $viewData['periode']).$ext;
+
         return response($content, 200, [
             'Content-Type' => $mime,
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             'Content-Length' => strlen($content),
         ]);
     }
@@ -499,22 +500,23 @@ class SlipController extends Controller
         $angka = abs($angka);
         $baca = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
         if ($angka < 12) {
-            return ' ' . $baca[$angka];
+            return ' '.$baca[$angka];
         } elseif ($angka < 20) {
-            return $this->angkaKeTerbilang($angka - 10) . ' Belas';
+            return $this->angkaKeTerbilang($angka - 10).' Belas';
         } elseif ($angka < 100) {
-            return $this->angkaKeTerbilang(intdiv($angka, 10)) . ' Puluh' . $this->angkaKeTerbilang($angka % 10);
+            return $this->angkaKeTerbilang(intdiv($angka, 10)).' Puluh'.$this->angkaKeTerbilang($angka % 10);
         } elseif ($angka < 200) {
-            return ' Seratus' . $this->angkaKeTerbilang($angka - 100);
+            return ' Seratus'.$this->angkaKeTerbilang($angka - 100);
         } elseif ($angka < 1000) {
-            return $this->angkaKeTerbilang(intdiv($angka, 100)) . ' Ratus' . $this->angkaKeTerbilang($angka % 100);
+            return $this->angkaKeTerbilang(intdiv($angka, 100)).' Ratus'.$this->angkaKeTerbilang($angka % 100);
         } elseif ($angka < 2000) {
-            return ' Seribu' . $this->angkaKeTerbilang($angka - 1000);
+            return ' Seribu'.$this->angkaKeTerbilang($angka - 1000);
         } elseif ($angka < 1000000) {
-            return $this->angkaKeTerbilang(intdiv($angka, 1000)) . ' Ribu' . $this->angkaKeTerbilang($angka % 1000);
+            return $this->angkaKeTerbilang(intdiv($angka, 1000)).' Ribu'.$this->angkaKeTerbilang($angka % 1000);
         } elseif ($angka < 1000000000) {
-            return $this->angkaKeTerbilang(intdiv($angka, 1000000)) . ' Juta' . $this->angkaKeTerbilang($angka % 1000000);
+            return $this->angkaKeTerbilang(intdiv($angka, 1000000)).' Juta'.$this->angkaKeTerbilang($angka % 1000000);
         }
+
         return (string) $angka;
     }
 
@@ -523,10 +525,10 @@ class SlipController extends Controller
         $tarifTL = ['0,25%', '0,5%', '1%', '1,5%', '2%', '2,5%'];
         $komponen = [];
         foreach ($tarifTL as $i => $t) {
-            $komponen[] = ['nama' => 'TL.' . ($i + 1), 'hari' => 0, 'tarif' => $t, 'persen' => '0%'];
+            $komponen[] = ['nama' => 'TL.'.($i + 1), 'hari' => 0, 'tarif' => $t, 'persen' => '0%'];
         }
         foreach ($tarifTL as $i => $t) {
-            $komponen[] = ['nama' => 'PSW.' . ($i + 1), 'hari' => 0, 'tarif' => $t, 'persen' => '0%'];
+            $komponen[] = ['nama' => 'PSW.'.($i + 1), 'hari' => 0, 'tarif' => $t, 'persen' => '0%'];
         }
         $komponen[] = ['nama' => 'Cuti Sakit', 'hari' => 1, 'tarif' => '1%', 'persen' => '1%'];
         $komponen[] = ['nama' => 'Cuti Bersalin ke-1 dan ke-2', 'hari' => 0, 'tarif' => '1%', 'persen' => '0%'];
@@ -545,13 +547,13 @@ class SlipController extends Controller
      */
     private function extractRincianTambahan(?array $rincian): array
     {
-        if (!$rincian) {
+        if (! $rincian) {
             return [];
         }
 
         $tambahan = [];
 
-        if (!empty($rincian['is_cpns'])) {
+        if (! empty($rincian['is_cpns'])) {
             $tambahan[] = [
                 'label' => 'CPNS / CPT-PTNBH',
                 'persen' => $rincian['cpns_persen'] ?? 20,
@@ -559,7 +561,7 @@ class SlipController extends Controller
             ];
         }
 
-        if (!empty($rincian['is_tubel'])) {
+        if (! empty($rincian['is_tubel'])) {
             $tambahan[] = [
                 'label' => 'Tugas Belajar',
                 'persen' => $rincian['tubel_persen'] ?? 25,
@@ -569,7 +571,7 @@ class SlipController extends Controller
 
         if (($rincian['skp_pengurangan_persen'] ?? 0) > 0) {
             $tambahan[] = [
-                'label' => 'Pengurangan SKP (Capaian ' . ($rincian['skp_capaian'] ?? '-') . '%)',
+                'label' => 'Pengurangan SKP (Capaian '.($rincian['skp_capaian'] ?? '-').'%)',
                 'persen' => $rincian['skp_pengurangan_persen'] ?? 0,
                 'nominal' => $rincian['skp_pengurangan_rp'] ?? 0,
             ];
@@ -602,19 +604,19 @@ class SlipController extends Controller
         $tarifTLDefault = [0.25, 0.5, 1.0, 1.5, 2.0, 2.5];
         $tarifTLLabels = ['0,25%', '0,5%', '1%', '1,5%', '2%', '2,5%'];
         $cutiTarif = [
-            'sakit'      => ['nama' => 'Cuti Sakit',                        'tarif' => 1.0,  'label' => '1%'],
+            'sakit' => ['nama' => 'Cuti Sakit',                        'tarif' => 1.0,  'label' => '1%'],
             'bersalin12' => ['nama' => 'Cuti Bersalin ke-1 dan ke-2',       'tarif' => 1.0,  'label' => '1%'],
-            'bersalin3'  => ['nama' => 'Cuti Bersalin ke-3',                'tarif' => 2.0,  'label' => '2%'],
-            'bersalin4'  => ['nama' => 'Cuti Bersalin ke-4 dan seterusnya', 'tarif' => 3.0,  'label' => '3%'],
-            'penting'    => ['nama' => 'Cuti Karena Alasan Penting',        'tarif' => 3.0,  'label' => '3%'],
-            'besar'      => ['nama' => 'Cuti Besar',                        'tarif' => 1.5,  'label' => '1,5%'],
-            'alfa'       => ['nama' => 'Tidak Hadir Tanpa Keterangan',      'tarif' => 5.0,  'label' => '5%'],
+            'bersalin3' => ['nama' => 'Cuti Bersalin ke-3',                'tarif' => 2.0,  'label' => '2%'],
+            'bersalin4' => ['nama' => 'Cuti Bersalin ke-4 dan seterusnya', 'tarif' => 3.0,  'label' => '3%'],
+            'penting' => ['nama' => 'Cuti Karena Alasan Penting',        'tarif' => 3.0,  'label' => '3%'],
+            'besar' => ['nama' => 'Cuti Besar',                        'tarif' => 1.5,  'label' => '1,5%'],
+            'alfa' => ['nama' => 'Tidak Hadir Tanpa Keterangan',      'tarif' => 5.0,  'label' => '5%'],
         ];
 
-        $tlCounts  = $rincian['tl'] ?? [0, 0, 0, 0, 0, 0];
+        $tlCounts = $rincian['tl'] ?? [0, 0, 0, 0, 0, 0];
         $pswCounts = $rincian['psw'] ?? [0, 0, 0, 0, 0, 0];
-        $tarifArr  = $rincian['tarif_tl'] ?? $tarifTLDefault;
-        $cutiData  = $rincian['cuti'] ?? [];
+        $tarifArr = $rincian['tarif_tl'] ?? $tarifTLDefault;
+        $cutiData = $rincian['cuti'] ?? [];
 
         $komponen = [];
 
@@ -624,13 +626,13 @@ class SlipController extends Controller
             $tarif = (float) ($tarifArr[$i] ?? $tarifTLDefault[$i]);
             $persen = round($hari * $tarif, 2);
             $komponen[] = [
-                'nama'              => 'TL.' . ($i + 1),
-                'hari'              => $hari,
-                'tarif'             => $tarifTLLabels[$i] ?? ($tarif . '%'),
-                'persen'            => $persen . '%',
-                'Nama'              => 'TL.' . ($i + 1),
-                'JumlahHari'        => $hari,
-                'TarifPerHari'      => $tarifTLLabels[$i] ?? ($tarif . '%'),
+                'nama' => 'TL.'.($i + 1),
+                'hari' => $hari,
+                'tarif' => $tarifTLLabels[$i] ?? ($tarif.'%'),
+                'persen' => $persen.'%',
+                'Nama' => 'TL.'.($i + 1),
+                'JumlahHari' => $hari,
+                'TarifPerHari' => $tarifTLLabels[$i] ?? ($tarif.'%'),
                 'PersenPengurangan' => $persen,
             ];
         }
@@ -641,13 +643,13 @@ class SlipController extends Controller
             $tarif = (float) ($tarifArr[$i] ?? $tarifTLDefault[$i]);
             $persen = round($hari * $tarif, 2);
             $komponen[] = [
-                'nama'              => 'PSW.' . ($i + 1),
-                'hari'              => $hari,
-                'tarif'             => $tarifTLLabels[$i] ?? ($tarif . '%'),
-                'persen'            => $persen . '%',
-                'Nama'              => 'PSW.' . ($i + 1),
-                'JumlahHari'        => $hari,
-                'TarifPerHari'      => $tarifTLLabels[$i] ?? ($tarif . '%'),
+                'nama' => 'PSW.'.($i + 1),
+                'hari' => $hari,
+                'tarif' => $tarifTLLabels[$i] ?? ($tarif.'%'),
+                'persen' => $persen.'%',
+                'Nama' => 'PSW.'.($i + 1),
+                'JumlahHari' => $hari,
+                'TarifPerHari' => $tarifTLLabels[$i] ?? ($tarif.'%'),
                 'PersenPengurangan' => $persen,
             ];
         }
@@ -657,13 +659,13 @@ class SlipController extends Controller
             $hari = (float) ($cutiData[$key] ?? 0);
             $persen = round($hari * $cfg['tarif'], 2);
             $komponen[] = [
-                'nama'              => $cfg['nama'],
-                'hari'              => $hari,
-                'tarif'             => $cfg['label'],
-                'persen'            => $persen . '%',
-                'Nama'              => $cfg['nama'],
-                'JumlahHari'        => $hari,
-                'TarifPerHari'      => $cfg['label'],
+                'nama' => $cfg['nama'],
+                'hari' => $hari,
+                'tarif' => $cfg['label'],
+                'persen' => $persen.'%',
+                'Nama' => $cfg['nama'],
+                'JumlahHari' => $hari,
+                'TarifPerHari' => $cfg['label'],
                 'PersenPengurangan' => $persen,
             ];
         }

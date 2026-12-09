@@ -11,12 +11,14 @@ return new class extends Migration
         Schema::create('parameter_remunerasi', function (Blueprint $table) {
             $table->id();
             $table->string('kode')->unique();
+            $table->string('nama');
             $table->string('kategori')->nullable();
             $table->decimal('nilai', 20, 4)->nullable();
-            $table->decimal('batas_min', 20, 4)->nullable();
-            $table->decimal('batas_maks', 20, 4)->nullable();
+            $table->string('satuan')->nullable();
+            $table->text('keterangan')->nullable();
             $table->date('berlaku_mulai')->nullable();
             $table->date('berlaku_sampai')->nullable();
+            $table->text('dasar_hukum')->nullable();
             $table->timestamps();
         });
     }
@@ -26,4 +28,3 @@ return new class extends Migration
         Schema::dropIfExists('parameter_remunerasi');
     }
 };
-

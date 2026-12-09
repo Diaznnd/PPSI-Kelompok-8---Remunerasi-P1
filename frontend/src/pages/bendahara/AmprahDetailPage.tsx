@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
-import { ArrowLeft, Download, FileSpreadsheet, Loader2, Printer } from "lucide-react"
+import { ArrowLeft, Download, FileSpreadsheet, FileText, Loader2, Printer } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/context/AuthContext"
 import { Button } from "@/components/ui/button"
@@ -8,9 +8,12 @@ import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { AmprahDokumenResmi } from "@/components/bendahara/AmprahDokumenResmi"
 import { downloadAmprahPdf } from "@/components/bendahara/amprahPdf"
 import { bendaharaService } from "@/services/bendaharaService"
+import { pjUnitService } from "@/services/pjUnitService"
 
 export default function AmprahDetailPage() {
   const { akun } = useAuth()
+  const isPjUnit = akun?.peran === "penanggung_jawab"
+  const amprahBasePath = isPjUnit ? "/pj-unit/amprah" : "/bendahara/amprah"
   const { id } = useParams()
   const [loading, setLoading] = useState(true)
   const [exportingPdf, setExportingPdf] = useState(false)
@@ -21,7 +24,9 @@ export default function AmprahDetailPage() {
       if (!id) return
       try {
         setLoading(true)
-        const res = await bendaharaService.getAmprahDetail(id)
+        const res = isPjUnit
+          ? await pjUnitService.getAmprahDetail(id)
+          : await bendaharaService.getAmprahDetail(id)
         setAmprah(res)
       } catch (error) {
         console.error("Error fetching amprah detail:", error)
@@ -44,10 +49,10 @@ export default function AmprahDetailPage() {
 
   if (!amprah) {
     return (
-      <Panel>
+        <Panel>
         <p className="text-sm">Amprah tidak ditemukan.</p>
         <Button asChild variant="outline" className="mt-4">
-          <Link to="/bendahara/amprah">Kembali</Link>
+          <Link to={amprahBasePath}>Kembali</Link>
         </Button>
       </Panel>
     )
@@ -63,7 +68,9 @@ export default function AmprahDetailPage() {
       return
     }
     try {
-      const blob = await bendaharaService.downloadRekapExcel(periodeKode)
+      const blob = isPjUnit
+        ? await pjUnitService.downloadRekapExcel(periodeKode)
+        : await bendaharaService.downloadRekapExcel(periodeKode)
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
@@ -95,7 +102,7 @@ export default function AmprahDetailPage() {
   return (
     <>
       <Link
-        to="/bendahara/amprah"
+        to={amprahBasePath}
         className="mb-3 inline-flex items-center gap-1 text-xs text-primary hover:underline print:hidden"
       >
         <ArrowLeft className="size-3" /> Kembali
@@ -106,6 +113,13 @@ export default function AmprahDetailPage() {
           desc={`${amprah.nomor} • ${amprah.kelompok}`}
           action={
             <div className="flex flex-wrap items-center gap-2">
+              {amprah.pengajuan_id && (
+                <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
+                  <Link to={`/${isPjUnit ? "pj-unit" : "bendahara"}/lembar-verifikasi/${amprah.pengajuan_id}`}>
+                    <FileText className="size-3.5 text-primary" /> Lembar Verifikasi
+                  </Link>
+                </Button>
+              )}
               <Button variant="outline" size="sm" onClick={() => window.print()} className="h-9 gap-1.5 text-xs">
                 <Printer className="size-3.5 text-slate-600" /> Cetak
               </Button>

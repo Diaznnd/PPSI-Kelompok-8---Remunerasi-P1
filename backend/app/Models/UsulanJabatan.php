@@ -28,9 +28,16 @@ class UsulanJabatan extends Model
         'alasan',
         'catatan_verifikator',
         'catatan_perbaikan',
+        'catatan_pj',
         'jenis_perubahan',
         'jejak',
         'diajukan_at',
+        'approved_by_pj_id',
+        'approved_by_pj_at',
+        'rejected_by_pj_id',
+        'rejected_by_pj_at',
+        'ditetapkan_at',
+        'minggu_mutasi',
     ];
 
     protected function casts(): array
@@ -38,6 +45,9 @@ class UsulanJabatan extends Model
         return [
             'tanggal_berlaku' => 'date',
             'diajukan_at' => 'datetime',
+            'approved_by_pj_at' => 'datetime',
+            'rejected_by_pj_at' => 'datetime',
+            'ditetapkan_at' => 'datetime',
             'jejak' => 'array',
         ];
     }
@@ -85,5 +95,15 @@ class UsulanJabatan extends Model
     public function jabatan(): BelongsTo
     {
         return $this->belongsTo(Jabatan::class, 'jabatan_id');
+    }
+
+    public function approvedByPj(): BelongsTo
+    {
+        return $this->belongsTo(Akun::class, 'approved_by_pj_id');
+    }
+
+    public function rejectedByPj(): BelongsTo
+    {
+        return $this->belongsTo(Akun::class, 'rejected_by_pj_id');
     }
 }

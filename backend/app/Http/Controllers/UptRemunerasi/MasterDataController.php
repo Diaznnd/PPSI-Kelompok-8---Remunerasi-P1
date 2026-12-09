@@ -8,7 +8,6 @@ use App\Models\Grade;
 use App\Models\Jabatan;
 use App\Models\ParameterRemunerasi;
 use App\Models\Pegawai;
-use App\Models\TarifPajak;
 use App\Models\UnitKerja;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +18,7 @@ class MasterDataController extends Controller
     protected function authorizeUpt(Request $request): void
     {
         $user = $request->user();
-        if (!$user || !$user->hasRole('upt_remunerasi')) {
+        if (! $user || ! $user->hasRole('upt_remunerasi')) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang sebagai UPT Remunerasi.');
         }
     }
@@ -41,9 +40,10 @@ class MasterDataController extends Controller
             ->map(function ($u) {
                 $pjRole = $u->roleUnits->firstWhere('peran', 'penanggung_jawab');
                 $bendRole = $u->roleUnits->firstWhere('peran', 'bendahara');
+
                 return [
                     'id' => $u->id,
-                    'kode' => $u->kode ?? ('UNIT-' . $u->id),
+                    'kode' => $u->kode ?? ('UNIT-'.$u->id),
                     'nama' => $u->nama,
                     'jenis' => $u->jenis,
                     'tipe' => $u->jenis,
@@ -83,7 +83,7 @@ class MasterDataController extends Controller
         $unit = UnitKerja::findOrFail($id);
         $validated = $request->validate([
             'kode' => 'nullable|string|max:30',
-            'nama' => 'required|string|max:150|unique:unit_kerja,nama,' . $unit->id,
+            'nama' => 'required|string|max:150|unique:unit_kerja,nama,'.$unit->id,
             'jenis' => 'required|string|max:50',
             'induk' => 'nullable|string|max:100',
             'aktif' => 'boolean',
@@ -99,7 +99,7 @@ class MasterDataController extends Controller
         $this->authorizeUpt($request);
 
         $unit = UnitKerja::findOrFail($id);
-        $unit->aktif = !$unit->aktif;
+        $unit->aktif = ! $unit->aktif;
         $unit->save();
 
         return response()->json([
@@ -128,15 +128,15 @@ class MasterDataController extends Controller
             12 => ['min' => 2514, 'max' => 3017, 'mean' => 2766],
             11 => ['min' => 2094, 'max' => 2513, 'mean' => 2304],
             10 => ['min' => 1744, 'max' => 2094, 'mean' => 1919],
-            9  => ['min' => 1453, 'max' => 1743, 'mean' => 1598],
-            8  => ['min' => 1312, 'max' => 1452, 'mean' => 1382],
-            7  => ['min' => 1190, 'max' => 1311, 'mean' => 1251],
-            6  => ['min' => 997,  'max' => 1189, 'mean' => 1093],
-            5  => ['min' => 903,  'max' => 996,  'mean' => 950],
-            4  => ['min' => 856,  'max' => 902,  'mean' => 879],
-            3  => ['min' => 810,  'max' => 855,  'mean' => 833],
-            2  => ['min' => 498,  'max' => 809,  'mean' => 654],
-            1  => ['min' => 432,  'max' => 497,  'mean' => 465],
+            9 => ['min' => 1453, 'max' => 1743, 'mean' => 1598],
+            8 => ['min' => 1312, 'max' => 1452, 'mean' => 1382],
+            7 => ['min' => 1190, 'max' => 1311, 'mean' => 1251],
+            6 => ['min' => 997,  'max' => 1189, 'mean' => 1093],
+            5 => ['min' => 903,  'max' => 996,  'mean' => 950],
+            4 => ['min' => 856,  'max' => 902,  'mean' => 879],
+            3 => ['min' => 810,  'max' => 855,  'mean' => 833],
+            2 => ['min' => 498,  'max' => 809,  'mean' => 654],
+            1 => ['min' => 432,  'max' => 497,  'mean' => 465],
         ];
 
         $grades = Grade::with('jabatan')
@@ -285,10 +285,10 @@ class MasterDataController extends Controller
 
         $nilaiLama = $param->nilai;
         $param->nilai = $validated['nilai'];
-        if (!empty($validated['berlaku_mulai'])) {
+        if (! empty($validated['berlaku_mulai'])) {
             $param->berlaku_mulai = $validated['berlaku_mulai'];
         }
-        if (!empty($validated['dasar_hukum'])) {
+        if (! empty($validated['dasar_hukum'])) {
             $param->dasar_hukum = $validated['dasar_hukum'];
         }
         $param->save();
@@ -315,22 +315,8 @@ class MasterDataController extends Controller
     {
         $this->authorizeUpt($request);
 
-        // Get currently active tax rates
-        $tarifPajak = TarifPajak::whereNull('berlaku_sampai')
-            ->orWhere('berlaku_sampai', '>=', now())
-            ->orderBy('kategori_ter')
-            ->orderBy('bruto_min')
-            ->get()
-            ->map(fn ($t) => [
-                'id' => $t->id,
-                'kategori' => $t->kategori_ter,
-                'brutoMin' => (int) $t->bruto_min,
-                'brutoMax' => (int) $t->bruto_max,
-                'tarif' => $t->tarif,
-                'tarifDecimal' => (float) $t->tarif_decimal,
-            ]);
-
-        return response()->json(['data' => $tarifPajak]);
+        // Tabel tarif_pajak telah dihapus; perhitungan pajak dilakukan di sistem SAKU.
+        return response()->json(['data' => []]);
     }
 
     // ==========================================

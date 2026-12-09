@@ -16,7 +16,7 @@ class ProfilController extends Controller
         $nip = $akun?->NIP ?? '198803122015042001';
         $pegawai = ($akun && $akun->NIP) ? Pegawai::with(['unitKerja', 'jabatan.grade', 'grade'])->where('NIP', $akun->NIP)->first() : null;
 
-        if (!$pegawai) {
+        if (! $pegawai) {
             $pegawai = Pegawai::with(['unitKerja', 'jabatan.grade', 'grade'])->where('NIP', $nip)->first();
         }
 
@@ -37,7 +37,7 @@ class ProfilController extends Controller
         $rekeningFinal = $pegawai?->no_rekening ?? 'BNI ••••5678';
 
         $inisial = collect(explode(' ', $namaLengkap))
-            ->map(fn($p) => strtoupper(substr(trim($p), 0, 1)))
+            ->map(fn ($p) => strtoupper(substr(trim($p), 0, 1)))
             ->take(2)
             ->join('') ?: 'PG';
 
@@ -121,8 +121,8 @@ class ProfilController extends Controller
             $parts = explode('-', (string) $slipTerbaru->periode);
             $tahunSlip = $parts[0] ?? date('Y');
             $bulanSlip = $parts[1] ?? date('m');
-            $nomorSlip = 'SLP-P1/' . $tahunSlip . '/' . $bulanSlip . '/' . str_pad((string) $slipTerbaru->id, 6, '0', STR_PAD_LEFT);
-            $bruto = (float) ($slipTerbaru->p1_setelah_potongan ?? $slipTerbaru->p1_netto ?? 0);
+            $nomorSlip = 'SLP-P1/'.$tahunSlip.'/'.$bulanSlip.'/'.str_pad((string) $slipTerbaru->id, 6, '0', STR_PAD_LEFT);
+            $bruto = (float) ($slipTerbaru->p1_setelah_potongan ?? 0);
             $periodeSlipLabel = $this->formatPeriodeLabel((string) $slipTerbaru->periode);
 
             $slipFormatted = [
@@ -138,7 +138,6 @@ class ProfilController extends Controller
                 'NomorSlip' => $nomorSlip,
                 'StatusSlip' => 'Terverifikasi (Bruto)',
                 'JumlahBruto' => $bruto,
-                'JumlahNetto' => $bruto,
             ];
         }
 

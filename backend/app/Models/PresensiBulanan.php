@@ -15,6 +15,10 @@ class PresensiBulanan extends Model
     protected $fillable = [
         'presensi_report_id',
         'NIP',
+        'jam_masuk',
+        'jam_pulang',
+        'menit_terlambat',
+        'menit_pulang_cepat',
         'hari_kerja',
         'hadir',
         'tidak_hadir',
@@ -39,6 +43,8 @@ class PresensiBulanan extends Model
     {
         return [
             'dikoreksi' => 'boolean',
+            'menit_terlambat' => 'integer',
+            'menit_pulang_cepat' => 'integer',
             'hari_kerja' => 'decimal:1',
             'hadir' => 'decimal:1',
             'tidak_hadir' => 'decimal:1',

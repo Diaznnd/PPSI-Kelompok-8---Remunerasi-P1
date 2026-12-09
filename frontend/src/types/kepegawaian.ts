@@ -152,6 +152,9 @@ export type PegawaiKep = {
 
 export type StatusUsulan =
   | "Diajukan"
+  | "Menunggu PJ Unit"
+  | "Disetujui PJ Unit"
+  | "Ditolak PJ Unit"
   | "Dikembalikan"
   | "Disetujui Verifikator"
   | "Ditetapkan"

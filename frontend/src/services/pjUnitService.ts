@@ -46,7 +46,7 @@ export const pjUnitService = {
     return res.data
   },
 
-  async getRekapitulasi(params?: { periode?: string }) {
+  async getRekapitulasi(params?: { periode?: string; pengajuan_id?: string | number }) {
     const res = await api.get("/pj-unit/rekapitulasi", { params })
     return res.data
   },
@@ -56,6 +56,59 @@ export const pjUnitService = {
       params: { periode },
       responseType: "blob",
     })
+    return res.data
+  },
+
+  async downloadRekapExcel(periode: string = "2026-10") {
+    const res = await api.get("/pj-unit/ekspor-excel", {
+      params: { periode },
+      responseType: "blob",
+    })
+    return res.data
+  },
+
+  async getAmprahList() {
+    const res = await api.get("/pj-unit/amprah")
+    return res.data.data
+  },
+
+  async getAmprahDetail(id: string) {
+    const res = await api.get(`/pj-unit/amprah/${id}`)
+    return res.data
+  },
+
+  async getLembarVerifikasi(id: string) {
+    const res = await api.get(`/pj-unit/lembar-verifikasi/${id}`)
+    return res.data
+  },
+
+  async exportLembarVerifikasiPdf(id: string) {
+    const res = await api.get(`/pj-unit/lembar-verifikasi/${id}/pdf`, {
+      responseType: "blob",
+    })
+    return res.data
+  },
+
+  // ==========================================
+  // APPROVAL USULAN JABATAN/GRADE
+  // ==========================================
+  async getUsulanJabatanList(params?: { status?: string; jenis?: string; q?: string }) {
+    const res = await api.get("/pj-unit/usulan-jabatan", { params })
+    return res.data
+  },
+
+  async getUsulanJabatanDetail(id: number | string) {
+    const res = await api.get(`/pj-unit/usulan-jabatan/${id}`)
+    return res.data
+  },
+
+  async approveUsulanJabatan(id: number | string, data: { catatan?: string }) {
+    const res = await api.post(`/pj-unit/usulan-jabatan/${id}/setujui`, data)
+    return res.data
+  },
+
+  async rejectUsulanJabatan(id: number | string, data: { alasan: string }) {
+    const res = await api.post(`/pj-unit/usulan-jabatan/${id}/tolak`, data)
     return res.data
   },
 }

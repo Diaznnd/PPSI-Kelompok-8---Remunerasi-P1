@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Bendahara;
 
 use App\Http\Controllers\Controller;
 use App\Models\PengajuanP1;
-use App\Models\RiwayatStatus;
 use App\Models\RoleUnit;
 use App\Models\UnitKerja;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 
 class StatusPengajuanController extends Controller
 {
@@ -22,7 +24,7 @@ class StatusPengajuanController extends Controller
             ->where('aktif', true)
             ->first();
 
-        if (!$roleUnit || !$roleUnit->unit_id) {
+        if (! $roleUnit || ! $roleUnit->unit_id) {
             return null;
         }
 
@@ -37,7 +39,7 @@ class StatusPengajuanController extends Controller
         $user = $request->user();
         $unit = $this->getBendaharaUnit($user);
 
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
@@ -49,7 +51,7 @@ class StatusPengajuanController extends Controller
         $result = $daftarPengajuan->map(function ($p) {
             $dikembalikan = $p->status === 'dikembalikan';
             $done = 0; // Default: belum ada langkah selesai
-            
+
             if ($p->status === 'draft') {
                 $done = 2; // Step 2: Perhitungan selesai (presensi + perhitungan = 2 step)
             } elseif ($p->status === 'diajukan') {
@@ -102,5 +104,145 @@ class StatusPengajuanController extends Controller
             'daftar_periode' => $daftarPengajuan->pluck('periode')->unique()->values(),
             'data' => $result,
         ]);
+    }
+
+    /**
+     * Susun payload Lembar Verifikasi untuk pengajuan P1 milik unit Bendahara
+     */
+    protected function buildLembarVerifikasiPayload(UnitKerja $unit, string $id): ?array
+    {
+        $pengajuan = PengajuanP1::with(['unitKerja', 'hasilPerhitungan.pegawai', 'riwayatStatus'])
+            ->where('id', $id)
+            ->where('unit_id', $unit->id)
+            ->first();
+
+        if (! $pengajuan) {
+            return null;
+        }
+
+        $hasil = $pengajuan->hasilPerhitungan;
+        $totalPenerima = $hasil->count();
+        $totalGross = (float) ($pengajuan->total_remunerasi ?? $hasil->sum('p1_gross'));
+        $totalPotongan = (float) ($pengajuan->total_pengurangan ?? $hasil->sum('potongan_total'));
+        $totalKotor = (float) ($pengajuan->total_bruto ?? $hasil->sum('p1_setelah_potongan'));
+
+        $jenisList = $hasil
+            ->map(fn ($h) => $h->pegawai?->jenis_pegawai ?? $h->pegawai?->status_kepegawaian)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $kelompok = count($jenisList) > 0 ? implode(' / ', $jenisList) : 'Pegawai Universitas Andalas';
+
+        $periodeStr = $this->formatPeriodeLabel((string) $pengajuan->periode);
+        $tglVerif = Carbon::parse($pengajuan->disahkan_at ?? $pengajuan->updated_at ?? now())
+            ->locale('id')
+            ->translatedFormat('d F Y');
+
+        $riwayatVerif = $pengajuan->riwayatStatus
+            ->first(fn ($r) => in_array(strtolower((string) $r->ke_status), ['diverifikasi', 'terverifikasi']));
+
+        return [
+            'kop' => [
+                'kementerian' => 'KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI',
+                'universitas' => 'UNIVERSITAS ANDALAS',
+                'upt' => 'UPT REMUNERASI',
+                'alamat' => 'Gedung Rektorat, Limau Manis Padang Kode Pos 25163',
+                'kontak' => 'Telepon : 0751-71181,71175,71086,71087,71699 Faksimile : 0751-71085',
+                'web_email' => 'Website: www.unand.ac.id  e-mail : sekretariatrektor@unand.ac.id',
+            ],
+            'judul' => 'LEMBAR VERIFIKASI',
+            'pejabat' => [
+                'nama' => 'Ketua UPT Remunerasi',
+                'nip' => '-',
+                'jabatan' => 'Ketua UPT Remunerasi Universitas Andalas',
+            ],
+            'pengajuan' => [
+                'id' => $pengajuan->id,
+                'nomor_pengajuan' => $pengajuan->nomor_pengajuan ?? ('P1-'.$pengajuan->id),
+                'unit' => $pengajuan->unitKerja?->nama ?? $unit->nama,
+                'periode' => $periodeStr,
+                'periode_kode' => $pengajuan->periode,
+                'status' => $pengajuan->status,
+                'jumlah_penerima' => $totalPenerima,
+                'jumlah_kotor' => $totalKotor,
+                'kelompok' => $kelompok,
+            ],
+            'ringkasan' => [
+                'total_gross' => $totalGross,
+                'total_potongan' => $totalPotongan,
+                'total_bruto' => $totalKotor,
+                'bendahara' => $pengajuan->bendahara_nama ?? 'Bendahara Unit',
+                'verifikator' => $riwayatVerif?->NIP ?? '-',
+                'tanggal_diajukan' => $pengajuan->diajukan_at
+                    ? Carbon::parse($pengajuan->diajukan_at)->locale('id')->translatedFormat('d F Y, H.i').' WIB'
+                    : '-',
+                'tanggal_disahkan' => $pengajuan->disahkan_at
+                    ? Carbon::parse($pengajuan->disahkan_at)->locale('id')->translatedFormat('d F Y, H.i').' WIB'
+                    : '-',
+            ],
+            'titimangsa' => [
+                'tempat' => 'Padang',
+                'tanggal' => $tglVerif,
+            ],
+        ];
+    }
+
+    /**
+     * Lihat Lembar Verifikasi pengajuan P1 milik unit Bendahara
+     */
+    public function lembarVerifikasi(Request $request, string $id): JsonResponse
+    {
+        $unit = $this->getBendaharaUnit($request->user());
+        if (! $unit) {
+            return response()->json(['message' => 'Akses ditolak.'], 403);
+        }
+
+        $payload = $this->buildLembarVerifikasiPayload($unit, $id);
+        if (! $payload) {
+            return response()->json(['message' => 'Pengajuan P1 tidak ditemukan pada unit Anda.'], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $payload,
+        ]);
+    }
+
+    /**
+     * Unduh PDF Lembar Verifikasi pengajuan P1 milik unit Bendahara
+     */
+    public function exportLembarVerifikasiPdf(Request $request, string $id): Response|JsonResponse
+    {
+        $unit = $this->getBendaharaUnit($request->user());
+        if (! $unit) {
+            return response()->json(['message' => 'Akses ditolak.'], 403);
+        }
+
+        $payload = $this->buildLembarVerifikasiPayload($unit, $id);
+        if (! $payload) {
+            return response()->json(['message' => 'Pengajuan P1 tidak ditemukan pada unit Anda.'], 404);
+        }
+
+        $logoBase64 = null;
+        $logoPng = public_path('LOGO UNAND.png');
+        $logoSvg = base_path('../frontend/public/LOGO UNAND.svg');
+        if (file_exists($logoPng)) {
+            $logoBase64 = 'data:image/png;base64,'.base64_encode(file_get_contents($logoPng));
+        } elseif (file_exists($logoSvg)) {
+            $logoBase64 = 'data:image/svg+xml;base64,'.base64_encode(file_get_contents($logoSvg));
+        }
+
+        $pdf = Pdf::loadView('pdf.lembar-verifikasi', [
+            'kop' => $payload['kop'],
+            'pejabat' => $payload['pejabat'],
+            'pengajuan' => $payload['pengajuan'],
+            'titimangsa' => $payload['titimangsa'],
+            'logoBase64' => $logoBase64,
+        ])->setPaper('a4', 'portrait');
+
+        $nomor = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) ($payload['pengajuan']['nomor_pengajuan'] ?? $id));
+
+        return $pdf->download("Lembar-Verifikasi-{$nomor}.pdf");
     }
 }

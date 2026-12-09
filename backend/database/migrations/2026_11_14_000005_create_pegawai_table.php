@@ -11,6 +11,10 @@ return new class extends Migration
         Schema::create('pegawai', function (Blueprint $table) {
             $table->string('NIP', 30)->primary();
             $table->foreignId('unit_id')->nullable()->constrained('unit_kerja')->nullOnDelete();
+            $table->foreignId('jabatan_id')->nullable()->constrained('jabatan')->cascadeOnDelete();
+            $table->foreignId('jabatan_fungsional_id')->nullable()->constrained('jabatan')->nullOnDelete();
+            $table->foreignId('jabatan_struktural_id')->nullable()->constrained('jabatan')->nullOnDelete();
+            $table->foreignId('grade_id')->nullable()->constrained('grade')->cascadeOnDelete();
             $table->string('nama');
             $table->string('email')->nullable();
             $table->string('jenis')->nullable(); // Dosen / Tenaga Kependidikan
@@ -36,4 +40,3 @@ return new class extends Migration
         Schema::dropIfExists('pegawai');
     }
 };
-

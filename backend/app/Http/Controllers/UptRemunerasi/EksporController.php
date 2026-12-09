@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\HasilPerhitungan;
 use App\Models\PengajuanP1;
 use App\Models\UnitKerja;
+use App\Models\UsulanJabatan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Response;
@@ -15,7 +16,7 @@ class EksporController extends Controller
     protected function authorizeUpt(Request $request): void
     {
         $user = $request->user();
-        if (!$user || !$user->hasRole('upt_remunerasi')) {
+        if (! $user || ! $user->hasRole('upt_remunerasi')) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang sebagai UPT Remunerasi.');
         }
     }
@@ -44,7 +45,7 @@ class EksporController extends Controller
         // Data rows
         foreach ($pengajuanList as $pengajuan) {
             $hasilList = HasilPerhitungan::where('pengajuan_id', $pengajuan->id)->get();
-            
+
             $csv .= sprintf(
                 "%s,%s,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%s\n",
                 $pengajuan->unitKerja->nama,
@@ -53,8 +54,8 @@ class EksporController extends Controller
                 $pengajuan->total_remunerasi,
                 $pengajuan->total_pengurangan,
                 $pengajuan->total_bruto,
-                $hasilList->sum('pajak_pph21'),
-                $hasilList->sum('p1_netto'),
+                0,
+                $pengajuan->total_bruto,
                 $pengajuan->status
             );
         }
@@ -84,7 +85,7 @@ class EksporController extends Controller
             ->get();
 
         // Header CSV
-        $csv = "NIP,Nama,Unit Kerja,Nilai Jabatan,Nilai Presensi,Total Penghasilan,PPh21,P1 Netto\n";
+        $csv = "NIP,Nama,Unit Kerja,Nilai Jabatan,Nilai Presensi,Total Penghasilan\n";
 
         // Data rows
         foreach ($hasilList as $hasil) {
@@ -95,9 +96,9 @@ class EksporController extends Controller
                 $pengajuan->unitKerja->nama,
                 $hasil->nilai_jabatan,
                 $hasil->nilai_presensi,
-                $hasil->total_penghasilan,
-                $hasil->pajak_pph21,
-                $hasil->p1_netto
+                $hasil->total_penghasilan ?? $hasil->p1_setelah_potongan,
+                0,
+                $hasil->p1_setelah_potongan
             );
         }
 
@@ -148,7 +149,7 @@ class EksporController extends Controller
 
         $data = $pengajuanList->map(function ($pengajuan) {
             $hasilList = HasilPerhitungan::where('pengajuan_id', $pengajuan->id)->get();
-            
+
             return [
                 'unit_kerja' => $pengajuan->unitKerja->nama,
                 'jenis_unit' => $pengajuan->unitKerja->jenis,
@@ -156,8 +157,6 @@ class EksporController extends Controller
                 'total_remunerasi' => (float) $pengajuan->total_remunerasi,
                 'total_pengurangan' => (float) $pengajuan->total_pengurangan,
                 'total_bruto' => (float) $pengajuan->total_bruto,
-                'total_pajak' => (float) $hasilList->sum('pajak_pph21'),
-                'total_netto' => (float) $hasilList->sum('p1_netto'),
                 'status' => $pengajuan->status,
             ];
         });
@@ -170,7 +169,6 @@ class EksporController extends Controller
                 'total_unit' => $data->count(),
                 'total_pegawai' => $data->sum('jumlah_pegawai'),
                 'grand_total_bruto' => $data->sum('total_bruto'),
-                'grand_total_netto' => $data->sum('total_netto'),
             ],
         ]);
     }
@@ -181,7 +179,7 @@ class EksporController extends Controller
     protected function dataDetailSemua(string $periode): JsonResponse
     {
         $pengajuanList = PengajuanP1::where('periode', $periode)->pluck('id');
-        
+
         $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'pengajuan'])
             ->whereIn('pengajuan_id', $pengajuanList)
             ->get();
@@ -192,9 +190,7 @@ class EksporController extends Controller
             'unit_kerja' => $hasil->pegawai?->unitKerja?->nama ?? '-',
             'nilai_jabatan' => (float) $hasil->nilai_jabatan,
             'nilai_presensi' => (float) $hasil->nilai_presensi,
-            'total_penghasilan' => (float) $hasil->total_penghasilan,
-            'pajak_pph21' => (float) $hasil->pajak_pph21,
-            'p1_netto' => (float) $hasil->p1_netto,
+            'total_penghasilan' => (float) ($hasil->total_penghasilan ?? $hasil->p1_setelah_potongan),
             'periode' => $hasil->periode,
         ]);
 
@@ -205,8 +201,6 @@ class EksporController extends Controller
             'metadata' => [
                 'total_pegawai' => $data->count(),
                 'total_penghasilan' => $data->sum('total_penghasilan'),
-                'total_pajak' => $data->sum('pajak_pph21'),
-                'total_netto' => $data->sum('p1_netto'),
             ],
         ]);
     }
@@ -221,7 +215,7 @@ class EksporController extends Controller
             ->where('unit_id', $unitId)
             ->first();
 
-        if (!$pengajuan) {
+        if (! $pengajuan) {
             return response()->json([
                 'error' => 'Unit ini belum mengajukan remunerasi untuk periode tersebut',
             ], 404);
@@ -236,9 +230,8 @@ class EksporController extends Controller
             'nama' => $hasil->pegawai?->nama ?? $hasil->NIP,
             'nilai_jabatan' => (float) $hasil->nilai_jabatan,
             'nilai_presensi' => (float) $hasil->nilai_presensi,
-            'total_penghasilan' => (float) $hasil->total_penghasilan,
-            'pajak_pph21' => (float) $hasil->pajak_pph21,
-            'p1_netto' => (float) $hasil->p1_netto,
+            'total_penghasilan' => (float) ($hasil->total_penghasilan ?? $hasil->p1_setelah_potongan),
+            'p1_bruto' => (float) $hasil->p1_setelah_potongan,
         ]);
 
         return response()->json([
@@ -253,8 +246,7 @@ class EksporController extends Controller
             'metadata' => [
                 'total_pegawai' => $data->count(),
                 'total_penghasilan' => $data->sum('total_penghasilan'),
-                'total_pajak' => $data->sum('pajak_pph21'),
-                'total_netto' => $data->sum('p1_netto'),
+                'total_bruto' => $data->sum('p1_bruto'),
             ],
         ]);
     }
@@ -270,7 +262,7 @@ class EksporController extends Controller
             'status' => 'nullable|string',
         ]);
 
-        $query = \App\Models\UsulanJabatan::with(['pegawai.unitKerja', 'jabatan.grade']);
+        $query = UsulanJabatan::with(['pegawai.unitKerja', 'jabatan.grade']);
 
         if ($request->filled('status') && $validated['status'] !== 'semua') {
             $query->where('status', $validated['status']);
@@ -297,7 +289,7 @@ class EksporController extends Controller
             );
         }
 
-        $filename = "usulan_jabatan_" . now()->format('Y-m-d') . ".csv";
+        $filename = 'usulan_jabatan_'.now()->format('Y-m-d').'.csv';
 
         return Response::make($csv, 200, [
             'Content-Type' => 'text/csv',

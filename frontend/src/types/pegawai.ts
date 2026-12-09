@@ -110,10 +110,6 @@ export interface SlipSayaItem {
   }
   ambangLebih50Persen?: boolean
   jumlahBruto: number
-  pajak: number
-  pajakTer: number
-  tabPajak: number
-  jumlahNetto: number
   rekeningMasked: string
 }
 

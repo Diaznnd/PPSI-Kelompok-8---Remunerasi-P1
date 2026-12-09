@@ -495,7 +495,7 @@ export const matrixHakAksesDetail: MatriksHakAksesRow[] = [
     cakupanData: "Verifikator & UPT: Semua Unit Universitas",
   },
   {
-    modul: "Penetapan Pajak, P1 Netto & Amprah",
+    modul: "Penetapan P1 & Amprah",
     pegawai: { lihat: false, ubah: false },
     kepegawaian: { lihat: false, ubah: false },
     bendahara: { lihat: true, ubah: false },

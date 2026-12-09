@@ -37,10 +37,6 @@ type PegawaiAmprah = {
   remunerasiP1: number
   penguranganKehadiran: number
   jumlahBruto: number
-  pajak: number
-  pajakTer: number
-  tabPajak: number
-  jumlahNetto: number
 }
 
 type AmprahDetail = {
@@ -136,14 +132,8 @@ export default function AmprahDetailPage() {
           remunerasiP1: Number(p.p1_gross || p.remunerasi_p1 || 0),
           penguranganKehadiran: Number(p.total_potongan || p.pengurangan_kehadiran || 0),
           jumlahBruto: Number(p.p1_setelah_potongan || p.jumlah_bruto || p.bruto || 0),
-          pajak: Number(p.pajak || 0),
-          pajakTer: Number(p.pajak_ter || p.pajak || 0),
-          tabPajak: Number(p.tab_pajak || 0),
-          jumlahNetto: Number(p.p1_netto || p.jumlah_netto || p.netto || 0),
         })),
         total_bruto: Number(raw.total_bruto || 0),
-        total_pajak: Number(raw.total_pajak || 0),
-        total_netto: Number(raw.total_netto || 0),
         penanggung_jawab: raw.penanggung_jawab || {
           nama: "Bendahara Unit",
           nip: "-",
@@ -173,10 +163,6 @@ export default function AmprahDetailPage() {
         remunerasiP1: 0,
         penguranganKehadiran: 0,
         jumlahBruto: 0,
-        pajak: 0,
-        pajakTer: 0,
-        tabPajak: 0,
-        jumlahNetto: 0,
       }
     }
 
@@ -185,25 +171,17 @@ export default function AmprahDetailPage() {
         remunerasiP1: acc.remunerasiP1 + r.remunerasiP1,
         penguranganKehadiran: acc.penguranganKehadiran + r.penguranganKehadiran,
         jumlahBruto: acc.jumlahBruto + r.jumlahBruto,
-        pajak: acc.pajak + r.pajak,
-        pajakTer: acc.pajakTer + r.pajakTer,
-        tabPajak: acc.tabPajak + r.tabPajak,
-        jumlahNetto: acc.jumlahNetto + r.jumlahNetto,
       }),
       {
         remunerasiP1: 0,
         penguranganKehadiran: 0,
         jumlahBruto: 0,
-        pajak: 0,
-        pajakTer: 0,
-        tabPajak: 0,
-        jumlahNetto: 0,
       }
     )
   }, [rows, amprah])
 
-  const sumNettoPegawai = rows.reduce((s, r) => s + r.jumlahNetto, 0)
-  const isTotalMatch = Math.abs(totals.jumlahNetto - sumNettoPegawai) < 1 // Allow small rounding difference
+  const sumBrutoPegawai = rows.reduce((s, r) => s + r.jumlahBruto, 0)
+  const isTotalMatch = Math.abs(totals.jumlahBruto - sumBrutoPegawai) < 1 // Allow small rounding difference
 
   const handleDownload = async (format: "PDF" | "Excel") => {
     if (!amprah) return
@@ -343,12 +321,12 @@ export default function AmprahDetailPage() {
         {isTotalMatch ? (
           <>
             <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
-            <span>Validasi: Total amprah = jumlah Netto seluruh pegawai ({rupiah(totals.jumlahNetto)})</span>
+            <span>Validasi: Total amprah = jumlah Bruto seluruh pegawai ({rupiah(totals.jumlahBruto)})</span>
           </>
         ) : (
           <>
             <AlertTriangle className="size-4 shrink-0 text-rose-600" />
-            <span>Peringatan: Total amprah tidak sama dengan jumlah Netto seluruh pegawai!</span>
+            <span>Peringatan: Total amprah tidak sama dengan jumlah Bruto seluruh pegawai!</span>
           </>
         )}
       </div>
@@ -366,11 +344,7 @@ export default function AmprahDetailPage() {
                 <th className="p-2 border-r border-[#044e3b] w-20">Nilai Grade</th>
                 <th className="p-2 border-r border-[#044e3b] text-right min-w-[100px]">Remunerasi P1</th>
                 <th className="p-2 border-r border-[#044e3b] text-right min-w-[100px]">Pengurangan Kehadiran</th>
-                <th className="p-2 border-r border-[#044e3b] text-right min-w-[100px]">Jumlah Bruto</th>
-                <th className="p-2 border-r border-[#044e3b] text-right min-w-[90px]">Pajak</th>
-                <th className="p-2 border-r border-[#044e3b] text-right min-w-[90px]">Pajak TER</th>
-                <th className="p-2 border-r border-[#044e3b] text-right w-20">Tab. Pajak</th>
-                <th className="p-2 border-r border-[#044e3b] text-right min-w-[100px]">Jumlah Netto</th>
+                <th className="p-2 border-r border-[#044e3b] text-right min-w-[100px] font-bold">Jumlah Bruto</th>
                 <th className="p-2 w-24">Tanda Tangan</th>
               </tr>
             </thead>
@@ -395,10 +369,6 @@ export default function AmprahDetailPage() {
                   <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.remunerasiP1)}</td>
                   <td className="p-2 border-r border-slate-200 text-right text-rose-700">{rupiah(r.penguranganKehadiran)}</td>
                   <td className="p-2 border-r border-slate-200 text-right font-medium">{rupiah(r.jumlahBruto)}</td>
-                  <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.pajak)}</td>
-                  <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.pajakTer)}</td>
-                  <td className="p-2 border-r border-slate-200 text-right">{rupiah(r.tabPajak)}</td>
-                  <td className="p-2 border-r border-slate-200 text-right font-bold text-emerald-800">{rupiah(r.jumlahNetto)}</td>
                   <td className="p-2 text-center text-slate-400 italic">{r.no}. ............</td>
                 </tr>
               ))}
@@ -410,11 +380,7 @@ export default function AmprahDetailPage() {
                 </td>
                 <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.remunerasiP1)}</td>
                 <td className="p-2 border-r border-slate-300 text-right text-rose-700">{rupiah(totals.penguranganKehadiran)}</td>
-                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.jumlahBruto)}</td>
-                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.pajak)}</td>
-                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.pajakTer)}</td>
-                <td className="p-2 border-r border-slate-300 text-right">{rupiah(totals.tabPajak)}</td>
-                <td className="p-2 border-r border-slate-300 text-right text-emerald-800">{rupiah(totals.jumlahNetto)}</td>
+                <td className="p-2 border-r border-slate-300 text-right text-emerald-800">{rupiah(totals.jumlahBruto)}</td>
                 <td className="p-2" />
               </tr>
             </tfoot>
@@ -425,7 +391,7 @@ export default function AmprahDetailPage() {
       <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
         <span className="font-semibold text-slate-600">Terbilang: </span>
         <span className="italic font-semibold text-slate-900">
-          # {terbilang(totals.jumlahNetto)} Rupiah #
+          # {terbilang(totals.jumlahBruto)} Rupiah #
         </span>
       </div>
 

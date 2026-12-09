@@ -95,7 +95,7 @@ export default function HitungPajakPage() {
     const menunggu = data.filter(
       (p) => p.status === "terverifikasi" || p.status === "diverifikasi",
     ).length
-    const sudahNetto = data.filter(
+    const sudahDisahkan = data.filter(
       (p) =>
         p.status === "disahkan" ||
         p.status === "netto_ditetapkan" ||
@@ -103,12 +103,12 @@ export default function HitungPajakPage() {
         p.status === "disetujui" ||
         p.status === "selesai",
     )
-    const totalNetto = sudahNetto.reduce((acc, cur) => acc + cur.netto, 0)
+    const totalBrutoDisahkan = sudahDisahkan.reduce((acc, cur) => acc + cur.total, 0)
 
     return {
       menunggu,
-      nettoCount: sudahNetto.length,
-      totalNetto,
+      disahkanCount: sudahDisahkan.length,
+      totalBrutoDisahkan,
     }
   }, [data])
 
@@ -186,21 +186,21 @@ export default function HitungPajakPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <StatCard
-          title="Menunggu Penetapan (Terverifikasi)"
+          title="Menunggu Pengesahan (Terverifikasi)"
           value={`${stats.menunggu} Unit`}
-          subtitle="Siap dihitung pajak & ditetapkan netto"
+          subtitle="Siap disahkan bruto & diterbitkan amprah"
           icon={Clock}
         />
         <StatCard
-          title="Netto Ditetapkan"
-          value={`${stats.nettoCount} Unit`}
-          subtitle="Sudah selesai penetapan netto / amprah"
+          title="Disahkan & Amprah Tersedia"
+          value={`${stats.disahkanCount} Unit`}
+          subtitle="Sudah disahkan UPT & amprah terbit"
           icon={CheckCircle2}
         />
         <StatCard
-          title="Total P1 Netto Ditetapkan"
-          value={rupiah(stats.totalNetto)}
-          subtitle="Akumulasi unit yang sudah ditetapkan"
+          title="Total Bruto P1 Disahkan"
+          value={rupiah(stats.totalBrutoDisahkan)}
+          subtitle="Akumulasi bruto unit yang sudah disahkan"
           icon={Calculator}
         />
       </div>
@@ -250,8 +250,7 @@ export default function HitungPajakPage() {
           >
             <option value="semua">Semua Status</option>
             <option value="terverifikasi">Terverifikasi (Siap Proses)</option>
-            <option value="netto_ditetapkan">Netto Ditetapkan</option>
-            <option value="amprah_tersedia">Amprah Tersedia</option>
+            <option value="amprah_tersedia">Disahkan &amp; Amprah Tersedia</option>
             <option value="diajukan">Menunggu Verifikasi</option>
             <option value="dikembalikan">Dikembalikan</option>
             <option value="draft">Draft</option>

@@ -201,6 +201,20 @@ export const kepegawaianService = {
   },
 
   /**
+   * L3 (FR-07, NFR-11): Preview import presensi sebelum save final
+   */
+  async previewImportPresensi(payload: { periode: string; file: File }) {
+    const formData = new FormData()
+    formData.append("periode", payload.periode)
+    formData.append("file", payload.file)
+
+    const res = await api.post("/kepegawaian/presensi/preview", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    })
+    return res.data
+  },
+
+  /**
    * L3 (FR-07, NFR-11): Mengimpor berkas rekap presensi dan cuti/izin (.csv / .xlsx / .xls)
    */
   async importPresensi(payload: { periode: string; file?: File; nama_file?: string; rows?: any[] }) {
@@ -220,6 +234,17 @@ export const kepegawaianService = {
       headers: { "Content-Type": "multipart/form-data" },
     })
     return res.data
+  },
+
+  /**
+   * Download template Excel presensi dengan data pegawai dari database
+   */
+  async downloadTemplateExcel(jenisPegawai: "dosen" | "tendik") {
+    const res = await api.get("/kepegawaian/presensi/template-excel", {
+      params: { jenis: jenisPegawai },
+      responseType: "blob",
+    })
+    return res
   },
 
   /**

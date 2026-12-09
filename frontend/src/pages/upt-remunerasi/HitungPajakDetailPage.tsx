@@ -2,15 +2,11 @@ import { useState, useMemo, useEffect } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import {
   ArrowLeft,
-  Calculator,
   CheckCircle2,
   AlertTriangle,
   Info,
   Eye,
-  Edit3,
-  ShieldAlert,
   Lock,
-  AlertCircle,
   Loader2,
   FileText,
 } from "lucide-react"
@@ -22,14 +18,11 @@ import {
   Button,
   WarningBanner,
   ConfirmDialog,
-  FormDialog,
   DetailDrawer,
   DrawerSection,
   DrawerSummaryCard,
-  Input,
   RupiahText,
   DataTable,
-  EmptyHint,
   type ColumnDef,
 } from "./components"
 import {
@@ -74,12 +67,6 @@ export default function HitungPajakDetailPage() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   const [isConfirmTetapkanOpen, setIsConfirmTetapkanOpen] = useState(false)
-
-  const [isKoreksiOpen, setIsKoreksiOpen] = useState(false)
-  const [koreksiTarget, setKoreksiTarget] = useState<PegawaiHitungP1Item | null>(null)
-  const [koreksiNominal, setKoreksiNominal] = useState("")
-  const [koreksiAlasan, setKoreksiAlasan] = useState("")
-  const [koreksiError, setKoreksiError] = useState("")
 
   // Fetch detail data from API
   useEffect(() => {
@@ -212,83 +199,17 @@ export default function HitungPajakDetailPage() {
       if (response.success || response.message) {
         setStatus("amprah_tersedia")
         setIsConfirmTetapkanOpen(false)
-        toast.success("Pengajuan P1 disahkan! Slip P1 Netto dan dokumen Amprah resmi otomatis diterbitkan.")
+        toast.success("Pengajuan P1 disahkan! Slip P1 Bruto, Lembar Verifikasi, dan Amprah resmi otomatis diterbitkan.")
         navigate(`/upt-remunerasi/hitung/${encodeURIComponent(decodedId)}/lembar-verifikasi`)
       } else {
-        toast.error(response.message || "Gagal menetapkan netto.")
+        toast.error(response.message || "Gagal mengesahkan pengajuan.")
       }
     } catch (error: any) {
-      console.error("Error tetapkan netto:", error)
-      toast.error(error.response?.data?.message || "Gagal menetapkan netto.")
+      console.error("Error pengesahan P1:", error)
+      toast.error(error.response?.data?.message || "Gagal mengesahkan pengajuan.")
     } finally {
       setLoading(false)
     }
-  }
-
-  const handleOpenKoreksi = (item: PegawaiHitungP1Item) => {
-    setKoreksiTarget(item)
-    setKoreksiNominal(String(item.pajak))
-    setKoreksiAlasan("")
-    setKoreksiError("")
-    setIsKoreksiOpen(true)
-  }
-
-  const handleSaveKoreksi = () => {
-    if (!koreksiTarget) return
-
-    const nominalBaru = Number(koreksiNominal)
-    if (Number.isNaN(nominalBaru) || nominalBaru < 0) {
-      setKoreksiError("Nominal pajak tidak boleh negatif.")
-      return
-    }
-    if (nominalBaru > koreksiTarget.p1SetelahPotongan) {
-      setKoreksiError(
-        `Nominal pajak tidak boleh melebihi P1 Setelah Potongan (${rupiah(koreksiTarget.p1SetelahPotongan)}).`
-      )
-      return
-    }
-    if (!koreksiAlasan.trim()) {
-      setKoreksiError("Alasan koreksi pajak wajib diisi dan akan tercatat di jejak audit.")
-      return
-    }
-
-    const updatedNetto = koreksiTarget.p1SetelahPotongan - nominalBaru
-    const logEntry = {
-      waktu: "Baru saja",
-      oleh: "Dewi Anggraini (UPT)",
-      nominalLama: koreksiTarget.pajak,
-      nominalBaru,
-      alasan: koreksiAlasan.trim(),
-    }
-
-    setPegawaiList((prev) =>
-      prev.map((p) =>
-        p.id === koreksiTarget.id
-          ? {
-              ...p,
-              pajak: nominalBaru,
-              netto: updatedNetto,
-              riwayatKoreksiPajak: [logEntry, ...p.riwayatKoreksiPajak],
-            }
-          : p
-      )
-    )
-
-    if (selectedPegawai?.id === koreksiTarget.id) {
-      setSelectedPegawai((prev) =>
-        prev
-          ? {
-              ...prev,
-              pajak: nominalBaru,
-              netto: updatedNetto,
-              riwayatKoreksiPajak: [logEntry, ...prev.riwayatKoreksiPajak],
-            }
-          : null
-      )
-    }
-
-    setIsKoreksiOpen(false)
-    toast.success(`Koreksi pajak ${koreksiTarget.nama} diterapkan pada pratinjau dan dicatat di jejak audit.`)
   }
 
   const columns: ColumnDef<PegawaiHitungP1Item>[] = [
@@ -328,36 +249,13 @@ export default function HitungPajakDetailPage() {
       cell: (item) => <RupiahText value={item.potonganHukdis} className="text-xs text-rose-700" />,
     },
     {
-      header: "P1 Stlh Potongan",
-      cell: (item) => <RupiahText value={item.p1SetelahPotongan} className="text-xs font-semibold" />,
-    },
-    {
-      header: "Pajak",
-      cell: (item) =>
-        !isCalculated ? (
-          <span className="text-[11px] italic text-muted-foreground">Belum dihitung</span>
-        ) : (
-          <div className="flex items-center gap-1">
-            <RupiahText value={item.pajak} className="text-xs" />
-            {item.riwayatKoreksiPajak.length > 0 && (
-              <span title="Telah dikoreksi UPT" className="text-[10px] text-amber-700 font-semibold">
-                *
-              </span>
-            )}
-          </div>
-        ),
-    },
-    {
-      header: "Netto",
-      cell: (item) =>
-        !isCalculated ? (
-          <span className="text-[11px] italic text-muted-foreground">Belum dihitung</span>
-        ) : (
-          <RupiahText
-            value={item.netto}
-            className={`text-xs font-bold ${item.melebihiAmbang50 ? "text-rose-600" : "text-emerald-700"}`}
-          />
-        ),
+      header: "Jumlah Bruto P1",
+      cell: (item) => (
+        <RupiahText
+          value={item.p1SetelahPotongan}
+          className={`text-xs font-bold ${item.melebihiAmbang50 ? "text-rose-600" : "text-emerald-700"}`}
+        />
+      ),
     },
     {
       header: "Catatan",
@@ -392,17 +290,6 @@ export default function HitungPajakDetailPage() {
           >
             <Eye className="size-3.5" /> Rincian
           </Button>
-          {isReadyToProcess && isCalculated && !item.melebihiAmbang50 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs text-amber-700 hover:bg-amber-50"
-              onClick={() => handleOpenKoreksi(item)}
-              title="Koreksi Pajak"
-            >
-              <Edit3 className="size-3.5" />
-            </Button>
-          )}
         </div>
       ),
     },
@@ -452,7 +339,7 @@ export default function HitungPajakDetailPage() {
                 className="gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white"
                 onClick={() => setIsConfirmTetapkanOpen(true)}
               >
-                <CheckCircle2 className="size-4" /> Sahkan & Terbitkan Slip Netto
+                <CheckCircle2 className="size-4" /> Sahkan Bruto &amp; Terbitkan Amprah
               </Button>
             </div>
           ) : isAlreadyFinal ? (
@@ -474,7 +361,7 @@ export default function HitungPajakDetailPage() {
       />
 
       <Stepper
-        steps={["Diajukan", "Terverifikasi", "Netto Ditetapkan", "Amprah Tersedia"]}
+        steps={["Diajukan", "Terverifikasi", "Disahkan UPT", "Amprah Tersedia"]}
         currentStep={currentStep}
       />
 
@@ -485,8 +372,8 @@ export default function HitungPajakDetailPage() {
       )}
 
       {isAlreadyFinal && (
-        <WarningBanner variant="info" title="Netto ditetapkan; slip terbit otomatis">
-          Perhitungan P1 Netto telah ditetapkan secara final. Seluruh slip P1 pegawai unit{" "}
+        <WarningBanner variant="info" title="Pengajuan disahkan; slip bruto & amprah terbit otomatis">
+          Pengajuan P1 Bruto telah disahkan secara final. Lembar Verifikasi, Amprah, dan Slip P1 Bruto pegawai unit{" "}
           <strong>{pengajuan.unit}</strong> telah diterbitkan otomatis dan data kini bersifat hanya-baca.
         </WarningBanner>
       )}
@@ -565,8 +452,8 @@ export default function HitungPajakDetailPage() {
       <ConfirmDialog
         open={isConfirmTetapkanOpen}
         onOpenChange={setIsConfirmTetapkanOpen}
-        title="Tetapkan P1 Netto"
-        description="Hasil menjadi final dan slip terbit otomatis untuk semua pegawai unit."
+        title="Sahkan Pengajuan P1 (Bruto)"
+        description="Hasil bruto menjadi final, serta Lembar Verifikasi, Slip P1 Bruto, dan Amprah resmi terbit otomatis."
         summary={
           <div className="space-y-1.5 text-xs">
             <div className="flex justify-between">
@@ -586,85 +473,10 @@ export default function HitungPajakDetailPage() {
         onConfirm={handleConfirmTetapkanNetto}
       />
 
-      <FormDialog
-        open={isKoreksiOpen}
-        onOpenChange={setIsKoreksiOpen}
-        title="Koreksi Nominal Pajak (PPh 21)"
-        description={koreksiTarget ? `${koreksiTarget.nama} (${koreksiTarget.nip})` : undefined}
-        footer={
-          <div className="flex justify-end gap-2 w-full">
-            <Button variant="outline" size="sm" onClick={() => setIsKoreksiOpen(false)}>
-              Batal
-            </Button>
-            <Button size="sm" onClick={handleSaveKoreksi}>
-              Simpan Koreksi
-            </Button>
-          </div>
-        }
-      >
-        {koreksiTarget && (
-          <div className="space-y-4 text-xs">
-            {koreksiError && (
-              <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-rose-800">
-                <AlertCircle className="size-4 shrink-0 text-rose-600" />
-                <span>{koreksiError}</span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/30 p-3">
-              <div>
-                <p className="text-muted-foreground">P1 Setelah Potongan</p>
-                <p className="font-semibold text-sm">{rupiah(koreksiTarget.p1SetelahPotongan)}</p>
-              </div>
-              <div>
-                <p className="text-muted-foreground">Pajak Saat Ini</p>
-                <p className="font-semibold text-sm">{rupiah(koreksiTarget.pajak)}</p>
-              </div>
-            </div>
-
-            <div>
-              <label className="font-semibold text-foreground">
-                Nominal Pajak Baru (Rp) <span className="text-rose-500">*</span>
-              </label>
-              <Input
-                type="number"
-                value={koreksiNominal}
-                onChange={(e) => {
-                  setKoreksiNominal(e.target.value)
-                  setKoreksiError("")
-                }}
-                className="mt-1 h-9 text-xs font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="font-semibold text-foreground">
-                Alasan Koreksi Wajib <span className="text-rose-500">*</span>
-              </label>
-              <textarea
-                rows={2}
-                value={koreksiAlasan}
-                onChange={(e) => {
-                  setKoreksiAlasan(e.target.value)
-                  setKoreksiError("")
-                }}
-                placeholder="Contoh: Penyesuaian status PTKP K/2 sesuai kartu keluarga terbaru"
-                className="mt-1 w-full rounded-md border border-input p-2.5 text-xs"
-              />
-            </div>
-
-            <div className="flex items-center gap-2 rounded-lg bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
-              <ShieldAlert className="size-4 shrink-0 text-primary" />
-              <span>Tercatat di jejak audit dan langsung memperbarui nilai Netto di pratinjau.</span>
-            </div>
-          </div>
-        )}
-      </FormDialog>
-
       <DetailDrawer
         open={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
-        title="Rincian Perhitungan 7 Langkah"
+        title="Rincian Perhitungan Bruto P1"
         subtitle={selectedPegawai ? `${selectedPegawai.nama} • NIP ${selectedPegawai.nip}` : undefined}
         size="lg"
         footer={
@@ -678,7 +490,7 @@ export default function HitungPajakDetailPage() {
             {selectedPegawai.melebihiAmbang50 && (
               <WarningBanner variant="error" title="Melebihi Ambang Ketidakhadiran 50%">
                 Ketidakhadiran mencapai <strong>{selectedPegawai.persenKetidakhadiran}%</strong> (&gt;50%). Sesuai
-                ketentuan, P1 Netto ditetapkan <strong>Rp 0</strong> dan pajak tidak dihitung.
+                ketentuan, Bruto P1 ditetapkan <strong>Rp 0</strong>.
               </WarningBanner>
             )}
 
@@ -689,11 +501,11 @@ export default function HitungPajakDetailPage() {
                 { label: "Jabatan & Grade", value: `Grade ${selectedPegawai.grade} (${selectedPegawai.jabatan})` },
                 { label: "Status Kepegawaian", value: `${selectedPegawai.statusKepegawaian} (${selectedPegawai.pengaliStatus}%)` },
               ]}
-              totalLabel="7. P1 Netto Diterima"
-              totalValue={!isCalculated ? "Belum dihitung" : rupiah(selectedPegawai.netto)}
+              totalLabel="Jumlah Bruto P1"
+              totalValue={rupiah(selectedPegawai.p1SetelahPotongan)}
             />
 
-            <DrawerSection title="Tahapan Perhitungan P1 & Pajak">
+            <DrawerSection title="Tahapan Perhitungan Bruto P1">
               <div className="space-y-3 text-sm">
                 <div className="rounded-xl border p-3.5 flex items-center justify-between gap-4">
                   <div className="min-w-0">
@@ -755,43 +567,12 @@ export default function HitungPajakDetailPage() {
                   </Badge>
                 </div>
 
-                <div className="rounded-xl border bg-muted/20 p-3.5 flex items-center justify-between gap-4">
-                  <span className="font-semibold text-foreground">5. P1 Setelah Potongan</span>
-                  <span className="shrink-0 font-semibold tabular-nums">{rupiah(selectedPegawai.p1SetelahPotongan)}</span>
-                </div>
-
-                <div className="rounded-xl border p-3.5 flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-foreground">6. Pajak (PPh 21 TER)</p>
-                    {selectedPegawai.melebihiAmbang50 && (
-                      <p className="text-xs text-muted-foreground">Tidak dihitung (ambang &gt;50%)</p>
-                    )}
-                  </div>
-                  <span className="shrink-0 font-semibold tabular-nums text-amber-700">
-                    {!isCalculated ? "Belum dihitung" : rupiah(selectedPegawai.pajak)}
-                  </span>
+                <div className="rounded-xl border bg-emerald-50/50 border-emerald-200 p-3.5 flex items-center justify-between gap-4">
+                  <span className="font-semibold text-emerald-900">5. Jumlah Bruto P1 (Setelah Potongan)</span>
+                  <span className="shrink-0 font-bold tabular-nums text-emerald-700">{rupiah(selectedPegawai.p1SetelahPotongan)}</span>
                 </div>
               </div>
             </DrawerSection>
-
-            {selectedPegawai.riwayatKoreksiPajak.length > 0 && (
-              <DrawerSection title="Riwayat Koreksi Pajak">
-                <div className="space-y-2">
-                  {selectedPegawai.riwayatKoreksiPajak.map((kr, idx) => (
-                    <div key={idx} className="rounded-xl border bg-amber-50/50 p-3.5 text-xs space-y-1">
-                      <div className="flex justify-between gap-2 font-semibold">
-                        <span>{kr.oleh}</span>
-                        <span className="text-muted-foreground whitespace-nowrap">{kr.waktu}</span>
-                      </div>
-                      <p className="text-sm">
-                        {rupiah(kr.nominalLama)} → <strong>{rupiah(kr.nominalBaru)}</strong>
-                      </p>
-                      <p className="text-muted-foreground italic">Alasan: {kr.alasan}</p>
-                    </div>
-                  ))}
-                </div>
-              </DrawerSection>
-            )}
           </>
         )}
       </DetailDrawer>

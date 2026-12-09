@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Bendahara;
 
 use App\Http\Controllers\Controller;
+use App\Models\Akun;
 use App\Models\HasilPerhitungan;
+use App\Models\PengajuanP1;
 use App\Models\RoleUnit;
 use App\Models\UnitKerja;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +18,7 @@ class RekapitulasiController extends Controller
      */
     protected function getUnitForUser($user): ?UnitKerja
     {
-        if (!$user) {
+        if (! $user) {
             return null;
         }
 
@@ -27,7 +29,7 @@ class RekapitulasiController extends Controller
             ->first();
 
         $unitId = $roleUnit?->unit_id ?? $user->pegawai?->unit_id;
-        if (!$unitId) {
+        if (! $unitId) {
             return null;
         }
 
@@ -39,24 +41,68 @@ class RekapitulasiController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        /** @var \App\Models\Akun|null $user */
+        /** @var Akun|null $user */
         $user = $request->user();
-        if (!$user || (!$user->hasRole('bendahara') && !$user->hasRole('penanggung_jawab') && !$user->hasRole('upt_remunerasi'))) {
+        if (! $user || (! $user->hasRole('bendahara') && ! $user->hasRole('penanggung_jawab') && ! $user->hasRole('upt_remunerasi'))) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
         $unit = $this->getUnitForUser($user);
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
         }
 
         $periodeInput = $request->query('periode_id') ?? $request->query('periode');
-        $periodeId = $this->normalizePeriode($periodeInput);
+        $pengajuanIdParam = $request->query('pengajuan_id');
+
+        $pengajuan = null;
+        if ($pengajuanIdParam) {
+            $pengajuan = PengajuanP1::where('unit_id', $unit->id)
+                ->where('id', $pengajuanIdParam)
+                ->first();
+        }
+
+        $periodeId = $pengajuan
+            ? (string) $pengajuan->periode
+            : $this->normalizePeriode($periodeInput);
         $periode = $this->formatPeriodeLabel($periodeId);
+
+        if (! $pengajuan) {
+            $pengajuan = PengajuanP1::where('unit_id', $unit->id)
+                ->where('periode', $periodeId)
+                ->latest('id')
+                ->first();
+        }
+
+        $daftarPengajuan = PengajuanP1::where('unit_id', $unit->id)
+            ->orderByDesc('periode')
+            ->orderByDesc('id')
+            ->get()
+            ->map(function ($p) {
+                $jmlPegawai = HasilPerhitungan::where('pengajuan_id', $p->id)->count();
+                if ($jmlPegawai === 0) {
+                    $jmlPegawai = HasilPerhitungan::whereHas('pegawai', fn ($q) => $q->where('unit_id', $p->unit_id)->where('aktif', true))
+                        ->where('periode', $p->periode)
+                        ->count();
+                }
+
+                return [
+                    'id' => $p->id,
+                    'nomor_pengajuan' => $p->nomor_pengajuan ?? ('P1-'.$p->id),
+                    'periode' => $this->formatPeriodeLabel((string) $p->periode),
+                    'periode_kode' => (string) $p->periode,
+                    'status' => $p->status,
+                    'jumlah_pegawai' => $jmlPegawai,
+                    'total_remunerasi' => (float) $p->total_remunerasi,
+                    'total_pengurangan' => (float) $p->total_pengurangan,
+                    'total_bruto' => (float) $p->total_bruto,
+                    'diajukan_pada' => $p->diajukan_at?->translatedFormat('d F Y, H.i') ?? '-',
+                ];
+            })->values();
 
         $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade'])
             ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id)->where('aktif', true))
-            ->where('periode', $periodeId)
+            ->when($pengajuanIdParam && $pengajuan, fn ($q) => $q->where('pengajuan_id', $pengajuan->id), fn ($q) => $q->where('periode', $periodeId))
             ->get();
 
         $rows = $hasilList->map(function ($h) {
@@ -82,22 +128,24 @@ class RekapitulasiController extends Controller
         $totalPengurangan = (float) $rows->sum('pengurangan');
         $totalBruto = (float) $rows->sum('bruto');
 
-        // Tren bulanan 6 bulan terakhir (Total Bruto P1) dari data real di database
+        // Tren bulanan 12 bulan (Jan-Des) pada tahun terpilih dari data real di database
         $namaBulanSingkat = [
             '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
             '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu',
             '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des',
         ];
+        $tahun = substr($periodeId, 0, 4) ?: date('Y');
+        $brutoPerPeriode = HasilPerhitungan::whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id)->where('aktif', true))
+            ->where('periode', 'like', "{$tahun}-%")
+            ->selectRaw('periode, SUM(p1_setelah_potongan) as total_bruto')
+            ->groupBy('periode')
+            ->pluck('total_bruto', 'periode');
+
         $bulanBruto = [];
         $trenBrutoBulanan = [];
-        $now = now()->startOfMonth();
-        for ($i = 5; $i >= 0; $i--) {
-            $d = (clone $now)->subMonths($i);
-            $kodeB = $d->format('Y-m');
-            $bulanSingkat = $namaBulanSingkat[$d->format('m')] ?? $d->format('m');
-            $brutoB = (float) HasilPerhitungan::whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id)->where('aktif', true))
-                ->where('periode', $kodeB)
-                ->sum('p1_setelah_potongan');
+        foreach ($namaBulanSingkat as $mm => $bulanSingkat) {
+            $kodeB = "{$tahun}-{$mm}";
+            $brutoB = (float) ($brutoPerPeriode[$kodeB] ?? 0);
             $brutoJuta = round($brutoB / 1000000, 2);
             $bulanBruto[] = [
                 $bulanSingkat,
@@ -140,7 +188,11 @@ class RekapitulasiController extends Controller
                 'nama' => $unit->nama,
             ],
             'periode' => $periode,
-            'readonly' => !$user->hasRole('bendahara'),
+            'periode_kode' => $periodeId,
+            'pengajuan_id' => $pengajuan?->id,
+            'nomor_pengajuan' => $pengajuan?->nomor_pengajuan,
+            'status_pengajuan' => $pengajuan?->status,
+            'readonly' => ! $user->hasRole('bendahara'),
             'ringkasan' => [
                 'pegawai' => $totalPegawai,
                 'remP1' => $totalRemP1,
@@ -150,6 +202,7 @@ class RekapitulasiController extends Controller
             'tren_bulanan' => $bulanBruto,
             'tren_bruto_bulanan' => $trenBrutoBulanan,
             'komposisi_potongan' => $komposisi,
+            'daftar_pengajuan' => $daftarPengajuan,
             'data' => $rows,
         ]);
     }

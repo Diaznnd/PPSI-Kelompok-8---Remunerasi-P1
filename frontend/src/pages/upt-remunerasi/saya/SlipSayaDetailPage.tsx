@@ -324,17 +324,13 @@ export default function SlipSayaDetailPage() {
             <span className="tabular-nums">{isZeroCondition ? "-" : rupiah(slip.pajak)}</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">Pajak TER</span>
-            <span className="tabular-nums">{isZeroCondition ? "-" : rupiah(slip.pajakTer)}</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">Tab. Pajak</span>
-            <span className="tabular-nums">{isZeroCondition ? "-" : rupiah(slip.tabPajak)}</span>
+            <span className="text-muted-foreground">PPh 21</span>
+            <span className="tabular-nums">{isZeroCondition ? "-" : rupiah(slip.pajak)}</span>
           </div>
           <div className="flex items-center justify-between border-t pt-3">
-            <span className="font-bold text-foreground">JUMLAH NETTO YANG DITERIMA</span>
+            <span className="font-bold text-foreground">JUMLAH BRUTO YANG DITERIMA</span>
             <span className="text-xl font-bold tabular-nums text-emerald-700">
-              {isZeroCondition ? rupiah(0) : rupiah(slip.jumlahNetto)}
+              {isZeroCondition ? rupiah(0) : rupiah(slip.jumlahBruto)}
             </span>
           </div>
           <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -367,8 +363,8 @@ export default function SlipSayaDetailPage() {
             <div className="flex justify-between font-semibold"><span>Jumlah Bruto</span><span>{rupiah(slip.jumlahBruto)}</span></div>
             <div className="flex justify-between"><span>Pajak</span><span>{isZeroCondition ? "-" : rupiah(slip.pajak)}</span></div>
             <div className="flex justify-between border-t pt-2 text-sm font-bold text-emerald-700">
-              <span>JUMLAH NETTO YANG DITERIMA</span>
-              <span>{isZeroCondition ? rupiah(0) : rupiah(slip.jumlahNetto)}</span>
+              <span>JUMLAH BRUTO YANG DITERIMA</span>
+              <span>{isZeroCondition ? rupiah(0) : rupiah(slip.jumlahBruto)}</span>
             </div>
           </div>
         </div>

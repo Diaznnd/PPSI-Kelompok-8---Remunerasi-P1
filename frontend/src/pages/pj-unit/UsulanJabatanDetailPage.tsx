@@ -1,0 +1,792 @@
+import { useEffect, useState } from "react"
+import { Link, useNavigate, useParams } from "react-router-dom"
+import { 
+  ArrowLeft, 
+  CheckCircle2, 
+  XCircle, 
+  Building2, 
+  FileText, 
+  Download, 
+  Loader2,
+  AlertCircle,
+  TrendingUp,
+  Calendar,
+  Eye,
+} from "lucide-react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import { pjUnitService } from "@/services/pjUnitService"
+import { api } from "@/lib/api"
+import { cn } from "@/lib/utils"
+
+interface UsulanDetail {
+  id: string
+  raw_id: number
+  nomor: string
+  nama: string
+  nip: string
+  unit: string
+  unit_id: number
+  unit_baru?: string
+  unit_baru_id?: number
+  effective_unit?: string
+  cutoff_mutasi?: "awal" | "akhir"
+  statusKepegawaian: string
+  jenis: string
+  jabatanLama: string
+  jabatanBaru: string
+  gradeLama: number
+  gradeBaru: number
+  nilaiLama: number
+  nilaiBaru: number
+  dampak: number
+  mulai: string
+  tanggal_berlaku: string
+  diajukan: string
+  diajukanOleh: string
+  status: string
+  status_raw: string
+  catatan_pj?: string
+  alasan?: string
+  approved_by_pj?: string
+  approved_by_pj_at?: string
+  rejected_by_pj?: string
+  rejected_by_pj_at?: string
+  ditetapkan_at?: string
+  bisa_memutuskan: boolean
+  dokumen?: any
+  dokumen_sk?: any
+  dokumen_spmt?: any
+}
+
+export default function UsulanJabatanDetailPage() {
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  
+  const [loading, setLoading] = useState(true)
+  const [usulan, setUsulan] = useState<UsulanDetail | null>(null)
+  const [approveModalOpen, setApproveModalOpen] = useState(false)
+  const [rejectModalOpen, setRejectModalOpen] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  
+  const [catatan, setCatatan] = useState("")
+  const [alasan, setAlasan] = useState("")
+  
+  // PDF viewer state
+  const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false)
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null)
+  const [loadingPdf, setLoadingPdf] = useState(false)
+  const [currentPdfDoc, setCurrentPdfDoc] = useState<{ title: string; url?: string } | null>(null)
+
+  useEffect(() => {
+    if (id) {
+      loadDetail()
+    }
+  }, [id])
+
+  const loadDetail = async () => {
+    try {
+      setLoading(true)
+      const res = await pjUnitService.getUsulanJabatanDetail(id!)
+      setUsulan(res.data)
+    } catch (error: any) {
+      console.error("Failed to load usulan detail:", error)
+      toast.error(error.response?.data?.message || "Gagal memuat detail usulan")
+      navigate("/pj-unit/usulan-jabatan")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleApprove = async () => {
+    if (!usulan) return
+    
+    try {
+      setSubmitting(true)
+      await pjUnitService.approveUsulanJabatan(usulan.raw_id, { catatan })
+      toast.success("Usulan berhasil disetujui dan ditetapkan otomatis")
+      setApproveModalOpen(false)
+      setCatatan("")
+      await loadDetail()
+    } catch (error: any) {
+      console.error("Failed to approve:", error)
+      toast.error(error.response?.data?.message || "Gagal menyetujui usulan")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleReject = async () => {
+    if (!usulan) return
+    
+    if (!alasan || alasan.trim().length < 10) {
+      toast.error("Alasan penolakan wajib diisi minimal 10 karakter")
+      return
+    }
+    
+    try {
+      setSubmitting(true)
+      await pjUnitService.rejectUsulanJabatan(usulan.raw_id, { alasan })
+      toast.success("Usulan berhasil ditolak dan dikembalikan ke Kepegawaian")
+      setRejectModalOpen(false)
+      setAlasan("")
+      await loadDetail()
+    } catch (error: any) {
+      console.error("Failed to reject:", error)
+      toast.error(error.response?.data?.message || "Gagal menolak usulan")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const openPdfPreview = async (docUrl: string, docTitle: string) => {
+    if (!docUrl) {
+      toast.error("Berkas PDF tidak ditemukan di server")
+      return
+    }
+    
+    setCurrentPdfDoc({ title: docTitle, url: docUrl })
+    setPdfPreviewOpen(true)
+    setLoadingPdf(true)
+    setPdfBlobUrl(null)
+    
+    try {
+      const res = await api.get(docUrl, { responseType: "blob" })
+      const url = URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }))
+      setPdfBlobUrl(url)
+    } catch (error) {
+      console.error("Failed to load PDF:", error)
+      toast.error("Gagal memuat pratinjau PDF")
+    } finally {
+      setLoadingPdf(false)
+    }
+  }
+
+  const downloadPdf = async (docUrl: string, fileName: string) => {
+    if (!docUrl) {
+      toast.error("Berkas PDF tidak ditemukan")
+      return
+    }
+    
+    try {
+      const res = await api.get(docUrl, { responseType: "blob" })
+      const url = URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }))
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `${fileName}.pdf`
+      a.click()
+      URL.revokeObjectURL(url)
+      toast.success("Dokumen berhasil diunduh")
+    } catch (error) {
+      console.error("Failed to download PDF:", error)
+      toast.error("Gagal mengunduh dokumen")
+    }
+  }
+
+  const getStatusBadge = (status: string) => {
+    const statusLower = status.toLowerCase()
+    if (statusLower.includes("menunggu")) {
+      return <Badge className="bg-amber-100 text-amber-700 border-amber-200">Menunggu Persetujuan</Badge>
+    }
+    if (statusLower.includes("disetujui")) {
+      return <Badge className="bg-purple-100 text-purple-700 border-purple-200">Disetujui PJ Unit</Badge>
+    }
+    if (statusLower.includes("ditetapkan")) {
+      return <Badge className="bg-green-100 text-green-700 border-green-200">Ditetapkan</Badge>
+    }
+    if (statusLower.includes("ditolak")) {
+      return <Badge className="bg-red-100 text-red-700 border-red-200">Ditolak</Badge>
+    }
+    return <Badge>{status}</Badge>
+  }
+
+  const formatRupiah = (nilai: number) => {
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      minimumFractionDigits: 0,
+    }).format(nilai)
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center">
+        <Loader2 className="size-8 animate-spin text-primary" />
+      </div>
+    )
+  }
+
+  if (!usulan) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center">
+        <div className="text-center">
+          <AlertCircle className="mx-auto size-12 text-muted-foreground/50" />
+          <p className="mt-4 text-muted-foreground">Usulan tidak ditemukan</p>
+          <Button asChild className="mt-4" variant="outline">
+            <Link to="/pj-unit/usulan-jabatan">Kembali ke Daftar</Link>
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6 pb-12">
+      {/* Header with Back Button */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/pj-unit/usulan-jabatan">
+              <ArrowLeft className="mr-2 size-4" />
+              Kembali
+            </Link>
+          </Button>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Detail Usulan Perubahan Jabatan</h1>
+            <p className="text-muted-foreground mt-1">Nomor: {usulan.nomor}</p>
+          </div>
+        </div>
+        {getStatusBadge(usulan.status)}
+      </div>
+
+      {/* Alert - Bisa Memutuskan */}
+      {usulan.bisa_memutuskan && (
+        <Card className="border-amber-200 bg-amber-50/50">
+          <CardContent className="pt-6">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="size-5 text-amber-600 flex-shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <h3 className="font-semibold text-amber-900">Usulan Menunggu Persetujuan Anda</h3>
+                <p className="text-sm text-amber-700 mt-1">
+                  Silakan tinjau detail usulan dan dokumen pendukung di bawah, kemudian putuskan untuk menyetujui atau menolak usulan ini.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Identity Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Identitas Pegawai</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-6 md:grid-cols-2">
+            <div className="space-y-4">
+              <div>
+                <div className="text-sm text-muted-foreground">Nama Lengkap</div>
+                <div className="font-semibold text-lg">{usulan.nama}</div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">NIP</div>
+                <div className="font-mono">{usulan.nip}</div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Unit Kerja</div>
+                <div className="font-medium">{usulan.unit}</div>
+              </div>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <div className="text-sm text-muted-foreground">Status Kepegawaian</div>
+                <div>{usulan.statusKepegawaian}</div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Jenis Perubahan</div>
+                <Badge variant="outline" className="bg-indigo-50 text-indigo-700">
+                  {usulan.jenis}
+                </Badge>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Diajukan Pada</div>
+                <div>{usulan.diajukan}</div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Comparison Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Perbandingan Jabatan & Grade</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-6 md:grid-cols-2">
+            {/* Current Position */}
+            <div className="rounded-lg border bg-muted/30 p-6">
+              <div className="text-sm font-medium text-muted-foreground mb-4">Jabatan Saat Ini</div>
+              <div className="space-y-4">
+                <div>
+                  <div className="text-xs text-muted-foreground">Jabatan</div>
+                  <div className="font-semibold text-lg">{usulan.jabatanLama}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">Grade</div>
+                  <div className="font-mono text-lg font-bold">Grade {usulan.gradeLama}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">Nilai Jabatan</div>
+                  <div className="font-semibold text-lg">{formatRupiah(usulan.nilaiLama)}</div>
+                  <div className="text-xs text-muted-foreground mt-1">per bulan</div>
+                </div>
+              </div>
+            </div>
+
+            {/* New Position */}
+            <div className="rounded-lg border-2 border-green-200 bg-green-50/50 p-6">
+              <div className="text-sm font-medium text-green-700 mb-4 flex items-center gap-2">
+                <TrendingUp className="size-4" />
+                Jabatan Usulan (Baru)
+              </div>
+              <div className="space-y-4">
+                <div>
+                  <div className="text-xs text-green-600">Jabatan</div>
+                  <div className="font-semibold text-lg text-green-900">{usulan.jabatanBaru}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-green-600">Grade</div>
+                  <div className="font-mono text-lg font-bold text-green-900">Grade {usulan.gradeBaru}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-green-600">Nilai Jabatan</div>
+                  <div className="font-semibold text-lg text-green-900">{formatRupiah(usulan.nilaiBaru)}</div>
+                  {usulan.dampak !== 0 && (
+                    <div className={cn(
+                      "text-sm font-semibold mt-2 flex items-center gap-1",
+                      usulan.dampak > 0 ? "text-green-600" : "text-red-600"
+                    )}>
+                      {usulan.dampak > 0 ? "↑" : "↓"} {usulan.dampak > 0 ? "Kenaikan" : "Penurunan"}: {formatRupiah(Math.abs(usulan.dampak))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Mutasi Section */}
+      {usulan.unit_baru && (
+        <Card className="border-blue-200 bg-blue-50/30">
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Building2 className="size-5 text-blue-600" />
+              Informasi Mutasi Unit
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-3">
+              <div>
+                <div className="text-sm text-blue-700 font-medium">Unit Asal</div>
+                <div className="font-semibold">{usulan.unit}</div>
+              </div>
+              <div className="flex items-center justify-center">
+                <ArrowLeft className="size-6 text-blue-400 rotate-180" />
+              </div>
+              <div>
+                <div className="text-sm text-blue-700 font-medium">Unit Tujuan</div>
+                <div className="font-semibold">{usulan.unit_baru}</div>
+              </div>
+            </div>
+            
+            <div className="rounded-lg border border-blue-300 bg-white p-4">
+              <div className="flex items-start gap-2">
+                <Calendar className="size-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-medium text-blue-900">Logika Cut-off Mutasi</div>
+                  <div className="text-sm text-blue-700 mt-1">
+                    Tanggal berlaku: <span className="font-semibold">{usulan.mulai}</span>
+                  </div>
+                  {usulan.cutoff_mutasi && (
+                    <div className="mt-2 text-sm">
+                      {usulan.cutoff_mutasi === 'awal' ? (
+                        <div className="text-blue-600">
+                          ✓ Tanggal 1-15 (awal bulan) → Pegawai masih mengikuti perhitungan P1 <strong>unit lama</strong> ({usulan.unit})
+                        </div>
+                      ) : (
+                        <div className="text-blue-600">
+                          ✓ Tanggal 16-31 (akhir bulan) → Pegawai mengikuti perhitungan P1 <strong>unit baru</strong> ({usulan.unit_baru})
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {usulan.effective_unit && (
+                    <div className="mt-2 text-xs text-blue-600 bg-blue-50 rounded px-2 py-1 inline-block">
+                      Perhitungan P1 dibebankan ke: <strong>{usulan.effective_unit}</strong>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Documents Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Dokumen Pendukung</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* SK Dokumen */}
+          {usulan.dokumen_sk && (
+            <div className="rounded-lg border p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-lg bg-primary/10 p-2">
+                    <FileText className="size-5 text-primary" />
+                  </div>
+                  <div>
+                    <div className="font-medium">SK Jabatan / Penetapan</div>
+                    <div className="text-sm text-muted-foreground">
+                      {usulan.dokumen_sk.nama_file || "Dokumen SK"}
+                      {usulan.dokumen_sk.ukuran_kb && ` • ${usulan.dokumen_sk.ukuran_kb} KB`}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openPdfPreview(
+                      usulan.dokumen_sk.url,
+                      "SK Jabatan"
+                    )}
+                  >
+                    <Eye className="mr-1 size-4" />
+                    Lihat
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => downloadPdf(
+                      usulan.dokumen_sk.url,
+                      `SK_Jabatan_${usulan.nip}`
+                    )}
+                  >
+                    <Download className="mr-1 size-4" />
+                    Unduh
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SPMT Dokumen */}
+          {usulan.dokumen_spmt && (
+            <div className="rounded-lg border p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-lg bg-purple-100 p-2">
+                    <FileText className="size-5 text-purple-600" />
+                  </div>
+                  <div>
+                    <div className="font-medium">SPMT (Surat Perintah Melaksanakan Tugas)</div>
+                    <div className="text-sm text-muted-foreground">
+                      {usulan.dokumen_spmt.nama_file || "Dokumen SPMT"}
+                      {usulan.dokumen_spmt.ukuran_kb && ` • ${usulan.dokumen_spmt.ukuran_kb} KB`}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openPdfPreview(
+                      usulan.dokumen_spmt.url,
+                      "SPMT"
+                    )}
+                  >
+                    <Eye className="mr-1 size-4" />
+                    Lihat
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => downloadPdf(
+                      usulan.dokumen_spmt.url,
+                      `SPMT_${usulan.nip}`
+                    )}
+                  >
+                    <Download className="mr-1 size-4" />
+                    Unduh
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {!usulan.dokumen_sk && !usulan.dokumen_spmt && (
+            <div className="text-center py-8 text-muted-foreground">
+              <FileText className="mx-auto size-12 text-muted-foreground/30 mb-2" />
+              <p>Tidak ada dokumen pendukung</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Alasan */}
+      {usulan.alasan && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Alasan Pengajuan</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-muted-foreground">{usulan.alasan}</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Status History */}
+      {(usulan.approved_by_pj || usulan.rejected_by_pj || usulan.ditetapkan_at) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Riwayat Status</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {usulan.approved_by_pj && (
+              <div className="flex items-start gap-3 pb-3 border-b">
+                <div className="rounded-full bg-green-100 p-2">
+                  <CheckCircle2 className="size-4 text-green-600" />
+                </div>
+                <div className="flex-1">
+                  <div className="font-medium">Disetujui oleh PJ Unit</div>
+                  <div className="text-sm text-muted-foreground">
+                    {usulan.approved_by_pj} • {usulan.approved_by_pj_at}
+                  </div>
+                  {usulan.catatan_pj && (
+                    <div className="mt-2 text-sm text-muted-foreground bg-muted/50 rounded p-2">
+                      {usulan.catatan_pj}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {usulan.ditetapkan_at && (
+              <div className="flex items-start gap-3 pb-3 border-b">
+                <div className="rounded-full bg-primary/10 p-2">
+                  <CheckCircle2 className="size-4 text-primary" />
+                </div>
+                <div className="flex-1">
+                  <div className="font-medium">Ditetapkan Otomatis</div>
+                  <div className="text-sm text-muted-foreground">
+                    Sistem • {usulan.ditetapkan_at}
+                  </div>
+                  <div className="mt-2 text-sm text-muted-foreground">
+                    Master data pegawai telah diperbarui
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {usulan.rejected_by_pj && (
+              <div className="flex items-start gap-3">
+                <div className="rounded-full bg-red-100 p-2">
+                  <XCircle className="size-4 text-red-600" />
+                </div>
+                <div className="flex-1">
+                  <div className="font-medium">Ditolak oleh PJ Unit</div>
+                  <div className="text-sm text-muted-foreground">
+                    {usulan.rejected_by_pj} • {usulan.rejected_by_pj_at}
+                  </div>
+                  {usulan.catatan_pj && (
+                    <div className="mt-2 text-sm text-red-700 bg-red-50 rounded p-2 border border-red-200">
+                      <strong>Alasan:</strong> {usulan.catatan_pj}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Action Buttons - Fixed Bottom */}
+      {usulan.bisa_memutuskan && (
+        <div className="sticky bottom-0 -mx-8 border-t bg-background px-8 py-4 shadow-lg">
+          <div className="flex items-center justify-between">
+            <div className="text-sm text-muted-foreground">
+              Usulan menunggu keputusan Anda
+            </div>
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => setRejectModalOpen(true)}
+                className="border-red-200 text-red-700 hover:bg-red-50"
+              >
+                <XCircle className="mr-2 size-5" />
+                Tolak Usulan
+              </Button>
+              <Button
+                size="lg"
+                onClick={() => setApproveModalOpen(true)}
+              >
+                <CheckCircle2 className="mr-2 size-5" />
+                Setujui & Tetapkan
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PDF Viewer Modal */}
+      <Dialog open={pdfPreviewOpen} onOpenChange={setPdfPreviewOpen}>
+        <DialogContent className="max-w-4xl h-[80vh]">
+          <DialogHeader>
+            <DialogTitle>{currentPdfDoc?.title || "Dokumen PDF"}</DialogTitle>
+            <DialogDescription>
+              Pratinjau dokumen pendukung
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="flex-1 min-h-0 overflow-hidden">
+            {loadingPdf ? (
+              <div className="flex items-center justify-center h-full">
+                <Loader2 className="size-8 animate-spin text-primary" />
+              </div>
+            ) : pdfBlobUrl ? (
+              <iframe
+                src={pdfBlobUrl}
+                title={currentPdfDoc?.title || "PDF"}
+                className="w-full h-full border-0 rounded"
+              />
+            ) : (
+              <div className="flex items-center justify-center h-full text-muted-foreground">
+                <div className="text-center">
+                  <FileText className="mx-auto size-12 text-muted-foreground/30 mb-2" />
+                  <p>Gagal memuat dokumen PDF</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Approve Modal */}
+      <Dialog open={approveModalOpen} onOpenChange={setApproveModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Setujui Usulan Perubahan Jabatan</DialogTitle>
+            <DialogDescription>
+              Usulan akan ditetapkan otomatis dan master data pegawai akan diperbarui.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="rounded-lg border bg-muted/50 p-4">
+              <div className="font-medium">{usulan.nama} ({usulan.nip})</div>
+              <div className="text-sm text-muted-foreground mt-1">
+                {usulan.jabatanLama} (Grade {usulan.gradeLama}) → {usulan.jabatanBaru} (Grade {usulan.gradeBaru})
+              </div>
+            </div>
+            
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="size-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                <div className="text-sm text-amber-900">
+                  <div className="font-medium mb-1">Konfirmasi Persetujuan</div>
+                  <div>Setelah disetujui, usulan akan:</div>
+                  <ul className="list-disc list-inside mt-1 space-y-1">
+                    <li>Ditetapkan otomatis oleh sistem</li>
+                    <li>Master data pegawai diperbarui (unit, jabatan, grade)</li>
+                    {usulan.unit_baru && <li>Pegawai dipindahkan ke unit: {usulan.unit_baru}</li>}
+                    <li>Notifikasi dikirim ke Bidang Kepegawaian</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            
+            <div>
+              <Label htmlFor="catatan">Catatan (opsional)</Label>
+              <Textarea
+                id="catatan"
+                placeholder="Tambahkan catatan persetujuan..."
+                value={catatan}
+                onChange={(e) => setCatatan(e.target.value)}
+                rows={3}
+              />
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setApproveModalOpen(false)
+              setCatatan("")
+            }} disabled={submitting}>
+              Batal
+            </Button>
+            <Button onClick={handleApprove} disabled={submitting}>
+              {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Setujui dan Tetapkan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reject Modal */}
+      <Dialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Tolak Usulan Perubahan Jabatan</DialogTitle>
+            <DialogDescription>
+              Usulan akan dikembalikan ke Bidang Kepegawaian dengan alasan penolakan.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="rounded-lg border bg-muted/50 p-4">
+              <div className="font-medium">{usulan.nama} ({usulan.nip})</div>
+              <div className="text-sm text-muted-foreground mt-1">
+                {usulan.jabatanLama} (Grade {usulan.gradeLama}) → {usulan.jabatanBaru} (Grade {usulan.gradeBaru})
+              </div>
+            </div>
+            
+            <div>
+              <Label htmlFor="alasan" className="text-red-700">Alasan Penolakan <span className="text-red-500">*</span></Label>
+              <Textarea
+                id="alasan"
+                placeholder="Jelaskan alasan penolakan usulan (minimal 10 karakter)..."
+                value={alasan}
+                onChange={(e) => setAlasan(e.target.value)}
+                rows={4}
+                className="mt-1"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Alasan akan dikirim ke Bidang Kepegawaian
+              </p>
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setRejectModalOpen(false)
+              setAlasan("")
+            }} disabled={submitting}>
+              Batal
+            </Button>
+            <Button variant="destructive" onClick={handleReject} disabled={submitting || !alasan || alasan.length < 10}>
+              {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Tolak Usulan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

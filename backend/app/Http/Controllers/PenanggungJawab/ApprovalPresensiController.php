@@ -36,7 +36,7 @@ class ApprovalPresensiController extends Controller
     {
         [, $pegawai, $unitId] = $this->resolvePjUnitAndPegawai($request);
 
-        if (!$pegawai || !$unitId) {
+        if (! $pegawai || ! $unitId) {
             return response()->json(['message' => 'Anda belum ditugaskan sebagai penanggung jawab unit'], 403);
         }
 
@@ -66,13 +66,13 @@ class ApprovalPresensiController extends Controller
 
         $reports = $query->orderBy('dimpor_at', 'desc')->get();
 
-        $data = $reports->map(fn($r) => [
+        $data = $reports->map(fn ($r) => [
             'id' => $r->id,
             'periode' => $r->periode,
             'masa_file' => $r->masa_file,
             'unit' => [
                 'id' => $r->unitKerja?->id ?? 0,
-                'kode' => 'UNIT-' . ($r->unitKerja?->id ?? 0),
+                'kode' => 'UNIT-'.($r->unitKerja?->id ?? 0),
                 'nama' => $r->unitKerja?->nama ?? '-',
             ],
             'uploader' => [
@@ -107,7 +107,7 @@ class ApprovalPresensiController extends Controller
     {
         [, $pegawai, $unitId] = $this->resolvePjUnitAndPegawai($request);
 
-        if (!$pegawai || !$unitId) {
+        if (! $pegawai || ! $unitId) {
             return response()->json(['message' => 'Anda belum ditugaskan sebagai penanggung jawab unit'], 403);
         }
 
@@ -126,7 +126,7 @@ class ApprovalPresensiController extends Controller
             'nama_file' => $report->nama_file,
             'unit' => [
                 'id' => $report->unitKerja?->id ?? 0,
-                'kode' => 'UNIT-' . ($report->unitKerja?->id ?? 0),
+                'kode' => 'UNIT-'.($report->unitKerja?->id ?? 0),
                 'nama' => $report->unitKerja?->nama ?? '-',
             ],
             'uploader' => [
@@ -148,21 +148,37 @@ class ApprovalPresensiController extends Controller
             'alasan_penolakan' => $report->alasan_penolakan,
             'can_be_approved' => $report->canBeApproved(),
             'detail_presensi' => $report->presensiBulanan->map(function ($p) {
-                $cutiTotal = (float)(($p->cuti_bersalin_1_2 ?? 0) + ($p->cuti_bersalin_3 ?? 0) + ($p->cuti_bersalin_4_plus ?? 0) + ($p->cuti_alasan_penting ?? 0) + ($p->cuti_besar ?? 0) + ($p->cuti_tahunan ?? 0));
-                $terlambatHari = (float)(($p->s1 ?? 0) + ($p->s2 ?? 0) + ($p->s3 ?? 0) + ($p->s4 ?? 0) + ($p->s5 ?? 0) + ($p->s6 ?? 0));
-                $pulangCepatHari = (float)(($p->pw1 ?? 0) + ($p->pw2 ?? 0) + ($p->pw3 ?? 0) + ($p->pw4 ?? 0) + ($p->pw5 ?? 0) + ($p->pw6 ?? 0));
+                $cutiTotal = (float) (($p->cuti_bersalin_1_2 ?? 0) + ($p->cuti_bersalin_3 ?? 0) + ($p->cuti_bersalin_4_plus ?? 0) + ($p->cuti_alasan_penting ?? 0) + ($p->cuti_besar ?? 0) + ($p->cuti_tahunan ?? 0));
+                $terlambatHari = (float) (($p->s1 ?? 0) + ($p->s2 ?? 0) + ($p->s3 ?? 0) + ($p->s4 ?? 0) + ($p->s5 ?? 0) + ($p->s6 ?? 0));
+                $pulangCepatHari = (float) (($p->pw1 ?? 0) + ($p->pw2 ?? 0) + ($p->pw3 ?? 0) + ($p->pw4 ?? 0) + ($p->pw5 ?? 0) + ($p->pw6 ?? 0));
 
                 return [
                     'nip' => $p->NIP,
                     'nama' => $p->pegawai?->nama ?? '-',
-                    'hadir' => (float)($p->hadir ?? 0),
-                    'sakit' => (float)($p->cuti_sakit ?? 0),
-                    'izin' => (float)($p->izin ?? 0),
+                    'hadir' => (float) ($p->hadir ?? 0),
+                    'sakit' => (float) ($p->cuti_sakit ?? 0),
+                    'izin' => (float) ($p->izin ?? 0),
                     'cuti' => $cutiTotal,
-                    'alfa' => (float)($p->alfa ?? 0),
-                    'dinas_luar' => (float)($p->tugas_kedinasan ?? 0),
+                    'alfa' => (float) ($p->alfa ?? 0),
+                    'dinas_luar' => (float) ($p->tugas_kedinasan ?? 0),
                     'terlambat' => $terlambatHari,
                     'pulang_cepat' => $pulangCepatHari,
+                    'tl_detail' => [
+                        (float) ($p->s1 ?? 0),
+                        (float) ($p->s2 ?? 0),
+                        (float) ($p->s3 ?? 0),
+                        (float) ($p->s4 ?? 0),
+                        (float) ($p->s5 ?? 0),
+                        (float) ($p->s6 ?? 0),
+                    ],
+                    'psw_detail' => [
+                        (float) ($p->pw1 ?? 0),
+                        (float) ($p->pw2 ?? 0),
+                        (float) ($p->pw3 ?? 0),
+                        (float) ($p->pw4 ?? 0),
+                        (float) ($p->pw5 ?? 0),
+                        (float) ($p->pw6 ?? 0),
+                    ],
                     'lembur' => 0,
                 ];
             }),
@@ -184,7 +200,7 @@ class ApprovalPresensiController extends Controller
 
         [, $pegawai, $unitId] = $this->resolvePjUnitAndPegawai($request);
 
-        if (!$pegawai || !$unitId) {
+        if (! $pegawai || ! $unitId) {
             return response()->json(['message' => 'Anda belum ditugaskan sebagai penanggung jawab unit'], 403);
         }
 
@@ -196,9 +212,9 @@ class ApprovalPresensiController extends Controller
         }
 
         // Check if can be approved
-        if (!$report->canBeApproved()) {
+        if (! $report->canBeApproved()) {
             return response()->json([
-                'message' => 'Laporan ini tidak dapat disetujui. Status saat ini: ' . $report->status_approval
+                'message' => 'Laporan ini tidak dapat disetujui. Status saat ini: '.$report->status_approval,
             ], 400);
         }
 
@@ -237,7 +253,8 @@ class ApprovalPresensiController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['message' => 'Gagal menyetujui laporan: ' . $e->getMessage()], 500);
+
+            return response()->json(['message' => 'Gagal menyetujui laporan: '.$e->getMessage()], 500);
         }
     }
 
@@ -252,7 +269,7 @@ class ApprovalPresensiController extends Controller
 
         [, $pegawai, $unitId] = $this->resolvePjUnitAndPegawai($request);
 
-        if (!$pegawai || !$unitId) {
+        if (! $pegawai || ! $unitId) {
             return response()->json(['message' => 'Anda belum ditugaskan sebagai penanggung jawab unit'], 403);
         }
 
@@ -264,9 +281,9 @@ class ApprovalPresensiController extends Controller
         }
 
         // Check if can be rejected
-        if (!$report->canBeApproved()) {
+        if (! $report->canBeApproved()) {
             return response()->json([
-                'message' => 'Laporan ini tidak dapat ditolak. Status saat ini: ' . $report->status_approval
+                'message' => 'Laporan ini tidak dapat ditolak. Status saat ini: '.$report->status_approval,
             ], 400);
         }
 
@@ -305,7 +322,8 @@ class ApprovalPresensiController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['message' => 'Gagal menolak laporan: ' . $e->getMessage()], 500);
+
+            return response()->json(['message' => 'Gagal menolak laporan: '.$e->getMessage()], 500);
         }
     }
 }

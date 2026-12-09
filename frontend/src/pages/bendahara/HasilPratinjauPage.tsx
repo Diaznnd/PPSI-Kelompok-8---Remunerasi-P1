@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { PageHeading } from "@/components/pegawai/shared"
 import { HasilPerhitunganView, type RingkasanPratinjau } from "@/components/bendahara/HasilPerhitunganView"
-import { type PegawaiP1, type Presensi } from "@/types/bendahara"
+import { type PegawaiP1 } from "@/types/bendahara"
 import { bendaharaService } from "@/services/bendaharaService"
 import { getPeriodeSekarang, kodeKeLabelPeriode } from "@/lib/periode"
 
@@ -73,18 +73,6 @@ export default function HasilPratinjauPage() {
     fetchPratinjau()
   }, [fetchPratinjau])
 
-  async function handleSaveKoreksi(nip: string, draft: Presensi) {
-    try {
-      await bendaharaService.koreksiPresensi(nip, { periode: periodeKode, ...draft })
-      toast.success("Koreksi berhasil disimpan ke basis data. Nilai P1 diperbarui.")
-      setData((d) => d.map((p) => (p.nip === nip ? { ...p, presensi: draft } : p)))
-    } catch (error) {
-      console.error("Error saving koreksi:", error)
-      toast.error("Gagal menyimpan koreksi")
-      throw error
-    }
-  }
-
   async function handleHitungUlang() {
     if (isTerkunci) return
     try {
@@ -144,7 +132,6 @@ export default function HasilPratinjauPage() {
               periodeLabel={periodeLabel}
               unitNama={akun?.unit_nama || "Unit Kerja"}
               locked={isTerkunci}
-              onSaveKoreksi={handleSaveKoreksi}
             />
           </div>
 
