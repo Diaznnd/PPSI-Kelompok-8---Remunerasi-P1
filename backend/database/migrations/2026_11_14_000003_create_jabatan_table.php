@@ -12,6 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('kode_id')->nullable()->constrained('grade')->nullOnDelete();
             $table->string('nama_jabatan');
+            $table->string('kategori', 50)->default('tendik_fungsional_pelaksana');
             $table->timestamps();
         });
     }
@@ -21,4 +22,3 @@ return new class extends Migration
         Schema::dropIfExists('jabatan');
     }
 };
-

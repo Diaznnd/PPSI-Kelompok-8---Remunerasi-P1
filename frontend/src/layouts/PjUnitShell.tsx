@@ -1,4 +1,4 @@
-import { BarChart3, CheckCircle2, Eye, FileText, Gauge, History, LayoutGrid, MessageSquare, Users } from "lucide-react"
+import { BarChart3, CheckCircle2, Eye, FileText, Gauge, History, LayoutGrid, MessageSquare, Users, FileCheck } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import PortalShell from "@/layouts/PortalShell"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
@@ -7,8 +7,10 @@ import { Badge } from "@/components/ui/badge"
 const NAV_PJUNIT = [
   { to: "/pj-unit/dashboard", label: "Beranda", icon: Gauge },
   { to: "/pj-unit/approval-presensi", label: "Approval Rekap Absensi", icon: CheckCircle2 },
+  { to: "/pj-unit/usulan-jabatan", label: "Approval Usulan Jabatan", icon: FileCheck },
   { to: "/pj-unit/pegawai", label: "Data Pegawai dan Jabatan", icon: Users },
   { to: "/pj-unit/status", label: "Status Pengajuan P1", icon: History },
+  { to: "/pj-unit/amprah", label: "Amprah", icon: FileText },
   { to: "/pj-unit/rekapitulasi", label: "Rekapitulasi P1", icon: BarChart3 },
 ]
 

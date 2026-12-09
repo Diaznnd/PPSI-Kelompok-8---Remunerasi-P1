@@ -27,7 +27,9 @@ export const menuByRole: Record<Peran, { label: string; to: string }[]> = {
   ],
   penanggung_jawab: [
     { label: "Dashboard", to: "/pj-unit/dashboard" },
-    { label: "Pengajuan Unit", to: "/pj-unit/pengajuan" },
+    { label: "Status Pengajuan", to: "/pj-unit/status" },
+    { label: "Amprah", to: "/pj-unit/amprah" },
+    { label: "Rekapitulasi P1", to: "/pj-unit/rekapitulasi" },
   ],
   upt_remunerasi: [
     { label: "Beranda", to: "/upt-remunerasi/dashboard" },

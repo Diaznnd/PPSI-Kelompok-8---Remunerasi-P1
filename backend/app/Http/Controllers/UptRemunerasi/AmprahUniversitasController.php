@@ -2,30 +2,30 @@
 
 namespace App\Http\Controllers\UptRemunerasi;
 
-use App\Exports\AmprahExport;
 use App\Http\Controllers\Controller;
 use App\Models\Amprah;
 use App\Models\AuditLog;
 use App\Models\HasilPerhitungan;
-use App\Models\PengajuanP1;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class AmprahUniversitasController extends Controller
 {
     protected function authorizeUpt(Request $request): void
     {
         $user = $request->user();
-        if (!$user || !$user->hasRole('upt_remunerasi')) {
+        if (! $user || ! $user->hasRole('upt_remunerasi')) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang sebagai UPT Remunerasi.');
         }
     }
@@ -52,8 +52,6 @@ class AmprahUniversitasController extends Controller
             'kelompok' => $a->kelompok ?? 'Semua Pegawai',
             'jumlah' => $a->jumlah_pegawai,
             'total_bruto' => (float) $a->total_bruto,
-            'total_pajak' => (float) $a->total_pajak,
-            'netto' => (float) $a->total_netto,
             'terbit' => $a->tanggal_terbit?->translatedFormat('d F Y') ?? '—',
             'status' => $a->status,
         ]);
@@ -93,10 +91,10 @@ class AmprahUniversitasController extends Controller
             $hasilList = $query->get();
             $jumlahPegawai = $hasilList->count();
             $totalBruto = (float) $hasilList->sum('p1_setelah_potongan');
-            $totalPajak = (float) $hasilList->sum('pajak_pph21');
-            $totalNetto = (float) $hasilList->sum('p1_netto');
+            $totalPajak = 0.0;
+            $totalNetto = $totalBruto;
 
-            $nomorAmprah = 'AMP' . str_replace('-', '', $periode) . str_pad(mt_rand(100, 999), 6, '0', STR_PAD_LEFT);
+            $nomorAmprah = 'AMP'.str_replace('-', '', $periode).str_pad(mt_rand(100, 999), 6, '0', STR_PAD_LEFT);
 
             $amprah = Amprah::updateOrCreate(
                 [
@@ -106,8 +104,6 @@ class AmprahUniversitasController extends Controller
                 [
                     'status' => 'terbit',
                     'total_bruto' => $totalBruto,
-                    'total_pajak' => $totalPajak,
-                    'total_netto' => $totalNetto,
                     'jumlah_pegawai' => $jumlahPegawai,
                     'tanggal_terbit' => Carbon::now(),
                     'psk_nama' => 'Wakil Rektor II / PPK Universitas',
@@ -128,13 +124,13 @@ class AmprahUniversitasController extends Controller
             ]);
 
             return response()->json([
-                'message' => 'Dokumen amprah ' . $kelompok . ' berhasil disusun dan diterbitkan.',
+                'message' => 'Dokumen amprah '.$kelompok.' berhasil disusun dan diterbitkan.',
                 'amprah' => [
                     'id' => $amprah->id,
                     'nomor' => $amprah->nomor_amprah,
                     'kelompok' => $amprah->kelompok,
                     'jumlah' => $amprah->jumlah_pegawai,
-                    'netto' => (float) $amprah->total_netto,
+                    'netto' => (float) $amprah->total_bruto,
                 ],
             ]);
         });
@@ -181,20 +177,17 @@ class AmprahUniversitasController extends Controller
                 'total_potongan' => (float) $h->potongan_total,
                 'p1_setelah_potongan' => (float) $h->p1_setelah_potongan,
                 'bruto' => (float) $h->p1_setelah_potongan,
-                'pajak' => (float) $h->pajak_pph21,
-                'pajak_ter' => (float) $h->pajak_pph21,
-                'tab_pajak' => 0,
-                'p1_netto' => (float) $h->p1_netto,
-                'netto' => (float) $h->p1_netto,
+                'pajak' => 0.0,
+                'netto' => (float) $h->p1_setelah_potongan,
                 'rekening' => $h->pegawai?->no_rekening ?? '-',
             ];
         });
 
         $periodeLabel = $this->formatPeriodeLabel($periodeKode);
-        $nomorAmprah = $amprah?->nomor_amprah ?? ('AMP-' . $id);
+        $nomorAmprah = $amprah?->nomor_amprah ?? ('AMP-'.$id);
         $totalBruto = (float) ($amprah?->total_bruto ?? $daftarPegawai->sum('bruto'));
-        $totalPajak = (float) ($amprah?->total_pajak ?? $daftarPegawai->sum('pajak'));
-        $totalNetto = (float) ($amprah?->total_netto ?? $daftarPegawai->sum('netto'));
+        $totalPajak = 0.0;
+        $totalNetto = $totalBruto;
 
         $payloadData = [
             'id' => (string) ($amprah?->id ?? $id),
@@ -209,8 +202,6 @@ class AmprahUniversitasController extends Controller
             'tanggal_terbit' => $amprah?->tanggal_terbit?->translatedFormat('d F Y') ?? '-',
             'created_at' => $amprah?->created_at?->toIso8601String() ?? now()->toIso8601String(),
             'total_bruto' => $totalBruto,
-            'total_pajak' => $totalPajak,
-            'total_netto' => $totalNetto,
             'jumlah_pegawai' => $daftarPegawai->count(),
             'pegawai' => $daftarPegawai->values()->all(),
             'penanggung_jawab' => [
@@ -263,11 +254,11 @@ class AmprahUniversitasController extends Controller
         ];
 
         $logoPath = public_path('LOGO UNAND.png');
-        if (!file_exists($logoPath)) {
+        if (! file_exists($logoPath)) {
             $logoPath = public_path('logo_unand.png');
         }
         $logoBase64 = file_exists($logoPath)
-            ? 'data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath))
+            ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($logoPath))
             : null;
 
         $actor = $request->user();
@@ -275,12 +266,13 @@ class AmprahUniversitasController extends Controller
             'amprah' => $payloadData,
             'totals' => $totals,
             'logoBase64' => $logoBase64,
-            'tanggalCetak' => Carbon::now()->locale('id')->translatedFormat('d F Y, H:i') . ' WIB',
+            'tanggalCetak' => Carbon::now()->locale('id')->translatedFormat('d F Y, H:i').' WIB',
             'namaPencetak' => $actor?->nama ?? $actor?->username ?? 'Admin UPT Remunerasi',
             'nipPencetak' => $actor?->NIP ?? '-',
         ])->setPaper('a4', 'landscape');
 
         $nomor = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) $payloadData['nomor']);
+
         return $pdf->download("Amprah-{$nomor}.pdf");
     }
 
@@ -297,13 +289,13 @@ class AmprahUniversitasController extends Controller
         $user = $request->user();
         $namaPencetak = $user?->nama ?? $user?->username ?? 'Admin UPT Remunerasi';
         $nipPencetak = $user?->NIP ?? '-';
-        $tanggalCetak = Carbon::now()->locale('id')->translatedFormat('d F Y, H:i') . ' WIB';
+        $tanggalCetak = Carbon::now()->locale('id')->translatedFormat('d F Y, H:i').' WIB';
         $tanggalTerbit = $payloadData['tanggal_terbit'] ?? Carbon::now()->locale('id')->translatedFormat('d F Y');
 
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $spreadsheet->getProperties()
             ->setCreator('SIREMUN-P1 Universitas Andalas')
-            ->setTitle('Amprah ' . $payloadData['nomor'] . ' - ' . $payloadData['periode']);
+            ->setTitle('Amprah '.$payloadData['nomor'].' - '.$payloadData['periode']);
 
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle(substr($nomor, 0, 31));
@@ -336,14 +328,14 @@ class AmprahUniversitasController extends Controller
 
         // Add logo
         $logoPath = public_path('images/logo_unand.png');
-        if (!file_exists($logoPath)) {
+        if (! file_exists($logoPath)) {
             $logoPath = public_path('logo_unand.png');
         }
-        if (!file_exists($logoPath)) {
+        if (! file_exists($logoPath)) {
             $logoPath = public_path('LOGO UNAND.png');
         }
         if (file_exists($logoPath)) {
-            $drawing = new Drawing();
+            $drawing = new Drawing;
             $drawing->setName('Logo Universitas Andalas');
             $drawing->setPath($logoPath);
             $drawing->setHeight(74);
@@ -390,7 +382,7 @@ class AmprahUniversitasController extends Controller
         $metaRows = [
             8 => ['Nomor Amprah', $payloadData['nomor'], 'Tanggal Terbit', $tanggalTerbit],
             9 => ['Unit Kerja', $payloadData['unit_nama'], 'Jenis Amprah', $payloadData['kelompok']],
-            10 => ['Periode', $payloadData['periode'], 'Jumlah Penerima', $daftarPegawai->count() . ' Pegawai'],
+            10 => ['Periode', $payloadData['periode'], 'Jumlah Penerima', $daftarPegawai->count().' Pegawai'],
             11 => ['Dicetak Oleh', "{$namaPencetak} (NIP. {$nipPencetak})", 'Tanggal Ekspor', $tanggalCetak],
         ];
         foreach ($metaRows as $r => [$lbl1, $val1, $lbl2, $val2]) {
@@ -400,9 +392,9 @@ class AmprahUniversitasController extends Controller
             $sheet->mergeCells("J{$r}:L{$r}");
             $sheet->mergeCells("M{$r}:R{$r}");
             $sheet->setCellValue("A{$r}", $lbl1);
-            $sheet->setCellValue("D{$r}", ': ' . $val1);
+            $sheet->setCellValue("D{$r}", ': '.$val1);
             $sheet->setCellValue("J{$r}", $lbl2);
-            $sheet->setCellValue("M{$r}", ': ' . $val2);
+            $sheet->setCellValue("M{$r}", ': '.$val2);
             $sheet->getStyle("A{$r}:C{$r}")->getFont()->setBold(true)->setSize(9.5);
             $sheet->getStyle("J{$r}:L{$r}")->getFont()->setBold(true)->setSize(9.5);
             $sheet->getStyle("D{$r}:I{$r}")->getFont()->setSize(9.5);
@@ -448,11 +440,11 @@ class AmprahUniversitasController extends Controller
 
         // Data rows
         $row = 14;
-        $collection = $daftarPegawai instanceof \Illuminate\Support\Collection ? $daftarPegawai : collect($daftarPegawai);
-        
+        $collection = $daftarPegawai instanceof Collection ? $daftarPegawai : collect($daftarPegawai);
+
         foreach ($collection as $idx => $p) {
             $sheet->getRowDimension($row)->setRowHeight(16);
-            
+
             $sheet->setCellValue("A{$row}", $idx + 1);
             $sheet->setCellValue("B{$row}", $p['nama'] ?? '');
             $sheet->setCellValue("C{$row}", $p['nip'] ?? '');
@@ -460,32 +452,30 @@ class AmprahUniversitasController extends Controller
             $sheet->setCellValue("E{$row}", $p['npwp'] ?? '-');
             $sheet->setCellValue("F{$row}", $p['nama_jabatan'] ?? $p['jabatan'] ?? '-');
             $sheet->setCellValue("G{$row}", $p['unit'] ?? '-');
-            $sheet->setCellValue("H{$row}", 'G' . ($p['grade'] ?? '10'));
+            $sheet->setCellValue("H{$row}", 'G'.($p['grade'] ?? '10'));
             $sheet->setCellValue("I{$row}", $p['nilai_grade'] ?? 0);
             $sheet->setCellValue("J{$row}", $p['p1_gross'] ?? 0);
             $sheet->setCellValue("K{$row}", $p['total_potongan'] ?? 0);
             $sheet->setCellValue("L{$row}", $p['bruto'] ?? $p['p1_setelah_potongan'] ?? 0);
             $sheet->setCellValue("M{$row}", $p['pajak'] ?? 0);
-            $sheet->setCellValue("N{$row}", $p['pajak_ter'] ?? $p['pajak'] ?? 0);
-            $sheet->setCellValue("O{$row}", $p['tab_pajak'] ?? 0);
-            $sheet->setCellValue("P{$row}", $p['netto'] ?? $p['p1_netto'] ?? 0);
-            $sheet->setCellValue("Q{$row}", $p['rekening'] ?? '-');
-            $sheet->setCellValue("R{$row}", ($idx + 1) . '. ...........');
+            $sheet->setCellValue("N{$row}", $p['netto'] ?? 0);
+            $sheet->setCellValue("O{$row}", $p['rekening'] ?? '-');
+            $sheet->setCellValue("P{$row}", ($idx + 1).'. ...........');
 
             // Styling
-            $sheet->getStyle("A{$row}:R{$row}")->applyFromArray([
+            $sheet->getStyle("A{$row}:P{$row}")->applyFromArray([
                 'font' => ['name' => 'Calibri', 'size' => 9],
                 'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
                 'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CCCCCC']]],
             ]);
-            
+
             $sheet->getStyle("A{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $sheet->getStyle("H{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            $sheet->getStyle("I{$row}:P{$row}")->getNumberFormat()->setFormatCode('#,##0');
-            $sheet->getStyle("I{$row}:P{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+            $sheet->getStyle("I{$row}:N{$row}")->getNumberFormat()->setFormatCode('#,##0');
+            $sheet->getStyle("I{$row}:N{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
 
             if ($row % 2 == 0) {
-                $sheet->getStyle("A{$row}:R{$row}")->getFill()
+                $sheet->getStyle("A{$row}:P{$row}")->getFill()
                     ->setFillType(Fill::FILL_SOLID)
                     ->getStartColor()->setRGB('F9FAFB');
             }
@@ -497,26 +487,22 @@ class AmprahUniversitasController extends Controller
         $totals = [
             'p1_gross' => $collection->sum('p1_gross'),
             'total_potongan' => $collection->sum('total_potongan'),
-            'bruto' => $collection->sum(fn($p) => $p['bruto'] ?? $p['p1_setelah_potongan'] ?? 0),
+            'bruto' => $collection->sum(fn ($p) => $p['bruto'] ?? $p['p1_setelah_potongan'] ?? 0),
             'pajak' => $collection->sum('pajak'),
-            'pajak_ter' => $collection->sum(fn($p) => $p['pajak_ter'] ?? $p['pajak'] ?? 0),
-            'tab_pajak' => $collection->sum('tab_pajak'),
-            'netto' => $collection->sum(fn($p) => $p['netto'] ?? $p['p1_netto'] ?? 0),
+            'netto' => $collection->sum(fn ($p) => $p['netto'] ?? 0),
         ];
 
         $sheet->getRowDimension($row)->setRowHeight(20);
         $sheet->mergeCells("A{$row}:I{$row}");
-        $sheet->setCellValue("A{$row}", 'TOTAL PEMBAYARAN (' . $collection->count() . ' Pegawai)');
+        $sheet->setCellValue("A{$row}", 'TOTAL PEMBAYARAN ('.$collection->count().' Pegawai)');
         $sheet->setCellValue("J{$row}", $totals['p1_gross']);
         $sheet->setCellValue("K{$row}", $totals['total_potongan']);
         $sheet->setCellValue("L{$row}", $totals['bruto']);
         $sheet->setCellValue("M{$row}", $totals['pajak']);
-        $sheet->setCellValue("N{$row}", $totals['pajak_ter']);
-        $sheet->setCellValue("O{$row}", $totals['tab_pajak']);
-        $sheet->setCellValue("P{$row}", $totals['netto']);
-        $sheet->mergeCells("Q{$row}:R{$row}");
+        $sheet->setCellValue("N{$row}", $totals['netto']);
+        $sheet->mergeCells("O{$row}:P{$row}");
 
-        $sheet->getStyle("A{$row}:R{$row}")->applyFromArray([
+        $sheet->getStyle("A{$row}:P{$row}")->applyFromArray([
             'font' => ['name' => 'Calibri', 'size' => 10, 'bold' => true],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E5E7EB']],
             'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
@@ -546,15 +532,15 @@ class AmprahUniversitasController extends Controller
         $ttdRow = $row;
         $sheet->mergeCells("A{$ttdRow}:F{$ttdRow}");
         $sheet->mergeCells("M{$ttdRow}:R{$ttdRow}");
-        $sheet->setCellValue("A{$ttdRow}", "Mengetahui / Menyetujui,");
+        $sheet->setCellValue("A{$ttdRow}", 'Mengetahui / Menyetujui,');
         $sheet->setCellValue("M{$ttdRow}", "Padang, {$tanggalTerbit}");
-        
+
         $ttdRow++;
         $sheet->mergeCells("A{$ttdRow}:F{$ttdRow}");
         $sheet->mergeCells("M{$ttdRow}:R{$ttdRow}");
         $sheet->setCellValue("A{$ttdRow}", $payloadData['penanggung_jawab']['jabatan'] ?? 'Bendahara Pengeluaran Pembantu');
         $sheet->setCellValue("M{$ttdRow}", $payloadData['kepala_upt']['jabatan'] ?? 'Ketua UPT Remunerasi');
-        
+
         $ttdRow += 4;
         $sheet->mergeCells("A{$ttdRow}:F{$ttdRow}");
         $sheet->mergeCells("M{$ttdRow}:R{$ttdRow}");
@@ -562,19 +548,19 @@ class AmprahUniversitasController extends Controller
         $sheet->setCellValue("M{$ttdRow}", $payloadData['kepala_upt']['nama'] ?? 'Ketua UPT Remunerasi');
         $sheet->getStyle("A{$ttdRow}:F{$ttdRow}")->getFont()->setBold(true)->setUnderline(true);
         $sheet->getStyle("M{$ttdRow}:R{$ttdRow}")->getFont()->setBold(true)->setUnderline(true);
-        
+
         $ttdRow++;
         $sheet->mergeCells("A{$ttdRow}:F{$ttdRow}");
         $sheet->mergeCells("M{$ttdRow}:R{$ttdRow}");
-        $sheet->setCellValue("A{$ttdRow}", 'NIP. ' . ($payloadData['penanggung_jawab']['nip'] ?? '-'));
-        $sheet->setCellValue("M{$ttdRow}", 'NIP. ' . ($payloadData['kepala_upt']['nip'] ?? '-'));
+        $sheet->setCellValue("A{$ttdRow}", 'NIP. '.($payloadData['penanggung_jawab']['nip'] ?? '-'));
+        $sheet->setCellValue("M{$ttdRow}", 'NIP. '.($payloadData['kepala_upt']['nip'] ?? '-'));
 
         $sheet->getStyle("A{$row}:R{$ttdRow}")->applyFromArray([
             'font' => ['name' => 'Calibri', 'size' => 9.5],
         ]);
 
         // Create writer and download
-        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer = new Xlsx($spreadsheet);
         $filename = "Amprah-{$nomor}.xlsx";
 
         return response()->streamDownload(function () use ($writer) {
@@ -589,16 +575,35 @@ class AmprahUniversitasController extends Controller
      */
     protected function terbilang($n): string
     {
-        $satuan = ["", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"];
-        if ($n < 12) return $satuan[$n];
-        if ($n < 20) return $this->terbilang($n - 10) . " Belas";
-        if ($n < 100) return $this->terbilang((int)($n / 10)) . " Puluh " . $this->terbilang($n % 10);
-        if ($n < 200) return "Seratus " . $this->terbilang($n - 100);
-        if ($n < 1000) return $this->terbilang((int)($n / 100)) . " Ratus " . $this->terbilang($n % 100);
-        if ($n < 2000) return "Seribu " . $this->terbilang($n - 1000);
-        if ($n < 1000000) return $this->terbilang((int)($n / 1000)) . " Ribu " . $this->terbilang($n % 1000);
-        if ($n < 1000000000) return $this->terbilang((int)($n / 1000000)) . " Juta " . $this->terbilang($n % 1000000);
-        if ($n < 1000000000000) return $this->terbilang((int)($n / 1000000000)) . " Miliar " . $this->terbilang($n % 1000000000);
-        return (string)$n;
+        $satuan = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+        if ($n < 12) {
+            return $satuan[$n];
+        }
+        if ($n < 20) {
+            return $this->terbilang($n - 10).' Belas';
+        }
+        if ($n < 100) {
+            return $this->terbilang((int) ($n / 10)).' Puluh '.$this->terbilang($n % 10);
+        }
+        if ($n < 200) {
+            return 'Seratus '.$this->terbilang($n - 100);
+        }
+        if ($n < 1000) {
+            return $this->terbilang((int) ($n / 100)).' Ratus '.$this->terbilang($n % 100);
+        }
+        if ($n < 2000) {
+            return 'Seribu '.$this->terbilang($n - 1000);
+        }
+        if ($n < 1000000) {
+            return $this->terbilang((int) ($n / 1000)).' Ribu '.$this->terbilang($n % 1000);
+        }
+        if ($n < 1000000000) {
+            return $this->terbilang((int) ($n / 1000000)).' Juta '.$this->terbilang($n % 1000000);
+        }
+        if ($n < 1000000000000) {
+            return $this->terbilang((int) ($n / 1000000000)).' Miliar '.$this->terbilang($n % 1000000000);
+        }
+
+        return (string) $n;
     }
 }

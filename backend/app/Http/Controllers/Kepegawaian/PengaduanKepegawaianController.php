@@ -13,7 +13,6 @@ use App\Models\TanggapanPengaduan;
 use App\Models\UsulanJabatan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class PengaduanKepegawaianController extends Controller
@@ -21,7 +20,7 @@ class PengaduanKepegawaianController extends Controller
     protected function getKepegawaianUnitId(Request $request): ?int
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return null;
         }
 
@@ -118,7 +117,7 @@ class PengaduanKepegawaianController extends Controller
 
         if ($request->filled('q')) {
             $q = strtolower($request->query('q'));
-            $items = $items->filter(fn ($i) => str_contains(strtolower($i['id'] . $i['nama'] . $i['isi']), $q))->values();
+            $items = $items->filter(fn ($i) => str_contains(strtolower($i['id'].$i['nama'].$i['isi']), $q))->values();
         }
 
         return response()->json([
@@ -181,8 +180,6 @@ class PengaduanKepegawaianController extends Controller
                 'pengurangan_rp' => (float) $hasilP1->pengurangan_rp,
                 'persen_hukdis' => (float) $hasilP1->persen_hukdis,
                 'p1_setelah_potongan' => (float) $hasilP1->p1_setelah_potongan,
-                'pajak_pph21' => (float) $hasilP1->pajak_pph21,
-                'p1_netto' => (float) $hasilP1->p1_netto,
             ] : null,
         ];
 
@@ -299,8 +296,6 @@ class PengaduanKepegawaianController extends Controller
                 'potongan_hukdis_persen' => 0.0,
                 'potongan_hukdis_rp' => 0,
                 'p1_bruto' => 2488860,
-                'pajak_pph21_5_persen' => 124443,
-                'p1_netto' => 2364417,
                 'layak_bayar' => true,
             ],
             [
@@ -326,8 +321,6 @@ class PengaduanKepegawaianController extends Controller
                 'potongan_hukdis_persen' => 0.0,
                 'potongan_hukdis_rp' => 0,
                 'p1_bruto' => 1574400,
-                'pajak_pph21_5_persen' => 78720,
-                'p1_netto' => 1495680,
                 'layak_bayar' => true,
             ],
             [
@@ -353,8 +346,6 @@ class PengaduanKepegawaianController extends Controller
                 'potongan_hukdis_persen' => 0.0,
                 'potongan_hukdis_rp' => 0,
                 'p1_bruto' => 0,
-                'pajak_pph21_5_persen' => 0,
-                'p1_netto' => 0,
                 'layak_bayar' => false,
             ],
             [
@@ -380,8 +371,6 @@ class PengaduanKepegawaianController extends Controller
                 'potongan_hukdis_persen' => 25.0,
                 'potongan_hukdis_rp' => 628500,
                 'p1_bruto' => 1634100,
-                'pajak_pph21_5_persen' => 81705,
-                'p1_netto' => 1552395,
                 'layak_bayar' => true,
             ],
             [
@@ -407,8 +396,6 @@ class PengaduanKepegawaianController extends Controller
                 'potongan_hukdis_persen' => 0.0,
                 'potongan_hukdis_rp' => 0,
                 'p1_bruto' => 957120,
-                'pajak_pph21_5_persen' => 47856,
-                'p1_netto' => 909264,
                 'layak_bayar' => true,
             ],
             [
@@ -434,8 +421,6 @@ class PengaduanKepegawaianController extends Controller
                 'potongan_hukdis_persen' => 0.0,
                 'potongan_hukdis_rp' => 0,
                 'p1_bruto' => 1743600,
-                'pajak_pph21_5_persen' => 87180,
-                'p1_netto' => 1656420,
                 'layak_bayar' => true,
             ],
             [
@@ -461,8 +446,6 @@ class PengaduanKepegawaianController extends Controller
                 'potongan_hukdis_persen' => 0.0,
                 'potongan_hukdis_rp' => 0,
                 'p1_bruto' => 1259520,
-                'pajak_pph21_5_persen' => 62976,
-                'p1_netto' => 1196544,
                 'layak_bayar' => true,
             ],
             [
@@ -488,8 +471,6 @@ class PengaduanKepegawaianController extends Controller
                 'potongan_hukdis_persen' => 0.0,
                 'potongan_hukdis_rp' => 0,
                 'p1_bruto' => 1674240,
-                'pajak_pph21_5_persen' => 83712,
-                'p1_netto' => 1590528,
                 'layak_bayar' => true,
             ],
             [
@@ -515,8 +496,6 @@ class PengaduanKepegawaianController extends Controller
                 'potongan_hukdis_persen' => 0.0,
                 'potongan_hukdis_rp' => 0,
                 'p1_bruto' => 1527168,
-                'pajak_pph21_5_persen' => 76358,
-                'p1_netto' => 1450810,
                 'layak_bayar' => true,
             ],
             [
@@ -542,8 +521,6 @@ class PengaduanKepegawaianController extends Controller
                 'potongan_hukdis_persen' => 0.0,
                 'potongan_hukdis_rp' => 0,
                 'p1_bruto' => 1046160,
-                'pajak_pph21_5_persen' => 52308,
-                'p1_netto' => 993852,
                 'layak_bayar' => true,
             ],
         ];
@@ -565,8 +542,6 @@ class PengaduanKepegawaianController extends Controller
                 'total_potongan_hadir_rp' => array_sum(array_column($sampelAcuan, 'potongan_hadir_rp')),
                 'total_potongan_hukdis_rp' => array_sum(array_column($sampelAcuan, 'potongan_hukdis_rp')),
                 'total_p1_bruto' => array_sum(array_column($sampelAcuan, 'p1_bruto')),
-                'total_pajak_pph21' => array_sum(array_column($sampelAcuan, 'pajak_pph21_5_persen')),
-                'total_p1_netto' => array_sum(array_column($sampelAcuan, 'p1_netto')),
             ],
             'data' => $sampelAcuan,
         ]);

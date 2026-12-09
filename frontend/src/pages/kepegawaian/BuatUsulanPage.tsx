@@ -227,7 +227,7 @@ export default function BuatUsulanPage() {
         dokumen_sk: skFile,
         dokumen_spmt: spmtFile,
       })
-      toast.success(res?.message || `Usulan ${res?.usulan?.kode_usulan || ""} berhasil diajukan ke Verifikator.`)
+      toast.success(res?.message || `Usulan ${res?.usulan?.kode_usulan || ""} berhasil diajukan dan menunggu persetujuan PJ Unit.`)
       navigate("/kepegawaian/usulan")
     } catch (err: any) {
       const msg = err?.response?.data?.message
@@ -508,7 +508,7 @@ export default function BuatUsulanPage() {
           <Link to="/kepegawaian/usulan">Batal</Link>
         </Button>
         <Button onClick={kirim} disabled={!valid || saving}>
-          <Send /> {saving ? "Mengajukan..." : "Ajukan ke Verifikator"}
+          <Send /> {saving ? "Mengajukan..." : "Ajukan ke PJ Unit"}
         </Button>
       </div>
     </>

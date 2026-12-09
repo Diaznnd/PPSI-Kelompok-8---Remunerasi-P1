@@ -492,7 +492,7 @@ export default function PersiapanPerhitunganPage() {
                 </div>
               ) : (
                 <div className="max-h-80 overflow-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full min-w-[74rem] text-left text-xs">
                     <thead className="sticky top-0 bg-muted/70 text-[11px] font-semibold text-muted-foreground backdrop-blur">
                       <tr>
                         <th className="px-4 py-2.5">NIP</th>
@@ -501,34 +501,54 @@ export default function PersiapanPerhitunganPage() {
                         <th className="px-3 py-2.5 text-center">Hadir</th>
                         <th className="px-3 py-2.5 text-center">Cuti/Izin</th>
                         <th className="px-3 py-2.5 text-center">Alfa</th>
-                        <th className="px-3 py-2.5 text-center">TL / PSW</th>
+                        <th className="px-2 py-2.5 text-center">TL.1</th>
+                        <th className="px-2 py-2.5 text-center">TL.2</th>
+                        <th className="px-2 py-2.5 text-center">TL.3</th>
+                        <th className="px-2 py-2.5 text-center">TL.4</th>
+                        <th className="px-2 py-2.5 text-center">TL.5</th>
+                        <th className="px-2 py-2.5 text-center">TL.6</th>
+                        <th className="px-2 py-2.5 text-center">PSW.1</th>
+                        <th className="px-2 py-2.5 text-center">PSW.2</th>
+                        <th className="px-2 py-2.5 text-center">PSW.3</th>
+                        <th className="px-2 py-2.5 text-center">PSW.4</th>
+                        <th className="px-2 py-2.5 text-center">PSW.5</th>
+                        <th className="px-2 py-2.5 text-center">PSW.6</th>
                         <th className="px-4 py-2.5 text-center">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
-                      {filteredPresensi.map((row) => (
-                        <tr key={row.id || row.nip} className="hover:bg-muted/30">
-                          <td className="px-4 py-2 font-mono text-[11px] text-muted-foreground">{row.nip}</td>
-                          <td className="px-4 py-2 font-medium text-foreground">{row.nama}</td>
-                          <td className="px-3 py-2 text-center">{row.hari_kerja}</td>
-                          <td className="px-3 py-2 text-center font-medium text-emerald-700 dark:text-emerald-400">{row.hadir}</td>
-                          <td className="px-3 py-2 text-center">{row.cuti_izin}</td>
-                          <td className="px-3 py-2 text-center text-rose-600 dark:text-rose-400">{row.tidak_hadir}</td>
-                          <td className="px-3 py-2 text-center">{row.tl} / {row.psw}</td>
-                          <td className="px-4 py-2 text-center">
-                            <span
-                              className={cn(
-                                "inline-flex rounded px-2 py-0.5 text-[10px] font-semibold uppercase",
-                                row.status_validasi === "valid"
-                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
-                              )}
-                            >
-                              {row.status_validasi || "valid"}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
+                      {filteredPresensi.map((row) => {
+                        const tlArr = Array.isArray(row.tl_detail) ? row.tl_detail : [0, 0, 0, 0, 0, 0]
+                        const pswArr = Array.isArray(row.psw_detail) ? row.psw_detail : [0, 0, 0, 0, 0, 0]
+                        return (
+                          <tr key={row.id || row.nip} className="hover:bg-muted/30">
+                            <td className="px-4 py-2 font-mono text-[11px] text-muted-foreground">{row.nip}</td>
+                            <td className="px-4 py-2 font-medium text-foreground">{row.nama}</td>
+                            <td className="px-3 py-2 text-center">{row.hari_kerja}</td>
+                            <td className="px-3 py-2 text-center font-medium text-emerald-700 dark:text-emerald-400">{row.hadir}</td>
+                            <td className="px-3 py-2 text-center">{row.cuti_izin}</td>
+                            <td className="px-3 py-2 text-center text-rose-600 dark:text-rose-400">{row.tidak_hadir}</td>
+                            {[0, 1, 2, 3, 4, 5].map((i) => (
+                              <td key={`tl-${i}`} className="px-2 py-2 text-center tabular-nums">{tlArr[i] ?? 0}</td>
+                            ))}
+                            {[0, 1, 2, 3, 4, 5].map((i) => (
+                              <td key={`psw-${i}`} className="px-2 py-2 text-center tabular-nums">{pswArr[i] ?? 0}</td>
+                            ))}
+                            <td className="px-4 py-2 text-center">
+                              <span
+                                className={cn(
+                                  "inline-flex rounded px-2 py-0.5 text-[10px] font-semibold uppercase",
+                                  row.status_validasi === "valid"
+                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                                    : "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+                                )}
+                              >
+                                {row.status_validasi || "valid"}
+                              </span>
+                            </td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>

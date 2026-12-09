@@ -46,14 +46,6 @@ export const bendaharaService = {
   },
 
   /**
-   * Melakukan koreksi presensi pegawai pada fase draft
-   */
-  async koreksiPresensi(nip: string, payload: any) {
-    const res = await api.put(`/bendahara/koreksi-presensi/${nip}`, payload)
-    return res.data
-  },
-
-  /**
    * Mengajukan perhitungan P1 ke Verifikator
    */
   async ajukan(payload: { periode: string; psk_nama?: string; psk_nip?: string; catatan?: string }) {
@@ -88,8 +80,28 @@ export const bendaharaService = {
   /**
    * Mengambil data analisis rekapitulasi P1 unit kerja
    */
-  async getRekapitulasi(periode: string = "2026-10") {
-    const res = await api.get("/bendahara/rekapitulasi", { params: { periode } })
+  async getRekapitulasi(periode: string = "2026-10", pengajuanId?: string | number) {
+    const res = await api.get("/bendahara/rekapitulasi", {
+      params: { periode, ...(pengajuanId ? { pengajuan_id: pengajuanId } : {}) },
+    })
+    return res.data
+  },
+
+  /**
+   * Mengambil data Lembar Verifikasi pengajuan P1 unit kerja
+   */
+  async getLembarVerifikasi(id: string) {
+    const res = await api.get(`/bendahara/lembar-verifikasi/${id}`)
+    return res.data
+  },
+
+  /**
+   * Mengunduh PDF Lembar Verifikasi pengajuan P1 unit kerja
+   */
+  async exportLembarVerifikasiPdf(id: string) {
+    const res = await api.get(`/bendahara/lembar-verifikasi/${id}/pdf`, {
+      responseType: "blob",
+    })
     return res.data
   },
 }

@@ -16,7 +16,7 @@ class LaporanController extends Controller
     protected function authorizeUpt(Request $request): void
     {
         $user = $request->user();
-        if (!$user || !$user->hasRole('upt_remunerasi')) {
+        if (! $user || ! $user->hasRole('upt_remunerasi')) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang sebagai UPT Remunerasi.');
         }
     }
@@ -34,7 +34,7 @@ class LaporanController extends Controller
         ]);
 
         $periode = $this->normalizePeriode($validated['periode'] ?? $request->query('periode'));
-        
+
         // Ambil semua pengajuan periode ini
         $pengajuanList = PengajuanP1::with(['unitKerja'])
             ->where('periode', $periode)
@@ -47,7 +47,7 @@ class LaporanController extends Controller
             return [
                 'id' => (string) $pengajuan->id,
                 'pengajuan_id' => $pengajuan->id,
-                'nomor_pengajuan' => $pengajuan->nomor_pengajuan ?? ('P1-' . $pengajuan->id),
+                'nomor_pengajuan' => $pengajuan->nomor_pengajuan ?? ('P1-'.$pengajuan->id),
                 'unit_id' => $pengajuan->unit_id,
                 'unit' => $pengajuan->unitKerja?->nama ?? 'Unit',
                 'jenis_unit' => $pengajuan->unitKerja?->jenis ?? '-',
@@ -56,8 +56,6 @@ class LaporanController extends Controller
                 'total_remunerasi' => (float) ($pengajuan->total_remunerasi ?? $hasilList->sum('p1_gross')),
                 'total_pengurangan' => (float) ($pengajuan->total_pengurangan ?? $hasilList->sum('potongan_total')),
                 'total_bruto' => (float) $pengajuan->total_bruto,
-                'total_pajak' => (float) $hasilList->sum('pajak_pph21'),
-                'total_netto' => (float) $hasilList->sum('p1_netto'),
                 'status' => $pengajuan->status,
                 'diajukan_pada' => $pengajuan->diajukan_at?->translatedFormat('d F Y') ?? '-',
                 'tanggal_pengajuan' => $pengajuan->diajukan_at?->format('Y-m-d H:i:s'),
@@ -71,8 +69,6 @@ class LaporanController extends Controller
             'total_remunerasi' => $rekapPerUnit->sum('total_remunerasi'),
             'total_pengurangan' => $rekapPerUnit->sum('total_pengurangan'),
             'total_bruto' => $rekapPerUnit->sum('total_bruto'),
-            'total_pajak' => $rekapPerUnit->sum('total_pajak'),
-            'total_netto' => $rekapPerUnit->sum('total_netto'),
         ];
 
         // Rekapitulasi per kelompok status kepegawaian (sesuai kelompok Amprah)
@@ -81,21 +77,20 @@ class LaporanController extends Controller
             ->get();
 
         $kelompokMap = [
-            'Pejabat Pengelola & PNS (100%)' => fn ($h) => (int) round((float) ($h->persen_status ?? 100)) === 100 && !str_contains(strtoupper((string) ($h->pegawai?->status_kepegawaian ?? '')), 'CPNS'),
+            'Pejabat Pengelola & PNS (100%)' => fn ($h) => (int) round((float) ($h->persen_status ?? 100)) === 100 && ! str_contains(strtoupper((string) ($h->pegawai?->status_kepegawaian ?? '')), 'CPNS'),
             'CPNS & CPT-PTNBH (80%)' => fn ($h) => (int) round((float) ($h->persen_status ?? 100)) === 80 || in_array(strtoupper((string) ($h->pegawai?->status_kepegawaian ?? '')), ['CPNS', 'CPT-PTNBH'], true),
             'Tugas Belajar' => fn ($h) => (int) round((float) ($h->persen_status ?? 100)) <= 75 || ($h->pegawai?->status_tugas_belajar === 'tugas_belajar'),
         ];
 
         $rekapPerKelompok = collect($kelompokMap)->map(function ($filterFn, $label) use ($hasilPeriode) {
             $rows = $hasilPeriode->filter($filterFn);
+
             return [
                 'kelompok' => $label,
                 'jumlah_pegawai' => $rows->count(),
                 'total_remunerasi' => (float) $rows->sum('p1_gross'),
                 'total_pengurangan' => (float) $rows->sum('potongan_total'),
                 'total_bruto' => (float) $rows->sum('p1_setelah_potongan'),
-                'total_pajak' => (float) $rows->sum('pajak_pph21'),
-                'total_netto' => (float) $rows->sum('p1_netto'),
             ];
         })->values();
 
@@ -107,7 +102,7 @@ class LaporanController extends Controller
             '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des',
         ];
         $hasilTahunan = HasilPerhitungan::where('periode', 'like', "{$tahun}-%")
-            ->select('periode', DB::raw('SUM(p1_gross) as gross'), DB::raw('SUM(p1_setelah_potongan) as bruto'), DB::raw('SUM(pajak_pph21) as pajak'), DB::raw('SUM(p1_netto) as netto'), DB::raw('COUNT(*) as pegawai'))
+            ->select('periode', DB::raw('SUM(p1_gross) as gross'), DB::raw('SUM(p1_setelah_potongan) as bruto'), DB::raw('COUNT(*) as pegawai'))
             ->groupBy('periode')
             ->get()
             ->keyBy('periode');
@@ -115,14 +110,15 @@ class LaporanController extends Controller
         $trenBulanan = collect($namaBulan)->map(function ($label, $mm) use ($tahun, $hasilTahunan) {
             $kode = "{$tahun}-{$mm}";
             $row = $hasilTahunan->get($kode);
+
             return [
                 'kode' => $kode,
                 'bulan' => "{$label} {$tahun}",
                 'pegawai' => (int) ($row->pegawai ?? 0),
                 'gross' => (float) ($row->gross ?? 0),
                 'bruto' => (float) ($row->bruto ?? 0),
-                'pajak' => (float) ($row->pajak ?? 0),
-                'netto' => (float) ($row->netto ?? 0),
+                'pajak' => 0.0,
+                'netto' => (float) ($row->bruto ?? 0),
             ];
         })->values();
 
@@ -240,17 +236,11 @@ class LaporanController extends Controller
             ->get();
 
         $laporanPajak = $pengajuanList->map(function ($pengajuan) {
-            $hasilList = HasilPerhitungan::where('pengajuan_id', $pengajuan->id)->get();
-            
             return [
                 'unit' => $pengajuan->unitKerja->nama,
-                'jumlah_wajib_pajak' => $hasilList->where('pajak_pph21', '>', 0)->count(),
+                'jumlah_wajib_pajak' => 0,
                 'total_bruto' => (float) $pengajuan->total_bruto,
-                'total_pajak' => (float) $hasilList->sum('pajak_pph21'),
-                'total_netto' => (float) $hasilList->sum('p1_netto'),
-                'persentase_pajak' => $pengajuan->total_bruto > 0 
-                    ? round(($hasilList->sum('pajak_pph21') / $pengajuan->total_bruto) * 100, 2)
-                    : 0,
+                'persentase_pajak' => 0,
             ];
         });
 
@@ -258,8 +248,6 @@ class LaporanController extends Controller
             'total_unit' => $laporanPajak->count(),
             'total_wajib_pajak' => $laporanPajak->sum('jumlah_wajib_pajak'),
             'total_bruto' => $laporanPajak->sum('total_bruto'),
-            'total_pajak' => $laporanPajak->sum('total_pajak'),
-            'total_netto' => $laporanPajak->sum('total_netto'),
         ];
 
         return response()->json([
@@ -297,12 +285,10 @@ class LaporanController extends Controller
             ->get();
 
         // Klasifikasi tepat waktu vs terlambat
-        $tepatWaktu = $pengajuanList->filter(fn ($p) => 
-            $p->diajukan_at && $p->diajukan_at->lte($batasTanggal)
+        $tepatWaktu = $pengajuanList->filter(fn ($p) => $p->diajukan_at && $p->diajukan_at->lte($batasTanggal)
         );
 
-        $terlambat = $pengajuanList->filter(fn ($p) => 
-            $p->diajukan_at && $p->diajukan_at->gt($batasTanggal)
+        $terlambat = $pengajuanList->filter(fn ($p) => $p->diajukan_at && $p->diajukan_at->gt($batasTanggal)
         );
 
         return response()->json([

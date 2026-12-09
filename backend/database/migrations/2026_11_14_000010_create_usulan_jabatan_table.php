@@ -16,6 +16,9 @@ return new class extends Migration
             $table->string('NIP', 30)->nullable();
             $table->foreign('NIP')->references('NIP')->on('pegawai')->nullOnDelete();
             $table->foreignId('unit_id')->nullable()->constrained('unit_kerja')->nullOnDelete();
+            $table->foreignId('unit_baru_id')->nullable()->constrained('unit_kerja')->nullOnDelete();
+            $table->unsignedTinyInteger('minggu_mutasi')->nullable()->comment('Minggu ke berapa mutasi terjadi dalam bulan: 1-2 = unit baru, 3-4 = unit lama');
+            $table->foreignId('effective_unit_id')->nullable()->constrained('unit_kerja')->nullOnDelete()->comment('Unit efektif untuk perhitungan P1');
             $table->foreignId('jabatan_lama_id')->nullable()->constrained('jabatan')->nullOnDelete();
             $table->foreignId('jabatan_id')->nullable()->constrained('jabatan')->nullOnDelete();
             $table->integer('nomor_urutan')->nullable();
@@ -36,4 +39,3 @@ return new class extends Migration
         Schema::dropIfExists('usulan_jabatan');
     }
 };
-

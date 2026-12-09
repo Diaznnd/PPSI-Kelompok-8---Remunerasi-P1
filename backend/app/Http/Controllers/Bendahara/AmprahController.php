@@ -10,6 +10,7 @@ use App\Models\RoleUnit;
 use App\Models\UnitKerja;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class AmprahController extends Controller
 {
@@ -23,7 +24,7 @@ class AmprahController extends Controller
             ->where('aktif', true)
             ->first();
 
-        if (!$roleUnit || !$roleUnit->unit_id) {
+        if (! $roleUnit || ! $roleUnit->unit_id) {
             return null;
         }
 
@@ -38,7 +39,7 @@ class AmprahController extends Controller
         $user = $request->user();
         $unit = $this->getBendaharaUnit($user);
 
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
@@ -77,7 +78,7 @@ class AmprahController extends Controller
         $user = $request->user();
         $unit = $this->getBendaharaUnit($user);
 
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
@@ -111,14 +112,14 @@ class AmprahController extends Controller
         $periodeLabel = $this->formatPeriodeLabel($periodeKode);
         $bulanBayar = $periodeLabel;
         if (preg_match('/^(\d{4})-(\d{2})$/', $periodeKode, $m)) {
-            $nextMonth = \Illuminate\Support\Carbon::createFromDate((int) $m[1], (int) $m[2], 1)->addMonth();
+            $nextMonth = Carbon::createFromDate((int) $m[1], (int) $m[2], 1)->addMonth();
             $bulanBayar = $this->formatPeriodeLabel($nextMonth->format('Y-m'));
         }
 
         $totalRemP1 = (float) $hasilList->sum('remP1');
         $totalPengurangan = (float) $hasilList->sum('pengurangan');
         $totalBruto = (float) ($amprah?->total_bruto ?? $hasilList->sum('bruto'));
-        $nomorAmprah = $amprah?->nomor_amprah ?? ('AMP-' . $id);
+        $nomorAmprah = $amprah?->nomor_amprah ?? ('AMP-'.$id);
         $kelompok = $amprah?->kelompok ?? 'Semua Pegawai';
         $tglTerbit = $amprah?->tanggal_terbit?->translatedFormat('d F Y') ?? '-';
 
@@ -128,6 +129,7 @@ class AmprahController extends Controller
                 'nama' => $unit->nama,
             ],
             'id' => (string) ($amprah?->id ?? $id),
+            'pengajuan_id' => $amprah?->pengajuan_id,
             'nomor' => $nomorAmprah,
             'kelompok' => $kelompok,
             'periode' => $periodeLabel,

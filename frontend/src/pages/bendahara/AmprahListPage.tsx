@@ -11,11 +11,14 @@ import { AmprahDokumenResmi } from "@/components/bendahara/AmprahDokumenResmi"
 import { downloadAmprahPdf } from "@/components/bendahara/amprahPdf"
 import { type Amprah } from "@/types/bendahara"
 import { bendaharaService } from "@/services/bendaharaService"
+import { pjUnitService } from "@/services/pjUnitService"
 import { rupiah } from "@/lib/format"
 import { buatDaftarPeriode } from "@/lib/periode"
 
 export default function AmprahListPage() {
   const { akun } = useAuth()
+  const isPjUnit = akun?.peran === "penanggung_jawab"
+  const amprahBasePath = isPjUnit ? "/pj-unit/amprah" : "/bendahara/amprah"
   const [loading, setLoading] = useState(true)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [printingId, setPrintingId] = useState<string | null>(null)
@@ -27,7 +30,9 @@ export default function AmprahListPage() {
     const fetchAmprahList = async () => {
       try {
         setLoading(true)
-        const res = await bendaharaService.getAmprahList()
+        const res = isPjUnit
+          ? await pjUnitService.getAmprahList()
+          : await bendaharaService.getAmprahList()
         if (res && res.length > 0) setDaftar(res)
       } catch (error) {
         console.error("Error fetching amprah list:", error)
@@ -60,7 +65,9 @@ export default function AmprahListPage() {
   const handleUnduhAmprahPdf = async (amprahItem: Amprah) => {
     try {
       setDownloadingId(amprahItem.id)
-      const detail = await bendaharaService.getAmprahDetail(amprahItem.id)
+      const detail = isPjUnit
+        ? await pjUnitService.getAmprahDetail(amprahItem.id)
+        : await bendaharaService.getAmprahDetail(amprahItem.id)
       await downloadAmprahPdf(detail, unitNama)
       toast.success(`Dokumen PDF Amprah ${amprahItem.periode} berhasil diunduh.`)
     } catch {
@@ -73,7 +80,9 @@ export default function AmprahListPage() {
   const handleCetakAmprah = async (amprahItem: Amprah) => {
     try {
       setPrintingId(amprahItem.id)
-      const detail = await bendaharaService.getAmprahDetail(amprahItem.id)
+      const detail = isPjUnit
+        ? await pjUnitService.getAmprahDetail(amprahItem.id)
+        : await bendaharaService.getAmprahDetail(amprahItem.id)
       setPrintAmprah(detail)
       setTimeout(() => {
         window.print()
@@ -266,7 +275,7 @@ export default function AmprahListPage() {
                           {a.tersedia ? (
                             <div className="flex items-center gap-1.5">
                               <Button asChild variant="outline" size="sm" className="h-7 gap-1 px-2.5 text-[11px]">
-                                <Link to={`/bendahara/amprah/${a.id}`}>
+                                <Link to={`${amprahBasePath}/${a.id}`}>
                                   <Eye className="size-3" /> Lihat
                                 </Link>
                               </Button>

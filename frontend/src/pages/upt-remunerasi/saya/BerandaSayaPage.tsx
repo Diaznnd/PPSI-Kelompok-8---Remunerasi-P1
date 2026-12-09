@@ -69,7 +69,7 @@ export default function BerandaSayaPage() {
   const slipColumns: ColumnDef<SlipSayaItem>[] = [
     { header: "Periode", cell: (row) => <span className="font-medium">{row.periode}</span> },
     { header: "Nomor Slip", cell: (row) => <span className="font-mono text-xs">{row.nomorSlip}</span> },
-    { header: "Jumlah Netto", cell: (row) => <RupiahText value={row.jumlahNetto} className="font-semibold text-emerald-700" /> },
+    { header: "Jumlah Bruto", cell: (row) => <RupiahText value={row.jumlahBruto} className="font-semibold text-emerald-700" /> },
     { header: "Status", cell: (row) => <StatusBadge status={row.status} /> },
     {
       header: "Aksi",
@@ -154,7 +154,7 @@ export default function BerandaSayaPage() {
               <div className="rounded-xl border bg-muted/30 p-4">
                 <p className="text-xs text-muted-foreground">Periode {slipTerbaru.periode}</p>
                 <p className="mt-1 text-2xl font-bold text-emerald-700">
-                  <RupiahText value={slipTerbaru.jumlahNetto} />
+                  <RupiahText value={slipTerbaru.jumlahBruto} />
                 </p>
                 <p className="mt-1 font-mono text-xs text-muted-foreground">{slipTerbaru.nomorSlip}</p>
               </div>

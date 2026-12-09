@@ -20,7 +20,7 @@ class DashboardController extends Controller
     protected function authorizeUpt(Request $request): void
     {
         $user = $request->user();
-        if (!$user || !$user->hasRole('upt_remunerasi')) {
+        if (! $user || ! $user->hasRole('upt_remunerasi')) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang sebagai UPT Remunerasi.');
         }
     }
@@ -58,10 +58,9 @@ class DashboardController extends Controller
         $totalPengurangan = (float) $pengajuanList->sum('total_pengurangan');
         $totalBruto = (float) $pengajuanList->sum('total_bruto');
 
-        // Netto dan pajak dari hasil perhitungan
-        $hasilQuery = HasilPerhitungan::where('periode', $periode);
-        $totalNetto = (float) (clone $hasilQuery)->sum('p1_netto');
-        $totalPajak = (float) (clone $hasilQuery)->sum('pajak_pph21');
+        // SIREMUN-P1 hanya mengelola perhitungan Bruto P1 (pajak & netto dikelola di SAKU)
+        $totalNetto = $totalBruto;
+        $totalPajak = 0.0;
 
         // Format daftar status pengajuan per unit
         $daftarUnitKerja = UnitKerja::where('aktif', true)->get()->map(function ($unit) use ($pengajuanList, $periode) {
@@ -69,13 +68,18 @@ class DashboardController extends Controller
             $status = $p ? $p->status : 'belum_mengajukan';
 
             $step = 0;
-            if ($status === 'diajukan') $step = 1;
-            elseif (in_array($status, ['diverifikasi', 'terverifikasi'])) $step = 2;
-            elseif (in_array($status, ['netto_ditetapkan', 'disahkan'])) $step = 3;
-            elseif (in_array($status, ['disetujui', 'selesai', 'amprah_tersedia'])) $step = 4;
+            if ($status === 'diajukan') {
+                $step = 1;
+            } elseif (in_array($status, ['diverifikasi', 'terverifikasi'])) {
+                $step = 2;
+            } elseif (in_array($status, ['netto_ditetapkan', 'disahkan'])) {
+                $step = 3;
+            } elseif (in_array($status, ['disetujui', 'selesai', 'amprah_tersedia'])) {
+                $step = 4;
+            }
 
             return [
-                'id' => $p ? (string) $p->id : 'unit-' . $unit->id,
+                'id' => $p ? (string) $p->id : 'unit-'.$unit->id,
                 'unit_id' => $unit->id,
                 'unit' => $unit->nama,
                 'tipe' => $unit->jenis,
@@ -83,7 +87,7 @@ class DashboardController extends Controller
                 'bendahara' => $p?->bendahara_nama ?? 'Belum Ditugaskan',
                 'pegawai' => $p ? HasilPerhitungan::where('pengajuan_id', $p->id)->count() : 0,
                 'total' => (float) ($p?->total_bruto ?? 0),
-                'netto' => (float) ($p ? HasilPerhitungan::where('pengajuan_id', $p->id)->sum('p1_netto') : 0),
+                'netto' => (float) ($p?->total_bruto ?? 0),
                 'status' => $status,
                 'step' => $step,
                 'diajukan_pada' => $p?->diajukan_at?->translatedFormat('d F Y, H.i'),
@@ -116,8 +120,6 @@ class DashboardController extends Controller
                 'total_remunerasi' => $totalRemunerasi,
                 'total_pengurangan' => $totalPengurangan,
                 'total_bruto' => $totalBruto,
-                'total_pajak' => $totalPajak,
-                'total_netto' => $totalNetto,
             ],
             'pengajuan_unit' => $daftarUnitKerja,
             'audit_terbaru' => $auditTerbaru,

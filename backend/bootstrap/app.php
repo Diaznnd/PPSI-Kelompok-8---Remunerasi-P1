@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\CekPeran;
+use App\Http\Middleware\CheckAbility;
+use App\Http\Middleware\CheckPresensiLock;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,10 +17,11 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
-        'peran' => \App\Http\Middleware\CekPeran::class,
-        'ability' => \App\Http\Middleware\CheckAbility::class,
-    ]);
-})
+            'peran' => CekPeran::class,
+            'ability' => CheckAbility::class,
+            'presensi.lock' => CheckPresensiLock::class,
+        ]);
+    })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

@@ -102,12 +102,10 @@ export default function SlipDetailPage() {
   const absensi = slip.absensi || {}
   const remP1Awal = Number(slip.RemunerasiP1 || 0)
   const pengurangan = Number(slip.PenguranganKehadiran || 0)
-  const pajak = Number(slip.PajakPPh21 || 0)
-  const netto = Number(slip.JumlahNetto || 0)
+  const bruto = Number(slip.JumlahBruto || 0)
   const baseTotal = Math.max(remP1Awal, 1)
-  const pctNetto = Math.min(100, Math.round((netto / baseTotal) * 100))
-  const pctPajak = Math.min(100 - pctNetto, Math.round((pajak / baseTotal) * 100))
-  const pctPotongan = Math.max(0, 100 - pctNetto - pctPajak)
+  const pctBruto = Math.min(100, Math.round((bruto / baseTotal) * 100))
+  const pctPotongan = Math.max(0, 100 - pctBruto)
 
   const unduhSlipPdf = async () => {
     if (!slip || downloading) return
@@ -181,7 +179,7 @@ export default function SlipDetailPage() {
               Total P1 Bruto (Terverifikasi)
             </p>
             <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-foreground">
-              {rupiah(slip.JumlahBruto || netto)}
+              {rupiah(bruto)}
             </p>
             <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
               Masih perhitungan Bruto • PPh 21 &amp; Netto final diproses di SAKU
@@ -196,7 +194,7 @@ export default function SlipDetailPage() {
             <div className="flex flex-wrap items-center gap-4 text-[11px]">
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2 rounded-full bg-slate-700 dark:bg-slate-300" />
-                Bruto Terverifikasi {pctNetto}%
+                Bruto Terverifikasi {pctBruto}%
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2 rounded-full bg-rose-500" />
@@ -207,8 +205,8 @@ export default function SlipDetailPage() {
           <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
             <div
               className="bg-slate-700 dark:bg-slate-300"
-              style={{ width: `${pctNetto}%` }}
-              title={`Bruto: ${rupiah(slip.JumlahBruto || netto)}`}
+              style={{ width: `${pctBruto}%` }}
+              title={`Bruto: ${rupiah(bruto)}`}
             />
             <div
               className="bg-rose-500"
@@ -439,7 +437,7 @@ export default function SlipDetailPage() {
                 Jumlah Bruto Terverifikasi
               </span>
               <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
-                {rupiah(slip.JumlahBruto || netto)}
+                {rupiah(bruto)}
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground">Belum termasuk potongan pajak di SAKU</p>
             </div>

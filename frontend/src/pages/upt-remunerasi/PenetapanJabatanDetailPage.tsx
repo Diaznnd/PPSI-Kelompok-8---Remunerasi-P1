@@ -2,8 +2,6 @@ import { useState, useEffect } from "react"
 import { useParams, Link, useNavigate } from "react-router-dom"
 import {
   ArrowLeft,
-  Check,
-  X,
   CheckCircle2,
   FileText,
   Download,
@@ -35,19 +33,11 @@ export default function PenetapanJabatanDetailPage() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<any>(null)
-  const [isApproveOpen, setIsApproveOpen] = useState(false)
-  const [isRejectOpen, setIsRejectOpen] = useState(false)
+  // Read-only mode: removed approval/rejection states
   const [isPdfPreviewOpen, setIsPdfPreviewOpen] = useState(false)
   const [previewDoc, setPreviewDoc] = useState<{ nama_file: string; preview_url: string; ada_file?: boolean } | null>(null)
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null)
   const [loadingPdf, setLoadingPdf] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
-
-  const [rejectMode, setRejectMode] = useState<"dikembalikan" | "ditolak">("dikembalikan")
-  const [rejectReason, setRejectReason] = useState("")
-  const [rejectError, setRejectError] = useState("")
-  const [skPenetapan, setSkPenetapan] = useState("")
 
   useEffect(() => {
     if (id) {
@@ -114,62 +104,7 @@ export default function PenetapanJabatanDetailPage() {
   }
 
   const selisihP1 = data ? data.p1Baru - data.p1Lama : 0
-  const isActionable = data?.status === "diverifikasi" || data?.status === "terverifikasi"
-
-  const handleConfirmTetapkan = async () => {
-    setSaveError(null)
-    setSubmitting(true)
-    
-    try {
-      await uptRemunerasiService.tetapkanJabatan(id!, {
-        sk_penetapan: skPenetapan,
-        catatan: "Usulan disetujui dan ditetapkan ke riwayat resmi"
-      })
-
-      toast.success(`Jabatan ${data.pegawai} (${data.baru}) berhasil ditetapkan ke riwayat resmi.`)
-      setIsApproveOpen(false)
-      
-      // Refresh data or navigate back
-      setTimeout(() => navigate("/upt-remunerasi/penetapan"), 1500)
-    } catch (error: any) {
-      console.error("Error tetapkan usulan:", error)
-      setSaveError(error.response?.data?.message || "Gagal menetapkan usulan")
-      toast.error("Gagal menetapkan usulan")
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const handleConfirmReject = async () => {
-    if (!rejectReason.trim()) {
-      setRejectError("Catatan / alasan pengembalian atau penolakan wajib diisi.")
-      return
-    }
-
-    setSubmitting(true)
-    try {
-      // Note: Backend might need a reject endpoint
-      // For now, we'll use tetapkan with reject status
-      await uptRemunerasiService.tetapkanJabatan(id!, {
-        catatan: rejectReason.trim(),
-        // status: rejectMode // Backend should handle this
-      })
-
-      toast.success(
-        rejectMode === "dikembalikan"
-        ? "Usulan dikembalikan ke Verifikator untuk perbaikan."
-        : "Usulan jabatan ditolak."
-      )
-      
-      setIsRejectOpen(false)
-      setTimeout(() => navigate("/upt-remunerasi/penetapan"), 1500)
-    } catch (error: any) {
-      console.error("Error reject usulan:", error)
-      toast.error("Gagal memproses penolakan")
-    } finally {
-      setSubmitting(false)
-    }
-  }
+  // READ-ONLY MODE: Removed handleConfirmTetapkan and handleConfirmReject functions
 
   const openPdfPreview = async (doc: { nama_file: string; preview_url: string; ada_file?: boolean }) => {
     if (!doc?.preview_url || !doc?.ada_file) {
@@ -235,53 +170,40 @@ export default function PenetapanJabatanDetailPage() {
         </Button>
       </div>
 
-      <PageHeader
-        title={
-          <div className="flex flex-wrap items-center gap-3">
-            <span>Detail Usulan Jabatan {data.id}</span>
-            <StatusBadge status={data.status} />
-          </div>
-        }
-        subtitle={`Pemeriksaan dan penetapan penyesuaian jabatan/grade pegawai • ${data.pegawai}`}
-        actions={
-          isActionable ? (
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50"
-                disabled={submitting}
-                onClick={() => {
-                  setRejectMode("dikembalikan")
-                  setRejectReason("")
-                  setRejectError("")
-                  setIsRejectOpen(true)
-                }}
-              >
-                <X className="size-4" /> Kembalikan / Tolak
-              </Button>
-              <Button
-                size="sm"
-                className="gap-1.5"
-                disabled={submitting}
-                onClick={() => setIsApproveOpen(true)}
-              >
-                <Check className="size-4" /> Tetapkan ke Riwayat Resmi
-              </Button>
+      <div className="mb-6">
+        <PageHeader
+          title={
+            <div className="flex flex-wrap items-center gap-3">
+              <span>Detail Log Usulan Jabatan {data.id}</span>
+              <StatusBadge status={data.status} />
             </div>
-          ) : (
-            <Badge variant="outline" className="text-xs px-3 py-1 bg-muted/50">
-              Usulan sudah diproses ({data.status})
-            </Badge>
-          )
-        }
-      />
-
-      {saveError && (
-        <WarningBanner variant="error" title="Gagal Menetapkan Jabatan">
-          {saveError} Tidak ada perubahan yang disimpan.
-        </WarningBanner>
-      )}
+          }
+          subtitle={`Melihat histori usulan perubahan jabatan/grade pegawai • ${data.pegawai}`}
+          actions={
+            <span className="rounded-full border border-blue-600 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600">
+              READ-ONLY
+            </span>
+          }
+        />
+        
+        {/* READ-ONLY INFO BANNER */}
+        <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
+          <div className="flex items-start gap-3">
+            <div className="rounded-full bg-blue-100 p-2">
+              <svg className="size-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div className="flex-1">
+              <h4 className="text-sm font-semibold text-blue-900">Mode Audit Log (READ-ONLY)</h4>
+              <p className="mt-1 text-xs text-blue-700">
+                Halaman ini hanya untuk melihat histori usulan perubahan jabatan/grade. 
+                Approval usulan kini dilakukan oleh PJ Unit, kemudian sistem akan otomatis menetapkan perubahan data pegawai.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
 
       {data.periodeEfektifSudahDiproses && (
         <WarningBanner variant="warning" title="Periode Efektif Sudah Diproses">
@@ -548,134 +470,7 @@ export default function PenetapanJabatanDetailPage() {
         </div>
       </div>
 
-      <FormDialog
-        open={isApproveOpen}
-        onOpenChange={setIsApproveOpen}
-        title="Tetapkan ke Riwayat Resmi"
-        description="Pastikan seluruh data usulan dan bulan efektif P1 sudah sesuai."
-        footer={
-          <div className="flex justify-end gap-2 w-full">
-            <Button variant="outline" size="sm" onClick={() => setIsApproveOpen(false)} disabled={submitting}>
-              Batal
-            </Button>
-            <Button size="sm" onClick={handleConfirmTetapkan} disabled={submitting}>
-              {submitting ? (
-                <>
-                  <Loader2 className="size-3.5 animate-spin mr-1.5" /> Menetapkan...
-                </>
-              ) : (
-                <>
-                  <Check className="size-3.5 mr-1.5" /> Tetapkan Sekarang
-                </>
-              )}
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-4 text-xs">
-          <div className="space-y-2">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Pegawai:</span>
-              <span className="font-semibold">{data.pegawai}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Perubahan:</span>
-              <span className="font-semibold">{data.lama} → {data.baru}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Mulai Berlaku:</span>
-              <span className="font-semibold text-primary">{data.mulai}</span>
-            </div>
-          </div>
-
-          <div className="pt-2 border-t">
-            <label className="font-semibold text-foreground block mb-1">
-              Nomor SK Penetapan UPT (Opsional)
-            </label>
-            <input
-              type="text"
-              value={skPenetapan}
-              onChange={(e) => setSkPenetapan(e.target.value)}
-              placeholder="Contoh: SK/001/UN16.23/KP/2026"
-              className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-            />
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Nomor SK untuk dokumentasi. Kosongkan jika belum ada.
-            </p>
-          </div>
-
-          {saveError && (
-            <div className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-rose-800">
-              <AlertCircle className="size-4 shrink-0 mt-0.5" />
-              <p className="text-[11px]">{saveError}</p>
-            </div>
-          )}
-
-          <p className="pt-2 border-t text-[11px] text-muted-foreground">
-            Jabatan/grade baru akan dipakai pada perhitungan P1 sesuai tanggal berlaku; riwayat lama tidak dihapus.
-          </p>
-        </div>
-      </FormDialog>
-
-      <FormDialog
-        open={isRejectOpen}
-        onOpenChange={setIsRejectOpen}
-        title="Kembalikan atau Tolak Usulan"
-        description="Berikan alasan atau catatan resmi yang akan dikirimkan ke pengusul dan verifikator."
-        footer={
-          <div className="flex justify-end gap-2 w-full">
-            <Button variant="outline" size="sm" onClick={() => setIsRejectOpen(false)} disabled={submitting}>
-              Batal
-            </Button>
-            <Button variant="destructive" size="sm" onClick={handleConfirmReject} disabled={submitting}>
-              {submitting ? (
-                <>
-                  <Loader2 className="size-3.5 animate-spin mr-1.5" /> Memproses...
-                </>
-              ) : (
-                rejectMode === "dikembalikan" ? "Kembalikan Usulan" : "Tolak Usulan"
-              )}
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-4 text-xs">
-          <div>
-            <label className="font-semibold text-foreground">Tindakan</label>
-            <select
-              value={rejectMode}
-              onChange={(e) => setRejectMode(e.target.value as "dikembalikan" | "ditolak")}
-              className="mt-1 w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-            >
-              <option value="dikembalikan">Kembalikan untuk Perbaikan</option>
-              <option value="ditolak">Tolak Permanen</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="font-semibold text-foreground">
-              Alasan / Catatan Wajib <span className="text-rose-500">*</span>
-            </label>
-            <textarea
-              rows={3}
-              value={rejectReason}
-              onChange={(e) => {
-                setRejectReason(e.target.value)
-                setRejectError("")
-              }}
-              placeholder="Tuliskan alasan pengembalian atau penolakan..."
-              className={`mt-1 w-full rounded-md border p-2.5 text-xs ${
-                rejectError ? "border-rose-500" : "border-input"
-              }`}
-            />
-            {rejectError && (
-              <p className="mt-1 flex items-center gap-1 text-rose-600">
-                <AlertCircle className="size-3.5" /> {rejectError}
-              </p>
-            )}
-          </div>
-        </div>
-      </FormDialog>
+      {/* READ-ONLY: Dialogs dihapus - tidak ada approval action */}
 
       <Dialog
         open={isPdfPreviewOpen}

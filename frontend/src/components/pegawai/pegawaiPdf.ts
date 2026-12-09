@@ -150,9 +150,6 @@ export async function downloadSlipP1Pdf(slip: any) {
   const totalPersenPot = Number(slip?.TotalPersenPengurangan || 0)
   const pengurangan = Number(slip?.PenguranganKehadiran || 0)
   const bruto = Number(slip?.JumlahBruto || 0)
-  const pajak = Number(slip?.PajakPPh21 || 0)
-  const pajakTer = Number(slip?.PajakTER || 0)
-  const netto = Number(slip?.JumlahNetto || 0)
 
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
   const pageWidth = doc.internal.pageSize.getWidth()
@@ -323,24 +320,6 @@ export async function downloadSlipP1Pdf(slip: any) {
   // 4. RINCIAN PEMBAYARAN & PAJAK PENGHASILAN (PPH 21)
   y = renderSectionHeader(doc, y, "4. RINCIAN PEMBAYARAN & PAJAK PENGHASILAN (PPH 21)")
 
-  const pajakRows: any[] = [
-    [
-      "Jumlah Penghasilan Bruto P1 (Remunerasi P1 Bruto - Pengurangan Kehadiran)",
-      { content: formatRupiahPdf(bruto), styles: { fontStyle: "bold" } },
-    ],
-    [
-      "Potongan Pajak Penghasilan (PPh Pasal 21)",
-      { content: `(${formatRupiahPdf(pajak)})`, styles: { textColor: [185, 28, 28] } },
-    ],
-  ]
-
-  if (pajakTer > 0) {
-    pajakRows.push([
-      "Potongan Pajak TER (Tarif Efektif Rata-rata)",
-      { content: `(${formatRupiahPdf(pajakTer)})`, styles: { textColor: [185, 28, 28] } },
-    ])
-  }
-
   autoTable(doc, {
     startY: y,
     margin: { left: 14, right: 14 },
@@ -362,7 +341,12 @@ export async function downloadSlipP1Pdf(slip: any) {
       lineWidth: 0.2,
     },
     head: [["Uraian Perhitungan", "Jumlah (Rupiah)"]],
-    body: pajakRows,
+    body: [
+      [
+        "Jumlah Penghasilan Bruto P1 (Remunerasi P1 Bruto - Pengurangan Kehadiran)",
+        { content: formatRupiahPdf(bruto), styles: { fontStyle: "bold" } },
+      ],
+    ],
     columnStyles: {
       0: { cellWidth: 122 },
       1: { cellWidth: 60, halign: "right" },
@@ -380,15 +364,15 @@ export async function downloadSlipP1Pdf(slip: any) {
   doc.setFont("helvetica", "bold")
   doc.setFontSize(9)
   doc.setTextColor(15, 23, 42)
-  doc.text("TOTAL P1 NETTO DITERIMA", 18, y + 6)
+  doc.text("TOTAL P1 BRUTO DITERIMA", 18, y + 6)
 
   doc.setFontSize(13)
-  doc.text(formatRupiahPdf(netto), pageWidth - 18, y + 7.5, { align: "right" })
+  doc.text(formatRupiahPdf(bruto), pageWidth - 18, y + 7.5, { align: "right" })
 
   doc.setFont("helvetica", "italic")
   doc.setFontSize(7.5)
   doc.setTextColor(51, 65, 85)
-  doc.text(`Terbilang: # ${angkaKeTerbilang(Math.round(netto))} Rupiah #`, 18, y + 11)
+  doc.text(`Terbilang: # ${angkaKeTerbilang(Math.round(bruto))} Rupiah #`, 18, y + 11)
 
   doc.setFont("helvetica", "normal")
   doc.setFontSize(7.8)

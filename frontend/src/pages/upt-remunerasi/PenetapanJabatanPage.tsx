@@ -62,13 +62,13 @@ export default function PenetapanJabatanPage() {
   }
 
   const menungguCount = useMemo(
-    () => usulanList.filter((u) => u.status === "diverifikasi" || u.status === "terverifikasi").length,
+    () => usulanList.filter((u) => u.status === "menunggu_pj" || u.status === "disetujui_pj").length,
     [usulanList]
   )
 
   const filteredData = useMemo(() => {
     return usulanList.filter((item) => {
-      if (activeTab === "menunggu" && item.status !== "diverifikasi" && item.status !== "terverifikasi") return false
+      if (activeTab === "menunggu" && item.status !== "menunggu_pj" && item.status !== "disetujui_pj") return false
 
       const q = search.toLowerCase().trim()
       const matchSearch =
@@ -129,21 +129,21 @@ export default function PenetapanJabatanPage() {
     {
       header: "Aksi",
       cell: (item) => {
-        const isTerverifikasi = item.status === "diverifikasi" || item.status === "terverifikasi"
+        // Read-only mode: semua usulan hanya bisa dilihat
         return (
           <Button
             asChild
-            variant={isTerverifikasi ? "default" : "outline"}
+            variant="outline"
             size="sm"
             className="h-8 text-xs"
           >
             <Link to={`/upt-remunerasi/penetapan/${item.rawId || item.id}`}>
-              {isTerverifikasi ? "Proses" : "Lihat"}
+              Lihat Detail
             </Link>
           </Button>
         )
       },
-      className: "w-24",
+      className: "w-28",
     },
   ]
 
@@ -157,10 +157,15 @@ export default function PenetapanJabatanPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Penetapan Jabatan / Grade"
-        subtitle="Tetapkan usulan perubahan jabatan dan grade pegawai yang telah disetujui Verifikator ke riwayat resmi."
-      />
+      <div className="flex items-start justify-between gap-4">
+        <PageHeader
+          title="Log Usulan Perubahan Jabatan / Grade"
+          subtitle="Melihat histori usulan perubahan jabatan dan grade pegawai. Penetapan dilakukan otomatis setelah PJ Unit menyetujui usulan."
+        />
+        <span className="shrink-0 rounded-full border border-blue-600 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600">
+          READ-ONLY
+        </span>
+      </div>
 
       <div className="flex border-b">
         <button
@@ -171,7 +176,7 @@ export default function PenetapanJabatanPage() {
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
-          Menunggu Penetapan
+          Menunggu PJ / Disetujui PJ
           <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">
             {menungguCount}
           </span>
@@ -220,11 +225,10 @@ export default function PenetapanJabatanPage() {
             className="h-9 rounded-md border border-input bg-background px-3 text-xs disabled:opacity-50"
           >
             <option value="semua">Semua Status</option>
-            <option value="terverifikasi">Terverifikasi</option>
+            <option value="menunggu_pj">Menunggu PJ Unit</option>
+            <option value="disetujui_pj">Disetujui PJ Unit</option>
             <option value="ditetapkan">Ditetapkan</option>
-            <option value="diajukan">Menunggu Verifikasi</option>
-            <option value="dikembalikan">Dikembalikan</option>
-            <option value="ditolak">Ditolak</option>
+            <option value="ditolak_pj">Ditolak PJ Unit</option>
           </select>
         </div>
       </div>

@@ -32,7 +32,7 @@ export default function SlipListPage() {
 
   const ringkasan = useMemo(() => {
     const terbaru = slips[0]
-    const totalBruto = slips.reduce((sum, s) => sum + Number(s.JumlahBruto || s.JumlahNetto || 0), 0)
+    const totalBruto = slips.reduce((sum, s) => sum + Number(s.JumlahBruto || 0), 0)
     const rataBruto = slips.length > 0 ? Math.round(totalBruto / slips.length) : 0
     const avgKehadiran =
       slips.length > 0
@@ -86,7 +86,7 @@ export default function SlipListPage() {
             <Wallet className="size-4 text-emerald-600" />
           </div>
           <p className="mt-2 text-xl font-bold text-foreground">
-            {ringkasan.terbaru ? rupiah(ringkasan.terbaru.JumlahBruto ?? ringkasan.terbaru.JumlahNetto) : "Rp 0"}
+            {ringkasan.terbaru ? rupiah(ringkasan.terbaru.JumlahBruto) : "Rp 0"}
           </p>
           <p className="mt-1 text-[11px] text-muted-foreground">
             {ringkasan.terbaru ? `Periode ${ringkasan.terbaru.Periode} (Bruto)` : "Belum ada periode terbit"}
@@ -170,7 +170,7 @@ export default function SlipListPage() {
                   <TableCell className="text-xs text-rose-600">
                     - {rupiah(Number(s.PenguranganKehadiran || 0))}
                   </TableCell>
-                  <TableCell className="font-bold text-primary">{rupiah(s.JumlahBruto ?? s.JumlahNetto)}</TableCell>
+                  <TableCell className="font-bold text-primary">{rupiah(s.JumlahBruto)}</TableCell>
                   <TableCell>
                     <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
                       {s.StatusSlip}

@@ -40,6 +40,8 @@ interface DetailBaris {
   dinas_luar: number
   terlambat: number
   pulang_cepat: number
+  tl_detail?: number[]
+  psw_detail?: number[]
 }
 
 interface PresensiReportDetail {
@@ -318,7 +320,7 @@ export default function ApprovalPresensiDetailPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[48rem] text-xs">
+            <table className="w-full min-w-[76rem] text-xs">
               <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 font-semibold">NIP / Nama Pegawai</th>
@@ -327,33 +329,51 @@ export default function ApprovalPresensiDetailPage() {
                   <th className="px-3 py-3 text-center font-semibold">Izin</th>
                   <th className="px-3 py-3 text-center font-semibold">Cuti</th>
                   <th className="px-3 py-3 text-center font-semibold">Alfa</th>
-                  <th className="px-3 py-3 text-center font-semibold">Terlambat</th>
-                  <th className="px-3 py-3 text-center font-semibold">Pulang Cepat</th>
+                  <th className="px-2 py-3 text-center font-semibold">TL.1</th>
+                  <th className="px-2 py-3 text-center font-semibold">TL.2</th>
+                  <th className="px-2 py-3 text-center font-semibold">TL.3</th>
+                  <th className="px-2 py-3 text-center font-semibold">TL.4</th>
+                  <th className="px-2 py-3 text-center font-semibold">TL.5</th>
+                  <th className="px-2 py-3 text-center font-semibold">TL.6</th>
+                  <th className="px-2 py-3 text-center font-semibold">PSW.1</th>
+                  <th className="px-2 py-3 text-center font-semibold">PSW.2</th>
+                  <th className="px-2 py-3 text-center font-semibold">PSW.3</th>
+                  <th className="px-2 py-3 text-center font-semibold">PSW.4</th>
+                  <th className="px-2 py-3 text-center font-semibold">PSW.5</th>
+                  <th className="px-2 py-3 text-center font-semibold">PSW.6</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {filteredDetail.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-10 text-center text-muted-foreground">
+                    <td colSpan={18} className="py-10 text-center text-muted-foreground">
                       Tidak ada baris presensi yang cocok.
                     </td>
                   </tr>
                 ) : (
-                  filteredDetail.map((row) => (
-                    <tr key={row.nip} className="hover:bg-muted/30">
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-foreground">{row.nama}</p>
-                        <p className="font-mono text-[10px] text-muted-foreground">{row.nip}</p>
-                      </td>
-                      <td className="px-3 py-3 text-center font-semibold text-emerald-700">{row.hadir}</td>
-                      <td className="px-3 py-3 text-center">{row.sakit}</td>
-                      <td className="px-3 py-3 text-center">{row.izin}</td>
-                      <td className="px-3 py-3 text-center">{row.cuti}</td>
-                      <td className="px-3 py-3 text-center font-medium text-rose-600">{row.alfa}</td>
-                      <td className="px-3 py-3 text-center">{row.terlambat}</td>
-                      <td className="px-3 py-3 text-center">{row.pulang_cepat}</td>
-                    </tr>
-                  ))
+                  filteredDetail.map((row) => {
+                    const tlArr = Array.isArray(row.tl_detail) ? row.tl_detail : [0, 0, 0, 0, 0, 0]
+                    const pswArr = Array.isArray(row.psw_detail) ? row.psw_detail : [0, 0, 0, 0, 0, 0]
+                    return (
+                      <tr key={row.nip} className="hover:bg-muted/30">
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-foreground">{row.nama}</p>
+                          <p className="font-mono text-[10px] text-muted-foreground">{row.nip}</p>
+                        </td>
+                        <td className="px-3 py-3 text-center font-semibold text-emerald-700">{row.hadir}</td>
+                        <td className="px-3 py-3 text-center">{row.sakit}</td>
+                        <td className="px-3 py-3 text-center">{row.izin}</td>
+                        <td className="px-3 py-3 text-center">{row.cuti}</td>
+                        <td className="px-3 py-3 text-center font-medium text-rose-600">{row.alfa}</td>
+                        {[0, 1, 2, 3, 4, 5].map((i) => (
+                          <td key={`tl-${i}`} className="px-2 py-3 text-center tabular-nums">{tlArr[i] ?? 0}</td>
+                        ))}
+                        {[0, 1, 2, 3, 4, 5].map((i) => (
+                          <td key={`psw-${i}`} className="px-2 py-3 text-center tabular-nums">{pswArr[i] ?? 0}</td>
+                        ))}
+                      </tr>
+                    )
+                  })
                 )}
               </tbody>
             </table>

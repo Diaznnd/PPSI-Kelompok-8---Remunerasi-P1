@@ -39,6 +39,7 @@ export default function StatusPengajuanPage() {
             const p = kodeKeLabelPeriode(String(item.periode ?? ""))
             list.push(p)
             map[p] = {
+              id: item.id,
               done: item.done ?? 1,
               dikembalikan: item.dikembalikan ?? false,
               riwayat: item.riwayat ?? [],

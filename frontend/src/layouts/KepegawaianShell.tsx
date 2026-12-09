@@ -11,7 +11,12 @@ const NAV: NavItem[] = [
   { to: "/kepegawaian/dashboard", label: "Beranda", icon: House },
   { to: "/kepegawaian/pegawai", label: "Data Pegawai", icon: Users },
   { to: "/kepegawaian/usulan", label: "Usulan Jabatan/Grade", icon: Building2 },
-  { to: "/kepegawaian/presensi", label: "Presensi & Cuti/Izin", icon: CalendarCheck, grup: "SUMBER DATA P1" },
+  { 
+    to: "/kepegawaian/presensi", 
+    label: "Presensi & Cuti/Izin", 
+    icon: CalendarCheck, 
+    grup: "SUMBER DATA P1" 
+  },
   { to: "/kepegawaian/hukuman", label: "Hukuman Disiplin", icon: Gavel, grup: "SUMBER DATA P1" },
   { to: "/kepegawaian/pengaduan", label: "Pengaduan Pegawai", icon: MessageSquare, grup: "LAYANAN PEGAWAI" },
 ]

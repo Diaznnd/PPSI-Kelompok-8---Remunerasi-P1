@@ -35,16 +35,11 @@ type SlipPegawaiRow = {
   statusKepegawaian?: string
   pengaliStatus?: number
   p1Gross: number
-  pajak: number
-  p1Netto: number
-  netto: number
   p1SetelahPotongan?: number
   statusSlip: SlipPegawaiStatus
   rekeningMasked: string
   nilaiJabatan: number
   remunerasiPerJabatan: number
-  pajakTer: number
-  tabPajak: number
   tarifPajakPersen?: number
   rincianKehadiran?: any[]
   rincianHukdis?: string
@@ -89,16 +84,11 @@ export default function SlipDetailPage() {
           statusKepegawaian: p.status_kepegawaian || 'Aktif',
           pengaliStatus: p.pengali_status || 100,
           p1Gross: p.p1_bruto || 0,
-          pajak: p.pajak || 0,
-          p1Netto: p.p1_netto || 0,
-          netto: p.p1_netto || 0,
           p1SetelahPotongan: p.p1_setelah_potongan || p.p1_bruto || 0,
           statusSlip: p.slip_terbit ? "terbit" : p.slip_gagal ? "gagal" : "belum_terbit",
           rekeningMasked: p.rekening_masked || "Bank Nagari •••• ****",
           nilaiJabatan: p.nilai_jabatan || 0,
           remunerasiPerJabatan: p.remun_per_jabatan || 0,
-          pajakTer: p.pajak_ter || p.pajak || 0,
-          tabPajak: p.tab_pajak || 0,
           tarifPajakPersen: p.tarif_pajak_persen || 5,
           rincianKehadiran: p.rincian_kehadiran || [],
           rincianHukdis: p.rincian_hukdis || 'Tidak ada hukuman disiplin',
@@ -270,8 +260,8 @@ export default function SlipDetailPage() {
           <span className="text-rose-700 font-medium">- {rupiah(selectedSlip.pajak)}</span>
         </div>
         <div className="flex justify-between text-sm font-bold text-emerald-800 border-t border-emerald-200 pt-1.5">
-          <span>Jumlah Netto Diterima</span>
-          <span>{rupiah(selectedSlip.p1Netto)}</span>
+          <span>Jumlah Bruto Diterima</span>
+          <span>{rupiah(selectedSlip.p1Gross)}</span>
         </div>
         <div className="flex justify-between text-[11px] text-muted-foreground pt-1">
           <span>Rekening Tujuan</span>

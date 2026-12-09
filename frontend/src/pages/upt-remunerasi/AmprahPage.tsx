@@ -72,7 +72,6 @@ export default function AmprahPage() {
             periode: item.periode || activePeriode,
             pegawai: Number(item.jumlah ?? item.pegawai ?? item.jumlah_pegawai ?? 0),
             total: Number(item.total_bruto ?? item.total ?? item.p1_gross ?? 0),
-            netto: Number(item.netto ?? item.total_netto ?? item.p1_netto ?? 0),
             status: tersedia ? "amprah_tersedia" : item.status || "draft",
             diajukanPada: item.terbit || item.diajukan_pada || "-",
           } as UPTPengajuan,

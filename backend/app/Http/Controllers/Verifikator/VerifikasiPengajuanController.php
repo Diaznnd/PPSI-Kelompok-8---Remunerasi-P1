@@ -8,10 +8,7 @@ use App\Models\HasilPerhitungan;
 use App\Models\HukumanDisiplin;
 use App\Models\Pegawai;
 use App\Models\PengajuanP1;
-use App\Models\PresensiBulanan;
 use App\Models\RiwayatStatus;
-use App\Models\RoleUnit;
-use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -73,6 +70,7 @@ class VerifikasiPengajuanController extends Controller
     protected function formatStatus(?string $status): string
     {
         $st = strtolower(trim($status ?? 'diajukan'));
+
         return match ($st) {
             'diverifikasi', 'terverifikasi' => 'Diverifikasi',
             'dikembalikan', 'ditolak' => 'Dikembalikan',
@@ -118,7 +116,7 @@ class VerifikasiPengajuanController extends Controller
                 // Sudah diverifikasi: ada riwayat verifikasi atau status diverifikasi
                 $query->where(function ($q) {
                     $q->whereIn('status', ['diverifikasi', 'terverifikasi'])
-                      ->orWhereHas('riwayatStatus', fn($r) => $r->where('ke_status', 'diverifikasi'));
+                        ->orWhereHas('riwayatStatus', fn ($r) => $r->where('ke_status', 'diverifikasi'));
                 });
             } elseif ($st === 'dikembalikan') {
                 $query->whereIn('status', ['dikembalikan', 'ditolak']);
@@ -128,16 +126,16 @@ class VerifikasiPengajuanController extends Controller
                 // Menunggu verifikasi: status diajukan atau belum ada riwayat verifikasi
                 $query->where(function ($q) {
                     $q->where('status', 'diajukan')
-                      ->orWhere(function ($sq) {
-                          $sq->whereIn('status', ['draft', 'amprah_tersedia', 'disetujui', 'selesai'])
-                             ->whereDoesntHave('riwayatStatus', fn($r) => $r->where('ke_status', 'diverifikasi'));
-                      });
+                        ->orWhere(function ($sq) {
+                            $sq->whereIn('status', ['draft', 'amprah_tersedia', 'disetujui', 'selesai'])
+                                ->whereDoesntHave('riwayatStatus', fn ($r) => $r->where('ke_status', 'diverifikasi'));
+                        });
                 });
             } else {
                 $query->where('status', $st);
             }
         } else {
-            // Default: tampilkan SEMUA pengajuan (termasuk yang sudah diverifikasi) 
+            // Default: tampilkan SEMUA pengajuan (termasuk yang sudah diverifikasi)
             // agar verifikator bisa melihat histori dan data real
             // Jika ingin hanya yang belum diverifikasi, uncomment baris di bawah:
             // $query->where(function ($q) {
@@ -154,7 +152,7 @@ class VerifikasiPengajuanController extends Controller
                 $tglDiajukan = $p->diajukan_at ?? $p->created_at ?? Carbon::now();
                 $nomor = $p->nomor_pengajuan ?: sprintf('P1-2026-09-%03d', $p->id);
                 $statusFormatted = $this->formatStatus($p->status);
-                
+
                 // Cek apakah pengajuan sudah diverifikasi berdasarkan riwayat status
                 $sudahDiverifikasi = $p->riwayatStatus->contains(function ($r) {
                     return in_array(strtolower($r->ke_status ?? ''), ['diverifikasi', 'terverifikasi'], true);
@@ -163,11 +161,11 @@ class VerifikasiPengajuanController extends Controller
                     return in_array(strtolower($r->ke_status ?? ''), ['disetujui', 'selesai', 'disahkan'], true);
                 });
                 $dikembalikan = strtolower($p->status) === 'dikembalikan';
-                
+
                 // Hitung hari tertahan hanya untuk pengajuan yang belum selesai
                 // (Diajukan atau Dikembalikan). Jika sudah Diverifikasi/Disetujui, tidak tertahan lagi
                 $hariTertahan = null;
-                if (!$sudahDiverifikasi && !$sudahDisetujui && !$dikembalikan) {
+                if (! $sudahDiverifikasi && ! $sudahDisetujui && ! $dikembalikan) {
                     // Hanya hitung untuk yang masih "Diajukan" (menunggu verifikasi)
                     $hari = max(0, (int) Carbon::parse($tglDiajukan)->diffInDays(Carbon::now()));
                     if ($hari > 0) {
@@ -193,8 +191,8 @@ class VerifikasiPengajuanController extends Controller
                     return [
                         'ke' => (int) ($p->pengajuan_ke ?: 1),
                         'judul' => $judul,
-                        'waktu' => Carbon::parse($r->dicatat_at ?? $r->created_at)->translatedFormat('d F Y, H.i') . ' WIB',
-                        'oleh' => ($r->pegawai?->nama ?? 'Sistem') . ' • ' . (str_contains(strtolower($judul), 'bendahara') ? 'Bendahara' : 'Verifikator'),
+                        'waktu' => Carbon::parse($r->dicatat_at ?? $r->created_at)->translatedFormat('d F Y, H.i').' WIB',
+                        'oleh' => ($r->pegawai?->nama ?? 'Sistem').' • '.(str_contains(strtolower($judul), 'bendahara') ? 'Bendahara' : 'Verifikator'),
                         'catatan' => $r->catatan_alasan,
                         'selesai' => in_array(strtolower($r->ke_status ?? ''), ['diverifikasi', 'disetujui', 'selesai'], true),
                     ];
@@ -205,8 +203,8 @@ class VerifikasiPengajuanController extends Controller
                         [
                             'ke' => (int) ($p->pengajuan_ke ?: 1),
                             'judul' => 'Diajukan Bendahara',
-                            'waktu' => Carbon::parse($tglDiajukan)->translatedFormat('d F Y, H.i') . ' WIB',
-                            'oleh' => ($p->bendahara_nama ?? 'Bendahara') . ' • Bendahara',
+                            'waktu' => Carbon::parse($tglDiajukan)->translatedFormat('d F Y, H.i').' WIB',
+                            'oleh' => ($p->bendahara_nama ?? 'Bendahara').' • Bendahara',
                             'catatan' => null,
                             'selesai' => true,
                         ],
@@ -239,7 +237,7 @@ class VerifikasiPengajuanController extends Controller
                     'total_setelah' => $totalSetelah,
                     'tanggalDiajukan' => Carbon::parse($tglDiajukan)->translatedFormat('d F Y'),
                     'tanggal_diajukan' => Carbon::parse($tglDiajukan)->format('Y-m-d'),
-                    'waktuDiajukan' => Carbon::parse($tglDiajukan)->translatedFormat('d F Y, H.i') . ' WIB',
+                    'waktuDiajukan' => Carbon::parse($tglDiajukan)->translatedFormat('d F Y, H.i').' WIB',
                     'bendahara' => $p->bendahara_nama ?? 'Bendahara Unit',
                     'status' => $statusFormatted,
                     'status_raw' => $p->status,
@@ -247,7 +245,7 @@ class VerifikasiPengajuanController extends Controller
                     'pengajuan_ke' => (int) ($p->pengajuan_ke ?: 1),
                     'tertahanHari' => $hariTertahan,
                     'tertahan_hari' => $hariTertahan,
-                    'diperbarui' => Carbon::parse($p->updated_at ?? $tglDiajukan)->translatedFormat('d F Y, H.i') . ' WIB',
+                    'diperbarui' => Carbon::parse($p->updated_at ?? $tglDiajukan)->translatedFormat('d F Y, H.i').' WIB',
                     'riwayat' => $riwayatList->values()->all(),
                     'sudah_diverifikasi' => $sudahDiverifikasi,
                 ];
@@ -356,7 +354,7 @@ class VerifikasiPengajuanController extends Controller
             }
             if ((float) $h->persen_hukdis > 0) {
                 $potonganRincian[] = [
-                    'label' => 'Potongan hukuman disiplin (' . (float) $h->persen_hukdis . '%)',
+                    'label' => 'Potongan hukuman disiplin ('.(float) $h->persen_hukdis.'%)',
                     'nominal' => (float) ($gross * ((float) $h->persen_hukdis / 100)),
                 ];
             }
@@ -369,8 +367,8 @@ class VerifikasiPengajuanController extends Controller
                 'status' => $statusKepegawaian,
                 'hariKerja' => $hariKerja,
                 'tidakHadir' => $tidakHadir,
-                'potKehadiran' => ((float) ($h->persen_potongan_hadir ?? 0)) . '%',
-                'potHukdis' => ((float) ($h->persen_hukdis ?? 0)) . '%',
+                'potKehadiran' => ((float) ($h->persen_potongan_hadir ?? 0)).'%',
+                'potHukdis' => ((float) ($h->persen_hukdis ?? 0)).'%',
                 'gross' => $gross,
                 'setelahPotongan' => $setelah,
                 'penanda' => $penanda,
@@ -401,8 +399,8 @@ class VerifikasiPengajuanController extends Controller
             return [
                 'ke' => (int) ($pengajuan->pengajuan_ke ?: 1),
                 'judul' => $judul,
-                'waktu' => Carbon::parse($r->dicatat_at ?? $r->created_at)->translatedFormat('d F Y, H.i') . ' WIB',
-                'oleh' => ($r->pegawai?->nama ?? 'Sistem') . ' • ' . (str_contains(strtolower($judul), 'bendahara') ? 'Bendahara' : 'Verifikator'),
+                'waktu' => Carbon::parse($r->dicatat_at ?? $r->created_at)->translatedFormat('d F Y, H.i').' WIB',
+                'oleh' => ($r->pegawai?->nama ?? 'Sistem').' • '.(str_contains(strtolower($judul), 'bendahara') ? 'Bendahara' : 'Verifikator'),
                 'catatan' => $r->catatan_alasan,
                 'selesai' => in_array(strtolower($r->ke_status ?? ''), ['diverifikasi', 'disetujui', 'selesai'], true),
             ];
@@ -413,8 +411,8 @@ class VerifikasiPengajuanController extends Controller
                 [
                     'ke' => (int) ($pengajuan->pengajuan_ke ?: 1),
                     'judul' => 'Diajukan Bendahara',
-                    'waktu' => Carbon::parse($tglDiajukan)->translatedFormat('d F Y, H.i') . ' WIB',
-                    'oleh' => ($pengajuan->bendahara_nama ?? 'Bendahara') . ' • Bendahara',
+                    'waktu' => Carbon::parse($tglDiajukan)->translatedFormat('d F Y, H.i').' WIB',
+                    'oleh' => ($pengajuan->bendahara_nama ?? 'Bendahara').' • Bendahara',
                     'catatan' => null,
                     'selesai' => true,
                 ],
@@ -457,7 +455,7 @@ class VerifikasiPengajuanController extends Controller
                 'unit_id' => $pengajuan->unit_id,
                 'periode' => $pengajuan->periode ?? 'Oktober 2026',
                 'bendahara' => $pengajuan->bendahara_nama ?? 'Bendahara Unit',
-                'waktuDiajukan' => Carbon::parse($tglDiajukan)->translatedFormat('d F Y, H.i') . ' WIB',
+                'waktuDiajukan' => Carbon::parse($tglDiajukan)->translatedFormat('d F Y, H.i').' WIB',
                 'tanggalDiajukan' => Carbon::parse($tglDiajukan)->translatedFormat('d F Y'),
                 'jumlahPegawai' => $jumlahPegawai,
                 'totalGross' => $totalGross,
@@ -467,8 +465,8 @@ class VerifikasiPengajuanController extends Controller
                 'status_raw' => $pengajuan->status,
                 'ke' => (int) ($pengajuan->pengajuan_ke ?: 1),
                 // Bisa diputuskan jika: status diajukan ATAU belum pernah diverifikasi
-                'bisa_memutuskan' => strtolower($pengajuan->status ?? '') === 'diajukan' 
-                    || !$sudahDiverifikasi,
+                'bisa_memutuskan' => strtolower($pengajuan->status ?? '') === 'diajukan'
+                    || ! $sudahDiverifikasi,
                 'sudah_diverifikasi' => $sudahDiverifikasi,
                 'ringkasan_validasi' => $ringkasanValidasi,
                 'daftar_periksa' => $daftarPeriksa,
@@ -495,7 +493,7 @@ class VerifikasiPengajuanController extends Controller
 
         if ($sudahDiverifikasi) {
             return response()->json([
-                'message' => "Pengajuan ini sudah pernah diverifikasi sebelumnya. Tidak dapat diverifikasi ulang.",
+                'message' => 'Pengajuan ini sudah pernah diverifikasi sebelumnya. Tidak dapat diverifikasi ulang.',
             ], 422);
         }
 
@@ -511,49 +509,8 @@ class VerifikasiPengajuanController extends Controller
             $pengajuan->status = 'diverifikasi';
             $pengajuan->save();
 
-            // Terbitkan Slip P1 Bruto & siapkan Amprah Bruto otomatis setelah verifikasi selesai
-            $hasilList = \App\Models\HasilPerhitungan::with('pegawai')->where('pengajuan_id', $pengajuan->id)->get();
-            foreach ($hasilList as $h) {
-                $bruto = (float) $h->p1_setelah_potongan;
-                $h->pajak_pph21 = 0;
-                $h->p1_netto = $bruto;
-                $h->slip_terbit_at = $now;
-                $h->amprah_terbit_at = $now;
-                if (!$h->slip_file_path) {
-                    $h->slip_file_path = 'slips/' . $pengajuan->periode . '_' . $h->NIP . '.pdf';
-                }
-                $h->save();
-            }
-
-            $jenisList = $hasilList
-                ->map(fn ($h) => $h->pegawai?->jenis ?? $h->pegawai?->status_kepegawaian)
-                ->filter()
-                ->unique()
-                ->values()
-                ->all();
-            $kelompokAmprah = count($jenisList) > 0 ? implode(' / ', $jenisList) : 'Semua Pegawai';
-            $periodeClean = preg_replace('/[^0-9]/', '', (string) $pengajuan->periode) ?: $now->format('Ym');
-            $nomorAmprah = 'AMP' . $periodeClean . str_pad((string) $pengajuan->id, 6, '0', STR_PAD_LEFT);
-            $totalBruto = (float) ($pengajuan->total_bruto ?? $hasilList->sum('p1_setelah_potongan'));
-
-            \App\Models\Amprah::updateOrCreate(
-                ['pengajuan_id' => $pengajuan->id],
-                [
-                    'nomor_amprah' => $nomorAmprah,
-                    'kelompok' => $kelompokAmprah,
-                    'status' => 'terbit',
-                    'total_remunerasi' => (float) ($pengajuan->total_remunerasi ?? $hasilList->sum('p1_gross')),
-                    'total_pengurangan' => (float) ($pengajuan->total_pengurangan ?? $hasilList->sum('potongan_total')),
-                    'total_bruto' => $totalBruto,
-                    'total_pajak' => 0,
-                    'total_netto' => $totalBruto,
-                    'jumlah_pegawai' => $hasilList->count(),
-                    'tanggal_terbit' => $now,
-                    'psk_nama' => $user->nama ?? 'Tim Verifikator UPT Remunerasi',
-                    'psk_nip' => $user->NIP,
-                    'bendahara_nama' => $pengajuan->bendahara_nama ?? 'Bendahara Unit',
-                ]
-            );
+            // ✅ Verifikator hanya memverifikasi, TIDAK menerbitkan slip/amprah
+            // Slip & Amprah akan diterbitkan oleh UPT Remunerasi saat pengesahan
 
             // Catat Riwayat Status
             RiwayatStatus::create([
@@ -569,18 +526,18 @@ class VerifikasiPengajuanController extends Controller
             AuditLog::create([
                 'NIP' => $user->NIP,
                 'unit_id' => $pengajuan->unit_id,
-                'aksi' => 'Menyetujui pengajuan (Verifikasi Bruto & Terbit Slip Bruto)',
+                'aksi' => 'Verifikasi Pengajuan P1 (Bruto)',
                 'objek_type' => 'PengajuanP1',
                 'objek_id' => $pengajuan->id,
-                'nilai_sebelum' => ['status' => $statusSebelum, 'pengajuan_ke' => $pengajuan->pengajuan_ke],
-                'nilai_sesudah' => ['status' => 'diverifikasi', 'total_bruto' => $totalBruto, 'nomor_amprah' => $nomorAmprah],
+                'nilai_sebelum' => ['status' => $statusSebelum],
+                'nilai_sesudah' => ['status' => 'diverifikasi'],
                 'alasan' => $catatanAlasan,
                 'dicatat_at' => $now,
             ]);
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Pengajuan P1 berhasil diverifikasi hingga Bruto. Slip P1 Bruto pegawai dan Amprah untuk BPP siap.',
+                'message' => 'Pengajuan P1 berhasil diverifikasi dan diteruskan ke UPT Remunerasi untuk pengesahan.',
                 'data' => [
                     'id' => $pengajuan->nomor_pengajuan ?: $pengajuan->id,
                     'status' => 'Diverifikasi',
@@ -607,7 +564,7 @@ class VerifikasiPengajuanController extends Controller
 
         if ($sudahDiverifikasi) {
             return response()->json([
-                'message' => "Pengajuan ini sudah pernah diverifikasi sebelumnya. Tidak dapat dikembalikan.",
+                'message' => 'Pengajuan ini sudah pernah diverifikasi sebelumnya. Tidak dapat dikembalikan.',
             ], 422);
         }
 

@@ -11,9 +11,11 @@ use App\Models\Jabatan;
 use App\Models\ParameterRemunerasi;
 use App\Models\Pegawai;
 use App\Models\Pengaduan;
+use App\Models\PresensiReport;
 use App\Models\RoleUnit;
 use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
+use App\Services\UsulanJabatanService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -22,10 +24,17 @@ use Illuminate\Support\Facades\Storage;
 
 class UsulanJabatanController extends Controller
 {
+    protected UsulanJabatanService $usulanService;
+
+    public function __construct(UsulanJabatanService $usulanService)
+    {
+        $this->usulanService = $usulanService;
+    }
+
     protected function getKepegawaianRoleUnit(Request $request): ?RoleUnit
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return null;
         }
 
@@ -66,7 +75,7 @@ class UsulanJabatanController extends Controller
         $jabatanBaru = $u->jabatan;
         $jabatanLama = $u->jabatanLama;
 
-        if (!$jabatanLama) {
+        if (! $jabatanLama) {
             $usulanSebelumnya = UsulanJabatan::with('jabatan.grade')
                 ->where('NIP', $u->NIP)
                 ->whereIn('status', ['ditetapkan', 'diverifikasi'])
@@ -105,11 +114,11 @@ class UsulanJabatanController extends Controller
         ];
         $jenisLabel = $jenisMap[strtolower($u->jenis_perubahan ?? '')] ?? ($u->jenis_perubahan ?: 'Promosi');
 
-        $skNama = $u->dokumen?->nama_file ?? ($u->dokumen?->file_path ? basename($u->dokumen->file_path) : 'SK_' . str_replace(' ', '_', $pegawai?->nama ?? $u->NIP) . '.pdf');
-        $spmtNama = $u->dokumenSpmt?->nama_file ?? ($u->dokumenSpmt?->file_path ? basename($u->dokumenSpmt->file_path) : 'SPMT_' . str_replace(' ', '_', $pegawai?->nama ?? $u->NIP) . '.pdf');
+        $skNama = $u->dokumen?->nama_file ?? ($u->dokumen?->file_path ? basename($u->dokumen->file_path) : 'SK_'.str_replace(' ', '_', $pegawai?->nama ?? $u->NIP).'.pdf');
+        $spmtNama = $u->dokumenSpmt?->nama_file ?? ($u->dokumenSpmt?->file_path ? basename($u->dokumenSpmt->file_path) : 'SPMT_'.str_replace(' ', '_', $pegawai?->nama ?? $u->NIP).'.pdf');
 
         $jejak = $u->jejak;
-        if (empty($jejak) || !is_array($jejak)) {
+        if (empty($jejak) || ! is_array($jejak)) {
             $jejak = [
                 [
                     'label' => 'Diajukan',
@@ -262,7 +271,7 @@ class UsulanJabatanController extends Controller
             ->count();
 
         // Rekap presensi terkini & status approval
-        $presensiTerkini = \App\Models\PresensiReport::where('unit_id', $unitId)
+        $presensiTerkini = PresensiReport::where('unit_id', $unitId)
             ->latest('id')
             ->first();
 
@@ -372,6 +381,7 @@ class UsulanJabatanController extends Controller
             ->values()
             ->map(function ($r, $idx) {
                 $gKode = $r->jabatan?->grade?->kode_grade ?? '-';
+
                 return [
                     'id' => $r->id,
                     'jabatan' => $r->jabatan?->nama_jabatan ?? '-',
@@ -406,7 +416,7 @@ class UsulanJabatanController extends Controller
             $mime = strtolower($file->getClientMimeType() ?: $file->getMimeType() ?: '');
             $sizeBytes = $file->getSize();
 
-            if ($ext !== 'pdf' || ($mime !== '' && !str_contains($mime, 'pdf'))) {
+            if ($ext !== 'pdf' || ($mime !== '' && ! str_contains($mime, 'pdf'))) {
                 return response()->json([
                     'message' => "Format berkas {$fieldName} ditolak (NFR-11): Dokumen pendukung SK/SPMT hanya diterima dalam format PDF.",
                     'errors' => [
@@ -448,7 +458,7 @@ class UsulanJabatanController extends Controller
         foreach (['sk', 'spmt'] as $strField) {
             if ($request->filled($strField) && is_string($request->input($strField))) {
                 $val = trim($request->input($strField));
-                if (!str_ends_with(strtolower($val), '.pdf')) {
+                if (! str_ends_with(strtolower($val), '.pdf')) {
                     return response()->json([
                         'message' => "Format dokumen {$strField} ditolak (NFR-11): Dokumen pendukung SK/SPMT wajib berformat PDF.",
                         'errors' => [
@@ -474,11 +484,11 @@ class UsulanJabatanController extends Controller
         // Resolusi jabatan_id dari master data UPT Remunerasi (FR-04 & FR-30)
         // Penentuan grade dilakukan otomatis oleh sistem berdasarkan master Jabatan -> Grade
         $jabatanId = $request->input('jabatan_id');
-        if (!$jabatanId && ($request->filled('jabatan_baru') || $request->filled('jabatanBaru'))) {
+        if (! $jabatanId && ($request->filled('jabatan_baru') || $request->filled('jabatanBaru'))) {
             $namaJabatan = trim((string) ($request->input('jabatan_baru') ?? $request->input('jabatanBaru')));
             $jabatanModel = Jabatan::with('grade')->where('nama_jabatan', $namaJabatan)->first();
 
-            if (!$jabatanModel) {
+            if (! $jabatanModel) {
                 return response()->json([
                     'message' => "Jabatan '{$namaJabatan}' tidak terdaftar pada daftar master Jabatan UPT Remunerasi (FR-04 & FR-30).",
                     'errors' => [
@@ -526,7 +536,7 @@ class UsulanJabatanController extends Controller
             ], 403);
         }
 
-        if (!$pegawai->aktif) {
+        if (! $pegawai->aktif) {
             return response()->json([
                 'message' => 'Tidak dapat mengajukan perubahan jabatan/grade untuk pegawai yang berstatus nonaktif.',
                 'errors' => [
@@ -537,19 +547,19 @@ class UsulanJabatanController extends Controller
 
         // Cek apakah pegawai masih memiliki usulan yang sedang berjalan (belum ditetapkan)
         $usulanMenggantung = UsulanJabatan::where('NIP', $pegawai->NIP)
-            ->whereIn('status', ['diajukan'])
+            ->whereIn('status', ['diajukan', 'menunggu_pj', 'disetujui_pj'])
             ->exists();
         if ($usulanMenggantung) {
             return response()->json([
-                'message' => 'Pegawai ini masih memiliki usulan perubahan jabatan/grade yang sedang menunggu pemeriksaan Verifikator.',
+                'message' => 'Pegawai ini masih memiliki usulan perubahan jabatan/grade yang sedang menunggu persetujuan PJ Unit.',
                 'errors' => [
-                    'NIP' => ['Masih terdapat usulan aktif yang sedang diperiksa Verifikator untuk pegawai ini.'],
+                    'NIP' => ['Masih terdapat usulan aktif yang sedang diproses untuk pegawai ini.'],
                 ],
             ], 422);
         }
 
-        $unitBaruIdInput = !empty($validated['unit_baru_id']) ? (int) $validated['unit_baru_id'] : null;
-        if ($validated['jenis_perubahan'] === 'mutasi' && (!$unitBaruIdInput || $unitBaruIdInput === (int) $pegawai->unit_id)) {
+        $unitBaruIdInput = ! empty($validated['unit_baru_id']) ? (int) $validated['unit_baru_id'] : null;
+        if ($validated['jenis_perubahan'] === 'mutasi' && (! $unitBaruIdInput || $unitBaruIdInput === (int) $pegawai->unit_id)) {
             return response()->json([
                 'message' => 'Unit kerja tujuan wajib dipilih dan harus berbeda dari unit kerja saat ini untuk Mutasi Unit Kerja.',
                 'errors' => [
@@ -566,7 +576,7 @@ class UsulanJabatanController extends Controller
             ->first();
 
         $adaPindahUnit = $unitBaruIdInput && $unitBaruIdInput !== (int) $pegawai->unit_id;
-        if (!$adaPindahUnit && $usulanResmiTerakhir && (int) $usulanResmiTerakhir->jabatan_id === (int) $validated['jabatan_id']) {
+        if (! $adaPindahUnit && $usulanResmiTerakhir && (int) $usulanResmiTerakhir->jabatan_id === (int) $validated['jabatan_id']) {
             return response()->json([
                 'message' => 'Jabatan dan grade yang diusulkan sama persis dengan jabatan/grade pegawai yang sedang berlaku saat ini.',
                 'errors' => [
@@ -597,7 +607,7 @@ class UsulanJabatanController extends Controller
                 $dokumenSk = DokumenPendukung::create([
                     'akun_id' => $user?->id,
                     'nama_file' => $skNama,
-                    'file_path' => 'dokumen_usulan/' . $skNama,
+                    'file_path' => 'dokumen_usulan/'.$skNama,
                     'jenis' => 'SK',
                     'jenis_dokumen' => 'SK Jabatan',
                     'ukuran_kb' => 1200,
@@ -626,7 +636,7 @@ class UsulanJabatanController extends Controller
                 $dokumenSpmt = DokumenPendukung::create([
                     'akun_id' => $user?->id,
                     'nama_file' => $spmtNama,
-                    'file_path' => 'dokumen_usulan/' . $spmtNama,
+                    'file_path' => 'dokumen_usulan/'.$spmtNama,
                     'jenis' => 'SPMT',
                     'jenis_dokumen' => 'SPMT',
                     'ukuran_kb' => 832,
@@ -649,14 +659,21 @@ class UsulanJabatanController extends Controller
             ];
 
             // Logika Pasal 16 ayat (4): tanggal 1–15 berlaku efektif P1 bulan berjalan (unit baru); 16–31 bulan berikutnya (tetap unit lama bulan ini)
-            $unitBaruId = !empty($validated['unit_baru_id']) ? (int) $validated['unit_baru_id'] : null;
+            $unitBaruId = ! empty($validated['unit_baru_id']) ? (int) $validated['unit_baru_id'] : null;
             $effectiveUnitId = $pegawai->unit_id;
             if ($unitBaruId && $unitBaruId !== (int) $pegawai->unit_id) {
                 $tglBerlaku = Carbon::parse($validated['tanggal_berlaku']);
                 $effectiveUnitId = $tglBerlaku->day <= 15 ? $unitBaruId : (int) $pegawai->unit_id;
             }
 
-            // FR-04: Usulan tersimpan dengan status 'diajukan' menunggu pemeriksaan Verifikator (bukan langsung riwayat resmi)
+            // FR-04: Usulan tersimpan dengan status 'menunggu_pj' menunggu approval PJ Unit
+            $tanggalBerlakuCarbon = Carbon::parse($validated['tanggal_berlaku']);
+            $effectiveUnitIdFinal = $this->usulanService->tentukanEffectiveUnit(
+                $pegawai->unit_id,
+                $unitBaruId,
+                $tanggalBerlakuCarbon
+            );
+
             $usulan = UsulanJabatan::create([
                 'dokumen_id' => $dokumenSkId,
                 'dokumen_spmt_id' => $dokumenSpmtId,
@@ -664,13 +681,13 @@ class UsulanJabatanController extends Controller
                 'NIP' => $validated['NIP'],
                 'unit_id' => $pegawai->unit_id,
                 'unit_baru_id' => $unitBaruId,
-                'effective_unit_id' => $effectiveUnitId,
+                'effective_unit_id' => $effectiveUnitIdFinal,
                 'jabatan_lama_id' => $usulanResmiTerakhir?->jabatan_id,
                 'jabatan_id' => $validated['jabatan_id'],
                 'nomor_urutan' => $nomorUrutan,
                 'tanggal_berlaku' => $validated['tanggal_berlaku'],
                 'alasan' => $validated['alasan'] ?? 'Pengajuan perubahan jabatan/grade berdasarkan SK dan SPMT.',
-                'status' => 'diajukan',
+                'status' => 'menunggu_pj',
                 'jenis_perubahan' => $validated['jenis_perubahan'],
                 'jejak' => $jejakAwal,
                 'diajukan_at' => now(),
@@ -693,14 +710,17 @@ class UsulanJabatanController extends Controller
                     'jabatan_baru' => $usulan->jabatan?->nama_jabatan,
                     'grade_baru' => $usulan->jabatan?->grade?->kode_grade,
                     'tanggal_berlaku' => $validated['tanggal_berlaku'],
-                    'status' => 'diajukan',
+                    'status' => 'menunggu_pj',
                 ],
                 'alasan' => $usulan->alasan,
                 'dicatat_at' => now(),
             ]);
 
+            // Kirim notifikasi ke PJ Unit
+            $this->usulanService->kirimNotifikasiKepadaPj($usulan);
+
             return response()->json([
-                'message' => 'Usulan perubahan jabatan/grade berhasil diajukan dan menunggu pemeriksaan Verifikator.',
+                'message' => 'Usulan perubahan jabatan/grade berhasil diajukan dan menunggu persetujuan PJ Unit.',
                 'usulan' => $this->formatUsulan($usulan),
             ], 201);
         });
@@ -725,9 +745,9 @@ class UsulanJabatanController extends Controller
             ], 403);
         }
 
-        if (!in_array(strtolower($usulan->status), ['diajukan', 'dikembalikan', 'ditolak'], true)) {
+        if (! in_array(strtolower($usulan->status), ['diajukan', 'dikembalikan', 'ditolak'], true)) {
             return response()->json([
-                'message' => 'Usulan dengan status ' . $usulan->status . ' tidak dapat diubah atau diajukan ulang.',
+                'message' => 'Usulan dengan status '.$usulan->status.' tidak dapat diubah atau diajukan ulang.',
             ], 422);
         }
 
@@ -792,7 +812,7 @@ class UsulanJabatanController extends Controller
             if (isset($validated['jenis_perubahan'])) {
                 $usulan->jenis_perubahan = $validated['jenis_perubahan'];
             }
-            if (!empty($validated['tanggal_berlaku'])) {
+            if (! empty($validated['tanggal_berlaku'])) {
                 $usulan->tanggal_berlaku = $validated['tanggal_berlaku'];
             }
             if (array_key_exists('alasan', $validated) && $validated['alasan'] !== null) {
@@ -873,7 +893,7 @@ class UsulanJabatanController extends Controller
 
         // Cek file yang dikirim (bisa 'file', 'dokumen_sk', atau 'dokumen_spmt')
         $fileKey = $request->hasFile('file') ? 'file' : ($request->hasFile('dokumen_spmt') ? 'dokumen_spmt' : 'dokumen_sk');
-        if (!$request->hasFile($fileKey)) {
+        if (! $request->hasFile($fileKey)) {
             return response()->json([
                 'message' => 'Berkas dokumen wajib diunggah.',
                 'errors' => ['file' => ['Berkas dokumen PDF wajib diunggah.']],
@@ -957,16 +977,16 @@ class UsulanJabatanController extends Controller
         $namaFile = $dokumen->nama_file ?: "Dokumen_{$dokumen->id}.pdf";
         $judul = $dokumen->jenis_dokumen ?? $dokumen->jenis ?? 'SK / SPMT Jabatan';
         $pdfContent = "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
-            . "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
-            . "3 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /MediaBox [0 0 612 792] /Contents 5 0 R >> endobj\n"
-            . "4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n"
-            . "5 0 obj << /Length 120 >> stream\nBT /F1 14 Tf 72 720 Td (UNIVERSITAS ANDALAS - DOKUMEN PENDUKUNG: {$judul}) Tj 0 -24 Td ({$namaFile}) Tj ET\nendstream\nendobj\n"
-            . "xref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000229 00000 n \n0000000297 00000 n \n"
-            . "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n469\n%%EOF";
+            ."2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
+            ."3 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /MediaBox [0 0 612 792] /Contents 5 0 R >> endobj\n"
+            ."4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n"
+            ."5 0 obj << /Length 120 >> stream\nBT /F1 14 Tf 72 720 Td (UNIVERSITAS ANDALAS - DOKUMEN PENDUKUNG: {$judul}) Tj 0 -24 Td ({$namaFile}) Tj ET\nendstream\nendobj\n"
+            ."xref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000229 00000 n \n0000000297 00000 n \n"
+            ."trailer << /Size 6 /Root 1 0 R >>\nstartxref\n469\n%%EOF";
 
         return response($pdfContent, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="' . $namaFile . '"',
+            'Content-Disposition' => 'inline; filename="'.$namaFile.'"',
         ]);
     }
 
@@ -987,9 +1007,9 @@ class UsulanJabatanController extends Controller
             ], 403);
         }
 
-        if (!in_array(strtolower($usulan->status), ['diajukan', 'dikembalikan', 'ditolak'], true)) {
+        if (! in_array(strtolower($usulan->status), ['diajukan', 'dikembalikan', 'ditolak'], true)) {
             return response()->json([
-                'message' => 'Usulan dengan status ' . $usulan->status . ' tidak dapat dihapus.',
+                'message' => 'Usulan dengan status '.$usulan->status.' tidak dapat dihapus.',
             ], 422);
         }
 
@@ -1026,6 +1046,7 @@ class UsulanJabatanController extends Controller
             ->map(function ($j) {
                 $kodeGrade = $j->grade?->kode_grade ?? '-';
                 $gradeNum = (int) preg_replace('/\D/', '', $kodeGrade);
+
                 return [
                     'id' => $j->id,
                     'nama_jabatan' => $j->nama_jabatan,
@@ -1038,6 +1059,7 @@ class UsulanJabatanController extends Controller
 
         $gradeList = Grade::orderBy('id')->get()->map(function ($g) {
             $gradeNum = (int) preg_replace('/\D/', '', $g->kode_grade);
+
             return [
                 'id' => $g->id,
                 'kode_grade' => $g->kode_grade,

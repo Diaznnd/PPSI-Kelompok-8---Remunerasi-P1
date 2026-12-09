@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
-import { Calculator, Calendar, Download, Loader2, Search, ShieldCheck, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react"
+import { Link } from "react-router-dom"
+import { ArrowLeft, Calculator, Calendar, Download, Eye, FileText, Loader2, Search, ShieldCheck, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/context/AuthContext"
 import { Badge } from "@/components/ui/badge"
@@ -38,7 +39,10 @@ export default function RekapitulasiPage() {
   })
   const [trenData, setTrenData] = useState<TrenBrutoItem[]>([])
   const [rows, setRows] = useState<any[]>([])
+  const [daftarPengajuan, setDaftarPengajuan] = useState<any[]>([])
+  const [selectedPengajuanId, setSelectedPengajuanId] = useState<string | number | null>(null)
   const [komposisi, setKomposisi] = useState<{ label: string; persen: number; warna: string }[]>([])
+  const [pengajuanInfo, setPengajuanInfo] = useState<{ id: string | number; nomor?: string; status?: string } | null>(null)
 
   const tahunAktif = periode.match(/\d{4}/)?.[0] || String(new Date().getFullYear())
 
@@ -59,9 +63,13 @@ export default function RekapitulasiPage() {
         setLoading(true)
         const res =
           akun?.peran === "penanggung_jawab"
-            ? await pjUnitService.getRekapitulasi({ periode })
-            : await bendaharaService.getRekapitulasi(periode)
+            ? await pjUnitService.getRekapitulasi({
+                periode,
+                ...(selectedPengajuanId ? { pengajuan_id: selectedPengajuanId } : {}),
+              })
+            : await bendaharaService.getRekapitulasi(periode, selectedPengajuanId ?? undefined)
         if (res?.ringkasan) setRingkasan(res.ringkasan)
+        if (Array.isArray(res?.daftar_pengajuan)) setDaftarPengajuan(res.daftar_pengajuan)
         if (Array.isArray(res?.tren_bruto_bulanan) && res.tren_bruto_bulanan.length > 0) {
           setTrenData(
             res.tren_bruto_bulanan.map((item: any) => ({
@@ -84,6 +92,15 @@ export default function RekapitulasiPage() {
         }
         if (res?.komposisi_potongan) setKomposisi(res.komposisi_potongan)
         if (res?.data) setRows(res.data)
+        if (res?.pengajuan_id) {
+          setPengajuanInfo({
+            id: res.pengajuan_id,
+            nomor: res.nomor_pengajuan,
+            status: res.status_pengajuan,
+          })
+        } else {
+          setPengajuanInfo(null)
+        }
       } catch (error) {
         console.error("Error fetching rekapitulasi:", error)
         toast.error("Gagal memuat rekapitulasi P1")
@@ -92,7 +109,7 @@ export default function RekapitulasiPage() {
       }
     }
     fetchRekapitulasi()
-  }, [periode, akun?.peran])
+  }, [periode, selectedPengajuanId, akun?.peran])
 
   const filteredRows = useMemo(() => {
     const q = cari.trim().toLowerCase()
@@ -129,7 +146,10 @@ export default function RekapitulasiPage() {
 
     try {
       setDownloadingExcel(true)
-      const blob = await bendaharaService.downloadRekapExcel(periodeKode)
+      const blob =
+        akun?.peran === "penanggung_jawab"
+          ? await pjUnitService.downloadRekapExcel(periodeKode)
+          : await bendaharaService.downloadRekapExcel(periodeKode)
       const url = URL.createObjectURL(blob)
       const link = document.createElement("a")
       link.href = url
@@ -194,7 +214,7 @@ export default function RekapitulasiPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   {(
                     [
-                      ["periode", "Data Per Periode", Calendar],
+                      ["periode", "Detail Rekapitulasi Pengajuan", Calendar],
                       ["tahunan", "Tren Tahunan", TrendingUp],
                     ] as const
                   ).map(([k, l, Icon]) => (
@@ -220,12 +240,27 @@ export default function RekapitulasiPage() {
                 </Badge>
               </div>
 
-              {tab === "periode" && (
+              {tab === "periode" && !selectedPengajuanId && (
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-xs font-medium text-muted-foreground">Pilih Periode P1:</span>
-                    <Select value={periode} onValueChange={setPeriode}>
-                      <SelectTrigger className="h-9 w-52 text-xs">
+                  <p className="text-xs text-muted-foreground">
+                    Pilih salah satu riwayat pengajuan P1 di bawah ini untuk melihat detail rekapitulasi dan lembar verifikasi.
+                  </p>
+                </div>
+              )}
+
+              {tab === "periode" && selectedPengajuanId && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSelectedPengajuanId(null)}
+                      className="h-9 gap-1.5 text-xs"
+                    >
+                      <ArrowLeft className="size-3.5" /> Kembali ke Daftar Pengajuan
+                    </Button>
+                    <Select value={periode} onValueChange={(val) => { setSelectedPengajuanId(null); setPeriode(val) }}>
+                      <SelectTrigger className="h-9 w-48 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -236,6 +271,20 @@ export default function RekapitulasiPage() {
                         ))}
                       </SelectContent>
                     </Select>
+                    {pengajuanInfo?.nomor && (
+                      <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700 text-[11px]">
+                        {pengajuanInfo.nomor}
+                      </Badge>
+                    )}
+                    {pengajuanInfo?.id && (
+                      <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
+                        <Link
+                          to={`/${akun?.peran === "penanggung_jawab" ? "pj-unit" : "bendahara"}/lembar-verifikasi/${pengajuanInfo.id}`}
+                        >
+                          <FileText className="size-3.5 text-primary" /> Lihat Lembar Verifikasi
+                        </Link>
+                      </Button>
+                    )}
                   </div>
                   <div className="relative w-full sm:w-64">
                     <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
@@ -250,8 +299,8 @@ export default function RekapitulasiPage() {
               )}
             </Panel>
 
-            {/* Kartu Statistik Bruto P1 */}
-            {tab === "periode" ? (
+            {/* Kartu Statistik Bruto P1 (hanya saat melihat detail pengajuan) */}
+            {tab === "periode" && selectedPengajuanId ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Panel className="p-5">
                   <div className="flex items-start justify-between gap-2">
@@ -305,7 +354,7 @@ export default function RekapitulasiPage() {
                   </p>
                 </Panel>
               </div>
-            ) : (
+            ) : tab === "tahunan" ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Panel className="border-emerald-200 bg-emerald-50/40 p-5">
                   <div className="flex items-start justify-between gap-2">
@@ -359,11 +408,72 @@ export default function RekapitulasiPage() {
                   <p className="mt-1 text-[11px] text-muted-foreground">Tahun Anggaran {tahunAktif}</p>
                 </Panel>
               </div>
-            )}
+            ) : null}
 
-            {/* Tabel Utama (Lengkap dengan Pajak PPh 21 & Netto) */}
+            {/* Tabel Utama: Riwayat Pengajuan P1 atau Detail Rekapitulasi */}
             <Panel className="overflow-x-auto p-0">
-              {tab === "periode" ? (
+              {tab === "periode" && !selectedPengajuanId ? (
+                <table className="w-full min-w-[56rem] text-xs">
+                  <thead className="bg-muted/50 text-left text-[11px] font-semibold text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-3">Periode</th>
+                      <th className="px-4 py-3">Nomor Pengajuan</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-center">Pegawai</th>
+                      <th className="px-4 py-3 text-right">Total Bruto P1</th>
+                      <th className="px-4 py-3">Tanggal Diajukan</th>
+                      <th className="px-4 py-3 text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {daftarPengajuan.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="py-10 text-center text-muted-foreground">
+                          Belum ada riwayat pengajuan P1 yang tercatat untuk unit kerja Anda.
+                        </td>
+                      </tr>
+                    )}
+                    {daftarPengajuan.map((p: any) => (
+                      <tr key={p.id} className="transition-colors hover:bg-muted/30">
+                        <td className="px-4 py-3.5 font-semibold text-foreground">{p.periode}</td>
+                        <td className="px-4 py-3.5 font-mono text-[11px] text-foreground">{p.nomor_pengajuan}</td>
+                        <td className="px-4 py-3.5">
+                          <Badge variant="outline" className="text-[11px]">
+                            {p.status}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3.5 text-center tabular-nums">{p.jumlah_pegawai} org</td>
+                        <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-emerald-800">
+                          {rupiah(p.total_bruto || 0)}
+                        </td>
+                        <td className="px-4 py-3.5 text-muted-foreground">{p.diajukan_pada}</td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 gap-1 px-2.5 text-[11px]"
+                              onClick={() => {
+                                setPeriode(p.periode)
+                                setSelectedPengajuanId(p.id)
+                              }}
+                            >
+                              <Eye className="size-3" /> Detail Rekapitulasi
+                            </Button>
+                            <Button asChild variant="ghost" size="sm" className="h-7 gap-1 px-2.5 text-[11px]">
+                              <Link
+                                to={`/${akun?.peran === "penanggung_jawab" ? "pj-unit" : "bendahara"}/lembar-verifikasi/${p.id}`}
+                              >
+                                <FileText className="size-3 text-primary" /> Lembar Verifikasi
+                              </Link>
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : tab === "periode" ? (
                 <table className="w-full min-w-[58rem] text-xs">
                   <thead className="bg-muted/50 text-left text-[11px] font-semibold text-muted-foreground">
                     <tr>

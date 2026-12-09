@@ -91,7 +91,7 @@ export default function StatusPengajuanUnitPage() {
                 )}
               </div>
             </div>
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               <Badge className="bg-white/20 text-white hover:bg-white/25 border-white/30">
                 Tahap {doneStep} dari 4
               </Badge>

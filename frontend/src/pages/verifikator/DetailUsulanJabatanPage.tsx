@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { AlertTriangle, ArrowLeft, CheckCircle2, Download, FileText, Info, Loader2, RotateCcw, TrendingUp } from "lucide-react"
+import { AlertTriangle, ArrowLeft, CheckCircle2, Download, FileText, Info, Loader2, TrendingUp } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Field, PageHeading, Panel } from "@/components/pegawai/shared"
-import { BilahAksi, StatusVerifBadge } from "@/components/verifikator/shared"
-import { KembalikanDialog, SetujuiDialog } from "@/components/verifikator/KeputusanDialog"
+import { StatusVerifBadge } from "@/components/verifikator/shared"
 import { verifikatorService } from "@/services/verifikatorService"
 import { api } from "@/lib/api"
 import type { StatusVerif } from "@/types/verifikator"
@@ -70,8 +69,7 @@ export default function DetailUsulanJabatanPage() {
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null)
   const [loadingPdf, setLoadingPdf] = useState(false)
   const [pdfError, setPdfError] = useState<string | null>(null)
-  const [dlgSetuju, setDlgSetuju] = useState(false)
-  const [dlgKembali, setDlgKembali] = useState(false)
+  // Dialogs dihapus - read-only mode
 
   const loadDetail = useCallback(async () => {
     if (!id) return
@@ -176,27 +174,7 @@ export default function DetailUsulanJabatanPage() {
       .catch(() => toast.error("Gagal mengunduh dokumen PDF."))
   }
 
-  async function handleSetujui() {
-    if (!u) return
-    try {
-      await verifikatorService.setujuiUsulan(u.id, { catatan: "Usulan jabatan disetujui dan diteruskan ke UPT Remunerasi." })
-      toast.success("Usulan diverifikasi dan diteruskan ke UPT Remunerasi.")
-      await loadDetail()
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Gagal menyetujui usulan.")
-    }
-  }
 
-  async function handleKembalikan(alasan: string) {
-    if (!u) return
-    try {
-      await verifikatorService.kembalikanUsulan(u.id, { alasan })
-      toast.success("Usulan berhasil dikembalikan ke Kepegawaian.")
-      await loadDetail()
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Gagal mengembalikan usulan.")
-    }
-  }
 
   return (
     <>
@@ -204,6 +182,24 @@ export default function DetailUsulanJabatanPage() {
         <ArrowLeft className="size-3" /> Kembali Detail Usulan Perubahan Jabatan/Grade
       </Link>
       <PageHeading title="Detail Usulan Perubahan Jabatan/Grade" desc={u.id} action={<StatusVerifBadge status={u.status} />} />
+
+      {/* READ-ONLY INFO BANNER */}
+      <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
+        <div className="flex items-start gap-3">
+          <div className="rounded-full bg-blue-100 p-2">
+            <svg className="size-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div className="flex-1">
+            <h4 className="text-sm font-semibold text-blue-900">Mode Audit Log (READ-ONLY)</h4>
+            <p className="mt-1 text-xs text-blue-700">
+              Halaman ini hanya untuk melihat histori usulan perubahan jabatan/grade. 
+              Approval usulan kini dilakukan oleh PJ Unit, kemudian sistem akan otomatis menetapkan perubahan data pegawai.
+            </p>
+          </div>
+        </div>
+      </div>
 
       <div className="space-y-6 pb-20">
         <Panel className="space-y-4">
@@ -358,32 +354,18 @@ export default function DetailUsulanJabatanPage() {
         )}
       </div>
 
-      {!sudahDiputuskan && (
-        <BilahAksi>
-          <Button variant="ghost" onClick={() => navigate("/verifikator/jabatan")}>
-            <ArrowLeft /> Kembali ke Daftar
-          </Button>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="border-destructive text-destructive hover:bg-destructive/10" onClick={() => setDlgKembali(true)}>
-              <RotateCcw /> Kembalikan ke Kepegawaian
-            </Button>
-            <Button onClick={() => setDlgSetuju(true)}>Setujui dan Teruskan ke UPT Remunerasi</Button>
-          </div>
-        </BilahAksi>
-      )}
+      {/* READ-ONLY: No action buttons, hanya tombol kembali */}
+      <div className="sticky bottom-0 -mx-4 flex justify-between border-t bg-card px-4 py-3 md:-mx-8 md:px-8">
+        <Button variant="outline" onClick={() => navigate("/verifikator/jabatan")}>
+          <ArrowLeft /> Kembali ke Log Usulan
+        </Button>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Info className="size-4" />
+          <span>Mode Read-Only: Approval dilakukan oleh PJ Unit</span>
+        </div>
+      </div>
 
-      <SetujuiDialog
-        open={dlgSetuju}
-        onOpenChange={setDlgSetuju}
-        deskripsi={`Usulan perubahan jabatan ${u.nama} (${u.jabatanLama} → ${u.jabatanBaru}) akan diteruskan ke UPT Remunerasi.`}
-        onKonfirmasi={handleSetujui}
-      />
-      <KembalikanDialog
-        open={dlgKembali}
-        onOpenChange={setDlgKembali}
-        deskripsi="Usulan akan dikembalikan kepada Bidang Kepegawaian untuk diperbaiki."
-        onKembalikan={handleKembalikan}
-      />
+      {/* Dialogs dihapus - tidak digunakan lagi */}
     </>
   )
 }

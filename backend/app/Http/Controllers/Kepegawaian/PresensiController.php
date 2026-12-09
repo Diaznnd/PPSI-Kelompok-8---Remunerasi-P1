@@ -10,12 +10,14 @@ use App\Models\PresensiBulanan;
 use App\Models\PresensiReport;
 use App\Models\RoleUnit;
 use App\Models\UnitKerja;
+use App\Services\DailyAttendanceParser;
 use App\Services\PeriodeLockService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -32,7 +34,7 @@ class PresensiController extends Controller
     protected function getKepegawaianUnitId(Request $request): ?int
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return null;
         }
 
@@ -70,15 +72,17 @@ class PresensiController extends Controller
             '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
         ];
 
-        if (!$input) {
+        if (! $input) {
             $kodeSekarang = now()->format('Y-m');
             $bulanSekarang = $kodeKeLabel[now()->format('m')] ?? 'Desember';
-            return ['kode' => $kodeSekarang, 'label' => "{$bulanSekarang} " . now()->format('Y')];
+
+            return ['kode' => $kodeSekarang, 'label' => "{$bulanSekarang} ".now()->format('Y')];
         }
 
         $trimmed = trim($input);
         if (preg_match('/^(\d{4})-(\d{2})$/', $trimmed, $m)) {
             $namaBulan = $kodeKeLabel[$m[2]] ?? 'Oktober';
+
             return ['kode' => "{$m[1]}-{$m[2]}", 'label' => "{$namaBulan} {$m[1]}"];
         }
 
@@ -86,6 +90,7 @@ class PresensiController extends Controller
             if (stripos($trimmed, $key) !== false) {
                 preg_match('/(\d{4})/', $trimmed, $ym);
                 $tahun = $ym[1] ?? '2026';
+
                 return ['kode' => "{$tahun}-{$num}", 'label' => "{$label} {$tahun}"];
             }
         }
@@ -166,9 +171,16 @@ class PresensiController extends Controller
             'cuti' => (int) round($totalCutiResmi),
             'cuti_izin' => (int) round($totalCutiResmi),
             'cuti_sakit' => (int) round($cutiSakit),
+            'cuti_bersalin_1_2' => (int) round($cutiBersalin12),
+            'cuti_bersalin_3' => (int) round($cutiBersalin3),
+            'cuti_bersalin_4_plus' => (int) round($cutiBersalin4),
+            'cuti_alasan_penting' => (int) round($cutiPenting),
+            'cuti_besar' => (int) round($cutiBesar),
             'cuti_tahunan' => (int) round($cutiTahunan),
             'izin' => (int) round($izin),
             'alfa' => (int) round($alfa),
+            'tl' => array_map(fn ($v) => (int) round($v), $tl),
+            'psw' => array_map(fn ($v) => (int) round($v), $psw),
             'pot' => $pot,
             'status' => $statusValidasi,
             'dikoreksi' => (bool) $pr->dikoreksi,
@@ -217,7 +229,7 @@ class PresensiController extends Controller
 
         if ($request->filled('q')) {
             $q = strtolower($request->query('q'));
-            $presensiRows = $presensiRows->filter(fn ($r) => str_contains(strtolower($r['nama'] . $r['nip']), $q))->values();
+            $presensiRows = $presensiRows->filter(fn ($r) => str_contains(strtolower($r['nama'].$r['nip']), $q))->values();
         }
         if ($request->filled('status') && $request->query('status') !== 'semua') {
             $st = $request->query('status');
@@ -239,7 +251,7 @@ class PresensiController extends Controller
     public function index(Request $request, PeriodeLockService $periodeLock): JsonResponse
     {
         $unitId = $this->getKepegawaianUnitId($request);
-        if (!$unitId) {
+        if (! $unitId) {
             abort(403, 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.');
         }
 
@@ -262,7 +274,7 @@ class PresensiController extends Controller
                     'nama' => $pr->pegawai?->nama ?? $pr->NIP,
                     'jenis' => 'Cuti Tahunan',
                     'mulai' => "13 {$periodeLabel}",
-                    'selesai' => (12 + $dur) . " {$periodeLabel}",
+                    'selesai' => (12 + $dur)." {$periodeLabel}",
                     'durasi' => "{$dur} hari",
                     'status' => 'Disetujui',
                 ];
@@ -274,7 +286,7 @@ class PresensiController extends Controller
                     'nama' => $pr->pegawai?->nama ?? $pr->NIP,
                     'jenis' => 'Izin Sakit / Cuti Sakit',
                     'mulai' => "10 {$periodeLabel}",
-                    'selesai' => (9 + $dur) . " {$periodeLabel}",
+                    'selesai' => (9 + $dur)." {$periodeLabel}",
                     'durasi' => "{$dur} hari",
                     'status' => 'Disetujui',
                 ];
@@ -286,7 +298,7 @@ class PresensiController extends Controller
                     'nama' => $pr->pegawai?->nama ?? $pr->NIP,
                     'jenis' => 'Izin Resmi',
                     'mulai' => "18 {$periodeLabel}",
-                    'selesai' => (17 + $dur) . " {$periodeLabel}",
+                    'selesai' => (17 + $dur)." {$periodeLabel}",
                     'durasi' => "{$dur} hari",
                     'status' => 'Disetujui',
                 ];
@@ -304,7 +316,7 @@ class PresensiController extends Controller
                     'id' => $rep->id,
                     'periode' => $rep->masa_file ?? $rep->periode,
                     'periode_kode' => $rep->periode,
-                    'file' => $rep->nama_file ?? ('presensi_' . str_replace('-', '', $rep->periode ?? '202610') . '.xlsx'),
+                    'file' => $rep->nama_file ?? ('presensi_'.str_replace('-', '', $rep->periode ?? '202610').'.xlsx'),
                     'pegawai' => (int) $rep->jumlah_valid,
                     'error' => (int) $rep->jumlah_gagal,
                     'baris_gagal' => $rep->baris_gagal ?? [],
@@ -315,7 +327,7 @@ class PresensiController extends Controller
                     'alasan_penolakan' => $rep->alasan_penolakan,
                     'approved_by' => $rep->approver?->nama,
                     'approved_at' => $rep->approved_at ? Carbon::parse($rep->approved_at)->translatedFormat('d M Y, H:i') : null,
-                    'waktu' => $rep->dimpor_at ? Carbon::parse($rep->dimpor_at)->translatedFormat('d M Y, H:i') . ' WIB' : '-',
+                    'waktu' => $rep->dimpor_at ? Carbon::parse($rep->dimpor_at)->translatedFormat('d M Y, H:i').' WIB' : '-',
                 ];
             });
 
@@ -331,13 +343,13 @@ class PresensiController extends Controller
                 'periode' => $report?->masa_file ?? $periodeLabel,
                 'pegawai' => $report ? (int) $report->jumlah_valid : $presensiRows->count(),
                 'error' => $report ? (int) $report->jumlah_gagal : 0,
-                'waktu' => $report?->dimpor_at ? Carbon::parse($report->dimpor_at)->translatedFormat('d M Y, H:i') . ' WIB' : '-',
+                'waktu' => $report?->dimpor_at ? Carbon::parse($report->dimpor_at)->translatedFormat('d M Y, H:i').' WIB' : '-',
             ],
             'approval' => [
                 'status' => $report?->status_approval ?? 'draft',
                 'siap_perhitungan' => (bool) ($report?->siap_perhitungan ?? false),
                 'approved_by' => $report?->approver?->nama,
-                'approved_at' => $report?->approved_at ? Carbon::parse($report->approved_at)->translatedFormat('d M Y, H:i') . ' WIB' : null,
+                'approved_at' => $report?->approved_at ? Carbon::parse($report->approved_at)->translatedFormat('d M Y, H:i').' WIB' : null,
                 'catatan_approval' => $report?->catatan_approval,
                 'alasan_penolakan' => $report?->alasan_penolakan,
             ],
@@ -345,6 +357,244 @@ class PresensiController extends Controller
             'data' => $presensiRows,
             'rekap_cuti' => $rekapCuti,
             'riwayat_impor' => $riwayatImpor,
+        ]);
+    }
+
+    /**
+     * Preview hasil import sebelum save final
+     * User bisa review data, lihat summary calculation, dan validasi sebelum commit
+     */
+    public function previewImport(Request $request, PeriodeLockService $periodeLock): JsonResponse
+    {
+        $startTime = microtime(true);
+        $user = $request->user();
+        $unitId = $this->getKepegawaianUnitId($request);
+        if (! $unitId) {
+            return response()->json(['message' => 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.'], 403);
+        }
+
+        $periodeInfo = $this->parsePeriodeWithLabel($request->input('periode', 'Oktober 2026'));
+        $periodeKode = $periodeInfo['kode'];
+        $periodeLabel = $periodeInfo['label'];
+
+        $statusPeriode = $periodeLock->getStatusPeriode($periodeKode);
+        if ($statusPeriode['terkunci']) {
+            return response()->json([
+                'message' => "Periode {$periodeLabel} sudah terkunci.",
+                'errors' => ['periode' => [$statusPeriode['alasan_kunci'] ?? 'Periode terkunci.']],
+            ], 423);
+        }
+
+        $uploadedFile = $request->file('file');
+        $namaFile = $request->input('nama_file', 'presensi_'.str_replace('-', '', $periodeKode).'.xlsx');
+        $rawRows = [];
+
+        // Parse file (sama seperti import biasa)
+        if ($uploadedFile) {
+            $ext = strtolower($uploadedFile->getClientOriginalExtension());
+            $namaFile = $uploadedFile->getClientOriginalName();
+
+            if (! in_array($ext, ['csv', 'xlsx', 'xls'], true)) {
+                return response()->json(['message' => 'Format berkas tidak didukung.', 'errors' => ['file' => ['Hanya CSV/Excel yang didukung.']]], 422);
+            }
+
+            try {
+                if ($ext === 'csv') {
+                    $lines = file($uploadedFile->getRealPath(), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+                    if ($lines && count($lines) > 0) {
+                        $delimiter = str_contains($lines[0], ';') ? ';' : ',';
+                        $headers = array_map(fn ($h) => strtolower(trim(preg_replace('/[\x00-\x1F\x80-\xFF]/', '', $h))), str_getcsv($lines[0], $delimiter));
+                        for ($i = 1; $i < count($lines); $i++) {
+                            $cols = str_getcsv($lines[$i], $delimiter);
+                            if (count($cols) === 1 && trim((string) $cols[0]) === '') {
+                                continue;
+                            }
+                            $rowAssoc = ['_baris' => $i + 1];
+                            foreach ($headers as $idx => $hName) {
+                                $rowAssoc[$hName] = isset($cols[$idx]) ? trim((string) $cols[$idx]) : '';
+                            }
+                            $rawRows[] = $rowAssoc;
+                        }
+                    }
+                } else {
+                    $spreadsheet = IOFactory::load($uploadedFile->getRealPath());
+                    $sheetData = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+                    if (count($sheetData) > 0) {
+                        $headers = array_map(fn ($h) => strtolower(trim((string) $h)), $sheetData[0]);
+                        for ($i = 1; $i < count($sheetData); $i++) {
+                            $cols = $sheetData[$i];
+                            $nonEmpty = array_filter($cols, fn ($v) => $v !== null && trim((string) $v) !== '');
+                            if (empty($nonEmpty)) {
+                                continue;
+                            }
+                            $rowAssoc = ['_baris' => $i + 1];
+                            foreach ($headers as $idx => $hName) {
+                                if ($hName !== '') {
+                                    $rowAssoc[$hName] = isset($cols[$idx]) ? trim((string) $cols[$idx]) : '';
+                                }
+                            }
+                            $rawRows[] = $rowAssoc;
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                return response()->json(['message' => 'Berkas tidak dapat dibaca.', 'errors' => ['file' => [$e->getMessage()]]], 422);
+            }
+        } else {
+            return response()->json(['message' => 'File tidak ditemukan.'], 422);
+        }
+
+        if (empty($rawRows)) {
+            return response()->json(['message' => 'Berkas kosong.'], 422);
+        }
+
+        // Detect format
+        $isDailyFormat = DailyAttendanceParser::isDailyFormat($rawRows[0]);
+        $formatType = $isDailyFormat ? 'daily_attendance' : 'summary';
+
+        if ($isDailyFormat) {
+            $detectedPeriode = DailyAttendanceParser::extractPeriodeFromHeaders($rawRows[0]);
+            if (! $detectedPeriode) {
+                return response()->json(['message' => 'Tidak dapat mendeteksi periode dari header Excel.'], 422);
+            }
+            if ($detectedPeriode['kode'] !== $periodeKode) {
+                return response()->json([
+                    'message' => "Periode di Excel ({$detectedPeriode['label']}) tidak sesuai dengan periode import ({$periodeLabel}).",
+                    'detected_periode' => $detectedPeriode['label'],
+                    'selected_periode' => $periodeLabel,
+                ], 422);
+            }
+
+            // Convert daily to summary
+            $convertedRows = [];
+            foreach ($rawRows as $idx => $row) {
+                $nomorBaris = $row['_baris'] ?? ($idx + 2);
+                $nip = trim((string) ($row['nomor pegawai'] ?? $row['nomor_pegawai'] ?? $row['nip'] ?? ''));
+                $nama = trim((string) ($row['nama pegawai'] ?? $row['nama_pegawai'] ?? $row['nama'] ?? '-'));
+                $summary = DailyAttendanceParser::calculateSummary($row, $detectedPeriode);
+
+                if (! $summary['is_complete']) {
+                    $sisaHari = $summary['hari_kerja'] - ($summary['hadir'] + $summary['tidak_hadir'] + $summary['off']);
+                    if ($sisaHari > 0) {
+                        $summary['hadir'] += $sisaHari;
+                    }
+                }
+
+                $convertedRows[] = [
+                    '_baris' => $nomorBaris,
+                    'nip' => $nip,
+                    'nama' => $nama,
+                    'hari_kerja' => $summary['hari_kerja'],
+                    'hadir' => $summary['hadir'],
+                    'tidak_hadir' => $summary['tidak_hadir'],
+                    'alfa' => $summary['alfa'],
+                    'cuti' => $summary['cuti'],
+                    'izin' => $summary['izin'],
+                    'sakit' => $summary['sakit'],
+                    '_is_complete' => $summary['is_complete'],
+                    '_format' => 'daily_attendance',
+                ];
+            }
+            $rawRows = $convertedRows;
+        }
+
+        // Validasi tanpa save
+        $previewData = [];
+        $validCount = 0;
+        $invalidCount = 0;
+        $warnings = [];
+
+        foreach ($rawRows as $idx => $row) {
+            $nomorBaris = $row['_baris'] ?? ($idx + 2);
+            $nip = trim((string) ($row['nip'] ?? ''));
+            $nama = trim((string) ($row['nama'] ?? '-'));
+            $hkRaw = $row['hari_kerja'] ?? 22;
+            $hadirRaw = $row['hadir'] ?? null;
+            $tidakHadirRaw = $row['tidak_hadir'] ?? $row['alfa'] ?? 0;
+            $cutiRaw = $row['cuti'] ?? 0;
+            $izinRaw = $row['izin'] ?? 0;
+            $sakitRaw = $row['sakit'] ?? 0;
+
+            $status = 'valid';
+            $errors = [];
+
+            if ($nip === '') {
+                $status = 'invalid';
+                $errors[] = 'NIP kosong';
+                $invalidCount++;
+            } else {
+                $pegawai = Pegawai::where('NIP', $nip)->first();
+                if (! $pegawai) {
+                    $status = 'invalid';
+                    $errors[] = "NIP {$nip} tidak terdaftar";
+                    $invalidCount++;
+                } elseif ($pegawai->unit_id !== $unitId) {
+                    $status = 'invalid';
+                    $errors[] = 'Unit kerja berbeda';
+                    $invalidCount++;
+                } elseif (! $pegawai->aktif) {
+                    $status = 'invalid';
+                    $errors[] = 'Pegawai nonaktif';
+                    $invalidCount++;
+                } else {
+                    $hariKerja = (float) $hkRaw;
+                    $tidakHadir = (float) $tidakHadirRaw;
+                    $totalCuti = (float) $cutiRaw + (float) $izinRaw + (float) $sakitRaw;
+                    $hadir = ($hadirRaw !== null && $hadirRaw !== '') ? (float) $hadirRaw : ($hariKerja - $tidakHadir - $totalCuti);
+
+                    if ($hariKerja <= 0 || $hariKerja > 31) {
+                        $status = 'invalid';
+                        $errors[] = 'Hari kerja tidak valid (1-31)';
+                        $invalidCount++;
+                    } elseif ($hadir < 0 || $tidakHadir < 0 || $totalCuti < 0) {
+                        $status = 'invalid';
+                        $errors[] = 'Nilai kehadiran tidak boleh negatif';
+                        $invalidCount++;
+                    } elseif (round($hadir + $tidakHadir + $totalCuti, 1) != round($hariKerja, 1)) {
+                        $status = 'invalid';
+                        $errors[] = "Total tidak sesuai: Hadir({$hadir}) + TidakHadir({$tidakHadir}) + Cuti({$totalCuti}) ≠ HariKerja({$hariKerja})";
+                        $invalidCount++;
+                    } else {
+                        $validCount++;
+                    }
+
+                    $nama = $pegawai->nama;
+                }
+            }
+
+            $previewData[] = [
+                'baris' => $nomorBaris,
+                'nip' => $nip,
+                'nama' => $nama,
+                'hari_kerja' => (int) ($hkRaw ?? 0),
+                'hadir' => (int) ($hadirRaw ?? ($hkRaw - $tidakHadirRaw - $cutiRaw - $izinRaw - $sakitRaw)),
+                'tidak_hadir' => (int) $tidakHadirRaw,
+                'cuti' => (int) $cutiRaw,
+                'izin' => (int) $izinRaw,
+                'sakit' => (int) $sakitRaw,
+                'status' => $status,
+                'errors' => $errors,
+            ];
+        }
+
+        $duration = round((microtime(true) - $startTime) * 1000);
+
+        return response()->json([
+            'preview' => true,
+            'format_type' => $formatType,
+            'periode' => $periodeLabel,
+            'periode_kode' => $periodeKode,
+            'nama_file' => $namaFile,
+            'total_rows' => count($rawRows),
+            'valid_count' => $validCount,
+            'invalid_count' => $invalidCount,
+            'can_proceed' => $invalidCount === 0,
+            'data' => $previewData,
+            'warnings' => $warnings,
+            'duration_ms' => $duration,
+            'message' => $invalidCount > 0
+                ? "Ditemukan {$invalidCount} baris dengan error. Perbaiki sebelum melanjutkan."
+                : "Semua {$validCount} baris valid. Siap untuk disimpan.",
         ]);
     }
 
@@ -357,7 +607,7 @@ class PresensiController extends Controller
         $startTime = microtime(true);
         $user = $request->user();
         $unitId = $this->getKepegawaianUnitId($request);
-        if (!$unitId) {
+        if (! $unitId) {
             return response()->json(['message' => 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.'], 403);
         }
 
@@ -386,7 +636,7 @@ class PresensiController extends Controller
         }
 
         $uploadedFile = $request->file('file') ?? $request->file('berkas');
-        $namaFile = $request->input('nama_file', 'presensi_' . str_replace('-', '', $periodeKode) . '.xlsx');
+        $namaFile = $request->input('nama_file', 'presensi_'.str_replace('-', '', $periodeKode).'.xlsx');
         $rawRows = [];
 
         // NFR-11: Validasi format berkas wajib CSV atau Excel (.csv, .xlsx, .xls)
@@ -395,7 +645,7 @@ class PresensiController extends Controller
             $namaFile = $uploadedFile->getClientOriginalName();
             $sizeKb = $uploadedFile->getSize() / 1024;
 
-            if (!in_array($ext, ['csv', 'xlsx', 'xls'], true)) {
+            if (! in_array($ext, ['csv', 'xlsx', 'xls'], true)) {
                 return response()->json([
                     'message' => 'Format berkas ditolak (NFR-11): Berkas rekap presensi hanya diterima dalam format CSV atau Excel (.csv, .xlsx, .xls).',
                     'errors' => [
@@ -456,7 +706,7 @@ class PresensiController extends Controller
                 return response()->json([
                     'message' => 'Berkas tidak dapat dibaca atau rusak. Pastikan format CSV/Excel sesuai template.',
                     'errors' => [
-                        'file' => ['Berkas berformat salah atau rusak: ' . $e->getMessage()],
+                        'file' => ['Berkas berformat salah atau rusak: '.$e->getMessage()],
                     ],
                 ], 422);
             }
@@ -472,7 +722,7 @@ class PresensiController extends Controller
         } else {
             // Jika hanya memilih contoh berkas dari dialog frontend tanpa file fisik, gunakan semua pegawai aktif di unit
             $ext = strtolower(pathinfo($namaFile, PATHINFO_EXTENSION));
-            if ($ext !== '' && !in_array($ext, ['csv', 'xlsx', 'xls'], true)) {
+            if ($ext !== '' && ! in_array($ext, ['csv', 'xlsx', 'xls'], true)) {
                 return response()->json([
                     'message' => 'Format berkas ditolak (NFR-11): Berkas rekap presensi hanya diterima dalam format CSV atau Excel (.csv, .xlsx, .xls).',
                     'errors' => [
@@ -505,15 +755,95 @@ class PresensiController extends Controller
             ], 422);
         }
 
+        // DETECT FORMAT: Daily Attendance vs Summary
+        $isDailyFormat = DailyAttendanceParser::isDailyFormat($rawRows[0]);
+
+        if ($isDailyFormat) {
+            // Extract periode dari header tanggal di Excel
+            $detectedPeriode = DailyAttendanceParser::extractPeriodeFromHeaders($rawRows[0]);
+
+            if (! $detectedPeriode) {
+                return response()->json([
+                    'message' => 'Format daily attendance terdeteksi, tetapi tidak dapat mengenali periode dari kolom tanggal. Pastikan header berisi tanggal seperti "01 Nov", "02 Des", etc.',
+                    'errors' => [
+                        'file' => ['Periode tidak dapat dideteksi dari kolom tanggal di Excel.'],
+                    ],
+                ], 422);
+            }
+
+            // Validasi periode detected harus match dengan periode import yang dipilih
+            if ($detectedPeriode['kode'] !== $periodeKode) {
+                return response()->json([
+                    'message' => "Periode di file Excel ({$detectedPeriode['label']}) tidak sesuai dengan periode import yang dipilih ({$periodeLabel}). Silakan pilih periode yang sesuai atau upload file yang benar.",
+                    'errors' => [
+                        'periode' => ["Periode di Excel: {$detectedPeriode['label']}, Periode import: {$periodeLabel}"],
+                    ],
+                ], 422);
+            }
+
+            // Convert daily format ke summary format
+            $convertedRows = [];
+            foreach ($rawRows as $idx => $row) {
+                $nomorBaris = $row['_baris'] ?? ($idx + 2);
+                $nip = trim((string) ($row['nomor pegawai'] ?? $row['nomor_pegawai'] ?? $row['nip'] ?? ''));
+                $nama = trim((string) ($row['nama pegawai'] ?? $row['nama_pegawai'] ?? $row['nama'] ?? '-'));
+
+                // Calculate summary dari daily attendance
+                $summary = DailyAttendanceParser::calculateSummary($row, $detectedPeriode);
+
+                // Jika data belum lengkap diisi, auto-fill sisanya sebagai hadir
+                if (! $summary['is_complete']) {
+                    $sisaHari = $summary['hari_kerja'] - ($summary['hadir'] + $summary['tidak_hadir'] + $summary['off']);
+                    if ($sisaHari > 0) {
+                        $summary['hadir'] += $sisaHari;
+                    }
+                }
+
+                $convertedRows[] = [
+                    '_baris' => $nomorBaris,
+                    'nip' => $nip,
+                    'nama' => $nama,
+                    'hari_kerja' => $summary['hari_kerja'],
+                    'hadir' => $summary['hadir'],
+                    'tidak_hadir' => $summary['tidak_hadir'],
+                    'alfa' => $summary['alfa'],
+                    'cuti' => $summary['cuti'],
+                    'izin' => $summary['izin'],
+                    'sakit' => $summary['sakit'],
+                    '_is_complete' => $summary['is_complete'],
+                    '_format' => 'daily_attendance',
+                ];
+            }
+
+            $rawRows = $convertedRows;
+        }
+
         /** @var JsonResponse $response */
         $response = DB::transaction(function () use ($rawRows, $unitId, $user, $periodeKode, $periodeLabel, $namaFile, $startTime): JsonResponse {
+            // Detect jenis_pegawai from first valid pegawai in import
+            $jenisPegawai = null;
+            foreach ($rawRows as $row) {
+                $nip = trim((string) ($row['nip'] ?? $row['nik'] ?? $row['niku'] ?? ''));
+                if ($nip !== '') {
+                    $pegawai = Pegawai::where('NIP', $nip)->first();
+                    if ($pegawai) {
+                        $jenisPegawai = $pegawai->jenis;
+                        break;
+                    }
+                }
+            }
+
+            // Default to 'tendik' if cannot detect
+            $jenisPegawai = $jenisPegawai ?? 'tendik';
+
             $report = PresensiReport::updateOrCreate(
                 ['unit_id' => $unitId, 'periode' => $periodeKode],
                 [
                     'NIP' => $user?->NIP,
+                    'jenis_pegawai' => $jenisPegawai,
                     'nama_file' => $namaFile,
                     'masa_file' => $periodeLabel,
-                    'file_hash' => md5($namaFile . '_' . $periodeKode . '_' . count($rawRows)),
+                    'file_hash' => md5($namaFile.'_'.$periodeKode.'_'.count($rawRows)),
                     'status' => 'pending',
                     'dimpor_at' => now(),
                 ]
@@ -548,6 +878,7 @@ class PresensiController extends Controller
                         'cuti' => (int) $cutiRaw + (int) $izinRaw + (int) $sakitRaw,
                         'alasan' => 'NIP kosong pada baris impor.',
                     ];
+
                     continue;
                 }
 
@@ -564,12 +895,13 @@ class PresensiController extends Controller
                         'cuti' => (int) $cutiRaw + (int) $izinRaw + (int) $sakitRaw,
                         'alasan' => "NIP {$nip} duplikat di dalam berkas impor yang sama (sudah ada pada baris #{$seenNips[$nip]}).",
                     ];
+
                     continue;
                 }
 
                 // 2. Validasi kecocokan NIP pada database (NFR-11 & FR-07)
                 $pegawai = Pegawai::where('NIP', $nip)->first();
-                if (!$pegawai) {
+                if (! $pegawai) {
                     $barisGagal[] = [
                         'index' => count($barisGagal),
                         'baris' => $nomorBaris,
@@ -581,6 +913,7 @@ class PresensiController extends Controller
                         'cuti' => (int) $cutiRaw + (int) $izinRaw + (int) $sakitRaw,
                         'alasan' => "NIP {$nip} tidak terdaftar pada sistem.",
                     ];
+
                     continue;
                 }
 
@@ -596,10 +929,11 @@ class PresensiController extends Controller
                         'cuti' => (int) $cutiRaw + (int) $izinRaw + (int) $sakitRaw,
                         'alasan' => "NIP {$nip} ({$pegawai->nama}) terdaftar pada unit kerja lain.",
                     ];
+
                     continue;
                 }
 
-                if (!$pegawai->aktif) {
+                if (! $pegawai->aktif) {
                     $barisGagal[] = [
                         'index' => count($barisGagal),
                         'baris' => $nomorBaris,
@@ -611,11 +945,12 @@ class PresensiController extends Controller
                         'cuti' => (int) $cutiRaw + (int) $izinRaw + (int) $sakitRaw,
                         'alasan' => "Pegawai {$pegawai->nama} ({$nip}) berstatus nonaktif.",
                     ];
+
                     continue;
                 }
 
                 // 3. Validasi angka kehadiran
-                if (!is_numeric($hkRaw) || !is_numeric($tidakHadirRaw) || !is_numeric($cutiRaw) || !is_numeric($izinRaw) || !is_numeric($sakitRaw)) {
+                if (! is_numeric($hkRaw) || ! is_numeric($tidakHadirRaw) || ! is_numeric($cutiRaw) || ! is_numeric($izinRaw) || ! is_numeric($sakitRaw)) {
                     $barisGagal[] = [
                         'index' => count($barisGagal),
                         'baris' => $nomorBaris,
@@ -627,6 +962,7 @@ class PresensiController extends Controller
                         'cuti' => 0,
                         'alasan' => 'Nilai kolom kehadiran/cuti bukan angka yang valid.',
                     ];
+
                     continue;
                 }
 
@@ -653,6 +989,7 @@ class PresensiController extends Controller
                         'cuti' => (int) $totalCutiIzin,
                         'alasan' => 'Jumlah hari kerja harus antara 1 s.d. 31 hari dan nilai kehadiran/cuti tidak boleh negatif.',
                     ];
+
                     continue;
                 }
 
@@ -668,6 +1005,7 @@ class PresensiController extends Controller
                         'cuti' => (int) $totalCutiIzin,
                         'alasan' => "Total Hadir ({$hadir}) + Tidak Hadir ({$tidakHadir}) + Cuti/Izin ({$totalCutiIzin}) tidak sama dengan Hari Kerja ({$hariKerja}).",
                     ];
+
                     continue;
                 }
 
@@ -709,8 +1047,8 @@ class PresensiController extends Controller
 
             $durasiDetik = max(1, (int) round(microtime(true) - $startTime));
             $statusFinal = count($barisGagal) > 0 ? 'perlu_koreksi' : 'valid';
-            $statusApproval = $statusFinal === 'valid' ? 'menunggu_approval' : 'draft';
-            
+            $statusApproval = $statusFinal === 'valid' ? 'diajukan' : 'draft';
+
             $report->update([
                 'status' => $statusFinal,
                 'status_approval' => $statusApproval,
@@ -741,7 +1079,7 @@ class PresensiController extends Controller
             ]);
 
             $message = count($barisGagal) > 0
-                ? "Impor selesai: {$validCount} baris valid terimpor, " . count($barisGagal) . " baris gagal dan perlu dikoreksi."
+                ? "Impor selesai: {$validCount} baris valid terimpor, ".count($barisGagal).' baris gagal dan perlu dikoreksi.'
                 : "Impor presensi berhasil: {$validCount} pegawai terimpor. Menunggu persetujuan Penanggung Jawab Unit.";
 
             return response()->json([
@@ -756,7 +1094,7 @@ class PresensiController extends Controller
                     'baris_gagal' => $barisGagal,
                     'status' => $report->status,
                     'status_approval' => $statusApproval,
-                    'menunggu_approval' => $statusApproval === 'menunggu_approval',
+                    'menunggu_approval' => $statusApproval === 'diajukan',
                 ],
             ], 201);
         });
@@ -771,7 +1109,7 @@ class PresensiController extends Controller
     {
         $user = $request->user();
         $unitId = $this->getKepegawaianUnitId($request);
-        if (!$unitId) {
+        if (! $unitId) {
             return response()->json(['message' => 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.'], 403);
         }
 
@@ -829,7 +1167,7 @@ class PresensiController extends Controller
             ], 422);
         }
 
-        if (!$pegawai->aktif) {
+        if (! $pegawai->aktif) {
             return response()->json([
                 'message' => 'Pegawai dengan NIP tersebut berstatus nonaktif.',
                 'errors' => ['NIP' => ['Pegawai berstatus nonaktif.']],
@@ -921,7 +1259,7 @@ class PresensiController extends Controller
     {
         $user = $request->user();
         $unitId = $this->getKepegawaianUnitId($request);
-        if (!$unitId) {
+        if (! $unitId) {
             return response()->json(['message' => 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.'], 403);
         }
 
@@ -952,6 +1290,17 @@ class PresensiController extends Controller
             'hadir' => ['required', 'numeric', 'min:0'],
             'tidak_hadir' => ['required', 'numeric', 'min:0'],
             'cuti' => ['required', 'numeric', 'min:0'],
+            'tl' => ['nullable', 'array', 'size:6'],
+            'tl.*' => ['numeric', 'min:0'],
+            'psw' => ['nullable', 'array', 'size:6'],
+            'psw.*' => ['numeric', 'min:0'],
+            'cuti_sakit' => ['nullable', 'numeric', 'min:0'],
+            'cuti_bersalin_1_2' => ['nullable', 'numeric', 'min:0'],
+            'cuti_bersalin_3' => ['nullable', 'numeric', 'min:0'],
+            'cuti_bersalin_4_plus' => ['nullable', 'numeric', 'min:0'],
+            'cuti_alasan_penting' => ['nullable', 'numeric', 'min:0'],
+            'cuti_besar' => ['nullable', 'numeric', 'min:0'],
+            'alfa' => ['nullable', 'numeric', 'min:0'],
             'alasan' => ['required', 'string', 'min:5', 'max:500'],
         ], [
             'alasan.required' => 'Alasan koreksi wajib diisi.',
@@ -972,7 +1321,7 @@ class PresensiController extends Controller
             ['unit_id' => $pegawai->unit_id, 'periode' => $periodeInfo['kode']],
             [
                 'NIP' => $user?->NIP,
-                'nama_file' => 'presensi_' . str_replace('-', '', $periodeInfo['kode']) . '.xlsx',
+                'nama_file' => 'presensi_'.str_replace('-', '', $periodeInfo['kode']).'.xlsx',
                 'masa_file' => $periodeInfo['label'],
                 'status' => 'valid',
                 'dimpor_at' => now(),
@@ -990,6 +1339,23 @@ class PresensiController extends Controller
             'cuti_izin' => (float) $existing->cuti_izin,
         ] : null;
 
+        $tlArr = $validated['tl'] ?? [
+            (float) ($existing?->s1 ?? 0),
+            (float) ($existing?->s2 ?? 0),
+            (float) ($existing?->s3 ?? 0),
+            (float) ($existing?->s4 ?? 0),
+            (float) ($existing?->s5 ?? 0),
+            (float) ($existing?->s6 ?? 0),
+        ];
+        $pswArr = $validated['psw'] ?? [
+            (float) ($existing?->pw1 ?? 0),
+            (float) ($existing?->pw2 ?? 0),
+            (float) ($existing?->pw3 ?? 0),
+            (float) ($existing?->pw4 ?? 0),
+            (float) ($existing?->pw5 ?? 0),
+            (float) ($existing?->pw6 ?? 0),
+        ];
+
         $presensi = PresensiBulanan::updateOrCreate(
             [
                 'presensi_report_id' => $report->id,
@@ -1001,7 +1367,25 @@ class PresensiController extends Controller
                 'tidak_hadir' => $validated['tidak_hadir'],
                 'cuti_izin' => $validated['cuti'],
                 'cuti_tahunan' => $validated['cuti'],
-                'alfa' => $validated['tidak_hadir'],
+                'cuti_sakit' => $validated['cuti_sakit'] ?? ($existing?->cuti_sakit ?? 0),
+                'cuti_bersalin_1_2' => $validated['cuti_bersalin_1_2'] ?? ($existing?->cuti_bersalin_1_2 ?? 0),
+                'cuti_bersalin_3' => $validated['cuti_bersalin_3'] ?? ($existing?->cuti_bersalin_3 ?? 0),
+                'cuti_bersalin_4_plus' => $validated['cuti_bersalin_4_plus'] ?? ($existing?->cuti_bersalin_4_plus ?? 0),
+                'cuti_alasan_penting' => $validated['cuti_alasan_penting'] ?? ($existing?->cuti_alasan_penting ?? 0),
+                'cuti_besar' => $validated['cuti_besar'] ?? ($existing?->cuti_besar ?? 0),
+                'alfa' => $validated['alfa'] ?? $validated['tidak_hadir'],
+                's1' => $tlArr[0] ?? 0,
+                's2' => $tlArr[1] ?? 0,
+                's3' => $tlArr[2] ?? 0,
+                's4' => $tlArr[3] ?? 0,
+                's5' => $tlArr[4] ?? 0,
+                's6' => $tlArr[5] ?? 0,
+                'pw1' => $pswArr[0] ?? 0,
+                'pw2' => $pswArr[1] ?? 0,
+                'pw3' => $pswArr[2] ?? 0,
+                'pw4' => $pswArr[3] ?? 0,
+                'pw5' => $pswArr[4] ?? 0,
+                'pw6' => $pswArr[5] ?? 0,
                 'dikoreksi' => true,
                 'alasan_koreksi' => trim($validated['alasan']),
             ]
@@ -1040,7 +1424,7 @@ class PresensiController extends Controller
     public function exportCsv(Request $request): StreamedResponse
     {
         $unitId = $this->getKepegawaianUnitId($request);
-        if (!$unitId) {
+        if (! $unitId) {
             abort(403, 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.');
         }
         $periodeInfo = $this->parsePeriodeWithLabel($request->query('periode'));
@@ -1055,7 +1439,7 @@ class PresensiController extends Controller
             ->when($report, fn ($q) => $q->where('presensi_report_id', $report->id))
             ->get();
 
-        $filename = 'rekap_presensi_' . $periodeInfo['kode'] . '.csv';
+        $filename = 'rekap_presensi_'.$periodeInfo['kode'].'.csv';
 
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
@@ -1090,7 +1474,7 @@ class PresensiController extends Controller
     public function cetakPdf(Request $request, PeriodeLockService $periodeLock)
     {
         $unitId = $this->getKepegawaianUnitId($request);
-        if (!$unitId) {
+        if (! $unitId) {
             abort(403, 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.');
         }
 
@@ -1100,18 +1484,18 @@ class PresensiController extends Controller
         $unitKerja = UnitKerja::find($unitId)?->nama ?? ($request->user()?->pegawai?->unitKerja?->nama ?? 'Fakultas Teknologi Informasi');
 
         $logoPath = public_path('images/logo_unand.png');
-        if (!file_exists($logoPath)) {
+        if (! file_exists($logoPath)) {
             $logoPath = public_path('logo_unand.png');
         }
         $logoBase64 = file_exists($logoPath)
-            ? 'data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath))
+            ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($logoPath))
             : null;
 
         $statusApp = $rekap['report']?->status_approval ?? 'draft';
         $statusApprovalLabel = match ($statusApp) {
             'disetujui' => 'Disetujui PJ Unit',
-            'ditolak' => 'Ditolak PJ Unit',
-            'menunggu_approval' => 'Menunggu Review PJ Unit',
+            'dikembalikan' => 'Dikembalikan PJ Unit',
+            'diajukan' => 'Menunggu Review PJ Unit',
             default => 'Draft / Belum Diajukan',
         };
 
@@ -1131,7 +1515,7 @@ class PresensiController extends Controller
             'periode' => $rekap['periode_label'],
             'jadwalInput' => $periodeStatus['jadwal_input'] ?? '-',
             'statusApprovalLabel' => $statusApprovalLabel,
-            'tanggalCetak' => Carbon::now()->locale('id')->translatedFormat('d F Y, H:i') . ' WIB',
+            'tanggalCetak' => Carbon::now()->locale('id')->translatedFormat('d F Y, H:i').' WIB',
             'tanggalSurat' => Carbon::now()->locale('id')->translatedFormat('d F Y'),
             'namaPencetak' => $namaPencetak,
             'nipPencetak' => $nipPencetak,
@@ -1151,7 +1535,7 @@ class PresensiController extends Controller
     public function exportExcel(Request $request, PeriodeLockService $periodeLock): StreamedResponse
     {
         $unitId = $this->getKepegawaianUnitId($request);
-        if (!$unitId) {
+        if (! $unitId) {
             abort(403, 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.');
         }
 
@@ -1163,13 +1547,13 @@ class PresensiController extends Controller
         $user = $request->user();
         $namaPencetak = $user?->pegawai?->nama ?? $user?->nama ?? $user?->username ?? 'Admin Kepegawaian';
         $nipPencetak = $user?->NIP ?? '-';
-        $tanggalCetak = Carbon::now()->locale('id')->translatedFormat('d F Y, H:i') . ' WIB';
+        $tanggalCetak = Carbon::now()->locale('id')->translatedFormat('d F Y, H:i').' WIB';
         $tanggalSurat = Carbon::now()->locale('id')->translatedFormat('d F Y');
 
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $spreadsheet->getProperties()
             ->setCreator('SIREMUN-P1 Universitas Andalas')
-            ->setTitle('Rekap Presensi ' . $rekap['periode_label'] . ' - ' . $unitKerja);
+            ->setTitle('Rekap Presensi '.$rekap['periode_label'].' - '.$unitKerja);
 
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Rekap Presensi');
@@ -1193,11 +1577,11 @@ class PresensiController extends Controller
         }
 
         $logoPath = public_path('images/logo_unand.png');
-        if (!file_exists($logoPath)) {
+        if (! file_exists($logoPath)) {
             $logoPath = public_path('logo_unand.png');
         }
         if (file_exists($logoPath)) {
-            $drawing = new Drawing();
+            $drawing = new Drawing;
             $drawing->setName('Logo Universitas Andalas');
             $drawing->setPath($logoPath);
             $drawing->setHeight(74);
@@ -1210,7 +1594,7 @@ class PresensiController extends Controller
         $kopBaris = [
             1 => ['KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI', 10, false, '1F2937', 16],
             2 => ['UNIVERSITAS ANDALAS', 14, true, '065F46', 20],
-            3 => ['SISTEM REMUNERASI P1 (SIREMUN-P1) — KEPEGAWAIAN ' . strtoupper($unitKerja), 10, true, '111827', 17],
+            3 => ['SISTEM REMUNERASI P1 (SIREMUN-P1) — KEPEGAWAIAN '.strtoupper($unitKerja), 10, true, '111827', 17],
             4 => ['Gedung Rektorat, Limau Manis Padang Kode Pos 25163 • Telepon: 0751-71181, 71175, 71086, 71087, 71699', 8.5, false, '4B5563', 14],
             5 => ['Faksimile: 0751-71085 • Website: www.unand.ac.id • e-mail: sekretariatrektor@unand.ac.id', 8.5, false, '4B5563', 15],
         ];
@@ -1240,7 +1624,7 @@ class PresensiController extends Controller
         $metaRows = [
             8 => ['Unit Kerja', $unitKerja, 'Tanggal Ekspor', $tanggalCetak],
             9 => ['Periode Absensi', $rekap['periode_label'], 'Jadwal Pencairan', $periodeStatus['jadwal_input'] ?? '-'],
-            10 => ['Dicetak Oleh', "{$namaPencetak} (NIP. {$nipPencetak})", 'Jumlah Data', $rows->count() . ' Pegawai'],
+            10 => ['Dicetak Oleh', "{$namaPencetak} (NIP. {$nipPencetak})", 'Jumlah Data', $rows->count().' Pegawai'],
         ];
         foreach ($metaRows as $r => [$lbl1, $val1, $lbl2, $val2]) {
             $sheet->getRowDimension($r)->setRowHeight(17);
@@ -1249,9 +1633,9 @@ class PresensiController extends Controller
             $sheet->mergeCells("G{$r}:H{$r}");
             $sheet->mergeCells("I{$r}:K{$r}");
             $sheet->setCellValue("A{$r}", $lbl1);
-            $sheet->setCellValue("C{$r}", ': ' . $val1);
+            $sheet->setCellValue("C{$r}", ': '.$val1);
             $sheet->setCellValue("G{$r}", $lbl2);
-            $sheet->setCellValue("I{$r}", ': ' . $val2);
+            $sheet->setCellValue("I{$r}", ': '.$val2);
             $sheet->getStyle("A{$r}:B{$r}")->getFont()->setBold(true)->setSize(9.5);
             $sheet->getStyle("G{$r}:H{$r}")->getFont()->setBold(true)->setSize(9.5);
             $sheet->getStyle("C{$r}:F{$r}")->getFont()->setSize(9.5);
@@ -1312,9 +1696,9 @@ class PresensiController extends Controller
             $sheet->setCellValue("E{$row}", (int) ($r['hadir'] ?? 0));
             $sheet->setCellValue("F{$row}", (int) ($r['tidakHadir'] ?? 0));
             $sheet->setCellValue("G{$row}", (int) ($r['cuti'] ?? 0));
-            $sheet->setCellValue("H{$row}", $tlTotal > 0 ? $tlTotal . 'x' : '-');
-            $sheet->setCellValue("I{$row}", $pswTotal > 0 ? $pswTotal . 'x' : '-');
-            $sheet->setCellValue("J{$row}", number_format((float) ($r['pot'] ?? 0), 2, ',', '.') . '%');
+            $sheet->setCellValue("H{$row}", $tlTotal > 0 ? $tlTotal.'x' : '-');
+            $sheet->setCellValue("I{$row}", $pswTotal > 0 ? $pswTotal.'x' : '-');
+            $sheet->setCellValue("J{$row}", number_format((float) ($r['pot'] ?? 0), 2, ',', '.').'%');
             $sheet->setCellValue("K{$row}", $st);
 
             $bgColor = ($idx % 2 === 1) ? 'F9FAFB' : 'FFFFFF';
@@ -1361,17 +1745,17 @@ class PresensiController extends Controller
         $ttdRow = $row + 2;
         $sheet->mergeCells("I{$ttdRow}:K{$ttdRow}");
         $sheet->setCellValue("I{$ttdRow}", "Padang, {$tanggalSurat}");
-        $sheet->mergeCells('I' . ($ttdRow + 1) . ':K' . ($ttdRow + 1));
-        $sheet->setCellValue('I' . ($ttdRow + 1), "Kepegawaian {$unitKerja}");
-        $sheet->mergeCells('I' . ($ttdRow + 5) . ':K' . ($ttdRow + 5));
-        $sheet->setCellValue('I' . ($ttdRow + 5), $namaPencetak);
-        $sheet->mergeCells('I' . ($ttdRow + 6) . ':K' . ($ttdRow + 6));
-        $sheet->setCellValue('I' . ($ttdRow + 6), "NIP. {$nipPencetak}");
-        $sheet->getStyle("I{$ttdRow}:K" . ($ttdRow + 6))->applyFromArray([
+        $sheet->mergeCells('I'.($ttdRow + 1).':K'.($ttdRow + 1));
+        $sheet->setCellValue('I'.($ttdRow + 1), "Kepegawaian {$unitKerja}");
+        $sheet->mergeCells('I'.($ttdRow + 5).':K'.($ttdRow + 5));
+        $sheet->setCellValue('I'.($ttdRow + 5), $namaPencetak);
+        $sheet->mergeCells('I'.($ttdRow + 6).':K'.($ttdRow + 6));
+        $sheet->setCellValue('I'.($ttdRow + 6), "NIP. {$nipPencetak}");
+        $sheet->getStyle("I{$ttdRow}:K".($ttdRow + 6))->applyFromArray([
             'font' => ['name' => 'Calibri', 'size' => 9.5],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
-        $sheet->getStyle('I' . ($ttdRow + 5))->getFont()->setBold(true)->setUnderline(true);
+        $sheet->getStyle('I'.($ttdRow + 5))->getFont()->setBold(true)->setUnderline(true);
 
         $sheet->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
@@ -1380,7 +1764,153 @@ class PresensiController extends Controller
             ->setFitToHeight(0);
 
         $slugUnit = preg_replace('/[^a-zA-Z0-9]+/', '_', strtolower($unitKerja));
-        $filename = "Rekap_Presensi_{$slugUnit}_{$rekap['periode_kode']}_" . date('Ymd_His') . '.xlsx';
+        $filename = "Rekap_Presensi_{$slugUnit}_{$rekap['periode_kode']}_".date('Ymd_His').'.xlsx';
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'max-age=0',
+        ]);
+    }
+
+    /**
+     * Download template Excel presensi dengan data pegawai dari database
+    /**
+     * Download template Excel presensi dengan data pegawai dari database
+     * Template berformat daily attendance seperti file contoh di backend/docs
+     */
+    public function downloadTemplateExcel(Request $request): StreamedResponse
+    {
+        $unitId = $this->getKepegawaianUnitId($request);
+        if (! $unitId) {
+            abort(403, 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.');
+        }
+
+        $jenisPegawai = $request->query('jenis'); // 'dosen' atau 'tendik'
+
+        if (! in_array($jenisPegawai, ['dosen', 'tendik'])) {
+            abort(400, 'Jenis pegawai harus "dosen" atau "tendik".');
+        }
+
+        // Ambil data pegawai aktif sesuai jenis dari unit
+        $pegawaiList = Pegawai::where('unit_id', $unitId)
+            ->where('aktif', true)
+            ->where('jenis', $jenisPegawai)
+            ->orderBy('nama')
+            ->get(['NIP', 'nama', 'status_kepegawaian']);
+
+        if ($pegawaiList->isEmpty()) {
+            abort(404, "Tidak ada pegawai {$jenisPegawai} aktif di unit ini.");
+        }
+
+        $unitKerja = UnitKerja::find($unitId)?->nama ?? 'Unit';
+
+        // Generate kolom tanggal untuk bulan berjalan
+        $today = now();
+        $year = $today->year;
+        $month = $today->month;
+        $monthName = Carbon::create($year, $month, 1)->locale('id')->translatedFormat('M');
+        $daysInMonth = Carbon::create($year, $month, 1)->daysInMonth;
+
+        $spreadsheet = new Spreadsheet;
+        $spreadsheet->getProperties()
+            ->setCreator('SIREMUN-P1 Universitas Andalas')
+            ->setTitle("Template Presensi {$monthName} {$year} - ".ucfirst($jenisPegawai));
+
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Presensi '.ucfirst($jenisPegawai));
+
+        // Set column widths
+        $sheet->getColumnDimension('A')->setWidth(20);
+        $sheet->getColumnDimension('B')->setWidth(35);
+        $sheet->getColumnDimension('C')->setWidth(30);
+        $sheet->getColumnDimension('D')->setWidth(20);
+
+        for ($day = 1; $day <= $daysInMonth; $day++) {
+            $col = Coordinate::stringFromColumnIndex(4 + $day);
+            $sheet->getColumnDimension($col)->setWidth(8);
+        }
+
+        // Header style
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '000000']]],
+        ];
+
+        // Write headers
+        $sheet->setCellValue('A1', 'Nomor Pegawai');
+        $sheet->setCellValue('B1', 'Nama Pegawai');
+        $sheet->setCellValue('C1', 'Unit');
+        $sheet->setCellValue('D1', 'Status Kepegawaian');
+
+        for ($day = 1; $day <= $daysInMonth; $day++) {
+            $col = Coordinate::stringFromColumnIndex(4 + $day);
+            $dateLabel = sprintf('%02d %s', $day, $monthName);
+            $sheet->setCellValue($col.'1', $dateLabel);
+        }
+
+        $lastCol = Coordinate::stringFromColumnIndex(4 + $daysInMonth);
+        $sheet->getStyle('A1:'.$lastCol.'1')->applyFromArray($headerStyle);
+        $sheet->getRowDimension(1)->setRowHeight(25);
+
+        // Data rows
+        $dataStyle = [
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CCCCCC']]],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+        ];
+
+        $row = 2;
+        foreach ($pegawaiList as $pegawai) {
+            $sheet->setCellValueExplicit('A'.$row, $pegawai->NIP, DataType::TYPE_STRING);
+            $sheet->setCellValue('B'.$row, $pegawai->nama);
+            $sheet->setCellValue('C'.$row, $unitKerja);
+            $sheet->setCellValue('D'.$row, $pegawai->status_kepegawaian ?? 'PNS');
+
+            // Kolom tanggal berbeda untuk Dosen vs Tendik
+            for ($day = 1; $day <= $daysInMonth; $day++) {
+                $col = Coordinate::stringFromColumnIndex(4 + $day);
+                $dayOfWeek = Carbon::create($year, $month, $day)->dayOfWeek;
+
+                if ($dayOfWeek === 0 || $dayOfWeek === 6) {
+                    $sheet->setCellValue($col.$row, 'OFF');
+                    $sheet->getStyle($col.$row)->getFont()->getColor()->setRGB('999999');
+                } else {
+                    if ($jenisPegawai === 'tendik') {
+                        // Format Tendik: H(4X)\nWFO\nIN 07:30\nOUT 16:00
+                        $sheet->setCellValue($col.$row, "H(4X)\nWFO\nIN 07:30\nOUT 16:00");
+                        $sheet->getStyle($col.$row)->getAlignment()->setWrapText(true);
+                    } else {
+                        // Format Dosen: H (sederhana)
+                        $sheet->setCellValue($col.$row, '');
+                    }
+                }
+            }
+
+            $sheet->getStyle('A'.$row.':'.$lastCol.$row)->applyFromArray($dataStyle);
+            $sheet->getStyle('A'.$row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+            $sheet->getStyle('B'.$row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+            $sheet->getStyle('C'.$row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
+            $sheet->getStyle('D'.$row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+            for ($day = 1; $day <= $daysInMonth; $day++) {
+                $col = Coordinate::stringFromColumnIndex(4 + $day);
+                $sheet->getStyle($col.$row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                if ($jenisPegawai === 'tendik') {
+                    $sheet->getRowDimension($row)->setRowHeight(60);
+                }
+            }
+
+            $row++;
+        }
+
+        $sheet->freezePane('E2'); // Freeze header dan 4 kolom pertama
+
+        $slugUnit = preg_replace('/[^a-zA-Z0-9]+/', '_', strtolower($unitKerja));
+        $filename = 'Template_Presensi_'.ucfirst($jenisPegawai)."_{$slugUnit}_{$monthName}_{$year}.xlsx";
 
         return response()->streamDownload(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);

@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -17,13 +16,11 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             ParameterRemunerasiSeeder::class,
-            TarifPajakSeeder::class,
             MasterUnitKerjaSeeder::class,
             MasterGradeJabatanSeeder::class,
-            AkunSeeder::class,
-            PegawaiRoleSeeder::class,
-            KepegawaianSeeder::class,
-            DataUjiFiktif50PegawaiSeeder::class,
+            DataUjiFiktif50PegawaiSeeder::class, // Sudah buat pegawai + akun lengkap
+            AkunSeeder::class, // Hanya buat akun Verifikator & UPT
+            // KepegawaianSeeder::class, // Skip - hanya untuk testing engine
         ]);
     }
 }

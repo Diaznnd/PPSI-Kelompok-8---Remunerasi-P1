@@ -88,6 +88,8 @@ import PengaduanSayaBaruPage from "@/pages/upt-remunerasi/saya/PengaduanSayaBaru
 import PengaduanSayaDetailPage from "@/pages/upt-remunerasi/saya/PengaduanSayaDetailPage"
 import ApprovalPresensiPage from "@/pages/pj-unit/ApprovalPresensiPage"
 import ApprovalPresensiDetailPage from "@/pages/pj-unit/ApprovalPresensiDetailPage"
+import UsulanJabatanPjPage from "@/pages/pj-unit/UsulanJabatanPjPage"
+import UsulanJabatanDetailPjPage from "@/pages/pj-unit/UsulanJabatanDetailPage"
 
 type Opsi = { shell?: ReactElement; dashboard?: ReactElement; halaman?: RouteObject[] }
 
@@ -161,6 +163,7 @@ export const router = createBrowserRouter([
       { path: "bendahara/perhitungan/konfirmasi", element: <KonfirmasiPengajuanPage /> },
       { path: "bendahara/perhitungan/berhasil", element: <PengajuanBerhasilPage /> },
       { path: "bendahara/status", element: <StatusPengajuanPage /> },
+      { path: "bendahara/lembar-verifikasi/:id", element: <LembarVerifikasiPage /> },
       { path: "bendahara/amprah", element: <AmprahListPage /> },
       { path: "bendahara/amprah/:id", element: <AmprahDetailPage /> },
       { path: "bendahara/rekapitulasi", element: <RekapitulasiPage /> },
@@ -198,8 +201,13 @@ export const router = createBrowserRouter([
     halaman: [
       { path: "pj-unit/approval-presensi", element: <ApprovalPresensiPage /> },
       { path: "pj-unit/approval-presensi/:id", element: <ApprovalPresensiDetailPage /> },
+      { path: "pj-unit/usulan-jabatan", element: <UsulanJabatanPjPage /> },
+      { path: "pj-unit/usulan-jabatan/:id", element: <UsulanJabatanDetailPjPage /> },
       { path: "pj-unit/pegawai", element: <DataPegawaiPage /> },
       { path: "pj-unit/status", element: <StatusPengajuanUnitPage /> },
+      { path: "pj-unit/lembar-verifikasi/:id", element: <LembarVerifikasiPage /> },
+      { path: "pj-unit/amprah", element: <AmprahListPage /> },
+      { path: "pj-unit/amprah/:id", element: <AmprahDetailPage /> },
       { path: "pj-unit/rekapitulasi", element: <RekapitulasiPage /> },
       { path: "pj-unit/akun-saya", element: <AkunSayaPage /> },
       { path: "pj-unit/beranda-saya", element: <BerandaSayaPage /> },

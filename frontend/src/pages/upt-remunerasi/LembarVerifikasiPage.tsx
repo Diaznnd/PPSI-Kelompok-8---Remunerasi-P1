@@ -14,9 +14,12 @@ import {
   Wallet,
 } from "lucide-react"
 import { toast } from "sonner"
+import { useAuth } from "@/context/AuthContext"
 import { Button, Card, CardContent, EmptyHint, PageHeader, StatusBadge } from "./components"
 import { rupiah } from "@/lib/format"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
+import { pjUnitService } from "@/services/pjUnitService"
+import { bendaharaService } from "@/services/bendaharaService"
 
 interface LembarVerifikasiPayload {
   kop: {
@@ -62,8 +65,16 @@ interface LembarVerifikasiPayload {
 }
 
 export default function LembarVerifikasiPage() {
+  const { akun } = useAuth()
+  const isPjUnit = akun?.peran === "penanggung_jawab"
+  const isBendahara = akun?.peran === "bendahara"
   const { id } = useParams<{ id: string }>()
   const decodedId = decodeURIComponent(id ?? "")
+  const backUrl = isPjUnit
+    ? "/pj-unit/status"
+    : isBendahara
+    ? "/bendahara/status"
+    : `/upt-remunerasi/hitung/${encodeURIComponent(decodedId)}`
 
   const [data, setData] = useState<LembarVerifikasiPayload | null>(null)
   const [loading, setLoading] = useState(true)
@@ -74,7 +85,11 @@ export default function LembarVerifikasiPage() {
       if (!decodedId) return
       setLoading(true)
       try {
-        const res = await uptRemunerasiService.getLembarVerifikasi(decodedId)
+        const res = isPjUnit
+          ? await pjUnitService.getLembarVerifikasi(decodedId)
+          : isBendahara
+          ? await bendaharaService.getLembarVerifikasi(decodedId)
+          : await uptRemunerasiService.getLembarVerifikasi(decodedId)
         setData(res?.data ?? res)
       } catch {
         toast.error("Gagal memuat data Lembar Verifikasi Resmi UPT.")
@@ -90,7 +105,11 @@ export default function LembarVerifikasiPage() {
     if (!decodedId || !data) return
     setExporting(true)
     try {
-      const blob = await uptRemunerasiService.exportLembarVerifikasiPdf(decodedId)
+      const blob = isPjUnit
+        ? await pjUnitService.exportLembarVerifikasiPdf(decodedId)
+        : isBendahara
+        ? await bendaharaService.exportLembarVerifikasiPdf(decodedId)
+        : await uptRemunerasiService.exportLembarVerifikasiPdf(decodedId)
       const url = window.URL.createObjectURL(new Blob([blob], { type: "application/pdf" }))
       const link = document.createElement("a")
       const safeNomor = (data.pengajuan.nomor_pengajuan || decodedId).replace(/[^A-Za-z0-9\-_]/g, "_")
@@ -130,8 +149,8 @@ export default function LembarVerifikasiPage() {
     return (
       <div className="space-y-4">
         <Button asChild variant="outline" size="sm" className="gap-1.5">
-          <Link to={`/upt-remunerasi/hitung/${encodeURIComponent(decodedId)}`}>
-            <ArrowLeft className="size-4" /> Kembali ke Detail Pengajuan
+          <Link to={backUrl}>
+            <ArrowLeft className="size-4" /> Kembali
           </Link>
         </Button>
         <EmptyHint text="Data Lembar Verifikasi tidak ditemukan." />
@@ -171,7 +190,7 @@ export default function LembarVerifikasiPage() {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button asChild variant="outline" size="sm" className="gap-1.5">
-                <Link to={`/upt-remunerasi/hitung/${encodeURIComponent(decodedId)}`}>
+                <Link to={backUrl}>
                   <ArrowLeft className="size-4" /> Kembali
                 </Link>
               </Button>
