@@ -82,27 +82,98 @@ class HitungPajakController extends Controller
 
         $pengajuan = PengajuanP1::with('unitKerja')->findOrFail($id);
 
-        $hasilList = HasilPerhitungan::with(['pegawai', 'usulanJabatan.jabatan.grade'])
+        $hasilList = HasilPerhitungan::with([
+            'pegawai.jabatan.grade',
+            'usulanJabatan.jabatan.grade',
+            'presensiBulanan',
+            'hukumanDisiplin',
+        ])
             ->where('pengajuan_id', $pengajuan->id)
             ->get()
             ->map(function ($h) {
-                $bruto = (float) $h->p1_setelah_potongan;
-                $pangkatGol = (string) ($h->pegawai?->pangkat_golongan ?? '');
+                $rincian = is_array($h->rincian_potongan) ? $h->rincian_potongan : [];
+                $jabatanObj = $h->usulanJabatan?->jabatan ?? $h->pegawai?->jabatan;
+                $gradeObj = $jabatanObj?->grade;
 
-                // Hitung Pajak PPh 21 Berdasarkan Golongan (Tabel Potongan Pajak Page 2)
-                $tarifPersen = 5;
-                if (preg_match('/\bIV\/[a-e]\b/i', $pangkatGol) || str_contains($pangkatGol, 'IV/') || stripos($pangkatGol, 'Pembina') !== false) {
-                    $tarifPersen = 15;
-                } elseif (preg_match('/\bIII\/[a-d]\b/i', $pangkatGol) || str_contains($pangkatGol, 'III/') || stripos($pangkatGol, 'Penata') !== false) {
-                    $tarifPersen = 5;
-                } elseif (preg_match('/\bII\/[a-d]\b/i', $pangkatGol) || str_contains($pangkatGol, 'II/') || stripos($pangkatGol, 'Pengatur') !== false) {
-                    $tarifPersen = 5;
-                } elseif (preg_match('/\bI\/[a-d]\b/i', $pangkatGol) || str_contains($pangkatGol, 'I/') || stripos($pangkatGol, 'Juru') !== false) {
-                    $tarifPersen = 0;
+                $p1Gross = (float) $h->p1_gross;
+                $totalPotongan = (float) $h->pengurangan_rp;
+                $bruto = (float) $h->p1_setelah_potongan;
+                $potKehadiran = (float) ($rincian['pengurangan_hadir_rp'] ?? 0);
+                $potHukdis = (float) ($rincian['potong_disiplin_rp'] ?? 0);
+                $persenKetidakhadiran = (float) ($h->persen_potongan_hadir ?? ($rincian['persen_potong_hadir'] ?? 0));
+                $pengaliStatus = (float) ($h->persen_status ?? 100);
+
+                $tlRaw = $rincian['tl'] ?? null;
+                $tlTotal = is_array($tlRaw) ? (int) array_sum(array_map('intval', $tlRaw)) : (int) ($tlRaw ?? 0);
+                $pswRaw = $rincian['psw'] ?? null;
+                $pswTotal = is_array($pswRaw) ? (int) array_sum(array_map('intval', $pswRaw)) : (int) ($pswRaw ?? 0);
+
+                $rincianKehadiran = [];
+                if ($tlTotal > 0 || (float) ($rincian['persen_tl'] ?? 0) > 0) {
+                    $persenTl = (float) ($rincian['persen_tl'] ?? 0);
+                    $rincianKehadiran[] = [
+                        'jenis' => 'Terlambat (TL)',
+                        'jumlah' => $tlTotal.'x',
+                        'persenPotongan' => $persenTl,
+                        'nominal' => round(($p1Gross * $persenTl) / 100),
+                    ];
+                }
+                if ($pswTotal > 0 || (float) ($rincian['persen_psw'] ?? 0) > 0) {
+                    $persenPsw = (float) ($rincian['persen_psw'] ?? 0);
+                    $rincianKehadiran[] = [
+                        'jenis' => 'Pulang Sebelum Waktu (PSW)',
+                        'jumlah' => $pswTotal.'x',
+                        'persenPotongan' => $persenPsw,
+                        'nominal' => round(($p1Gross * $persenPsw) / 100),
+                    ];
                 }
 
-                $pajak = 0.0;
-                $netto = $bruto;
+                $cutiMap = [
+                    'sakit' => 'Cuti Sakit',
+                    'bersalin12' => 'Cuti Bersalin (1-2)',
+                    'bersalin3' => 'Cuti Bersalin (3)',
+                    'bersalin4' => 'Cuti Bersalin (4+)',
+                    'penting' => 'Cuti Alasan Penting / Izin',
+                    'besar' => 'Cuti Besar',
+                    'alfa' => 'Tanpa Keterangan (Alfa)',
+                ];
+                $cutiData = is_array($rincian['cuti'] ?? null) ? $rincian['cuti'] : [];
+                $totalHariCuti = array_sum(array_map('floatval', $cutiData));
+                $persenCutiTotal = (float) ($rincian['persen_cuti'] ?? 0);
+                foreach ($cutiMap as $key => $labelCuti) {
+                    $jml = (float) ($cutiData[$key] ?? 0);
+                    if ($jml > 0) {
+                        $proporsiPersen = $totalHariCuti > 0 ? round(($jml / $totalHariCuti) * $persenCutiTotal, 2) : 0;
+                        $rincianKehadiran[] = [
+                            'jenis' => $labelCuti,
+                            'jumlah' => $jml.' hari',
+                            'persenPotongan' => $proporsiPersen,
+                            'nominal' => round(($p1Gross * $proporsiPersen) / 100),
+                        ];
+                    }
+                }
+
+                if (($rincian['cpns_rp'] ?? 0) > 0) {
+                    $rincianKehadiran[] = [
+                        'jenis' => 'Penyesuaian Status CPNS/CPT',
+                        'jumlah' => ($rincian['cpns_persen'] ?? 20).'%',
+                        'persenPotongan' => (float) ($rincian['cpns_persen'] ?? 20),
+                        'nominal' => (float) $rincian['cpns_rp'],
+                    ];
+                }
+                if (($rincian['tubel_rp'] ?? 0) > 0) {
+                    $rincianKehadiran[] = [
+                        'jenis' => 'Penyesuaian Tugas Belajar',
+                        'jumlah' => ($rincian['tubel_persen'] ?? 40).'%',
+                        'persenPotongan' => (float) ($rincian['tubel_persen'] ?? 40),
+                        'nominal' => (float) $rincian['tubel_rp'],
+                    ];
+                }
+
+                $melebihi50 = $persenKetidakhadiran > 50 || str_contains(strtolower((string) $h->alasan_nol), '50%');
+                $rincianHukdis = $h->hukumanDisiplin
+                    ? trim(($h->hukumanDisiplin->tingkat ?? '').' — '.($h->hukumanDisiplin->jenis ?? 'Hukuman Disiplin'), ' —')
+                    : ($potHukdis > 0 ? 'Hukuman Disiplin Aktif' : 'Tidak ada hukuman disiplin');
 
                 return [
                     'id' => $h->id,
@@ -110,12 +181,28 @@ class HitungPajakController extends Controller
                     'nama' => $h->pegawai?->nama ?? $h->NIP,
                     'pangkat' => $h->pegawai?->pangkat_golongan ?? '-',
                     'npwp' => $h->pegawai?->npwp ?? '-',
-                    'jabatan' => $h->usulanJabatan?->jabatan?->nama_jabatan ?? 'Pegawai',
-                    'grade' => $h->usulanJabatan?->jabatan?->grade?->kode_grade ?? 'Grade 10',
+                    'status_kepegawaian' => $h->pegawai?->status_kepegawaian ?? 'PNS',
+                    'jabatan' => $jabatanObj?->nama_jabatan ?? 'Pegawai',
+                    'grade' => $gradeObj?->kode_grade ?? ($rincian['grade_kode'] ?? '-'),
+                    'p1_gross' => $p1Gross,
+                    'pengali_status' => $pengaliStatus,
+                    'potongan_kehadiran' => $potKehadiran,
+                    'rincian_kehadiran' => $rincianKehadiran,
+                    'potongan_hukdis' => $potHukdis,
+                    'rincian_hukdis' => $rincianHukdis,
+                    'total_potongan' => $totalPotongan,
+                    'persen_ketidakhadiran' => $persenKetidakhadiran,
+                    'p1_setelah_potongan' => $bruto,
                     'bruto' => $bruto,
-                    'tarif_pajak' => $tarifPersen.'%',
-                    'pajak' => $pajak,
-                    'netto' => $netto,
+                    'melebihi_ambang_50' => $melebihi50,
+                    'catatan' => $h->alasan_nol ?? $h->catatan_verifikator ?? '',
+                    'flags' => [
+                        'ketidakhadiran_lebih_50' => $melebihi50,
+                        'hukuman_disiplin_aktif' => $potHukdis > 0 || $h->hukuman_id !== null,
+                        'jabatan_berubah' => $h->usulan_jabatan_id !== null,
+                        'tidak_memenuhi_syarat_bayar' => $bruto <= 0,
+                        'dikoreksi_bendahara' => ! empty($h->catatan_verifikator),
+                    ],
                     'slip_terbit' => $h->slip_terbit_at !== null,
                     'status_hitung' => $h->amprah_terbit_at !== null ? 'Disahkan' : 'Simulasi',
                 ];
@@ -129,6 +216,8 @@ class HitungPajakController extends Controller
                 'periode' => $pengajuan->periode,
                 'status' => $pengajuan->status,
                 'total_pegawai' => $hasilList->count(),
+                'total_remunerasi' => (float) ($pengajuan->total_remunerasi ?? $hasilList->sum('p1_gross')),
+                'total_pengurangan' => (float) ($pengajuan->total_pengurangan ?? $hasilList->sum('total_potongan')),
                 'total_bruto' => (float) $pengajuan->total_bruto,
             ],
             'pegawai' => $hasilList,
@@ -187,7 +276,7 @@ class HitungPajakController extends Controller
                     'kelompok' => $kelompokAmprah,
                     'status' => 'terbit',
                     'total_remunerasi' => (float) ($pengajuan->total_remunerasi ?? $hasilList->sum('p1_gross')),
-                    'total_pengurangan' => (float) ($pengajuan->total_pengurangan ?? $hasilList->sum('potongan_total')),
+                    'total_pengurangan' => (float) ($pengajuan->total_pengurangan ?? $hasilList->sum('pengurangan_rp')),
                     'total_bruto' => (float) $pengajuan->total_bruto,
                     'jumlah_pegawai' => $hasilList->count(),
                     'tanggal_terbit' => $now,
@@ -251,7 +340,7 @@ class HitungPajakController extends Controller
         $hasil = $pengajuan->hasilPerhitungan;
         $totalPenerima = $hasil->count();
         $totalGross = (float) ($pengajuan->total_remunerasi ?? $hasil->sum('p1_gross'));
-        $totalPotongan = (float) ($pengajuan->total_pengurangan ?? $hasil->sum('potongan_total'));
+        $totalPotongan = (float) ($pengajuan->total_pengurangan ?? $hasil->sum('pengurangan_rp'));
         $totalKotor = (float) ($pengajuan->total_bruto ?? $hasil->sum('p1_setelah_potongan'));
         $totalPajak = 0.0;
         $totalNetto = $totalKotor;

@@ -8,6 +8,7 @@ use App\Models\DokumenPendukung;
 use App\Models\Grade;
 use App\Models\Jabatan;
 use App\Models\UsulanJabatan;
+use App\Services\NotifikasiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -401,6 +402,19 @@ class VerifikasiJabatanController extends Controller
                 'dicatat_at' => Carbon::now(),
             ]);
 
+            NotifikasiService::kirimKeRole(
+                'upt_remunerasi',
+                null,
+                'Usulan Jabatan/Grade Terverifikasi',
+                "Usulan jabatan/grade untuk NIP {$usulan->NIP} telah diverifikasi dan siap ditetapkan SK-nya."
+            );
+            NotifikasiService::kirimKeRole(
+                'kepegawaian',
+                (int) $usulan->unit_id,
+                'Usulan Jabatan Disetujui Verifikator',
+                "Usulan jabatan/grade untuk NIP {$usulan->NIP} telah diverifikasi dan diteruskan ke UPT Remunerasi."
+            );
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Usulan perubahan jabatan/grade berhasil diverifikasi dan diteruskan ke UPT Remunerasi (FR-24).',
@@ -461,6 +475,13 @@ class VerifikasiJabatanController extends Controller
                 'alasan' => $alasanFinal,
                 'dicatat_at' => Carbon::now(),
             ]);
+
+            NotifikasiService::kirimKeRole(
+                'kepegawaian',
+                (int) $usulan->unit_id,
+                'Usulan Jabatan Dikembalikan Verifikator',
+                "Usulan jabatan/grade untuk NIP {$usulan->NIP} dikembalikan untuk perbaikan: {$alasanFinal}"
+            );
 
             return response()->json([
                 'status' => 'success',

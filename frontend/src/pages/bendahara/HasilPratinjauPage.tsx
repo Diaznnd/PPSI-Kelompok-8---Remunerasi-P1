@@ -135,8 +135,8 @@ export default function HasilPratinjauPage() {
             />
           </div>
 
-          {/* Sticky Bottom Actions Bar */}
-          <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t bg-card/95 px-4 py-3 shadow-sm backdrop-blur md:-mx-8 md:px-8">
+          {/* Inline Actions Bar */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-5 py-4">
             <Button
               variant="outline"
               size="sm"

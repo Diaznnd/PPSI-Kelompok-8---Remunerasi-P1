@@ -36,6 +36,7 @@ interface PresensiReport {
   jumlah_valid: number
   jumlah_gagal: number
   dimpor_at: string
+  diajukan_at?: string
   approved_by?: {
     nip: string
     nama: string
@@ -190,7 +191,7 @@ export default function ApprovalPresensiPage() {
       <div>
         <h1 className="text-2xl font-bold">Approval Rekap Absensi</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Review dan setujui rekap absensi yang diunggah oleh Kepegawaian
+          Tinjau dan setujui rekap absensi yang diajukan oleh Bidang Kepegawaian
         </p>
       </div>
 
@@ -297,11 +298,11 @@ export default function ApprovalPresensiPage() {
                   <tr>
                     <th className="text-left p-4 font-semibold text-sm">Periode</th>
                     <th className="text-left p-4 font-semibold text-sm">Unit</th>
-                    <th className="text-left p-4 font-semibold text-sm">Diupload Oleh</th>
+                    <th className="text-left p-4 font-semibold text-sm">Diajukan Oleh</th>
                     <th className="text-center p-4 font-semibold text-sm">Valid</th>
                     <th className="text-center p-4 font-semibold text-sm">Gagal</th>
                     <th className="text-left p-4 font-semibold text-sm">Status</th>
-                    <th className="text-left p-4 font-semibold text-sm">Tanggal Upload</th>
+                    <th className="text-left p-4 font-semibold text-sm">Waktu Ajukan</th>
                     <th className="text-right p-4 font-semibold text-sm">Aksi</th>
                   </tr>
                 </thead>
@@ -330,7 +331,7 @@ export default function ApprovalPresensiPage() {
                         {getStatusBadge(report.status_approval)}
                       </td>
                       <td className="p-4 text-sm text-muted-foreground">
-                        {new Date(report.dimpor_at).toLocaleString("id-ID")}
+                        {new Date(report.diajukan_at || report.dimpor_at).toLocaleString("id-ID")}
                       </td>
                       <td className="p-4 text-right">
                         <div className="flex justify-end gap-2">

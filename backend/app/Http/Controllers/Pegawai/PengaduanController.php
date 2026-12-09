@@ -7,9 +7,12 @@ use App\Models\AuditLog;
 use App\Models\Pegawai;
 use App\Models\Pengaduan;
 use App\Models\TanggapanPengaduan;
+use App\Services\NotifikasiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class PengaduanController extends Controller
 {
@@ -33,22 +36,16 @@ class PengaduanController extends Controller
             ->get();
 
         $data = $pengaduans->map(function ($p) {
-            $langkahSelesai = match ($p->status) {
-                'Diajukan' => 1,
-                'Ditindaklanjuti' => 2,
-                'Diteruskan' => 3,
-                'Selesai' => 4,
-                default => 2,
-            };
+            $langkahSelesai = $p->status === 'Selesai' ? 2 : 1;
 
             $nomor = sprintf('UA-FTI-2026-%04d', $p->id);
             $tglIso = ($p->diajukan_at ?: $p->created_at ?: now())->toIso8601String();
+            $namaLampiran = $p->lampiran_nama ?: ($p->lampiran_path ? basename($p->lampiran_path) : null);
 
             return [
                 'id' => $p->id,
                 'nomor' => $nomor,
                 'tanggal' => $p->diajukan_at ? Carbon::parse($p->diajukan_at)->translatedFormat('d F Y') : Carbon::now()->translatedFormat('d F Y'),
-                'kategori' => $p->kategori,
                 'judul' => $p->judul,
                 'periode' => $this->formatPeriodeLabel((string) ($p->periode ?: now()->format('Y-m'))),
                 'status' => $p->status,
@@ -59,11 +56,11 @@ class PengaduanController extends Controller
                 'IDPengaduan' => $p->id,
                 'NomorPengaduan' => $nomor,
                 'TanggalPengaduan' => $tglIso,
-                'Kategori' => $p->kategori,
+                'Judul' => $p->judul,
                 'Periode' => $this->formatPeriodeLabel((string) ($p->periode ?: now()->format('Y-m'))),
                 'StatusPengaduan' => $p->status,
                 'Isi' => $p->uraian,
-                'FileLampiran' => $p->lampiran_path ? basename($p->lampiran_path) : null,
+                'FileLampiran' => $namaLampiran,
             ];
         });
 
@@ -74,19 +71,17 @@ class PengaduanController extends Controller
     }
 
     /**
-     * FR-44: Buat pengaduan baru oleh pegawai (dengan kategori spesifik dan dokumen lampiran max 5 MB)
+     * FR-44: Buat pengaduan absensi baru oleh pegawai (hanya terbuka sebelum rekap disetujui PJ Unit)
      */
     public function store(Request $request): JsonResponse
     {
         $request->validate([
-            'kategori' => 'required|string|max:100',
-            'periode' => 'required|string|max:50',
-            'judul' => 'nullable|string|max:255',
+            'periode' => 'nullable|string|max:50',
+            'judul' => 'required|string|max:255',
             'uraian' => 'required|string|min:10',
             'berkas' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
         ], [
-            'kategori.required' => 'Kategori pengaduan wajib dipilih.',
-            'periode.required' => 'Periode pengaduan wajib dipilih.',
+            'judul.required' => 'Judul pengaduan wajib diisi.',
             'uraian.min' => 'Uraian pengaduan minimal 10 karakter.',
             'berkas.max' => 'Ukuran berkas lampiran maksimal 5 MB (NFR-11).',
             'berkas.mimes' => 'Format berkas lampiran harus berupa PDF, JPG, JPEG, atau PNG.',
@@ -103,21 +98,47 @@ class PengaduanController extends Controller
         $pegawai = $akun->pegawai ?? Pegawai::where('NIP', $nip)->first();
         $unitId = $pegawai?->unit_id ?? $pegawai?->usulanJabatanTerakhir?->unit_id ?? 1;
 
+        $periodeInput = trim((string) $request->input('periode', ''));
+        $periodeReq = $periodeInput !== ''
+            ? $this->normalizePeriode($periodeInput)
+            : (\App\Models\PresensiReport::where('unit_id', $unitId)->orderByDesc('periode')->value('periode') ?? now()->format('Y-m'));
+
+        $rep = \App\Models\PresensiReport::where('unit_id', $unitId)
+            ->where('periode', $periodeReq)
+            ->first();
+
+        if (! $rep) {
+            return response()->json([
+                'message' => 'Rekap absensi periode berjalan belum diimpor oleh Bidang Kepegawaian sehingga pengaduan absensi belum dapat diajukan.',
+            ], 422);
+        }
+
+        if ($rep->status_approval === 'disetujui') {
+            return response()->json([
+                'message' => 'Rekap absensi periode ini sudah disetujui (ACC) oleh Penanggung Jawab Unit sehingga pengaduan absensi sudah ditutup.',
+            ], 422);
+        }
+
         $lampiranPath = null;
+        $lampiranNama = null;
         if ($request->hasFile('berkas')) {
             $file = $request->file('berkas');
-            $lampiranPath = $file->store('pengaduan', 'public');
+            $lampiranNama = $file->getClientOriginalName();
+            $ext = $file->getClientOriginalExtension() ?: 'pdf';
+            $base = Str::slug(pathinfo($lampiranNama, PATHINFO_FILENAME)) ?: 'lampiran-absensi';
+            $cleanFileName = now()->format('YmdHis') . '_' . Str::limit($base, 60, '') . '.' . $ext;
+            $lampiranPath = $file->storeAs('pengaduan', $cleanFileName, 'public');
         }
 
         $pengaduan = Pengaduan::create([
             'NIP' => $nip,
             'unit_id' => $unitId,
-            'kategori' => $request->kategori,
-            'periode' => $request->periode,
-            'judul' => $request->judul ?: $request->kategori,
+            'presensi_report_id' => $rep->id,
+            'periode' => $periodeReq,
+            'judul' => $request->judul,
             'uraian' => $request->uraian,
             'lampiran_path' => $lampiranPath,
-            'tingkat' => 'unit',
+            'lampiran_nama' => $lampiranNama,
             'status' => 'Diajukan',
             'diajukan_at' => Carbon::now(),
         ]);
@@ -142,7 +163,6 @@ class PengaduanController extends Controller
             'nilai_sebelum' => null,
             'nilai_sesudah' => [
                 'status' => 'Diajukan',
-                'kategori' => $pengaduan->kategori,
                 'periode' => $pengaduan->periode,
             ],
             'alasan' => $pengaduan->uraian,
@@ -150,6 +170,13 @@ class PengaduanController extends Controller
         ]);
 
         $nomor = sprintf('UA-FTI-2026-%04d', $pengaduan->id);
+
+        NotifikasiService::kirimKeRole(
+            'kepegawaian',
+            (int) $unitId,
+            'Pengaduan Absensi Baru',
+            "Pengaduan absensi baru ({$nomor}) dari NIP {$nip}: {$pengaduan->judul}"
+        );
 
         return response()->json([
             'status' => 'success',
@@ -199,21 +226,16 @@ class PengaduanController extends Controller
             ], 403);
         }
 
-        $langkahSelesai = match ($pengaduan->status) {
-            'Diajukan' => 1,
-            'Ditindaklanjuti' => 2,
-            'Diteruskan' => 3,
-            'Selesai' => 4,
-            default => 2,
-        };
+        $langkahSelesai = $pengaduan->status === 'Selesai' ? 2 : 1;
 
         $nomor = sprintf('UA-FTI-2026-%04d', $pengaduan->id);
         $tglDiajukanIso = ($pengaduan->diajukan_at ?: $pengaduan->created_at ?: now())->toIso8601String();
+        $namaLampiran = $pengaduan->lampiran_nama ?: ($pengaduan->lampiran_path ? basename($pengaduan->lampiran_path) : null);
 
         $riwayatStatus = [
             [
                 'IDRiwayat' => 1,
-                'Status' => 'Diajukan',
+                'Status' => 'Diajukan ke Bidang Kepegawaian',
                 'TanggalStatus' => $tglDiajukanIso,
                 'Oleh' => $pengaduan->pegawai?->nama ?? 'Pegawai',
             ],
@@ -221,39 +243,29 @@ class PengaduanController extends Controller
         if ($langkahSelesai >= 2) {
             $riwayatStatus[] = [
                 'IDRiwayat' => 2,
-                'Status' => 'Ditindaklanjuti Bidang Kepegawaian',
-                'TanggalStatus' => Carbon::parse($tglDiajukanIso)->addHours(2)->toIso8601String(),
-                'Oleh' => 'Bidang Kepegawaian Unit',
-            ];
-        }
-        if ($langkahSelesai >= 3) {
-            $riwayatStatus[] = [
-                'IDRiwayat' => 3,
-                'Status' => 'Diteruskan ke UPT Remunerasi',
-                'TanggalStatus' => Carbon::parse($tglDiajukanIso)->addHours(5)->toIso8601String(),
-                'Oleh' => 'Bidang Kepegawaian Unit',
-            ];
-        }
-        if ($langkahSelesai >= 4) {
-            $riwayatStatus[] = [
-                'IDRiwayat' => 4,
-                'Status' => 'Selesai',
+                'Status' => 'Ditanggapi & Selesai',
                 'TanggalStatus' => $pengaduan->diselesaikan_at ? Carbon::parse($pengaduan->diselesaikan_at)->toIso8601String() : Carbon::parse($tglDiajukanIso)->addDay()->toIso8601String(),
-                'Oleh' => 'Bidang Kepegawaian / UPT Remunerasi',
+                'Oleh' => 'Bidang Kepegawaian Unit',
             ];
         }
 
         $tanggapanList = $pengaduan->tanggapan->map(function ($t) use ($nip) {
-            $isOwn = $t->NIP === $nip;
+            $isJawaban = $t->tipe === 'jawaban';
+            $isOwn = ! $isJawaban && $t->NIP === $nip;
+            $pengirim = $isJawaban
+                ? ($t->pegawai?->nama ? "Bidang Kepegawaian ({$t->pegawai->nama})" : 'Bidang Kepegawaian Unit')
+                : ($isOwn ? 'Anda' : ($t->pegawai?->nama ?? 'Pegawai'));
+
             return [
                 'id' => $t->id,
-                'dari' => $isOwn ? 'Anda' : ($t->pegawai?->nama ?? 'Bidang Kepegawaian'),
+                'tipe' => $t->tipe,
+                'dari' => $pengirim,
                 'waktu' => Carbon::parse($t->dikirim_at ?: $t->created_at)->translatedFormat('d F Y, H.i') . ' WIB',
                 'teks' => $t->isi,
                 'lampiran' => $t->lampiran_path ? basename($t->lampiran_path) : null,
                 'lampiran_url' => $t->lampiran_path ? url('/storage/' . $t->lampiran_path) : null,
                 // PascalCase keys
-                'DariRole' => $isOwn ? 'Anda' : ($t->pegawai?->nama ?? 'Bidang Kepegawaian'),
+                'DariRole' => $pengirim,
                 'TanggalTanggapan' => ($t->dikirim_at ?: $t->created_at ?: now())->toIso8601String(),
                 'Isi' => $t->isi,
                 'FileLampiran' => $t->lampiran_path ? basename($t->lampiran_path) : null,
@@ -266,7 +278,6 @@ class PengaduanController extends Controller
                 'id' => $pengaduan->id,
                 'nomor' => $nomor,
                 'tanggal' => Carbon::parse($pengaduan->diajukan_at ?: $pengaduan->created_at)->translatedFormat('d F Y'),
-                'kategori' => $pengaduan->kategori,
                 'periode' => $pengaduan->periode,
                 'judul' => $pengaduan->judul,
                 'uraian' => $pengaduan->uraian,
@@ -280,11 +291,11 @@ class PengaduanController extends Controller
                 'IDPengaduan' => $pengaduan->id,
                 'NomorPengaduan' => $nomor,
                 'TanggalPengaduan' => $tglDiajukanIso,
-                'Kategori' => $pengaduan->kategori,
+                'Judul' => $pengaduan->judul,
                 'Periode' => $this->formatPeriodeLabel((string) ($pengaduan->periode ?: now()->format('Y-m'))),
                 'StatusPengaduan' => $pengaduan->status,
                 'Isi' => $pengaduan->uraian,
-                'FileLampiran' => $pengaduan->lampiran_path ? basename($pengaduan->lampiran_path) : null,
+                'FileLampiran' => $namaLampiran,
             ],
         ]);
     }
@@ -360,5 +371,36 @@ class PengaduanController extends Controller
                 'FileLampiran' => $lampiranPath ? basename($lampiranPath) : null,
             ],
         ], 201);
+    }
+
+    /**
+     * Unduh / tampilkan berkas lampiran pengaduan milik pegawai secara terautentikasi.
+     */
+    public function downloadLampiran(Request $request, $id)
+    {
+        $akun = $request->user();
+        if (! $akun || ! $akun->NIP) {
+            return response()->json(['message' => 'Akses ditolak.'], 403);
+        }
+
+        $pengaduan = Pengaduan::find($id);
+        if (! $pengaduan) {
+            return response()->json(['message' => 'Pengaduan tidak ditemukan.'], 404);
+        }
+
+        if ($pengaduan->NIP !== $akun->NIP) {
+            return response()->json(['message' => 'Akses ditolak.'], 403);
+        }
+
+        if (! $pengaduan->lampiran_path || ! Storage::disk('public')->exists($pengaduan->lampiran_path)) {
+            return response()->json(['message' => 'Berkas lampiran tidak ditemukan.'], 404);
+        }
+
+        $fullPath = Storage::disk('public')->path($pengaduan->lampiran_path);
+        $fileName = $pengaduan->lampiran_nama ?: basename($pengaduan->lampiran_path);
+
+        return response()->file($fullPath, [
+            'Content-Disposition' => 'inline; filename="' . str_replace('"', '', $fileName) . '"',
+        ]);
     }
 }

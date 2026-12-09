@@ -126,8 +126,6 @@
         <th class="tr">Remunerasi P1</th>
         <th class="tr">Pot. Kehadiran</th>
         <th class="tr">Jumlah Bruto</th>
-        <th class="tr">Pajak PPh 21</th>
-        <th class="tr">Jumlah Netto</th>
         <th style="width: 62px;">Tanda Tangan</th>
       </tr>
     </thead>
@@ -150,9 +148,7 @@
           <td class="tc">G{{ $p['grade'] }}</td>
           <td class="tr">Rp {{ number_format($p['p1_gross'], 0, ',', '.') }}</td>
           <td class="tr">Rp {{ number_format($p['total_potongan'], 0, ',', '.') }}</td>
-          <td class="tr" style="font-weight: bold;">Rp {{ number_format($p['bruto'], 0, ',', '.') }}</td>
-          <td class="tr">Rp {{ number_format($p['pajak'], 0, ',', '.') }}</td>
-          <td class="tr" style="font-weight: bold; color: #065f46;">Rp {{ number_format($p['netto'], 0, ',', '.') }}</td>
+          <td class="tr" style="font-weight: bold; color: #065f46;">Rp {{ number_format($p['bruto'], 0, ',', '.') }}</td>
           <td class="tc muted">{{ $idx + 1 }}. .......</td>
         </tr>
       @endforeach
@@ -163,15 +159,13 @@
         <td class="tr">Rp {{ number_format($totals['gross'], 0, ',', '.') }}</td>
         <td class="tr">Rp {{ number_format($totals['potongan'], 0, ',', '.') }}</td>
         <td class="tr">Rp {{ number_format($totals['bruto'], 0, ',', '.') }}</td>
-        <td class="tr">Rp {{ number_format($totals['pajak'], 0, ',', '.') }}</td>
-        <td class="tr">Rp {{ number_format($totals['netto'], 0, ',', '.') }}</td>
         <td></td>
       </tr>
     </tfoot>
   </table>
 
   <div class="summary-box">
-    Total Netto Dibayarkan: Rp {{ number_format($totals['netto'], 0, ',', '.') }} ({{ count($amprah['pegawai']) }} Pegawai)
+    Total P1 Bruto: Rp {{ number_format($totals['bruto'], 0, ',', '.') }} ({{ count($amprah['pegawai']) }} Pegawai)
   </div>
 
   <table class="ttd-wrap">

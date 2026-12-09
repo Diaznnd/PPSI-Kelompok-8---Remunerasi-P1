@@ -42,6 +42,10 @@ interface DetailBaris {
   pulang_cepat: number
   tl_detail?: number[]
   psw_detail?: number[]
+  jenis?: string
+  daily_cells?: Record<string, string> | null
+  dikoreksi?: boolean
+  alasan_koreksi?: string | null
 }
 
 interface PresensiReportDetail {
@@ -56,6 +60,7 @@ interface PresensiReportDetail {
   jumlah_valid: number
   jumlah_gagal: number
   dimpor_at: string
+  diajukan_at?: string | null
   approved_by?: { nip: string; nama: string } | null
   approved_at?: string | null
   catatan_approval?: string | null
@@ -69,6 +74,7 @@ export default function ApprovalPresensiDetailPage() {
   const [loading, setLoading] = useState(true)
   const [report, setReport] = useState<PresensiReportDetail | null>(null)
   const [cari, setCari] = useState("")
+  const [viewMode, setViewMode] = useState<"ringkasan" | "harian">("ringkasan")
   const [approveOpen, setApproveOpen] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
   const [catatan, setCatatan] = useState("")
@@ -102,6 +108,18 @@ export default function ApprovalPresensiDetailPage() {
         row.nip.toLowerCase().includes(q)
     )
   }, [report, cari])
+
+  const dailyHeaders = useMemo(() => {
+    const keys: string[] = []
+    for (const row of report?.detail_presensi || []) {
+      if (row.daily_cells && typeof row.daily_cells === "object") {
+        for (const k of Object.keys(row.daily_cells)) {
+          if (!keys.includes(k)) keys.push(k)
+        }
+      }
+    }
+    return keys
+  }, [report])
 
   const handleApprove = async () => {
     if (!report) return
@@ -246,7 +264,7 @@ export default function ApprovalPresensiDetailPage() {
             <div className="flex items-start gap-2.5">
               <FileSpreadsheet className="mt-0.5 size-4 shrink-0 text-primary" />
               <div className="text-xs">
-                <p className="text-muted-foreground">Berkas Unggahan</p>
+                <p className="text-muted-foreground">Berkas Rekap Absensi</p>
                 <p className="font-semibold break-all">{report.nama_file || `presensi_${report.periode}.csv`}</p>
               </div>
             </div>
@@ -254,7 +272,7 @@ export default function ApprovalPresensiDetailPage() {
             <div className="flex items-start gap-2.5">
               <User className="mt-0.5 size-4 shrink-0 text-primary" />
               <div className="text-xs">
-                <p className="text-muted-foreground">Diupload Oleh</p>
+                <p className="text-muted-foreground">Diajukan Oleh</p>
                 <p className="font-semibold">{report.uploader?.nama || "-"}</p>
                 <p className="font-mono text-[10px] text-muted-foreground">{report.uploader?.nip}</p>
               </div>
@@ -263,9 +281,11 @@ export default function ApprovalPresensiDetailPage() {
             <div className="flex items-start gap-2.5">
               <Calendar className="mt-0.5 size-4 shrink-0 text-primary" />
               <div className="text-xs">
-                <p className="text-muted-foreground">Waktu Unggah</p>
+                <p className="text-muted-foreground">Waktu Ajukan</p>
                 <p className="font-semibold">
-                  {report.dimpor_at ? new Date(report.dimpor_at).toLocaleString("id-ID") : "-"}
+                  {(report.diajukan_at || report.dimpor_at)
+                    ? new Date(report.diajukan_at || report.dimpor_at).toLocaleString("id-ID")
+                    : "-"}
                 </p>
               </div>
             </div>
@@ -308,21 +328,110 @@ export default function ApprovalPresensiDetailPage() {
                 Rekapitulasi kehadiran per pegawai yang akan digunakan Bendahara untuk perhitungan P1.
               </p>
             </div>
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
-              <Input
-                value={cari}
-                onChange={(e) => setCari(e.target.value)}
-                placeholder="Cari NIP atau nama pegawai..."
-                className="h-8 pl-8 text-xs"
-              />
+            <div className="flex flex-wrap items-center gap-2.5">
+              {dailyHeaders.length > 0 && (
+                <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("ringkasan")}
+                    className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                      viewMode === "ringkasan" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Ringkasan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("harian")}
+                    className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                      viewMode === "harian" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Rincian Harian (Sebulan)
+                  </button>
+                </div>
+              )}
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+                <Input
+                  value={cari}
+                  onChange={(e) => setCari(e.target.value)}
+                  placeholder="Cari NIP atau nama pegawai..."
+                  className="h-8 pl-8 text-xs"
+                />
+              </div>
             </div>
           </div>
 
           <div className="overflow-x-auto">
+            {viewMode === "harian" && dailyHeaders.length > 0 ? (
+              <table className="w-full min-w-max text-xs">
+                <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
+                  <tr>
+                    <th className="sticky left-0 z-10 bg-muted/95 px-3 py-3 text-center font-semibold">No</th>
+                    <th className="sticky left-10 z-10 bg-muted/95 px-4 py-3 font-semibold">NIP / Nama Pegawai</th>
+                    <th className="px-3 py-3 font-semibold">Jenis</th>
+                    {dailyHeaders.map((tgl) => (
+                      <th key={tgl} className="px-2.5 py-3 text-center font-semibold whitespace-nowrap">
+                        {tgl.replace(/\b([a-z])/g, (m) => m.toUpperCase())}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {filteredDetail.length === 0 ? (
+                    <tr>
+                      <td colSpan={dailyHeaders.length + 3} className="py-10 text-center text-muted-foreground">
+                        Tidak ada baris presensi yang cocok.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredDetail.map((row, idx) => (
+                      <tr key={row.nip} className="hover:bg-muted/30">
+                        <td className="sticky left-0 z-10 bg-card px-3 py-2.5 text-center font-mono text-[11px] text-muted-foreground">
+                          {idx + 1}
+                        </td>
+                        <td className="sticky left-10 z-10 bg-card px-4 py-2.5 border-r">
+                          <p className="font-semibold text-foreground whitespace-nowrap">{row.nama}</p>
+                          <p className="font-mono text-[10px] text-muted-foreground">{row.nip}</p>
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">{row.jenis || "Dosen"}</td>
+                        {dailyHeaders.map((tgl) => {
+                          const val = String(row.daily_cells?.[tgl] ?? "-").trim()
+                          const upper = val.toUpperCase()
+                          const isOff = upper.startsWith("OFF") || val === "-"
+                          const isAbsent = upper === "A"
+                          const isLeave = ["C", "I", "S"].includes(upper)
+                          const isTd = upper === "TD"
+                          return (
+                            <td
+                              key={`${row.nip}-${tgl}`}
+                              className={`px-2 py-2 text-center font-mono text-[10px] whitespace-pre-line ${
+                                isOff
+                                  ? "text-muted-foreground bg-muted/20"
+                                  : isAbsent
+                                  ? "text-rose-700 bg-rose-50/60 font-semibold"
+                                  : isLeave
+                                  ? "text-amber-800 bg-amber-50/50 font-semibold"
+                                  : isTd
+                                  ? "text-emerald-800 bg-emerald-50/50 font-semibold"
+                                  : "text-foreground"
+                              }`}
+                            >
+                              {val}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            ) : (
             <table className="w-full min-w-[76rem] text-xs">
               <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
                 <tr>
+                  <th className="px-3 py-3 text-center font-semibold">No</th>
                   <th className="px-4 py-3 font-semibold">NIP / Nama Pegawai</th>
                   <th className="px-3 py-3 text-center font-semibold">Hadir</th>
                   <th className="px-3 py-3 text-center font-semibold">Sakit</th>
@@ -346,19 +455,27 @@ export default function ApprovalPresensiDetailPage() {
               <tbody className="divide-y">
                 {filteredDetail.length === 0 ? (
                   <tr>
-                    <td colSpan={18} className="py-10 text-center text-muted-foreground">
+                    <td colSpan={19} className="py-10 text-center text-muted-foreground">
                       Tidak ada baris presensi yang cocok.
                     </td>
                   </tr>
                 ) : (
-                  filteredDetail.map((row) => {
+                  filteredDetail.map((row, idx) => {
                     const tlArr = Array.isArray(row.tl_detail) ? row.tl_detail : [0, 0, 0, 0, 0, 0]
                     const pswArr = Array.isArray(row.psw_detail) ? row.psw_detail : [0, 0, 0, 0, 0, 0]
                     return (
                       <tr key={row.nip} className="hover:bg-muted/30">
+                        <td className="px-3 py-3 text-center font-mono text-[11px] text-muted-foreground">
+                          {idx + 1}
+                        </td>
                         <td className="px-4 py-3">
                           <p className="font-semibold text-foreground">{row.nama}</p>
                           <p className="font-mono text-[10px] text-muted-foreground">{row.nip}</p>
+                          {row.dikoreksi && row.alasan_koreksi && (
+                            <p className="mt-1 inline-block rounded border border-border bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                              <span className="font-medium text-foreground">Koreksi Kepegawaian:</span> {row.alasan_koreksi}
+                            </p>
+                          )}
                         </td>
                         <td className="px-3 py-3 text-center font-semibold text-emerald-700">{row.hadir}</td>
                         <td className="px-3 py-3 text-center">{row.sakit}</td>
@@ -377,6 +494,7 @@ export default function ApprovalPresensiDetailPage() {
                 )}
               </tbody>
             </table>
+            )}
           </div>
         </CardContent>
       </Card>

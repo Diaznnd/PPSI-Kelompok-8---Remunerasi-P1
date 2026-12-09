@@ -218,25 +218,7 @@ export const uptRemunerasiService = {
   },
 
   // ==========================================
-  // 8. PENGADUAN ESKALASI
-  // ==========================================
-  async getPengaduanEskalasiList(params?: { status?: string }) {
-    const res = await api.get("/upt-remunerasi/pengaduan", { params })
-    return res.data
-  },
-
-  async getPengaduanEskalasiDetail(id: string | number) {
-    const res = await api.get(`/upt-remunerasi/pengaduan/${id}`)
-    return res.data
-  },
-
-  async tanggapiPengaduan(id: string | number, payload: { isi: string; status?: "ditindaklanjuti" | "selesai" }) {
-    const res = await api.post(`/upt-remunerasi/pengaduan/${id}/tanggapi`, payload)
-    return res.data
-  },
-
-  // ==========================================
-  // 9. JEJAK AUDIT
+  // 8. JEJAK AUDIT
   // ==========================================
   async getAuditLogs(params?: { aksi?: string; q?: string; page?: number }) {
     const res = await api.get("/upt-remunerasi/audit-log", { params })

@@ -1,8 +1,8 @@
-import { BarChart3, CheckCircle2, Eye, FileText, Gauge, History, LayoutGrid, MessageSquare, Users, FileCheck } from "lucide-react"
+import { BarChart3, CheckCircle2, FileText, Gauge, History, Users, FileCheck } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import PortalShell from "@/layouts/PortalShell"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
-import { Badge } from "@/components/ui/badge"
+import { NotificationBell } from "@/components/NotificationBell"
 
 const NAV_PJUNIT = [
   { to: "/pj-unit/dashboard", label: "Beranda", icon: Gauge },
@@ -12,12 +12,6 @@ const NAV_PJUNIT = [
   { to: "/pj-unit/status", label: "Status Pengajuan P1", icon: History },
   { to: "/pj-unit/amprah", label: "Amprah", icon: FileText },
   { to: "/pj-unit/rekapitulasi", label: "Rekapitulasi P1", icon: BarChart3 },
-]
-
-const NAV_PORTAL_PEGAWAI = [
-  { to: "/pj-unit/slip-saya", label: "Slip P1 Saya", icon: FileText },
-  { to: "/pj-unit/pengaduan-saya", label: "Pengaduan Saya", icon: MessageSquare },
-  { to: "/pj-unit/beranda-saya", label: "Portal Pegawai", icon: LayoutGrid },
 ]
 
 export default function PjUnitShell() {
@@ -38,25 +32,15 @@ export default function PjUnitShell() {
     <PortalShell
       home="/pj-unit/dashboard"
       profileUrl="/pj-unit/akun-saya"
+      notificationSlot={<NotificationBell notifikasiUrl="/pj-unit/notifikasi" />}
       nav={NAV_PJUNIT}
-      secondaryNav={{
-        title: "PORTAL MANDIRI PEGAWAI",
-        items: NAV_PORTAL_PEGAWAI,
-      }}
       user={{
         nama,
         inisial,
         peran: "Penanggung Jawab",
         unit: unitNama,
       }}
-      headerLeft={
-        <div className="flex flex-wrap items-center gap-3">
-          <NavbarTimePhaseIndicator />
-          <Badge variant="secondary" className="gap-1.5 px-3 py-1 font-normal">
-            <Eye className="size-3.5" /> Mode Pemantauan: Hanya Baca
-          </Badge>
-        </div>
-      }
+      headerLeft={<NavbarTimePhaseIndicator />}
     />
   )
 }

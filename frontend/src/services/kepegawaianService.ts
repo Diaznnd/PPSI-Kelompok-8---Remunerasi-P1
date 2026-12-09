@@ -203,10 +203,13 @@ export const kepegawaianService = {
   /**
    * L3 (FR-07, NFR-11): Preview import presensi sebelum save final
    */
-  async previewImportPresensi(payload: { periode: string; file: File }) {
+  async previewImportPresensi(payload: { periode: string; file: File; jenis?: "dosen" | "tendik" }) {
     const formData = new FormData()
     formData.append("periode", payload.periode)
     formData.append("file", payload.file)
+    if (payload.jenis) {
+      formData.append("jenis", payload.jenis)
+    }
 
     const res = await api.post("/kepegawaian/presensi/preview", formData, {
       headers: { "Content-Type": "multipart/form-data" },
@@ -217,9 +220,12 @@ export const kepegawaianService = {
   /**
    * L3 (FR-07, NFR-11): Mengimpor berkas rekap presensi dan cuti/izin (.csv / .xlsx / .xls)
    */
-  async importPresensi(payload: { periode: string; file?: File; nama_file?: string; rows?: any[] }) {
+  async importPresensi(payload: { periode: string; file?: File; nama_file?: string; jenis?: "dosen" | "tendik"; rows?: any[] }) {
     const formData = new FormData()
     formData.append("periode", payload.periode)
+    if (payload.jenis) {
+      formData.append("jenis", payload.jenis)
+    }
     if (payload.file) {
       formData.append("file", payload.file)
     }
@@ -236,12 +242,22 @@ export const kepegawaianService = {
     return res.data
   },
 
+  async ajukanApprovalPresensi(periode: string) {
+    const res = await api.post("/kepegawaian/presensi/ajukan-approval", { periode })
+    return res.data
+  },
+
+  async batalkanApprovalPresensi(periode: string) {
+    const res = await api.post("/kepegawaian/presensi/batalkan-pengajuan", { periode })
+    return res.data
+  },
+
   /**
    * Download template Excel presensi dengan data pegawai dari database
    */
-  async downloadTemplateExcel(jenisPegawai: "dosen" | "tendik") {
+  async downloadTemplateExcel(jenisPegawai: "dosen" | "tendik", periode?: string) {
     const res = await api.get("/kepegawaian/presensi/template-excel", {
-      params: { jenis: jenisPegawai },
+      params: { jenis: jenisPegawai, periode },
       responseType: "blob",
     })
     return res
@@ -264,7 +280,25 @@ export const kepegawaianService = {
    */
   async koreksiPresensi(
     nip: string,
-    payload: { periode?: string; hariKerja: number; hadir: number; tidakHadir: number; cuti: number; alasan: string }
+    payload: {
+      periode?: string
+      hariKerja: number
+      hadir: number
+      tidakHadir: number
+      cuti: number
+      jam_masuk?: string | null
+      jam_pulang?: string | null
+      cuti_sakit?: number
+      cuti_bersalin_1_2?: number
+      cuti_bersalin_3?: number
+      cuti_bersalin_4_plus?: number
+      cuti_alasan_penting?: number
+      cuti_besar?: number
+      alfa?: number
+      tl?: number[]
+      psw?: number[]
+      alasan: string
+    }
   ) {
     const res = await api.put(`/kepegawaian/presensi/${nip}`, payload)
     return res.data
@@ -335,6 +369,9 @@ export const kepegawaianService = {
     if (payload.jabatan_id) {
       formData.append("jabatan_id", payload.jabatan_id.toString())
     }
+    if (payload.unit_baru_id) {
+      formData.append("unit_baru_id", payload.unit_baru_id.toString())
+    }
     if (payload.jenis_perubahan) {
       formData.append("jenis_perubahan", payload.jenis_perubahan)
     }
@@ -378,6 +415,16 @@ export const kepegawaianService = {
    */
   async deleteUsulan(id: number | string) {
     const res = await api.delete(`/kepegawaian/usulan/${id}`)
+    return res.data
+  },
+
+  async terimaMutasiUsulan(id: number | string) {
+    const res = await api.post(`/kepegawaian/usulan/${id}/terima-mutasi`)
+    return res.data
+  },
+
+  async tolakMutasiUsulan(id: number | string, alasan: string) {
+    const res = await api.post(`/kepegawaian/usulan/${id}/tolak-mutasi`, { alasan })
     return res.data
   },
 

@@ -28,9 +28,11 @@ export function resetDemo() {
   // No-op for real backend
 }
 
-export function usePengajuan(): PengajuanP1[] {
+export function usePengajuanState(): { data: PengajuanP1[]; loading: boolean } {
   const [data, setData] = useState<PengajuanP1[]>([])
+  const [loading, setLoading] = useState(true)
   useEffect(() => {
+    setLoading(true)
     verifikatorService
       .getPengajuanList()
       .then((res) => {
@@ -38,13 +40,20 @@ export function usePengajuan(): PengajuanP1[] {
         else if (Array.isArray(res)) setData(res)
       })
       .catch(() => setData([]))
+      .finally(() => setLoading(false))
   }, [])
-  return data
+  return { data, loading }
 }
 
-export function useUsulan(): UsulanJabatan[] {
+export function usePengajuan(): PengajuanP1[] {
+  return usePengajuanState().data
+}
+
+export function useUsulanState(): { data: UsulanJabatan[]; loading: boolean } {
   const [data, setData] = useState<UsulanJabatan[]>([])
+  const [loading, setLoading] = useState(true)
   useEffect(() => {
+    setLoading(true)
     verifikatorService
       .getUsulanList()
       .then((res) => {
@@ -52,13 +61,20 @@ export function useUsulan(): UsulanJabatan[] {
         else if (Array.isArray(res)) setData(res)
       })
       .catch(() => setData([]))
+      .finally(() => setLoading(false))
   }, [])
-  return data
+  return { data, loading }
 }
 
-export function useAudit(): Audit[] {
+export function useUsulan(): UsulanJabatan[] {
+  return useUsulanState().data
+}
+
+export function useAuditState(): { data: Audit[]; loading: boolean } {
   const [data, setData] = useState<Audit[]>([])
+  const [loading, setLoading] = useState(true)
   useEffect(() => {
+    setLoading(true)
     verifikatorService
       .getAuditLog()
       .then((res) => {
@@ -66,19 +82,26 @@ export function useAudit(): Audit[] {
         else if (Array.isArray(res)) setData(res)
       })
       .catch(() => setData([]))
+      .finally(() => setLoading(false))
   }, [])
-  return data
+  return { data, loading }
 }
 
-export function useStatistik() {
+export function useAudit(): Audit[] {
+  return useAuditState().data
+}
+
+export function useStatistikState() {
   const [stats, setStats] = useState({
     pengajuan: 0,
     usulan: 0,
     dikembalikan: 0,
     disetujui: 0,
   })
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    setLoading(true)
     verifikatorService
       .getDashboard()
       .then((res) => {
@@ -92,7 +115,12 @@ export function useStatistik() {
         }
       })
       .catch(() => {})
+      .finally(() => setLoading(false))
   }, [])
 
-  return stats
+  return { stats, loading }
+}
+
+export function useStatistik() {
+  return useStatistikState().stats
 }

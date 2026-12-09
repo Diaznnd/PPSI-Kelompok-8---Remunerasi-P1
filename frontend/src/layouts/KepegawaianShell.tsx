@@ -1,8 +1,9 @@
 import { useOutletContext } from "react-router-dom"
-import { Building2, CalendarCheck, FileText, Gavel, House, LayoutGrid, MessageSquare, Users } from "lucide-react"
+import { Building2, CalendarCheck, Gavel, House, MessageSquare, Users } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import PortalShell, { type NavItem } from "@/layouts/PortalShell"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
+import { NotificationBell } from "@/components/NotificationBell"
 import { getPeriodeSekarang } from "@/lib/periode"
 
 const PERIODE_AKTIF = getPeriodeSekarang().label
@@ -19,12 +20,6 @@ const NAV: NavItem[] = [
   },
   { to: "/kepegawaian/hukuman", label: "Hukuman Disiplin", icon: Gavel, grup: "SUMBER DATA P1" },
   { to: "/kepegawaian/pengaduan", label: "Pengaduan Pegawai", icon: MessageSquare, grup: "LAYANAN PEGAWAI" },
-]
-
-const NAV_PORTAL_PEGAWAI = [
-  { to: "/kepegawaian/slip-saya", label: "Slip P1 Saya", icon: FileText },
-  { to: "/kepegawaian/pengaduan-saya", label: "Pengaduan Saya", icon: MessageSquare },
-  { to: "/kepegawaian/beranda-saya", label: "Portal Pegawai", icon: LayoutGrid },
 ]
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -50,13 +45,10 @@ export default function KepegawaianShell() {
     <PortalShell
       home="/kepegawaian/dashboard"
       nav={NAV}
-      secondaryNav={{
-        title: "PORTAL MANDIRI PEGAWAI",
-        items: NAV_PORTAL_PEGAWAI,
-      }}
       outletContext={{ periode }}
       profileUrl="/kepegawaian/akun-saya"
       headerLeft={<NavbarTimePhaseIndicator />}
+      notificationSlot={<NotificationBell notifikasiUrl="/kepegawaian/notifikasi" />}
       user={{
         nama,
         inisial,

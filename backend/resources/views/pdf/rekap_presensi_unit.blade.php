@@ -99,7 +99,7 @@
       <td class="lbl">Tanggal Cetak</td><td class="sep">:</td><td class="val">{{ $tanggalCetak }}</td>
     </tr>
     <tr>
-      <td class="lbl">Periode Absensi</td><td class="sep">:</td><td class="val">{{ $periode }}</td>
+      <td class="lbl">Periode Absensi</td><td class="sep">:</td><td class="val">{{ $periodeAbsensi ?? $periode }}</td>
       <td class="lbl">Jadwal Pencairan</td><td class="sep">:</td><td class="val">{{ $jadwalInput }}</td>
     </tr>
     <tr>

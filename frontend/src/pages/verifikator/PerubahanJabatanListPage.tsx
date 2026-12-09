@@ -1,15 +1,15 @@
 import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowRight, Building2, CheckCircle2, Clock, RotateCcw } from "lucide-react"
+import { ArrowRight, Building2, CheckCircle2, Clock, Loader2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { FilterSelect, StatusVerifBadge, TH } from "@/components/verifikator/shared"
-import { useUsulan } from "@/data/store-verifikator"
+import { useUsulanState } from "@/data/store-verifikator"
 
 const unik = (a: string[]) => [...new Set(a)]
 
 export default function PerubahanJabatanListPage() {
-  const usulan = useUsulan()
+  const { data: usulan, loading } = useUsulanState()
   const [unit, setUnit] = useState("semua")
   const [jenis, setJenis] = useState("semua")
   const [status, setStatus] = useState("semua")
@@ -44,6 +44,15 @@ export default function PerubahanJabatanListPage() {
     }),
     [rows]
   )
+
+  if (loading) {
+    return (
+      <Panel className="flex flex-col items-center justify-center gap-2.5 py-16 text-muted-foreground">
+        <Loader2 className="size-6 animate-spin text-primary" />
+        <p className="text-xs font-medium">Memuat log usulan jabatan...</p>
+      </Panel>
+    )
+  }
 
   return (
     <>
@@ -143,7 +152,16 @@ export default function PerubahanJabatanListPage() {
           groupedByUnit.map(([unitNama, items]) => {
             const jmlDiajukan = items.filter((i) => i.status === "Diajukan").length
             const jmlVerif = items.filter((i) => i.status === "Diverifikasi").length
-            return (
+            if (loading) {
+    return (
+      <Panel className="flex flex-col items-center justify-center gap-2.5 py-16 text-muted-foreground">
+        <Loader2 className="size-6 animate-spin text-primary" />
+        <p className="text-xs font-medium">Memuat log usulan jabatan...</p>
+      </Panel>
+    )
+  }
+
+  return (
               <Panel key={unitNama} className="overflow-hidden p-0">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/30 px-5 py-4">
                   <div className="flex items-center gap-2.5">

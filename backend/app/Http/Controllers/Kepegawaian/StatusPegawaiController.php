@@ -44,10 +44,13 @@ class StatusPegawaiController extends Controller
      */
     protected function formatPegawai(Pegawai $p): array
     {
+        $statusUpper = strtoupper(trim((string) ($p->status_kepegawaian ?? 'PNS')));
         $persenP1 = 100;
-        if ($p->status_tugas_belajar === 'tugas_belajar') {
+        if (in_array($statusUpper, ['PTT', 'PEGAWAI TIDAK TETAP', 'NON-PNS', 'KONTRAK'], true)) {
+            $persenP1 = 0;
+        } elseif ($p->status_tugas_belajar === 'tugas_belajar') {
             $persenP1 = 60;
-        } elseif (in_array($p->status_kepegawaian, ['CPNS', 'CPT-PTNBH'])) {
+        } elseif (in_array($statusUpper, ['CPNS', 'CPT', 'CPT-PTNBH'], true) || str_contains($statusUpper, 'CPNS') || str_contains($statusUpper, 'CPT')) {
             $persenP1 = 80;
         }
 

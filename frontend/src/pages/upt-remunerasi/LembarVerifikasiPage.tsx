@@ -374,19 +374,9 @@ export default function LembarVerifikasiPage() {
                     </span>
                   </div>
                   <div className="flex justify-between border-t pt-2">
-                    <span className="font-medium text-foreground">Jumlah Bruto (Kotor)</span>
-                    <span className="font-semibold tabular-nums">{rupiah(data.ringkasan.total_bruto)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Total PPh 21</span>
-                    <span className="font-medium tabular-nums text-amber-700">
-                      -{rupiah(data.ringkasan.total_pajak)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between border-t pt-2">
-                    <span className="font-bold text-foreground">Total P1 Netto</span>
+                    <span className="font-bold text-foreground">Total P1 Bruto</span>
                     <span className="font-bold tabular-nums text-emerald-700">
-                      {rupiah(data.ringkasan.total_netto)}
+                      {rupiah(data.ringkasan.total_bruto)}
                     </span>
                   </div>
                 </div>

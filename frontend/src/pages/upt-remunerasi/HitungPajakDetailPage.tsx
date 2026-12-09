@@ -27,7 +27,6 @@ import {
 } from "./components"
 import {
   type PegawaiHitungP1Item,
-  type UPTStatus,
 } from "@/types/upt"
 import { rupiah } from "@/lib/format"
 import { Badge } from "@/components/ui/badge"
@@ -58,7 +57,6 @@ export default function HitungPajakDetailPage() {
 
   const [loading, setLoading] = useState(true)
   const [isCalculated, setIsCalculated] = useState<boolean>(isAlreadyFinal)
-  const [hitungError, setHitungError] = useState<string | null>(null)
 
   const [pegawaiList, setPegawaiList] = useState<PegawaiHitungP1Item[]>([])
   const [activeFilter, setActiveFilter] = useState<ValidationFilterKey>("semua")
@@ -171,7 +169,11 @@ export default function HitungPajakDetailPage() {
   }
 
   if (!pengajuan) {
-    return <EmptyHint text="Pengajuan tidak ditemukan di database." />
+    return (
+      <div className="rounded-xl border bg-card p-10 text-center text-sm text-muted-foreground">
+        Pengajuan tidak ditemukan di database.
+      </div>
+    )
   }
 
   const currentStep =
@@ -183,17 +185,11 @@ export default function HitungPajakDetailPage() {
       ? 2
       : 1
 
-  const handleHitungPreview = () => {
-    setHitungError(null)
-    setIsCalculated(true)
-    toast.success("Pratinjau perhitungan pajak PPh 21 TER dan P1 Netto berhasil dihitung (belum disimpan).")
-  }
-
   const handleConfirmTetapkanNetto = async () => {
     try {
       setLoading(true)
       const response = await uptRemunerasiService.tetapkanNetto(decodedId, {
-        catatan: "P1 Netto ditetapkan oleh UPT Remunerasi"
+        catatan: "P1 Bruto disahkan oleh UPT Remunerasi"
       })
 
       if (response.success || response.message) {
@@ -335,7 +331,7 @@ export default function HitungPajakDetailPage() {
             <div className="flex items-center gap-2">
               <Button
                 size="sm"
-                disabled={!isCalculated}
+                disabled={pegawaiList.length === 0}
                 className="gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white"
                 onClick={() => setIsConfirmTetapkanOpen(true)}
               >
@@ -365,12 +361,6 @@ export default function HitungPajakDetailPage() {
         currentStep={currentStep}
       />
 
-      {hitungError && (
-        <WarningBanner variant="error" title="Perhitungan Gagal">
-          {hitungError} Tidak ada perubahan yang disimpan.
-        </WarningBanner>
-      )}
-
       {isAlreadyFinal && (
         <WarningBanner variant="info" title="Pengajuan disahkan; slip bruto & amprah terbit otomatis">
           Pengajuan P1 Bruto telah disahkan secara final. Lembar Verifikasi, Amprah, dan Slip P1 Bruto pegawai unit{" "}
@@ -398,10 +388,6 @@ export default function HitungPajakDetailPage() {
         <div className="rounded-xl border bg-emerald-50/50 border-emerald-200 p-4">
           <p className="text-[11px] text-emerald-800 font-medium">Jumlah Bruto (Terverifikasi UPT)</p>
           <p className="mt-1 text-base font-bold text-emerald-700">{rupiah(totals.setelahPotongan)}</p>
-        </div>
-        <div className="rounded-xl border bg-amber-50/40 border-amber-200 p-4">
-          <p className="text-[11px] text-amber-800 font-medium">Pajak PPh 21 &amp; Netto Final</p>
-          <p className="mt-1 text-xs font-semibold text-amber-900">Dihitung oleh BPP di SAKU</p>
         </div>
       </div>
 
@@ -464,9 +450,6 @@ export default function HitungPajakDetailPage() {
               <span className="text-muted-foreground">Jumlah Bruto (Terverifikasi):</span>
               <span className="font-bold text-emerald-700">{rupiah(totals.setelahPotongan)}</span>
             </div>
-            <p className="text-[11px] text-amber-700 pt-1">
-              * PPh 21 &amp; Netto final diproses oleh Bendahara (BPP) unit di SAKU.
-            </p>
           </div>
         }
         confirmText="Sahkan Bruto & Terbitkan Lembar Verifikasi"

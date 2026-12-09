@@ -2,6 +2,7 @@ export type StatusVerif =
   | "Diajukan"
   | "Dikembalikan"
   | "Diverifikasi"
+  | "Amprah Bruto Terbit"
   | "Disetujui"
   | "Diteruskan"
   | "Ditetapkan"
@@ -26,10 +27,12 @@ export type PegawaiPengajuan = {
   grade: number | string
   status: string
   hariKerja: number
+  hadir?: number
   tidakHadir: number
   potKehadiran: string
   potHukdis: string
   gross: number
+  totalPotonganRp?: number
   setelahPotongan: number
   penanda?: PenandaPegawai
   kategori: KategoriValidasi[]
@@ -38,6 +41,20 @@ export type PegawaiPengajuan = {
   porsi: number
   pengali: number
   potongan: PotonganRincian[]
+  presensiDetail?: {
+    hari_kerja: number
+    hadir: number
+    tidak_hadir: number
+    cuti_izin: number
+    cuti_sakit: number
+    cuti_tahunan: number
+    izin: number
+    alfa: number
+    tugas_kedinasan: number
+    tl: number
+    psw: number
+    alasan_koreksi?: string | null
+  }
   riwayatJabatan?: { judul: string; ket: string }
   catatanBendahara?: string
 }

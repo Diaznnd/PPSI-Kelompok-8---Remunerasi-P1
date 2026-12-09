@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\HasilPerhitungan;
 use App\Models\Pegawai;
 use App\Models\Pengaduan;
+use App\Models\PresensiBulanan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -154,13 +155,114 @@ class ProfilController extends Controller
             $daftarPeriode = [$periodeAktifLabel];
         }
 
+        // Ambil rekap absensi terbaru pegawai beserta status approval PJ Unit
+        $presensiTerbaru = PresensiBulanan::with('presensiReport')
+            ->where('NIP', $nip)
+            ->orderByDesc('id')
+            ->first();
+
+        $rekapAbsensi = null;
+        if ($presensiTerbaru && $presensiTerbaru->presensiReport) {
+            $rep = $presensiTerbaru->presensiReport;
+            $statusApp = $rep->status_approval ?? 'draft';
+            $tlTotal = (int) (($presensiTerbaru->s1 ?? 0) + ($presensiTerbaru->s2 ?? 0) + ($presensiTerbaru->s3 ?? 0) + ($presensiTerbaru->s4 ?? 0) + ($presensiTerbaru->s5 ?? 0) + ($presensiTerbaru->s6 ?? 0));
+            $pswTotal = (int) (($presensiTerbaru->pw1 ?? 0) + ($presensiTerbaru->pw2 ?? 0) + ($presensiTerbaru->pw3 ?? 0) + ($presensiTerbaru->pw4 ?? 0) + ($presensiTerbaru->pw5 ?? 0) + ($presensiTerbaru->pw6 ?? 0));
+            $rekapAbsensi = [
+                'periode' => $this->formatPeriodeLabel((string) $rep->periode),
+                'periode_kode' => $rep->periode,
+                'status_approval' => $statusApp,
+                'bisa_pengaduan' => $statusApp !== 'disetujui',
+                'hari_kerja' => (int) round((float) $presensiTerbaru->hari_kerja),
+                'hadir' => (int) round((float) $presensiTerbaru->hadir),
+                'tidak_hadir' => (int) round((float) $presensiTerbaru->tidak_hadir),
+                'cuti_izin' => (int) round((float) $presensiTerbaru->cuti_izin),
+                'tl_total' => $tlTotal,
+                'psw_total' => $pswTotal,
+                'jenis' => $profil['JenisPegawai'],
+                'daily_cells' => $presensiTerbaru->daily_cells ?? null,
+            ];
+        }
+
         return response()->json([
             'pegawai' => $profil,
             'profil' => $profil,
             'periode_aktif' => $periodeAktifLabel,
             'daftar_periode' => $daftarPeriode,
             'slip_terbaru' => $slipFormatted,
+            'rekap_absensi' => $rekapAbsensi,
             'pengaduan_aktif' => $pengaduanAktifCount,
+        ]);
+    }
+
+    /**
+     * Daftar rekap absensi milik pegawai yang login (untuk menu Rekap Absensi di sidebar Pegawai).
+     */
+    public function presensi(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $nip = $user->NIP;
+
+        if (! $nip) {
+            return response()->json(['data' => []]);
+        }
+
+        $pegawai = Pegawai::where('NIP', $nip)->first();
+        $jenisPegawai = $pegawai?->jenis ?? 'Dosen';
+
+        $records = PresensiBulanan::with('presensiReport')
+            ->where('NIP', $nip)
+            ->orderByDesc('id')
+            ->get()
+            ->filter(fn ($pb) => $pb->presensiReport !== null)
+            ->map(function (PresensiBulanan $pb) use ($jenisPegawai) {
+                $rep = $pb->presensiReport;
+                $statusApp = $rep->status_approval ?? 'draft';
+                $tlDetail = [
+                    (int) round((float) ($pb->s1 ?? 0)),
+                    (int) round((float) ($pb->s2 ?? 0)),
+                    (int) round((float) ($pb->s3 ?? 0)),
+                    (int) round((float) ($pb->s4 ?? 0)),
+                    (int) round((float) ($pb->s5 ?? 0)),
+                    (int) round((float) ($pb->s6 ?? 0)),
+                ];
+                $pswDetail = [
+                    (int) round((float) ($pb->pw1 ?? 0)),
+                    (int) round((float) ($pb->pw2 ?? 0)),
+                    (int) round((float) ($pb->pw3 ?? 0)),
+                    (int) round((float) ($pb->pw4 ?? 0)),
+                    (int) round((float) ($pb->pw5 ?? 0)),
+                    (int) round((float) ($pb->pw6 ?? 0)),
+                ];
+
+                return [
+                    'id' => $pb->id,
+                    'periode' => $this->formatPeriodeLabel((string) $rep->periode),
+                    'periode_kode' => $rep->periode,
+                    'status_approval' => $statusApp,
+                    'bisa_pengaduan' => $statusApp !== 'disetujui',
+                    'alasan_penolakan' => $rep->alasan_penolakan,
+                    'hari_kerja' => (int) round((float) $pb->hari_kerja),
+                    'hadir' => (int) round((float) $pb->hadir),
+                    'tidak_hadir' => (int) round((float) $pb->tidak_hadir),
+                    'cuti_izin' => (int) round((float) $pb->cuti_izin),
+                    'cuti_sakit' => (int) round((float) $pb->cuti_sakit),
+                    'cuti_tahunan' => (int) round((float) $pb->cuti_tahunan),
+                    'izin' => (int) round((float) $pb->izin),
+                    'tugas_kedinasan' => (int) round((float) $pb->tugas_kedinasan),
+                    'tl_total' => array_sum($tlDetail),
+                    'psw_total' => array_sum($pswDetail),
+                    'tl_detail' => $tlDetail,
+                    'psw_detail' => $pswDetail,
+                    'jenis' => $jenisPegawai,
+                    'daily_cells' => $pb->daily_cells ?? null,
+                    'dikoreksi' => (bool) ($pb->dikoreksi ?? false),
+                    'alasan_koreksi' => $pb->alasan_koreksi,
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'data' => $records,
         ]);
     }
 }

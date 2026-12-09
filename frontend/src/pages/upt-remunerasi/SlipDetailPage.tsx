@@ -145,8 +145,8 @@ export default function SlipDetailPage() {
       className: "w-20",
     },
     {
-      header: "P1 Netto",
-      cell: (r) => <RupiahText value={r.netto} className="text-xs font-semibold" />,
+      header: "P1 Bruto",
+      cell: (r) => <RupiahText value={r.p1SetelahPotongan || r.p1Gross} className="text-xs font-semibold" />,
     },
     {
       header: "Status Slip",
@@ -251,17 +251,9 @@ export default function SlipDetailPage() {
 
       <div className="rounded-lg border bg-emerald-50/40 border-emerald-200 p-3 space-y-1.5">
         <p className="font-semibold text-emerald-950 border-b border-emerald-200 pb-1">Ringkasan Pembayaran</p>
-        <div className="flex justify-between">
-          <span>Jumlah Bruto (Setelah Potongan)</span>
-          <span className="font-medium">{rupiah(selectedSlip.p1SetelahPotongan || selectedSlip.p1Gross)}</span>
-        </div>
-        <div className="flex justify-between text-muted-foreground">
-          <span>Potongan Pajak PPh 21 ({selectedSlip.tarifPajakPersen || 5}%)</span>
-          <span className="text-rose-700 font-medium">- {rupiah(selectedSlip.pajak)}</span>
-        </div>
-        <div className="flex justify-between text-sm font-bold text-emerald-800 border-t border-emerald-200 pt-1.5">
-          <span>Jumlah Bruto Diterima</span>
-          <span>{rupiah(selectedSlip.p1Gross)}</span>
+        <div className="flex justify-between text-sm font-bold text-emerald-800 pt-0.5">
+          <span>Total P1 Bruto</span>
+          <span>{rupiah(selectedSlip.p1SetelahPotongan || selectedSlip.p1Gross)}</span>
         </div>
         <div className="flex justify-between text-[11px] text-muted-foreground pt-1">
           <span>Rekening Tujuan</span>
@@ -291,11 +283,11 @@ export default function SlipDetailPage() {
             <StatusBadge status={pengajuan.status} />
           </div>
         }
-        subtitle={`${pengajuan.id} • Periode ${pengajuan.periode} • Terbit ${terbitCount} dari ${rows.length} pegawai (otomatis terbit saat Netto ditetapkan)`}
+        subtitle={`${pengajuan.id} • Periode ${pengajuan.periode} • Terbit ${terbitCount} dari ${rows.length} pegawai (otomatis terbit saat P1 Bruto disahkan)`}
       />
 
       <WarningBanner variant="info" title="Mekanisme Penerbitan Slip Otomatis">
-        Penerbitan slip P1 berlangsung otomatis saat UPT Remunerasi menetapkan <strong>P1 Netto</strong>. Halaman ini
+        Penerbitan slip P1 berlangsung otomatis saat UPT Remunerasi mengesahkan <strong>P1 Bruto</strong>. Halaman ini
         hanya digunakan untuk memantau status penerbitan dan rincian slip per pegawai.
       </WarningBanner>
 
@@ -307,8 +299,8 @@ export default function SlipDetailPage() {
           <p className="mt-1 text-lg font-bold">{pengajuan.pegawai} orang</p>
         </div>
         <div className="rounded-xl border bg-card p-4">
-          <p className="text-xs text-muted-foreground">Total P1 Netto Unit</p>
-          <p className="mt-1 text-lg font-bold text-primary">{rupiah(pengajuan.netto)}</p>
+          <p className="text-xs text-muted-foreground">Total P1 Bruto Unit</p>
+          <p className="mt-1 text-lg font-bold text-primary">{rupiah(pengajuan.bruto)}</p>
         </div>
         <div className="rounded-xl border bg-card p-4">
           <p className="text-xs text-muted-foreground flex items-center gap-1.5">

@@ -132,4 +132,19 @@ class PeriodeLockService
 
         return $this->getStatusPeriode($kodePeriode);
     }
+
+    /**
+     * Periksa apakah mutasi pada periode diizinkan; kembalikan pesan alasan jika terkunci atau null jika terbuka.
+     */
+    public function guardMutation(string $kodePeriode, string $aksi = 'mengubah data'): ?string
+    {
+        $status = $this->getStatusPeriode($kodePeriode);
+        if (! empty($status['terkunci'])) {
+            $alasan = $status['alasan_kunci'] ?? 'Periode telah terkunci.';
+
+            return "Tidak dapat {$aksi} karena periode {$status['label']} terkunci. {$alasan}";
+        }
+
+        return null;
+    }
 }

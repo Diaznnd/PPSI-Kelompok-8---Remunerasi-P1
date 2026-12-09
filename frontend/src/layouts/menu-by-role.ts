@@ -38,7 +38,6 @@ export const menuByRole: Record<Peran, { label: string; to: string }[]> = {
     { label: "Slip P1", to: "/upt-remunerasi/slip" },
     { label: "Rekapitulasi P1", to: "/upt-remunerasi/rekapitulasi" },
     { label: "Pantau Status Pengajuan", to: "/upt-remunerasi/status" },
-    { label: "Pengaduan Eskalasi", to: "/upt-remunerasi/pengaduan" },
     { label: "Penetapan Jabatan/Grade", to: "/upt-remunerasi/penetapan" },
     { label: "Master Jabatan & Grade", to: "/upt-remunerasi/master-grade" },
     { label: "Parameter Remunerasi", to: "/upt-remunerasi/parameter" },

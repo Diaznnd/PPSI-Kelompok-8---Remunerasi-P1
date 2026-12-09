@@ -174,8 +174,8 @@
             font-size: 7.5pt;
         }
 
-        /* Kotak Sorotan Netto */
-        .netto-box {
+        /* Kotak Sorotan Bruto */
+        .bruto-box {
             background-color: #ecfdf5;
             border: 1.5px solid #059669;
             border-radius: 4px;
@@ -183,29 +183,29 @@
             margin-top: 8px;
             margin-bottom: 6px;
         }
-        .netto-table {
+        .bruto-table {
             width: 100%;
             border-collapse: collapse;
         }
-        .netto-title {
+        .bruto-title {
             font-size: 9.5pt;
             font-weight: bold;
             color: #065f46;
             text-transform: uppercase;
         }
-        .netto-amount {
+        .bruto-amount {
             font-size: 14pt;
             font-weight: bold;
             color: #047857;
             text-align: right;
         }
-        .netto-terbilang {
+        .bruto-terbilang {
             font-size: 7.5pt;
             color: #047857;
             font-style: italic;
             margin-top: 3px;
         }
-        .netto-rekening {
+        .bruto-rekening {
             font-size: 8pt;
             color: #374151;
             margin-top: 2px;
@@ -413,8 +413,8 @@
         </tbody>
     </table>
 
-    <!-- 4. RINCIAN PEMBAYARAN DAN PAJAK -->
-    <div class="section-header">4. RINCIAN PEMBAYARAN &amp; PAJAK PENGHASILAN (PPH 21)</div>
+    <!-- 4. RINGKASAN PEMBAYARAN P1 BRUTO -->
+    <div class="section-header">4. RINGKASAN PEMBAYARAN P1 BRUTO</div>
     <table class="bordered-table">
         <thead>
             <tr>
@@ -424,18 +424,14 @@
         </thead>
         <tbody>
             <tr>
-                <td><strong>Jumlah Penghasilan Bruto P1</strong> (Remunerasi P1 Bruto &minus; Pengurangan Kehadiran)</td>
+                <td><strong>Jumlah Penghasilan Bruto P1</strong> (Remunerasi P1 &minus; Pengurangan Kehadiran &amp; Hukuman Disiplin)</td>
                 <td class="text-right font-bold">Rp {{ $jumlahBruto }}</td>
-            </tr>
-            <tr>
-                <td>Potongan Pajak Penghasilan (PPh Pasal 21)</td>
-                <td class="text-right" style="color: #b91c1c;">(Rp {{ $pajakPph21 }})</td>
             </tr>
         </tbody>
     </table>
 
-    <!-- KOTAK SOROTAN NETTO -->
-    <div class="netto-box">
+    <!-- KOTAK SOROTAN BRUTO -->
+    <div class="bruto-box">
         <table class="bruto-table">
             <tr>
                 <td style="vertical-align: middle;">

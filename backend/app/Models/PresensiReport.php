@@ -97,7 +97,7 @@ class PresensiReport extends Model
      */
     public function canBeApproved(): bool
     {
-        return $this->status === 'valid' && $this->status_approval === 'diajukan';
+        return $this->status === 'valid' && in_array($this->status_approval, ['menunggu_approval', 'diajukan'], true);
     }
 
     /**
@@ -129,7 +129,7 @@ class PresensiReport extends Model
      */
     public function canBeCancelled(): bool
     {
-        return $this->status_approval === 'diajukan';
+        return in_array($this->status_approval, ['menunggu_approval', 'diajukan'], true);
     }
 
     /**

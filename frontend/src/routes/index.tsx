@@ -14,6 +14,7 @@ import UnauthorizedPage from "@/pages/UnauthorizedPage"
 import SystemErrorPage from "@/pages/SystemErrorPage"
 import { ProtectedRoute } from "@/components/rbac"
 import BerandaPage from "@/pages/pegawai/BerandaPage"
+import PresensiSayaPage from "@/pages/pegawai/PresensiSayaPage"
 import SlipListPage from "@/pages/pegawai/SlipListPage"
 import SlipDetailPage from "@/pages/pegawai/SlipDetailPage"
 import PengaduanListPage from "@/pages/pegawai/PengaduanListPage"
@@ -34,8 +35,6 @@ import StatusPengajuanUnitPage from "@/pages/pj-unit/StatusPengajuanUnitPage"
 import BerandaVerifikatorPage from "@/pages/verifikator/BerandaVerifikatorPage"
 import VerifikasiPengajuanListPage from "@/pages/verifikator/VerifikasiPengajuanListPage"
 import PemeriksaanPengajuanPage from "@/pages/verifikator/PemeriksaanPengajuanPage"
-import PerubahanJabatanListPage from "@/pages/verifikator/PerubahanJabatanListPage"
-import DetailUsulanJabatanPage from "@/pages/verifikator/DetailUsulanJabatanPage"
 import PantauStatusPage from "@/pages/verifikator/PantauStatusPage"
 import JejakAuditPage from "@/pages/verifikator/JejakAuditPage"
 import KepegawaianShell from "@/layouts/KepegawaianShell"
@@ -59,8 +58,6 @@ import UptSlipP1Page from "@/pages/upt-remunerasi/SlipP1Page"
 import UptSlipDetailPage from "@/pages/upt-remunerasi/SlipDetailPage"
 import RekapitulasiUPTPage from "@/pages/upt-remunerasi/RekapitulasiPage"
 import PantauStatusUPTPage from "@/pages/upt-remunerasi/PantauStatusPage"
-import PengaduanEskalasiPage from "@/pages/upt-remunerasi/PengaduanEskalasiPage"
-import PenetapanJabatanPage from "@/pages/upt-remunerasi/PenetapanJabatanPage"
 import MasterGradePage from "@/pages/upt-remunerasi/MasterGradePage"
 import ParameterRemunerasiPage from "@/pages/upt-remunerasi/ParameterRemunerasiPage"
 import UnitKerjaPage from "@/pages/upt-remunerasi/UnitKerjaPage"
@@ -71,21 +68,13 @@ import PeriodePembayaranPage from "@/pages/upt-remunerasi/PeriodePembayaranPage"
 import DokumenTemplatePage from "@/pages/upt-remunerasi/DokumenTemplatePage"
 import DataPegawaiUPTPage from "@/pages/upt-remunerasi/DataPegawaiPage"
 import AkunSayaPage from "@/pages/upt-remunerasi/AkunSayaPage"
-import PenetapanJabatanDetailPage from "@/pages/upt-remunerasi/PenetapanJabatanDetailPage"
-import UptPengaduanDetailPage from "@/pages/upt-remunerasi/PengaduanDetailPage"
 import KoreksiSusulanPage from "@/pages/upt-remunerasi/KoreksiSusulanPage"
 import MonitoringStatusPage from "@/pages/upt-remunerasi/MonitoringStatusPage"
 import LaporanPage from "@/pages/upt-remunerasi/LaporanPage"
 import EksporDataPage from "@/pages/upt-remunerasi/EksporDataPage"
 import ProfilUPTPage from "@/pages/upt-remunerasi/ProfilUPTPage"
 import PengaturanSistemPage from "@/pages/upt-remunerasi/PengaturanSistemPage"
-import NotifikasiPage from "@/pages/upt-remunerasi/NotifikasiPage"
-import BerandaSayaPage from "@/pages/upt-remunerasi/saya/BerandaSayaPage"
-import SlipSayaPage from "@/pages/upt-remunerasi/saya/SlipSayaPage"
-import SlipSayaDetailPage from "@/pages/upt-remunerasi/saya/SlipSayaDetailPage"
-import PengaduanSayaPage from "@/pages/upt-remunerasi/saya/PengaduanSayaPage"
-import PengaduanSayaBaruPage from "@/pages/upt-remunerasi/saya/PengaduanSayaBaruPage"
-import PengaduanSayaDetailPage from "@/pages/upt-remunerasi/saya/PengaduanSayaDetailPage"
+import SharedNotifikasiPage from "@/pages/shared/NotifikasiPage"
 import ApprovalPresensiPage from "@/pages/pj-unit/ApprovalPresensiPage"
 import ApprovalPresensiDetailPage from "@/pages/pj-unit/ApprovalPresensiDetailPage"
 import UsulanJabatanPjPage from "@/pages/pj-unit/UsulanJabatanPjPage"
@@ -125,11 +114,13 @@ export const router = createBrowserRouter([
     shell: <PegawaiShell />,
     dashboard: <BerandaPage />,
     halaman: [
+      { path: "pegawai/presensi", element: <PresensiSayaPage /> },
       { path: "pegawai/slip", element: <SlipListPage /> },
       { path: "pegawai/slip/:id", element: <SlipDetailPage /> },
       { path: "pegawai/pengaduan", element: <PengaduanListPage /> },
       { path: "pegawai/pengaduan/baru", element: <PengaduanBaruPage /> },
       { path: "pegawai/pengaduan/:id", element: <PengaduanDetailPage /> },
+      { path: "pegawai/notifikasi", element: <SharedNotifikasiPage /> },
       { path: "pegawai/akun-saya", element: <AkunSayaPage /> },
     ],
   }),
@@ -145,13 +136,8 @@ export const router = createBrowserRouter([
       { path: "kepegawaian/hukuman", element: <HukumanDisiplinPage /> },
       { path: "kepegawaian/pengaduan", element: <PengaduanKepegawaianPage /> },
       { path: "kepegawaian/pengaduan/:id", element: <TanggapiPengaduanPage /> },
+      { path: "kepegawaian/notifikasi", element: <SharedNotifikasiPage /> },
       { path: "kepegawaian/akun-saya", element: <AkunSayaPage /> },
-      { path: "kepegawaian/beranda-saya", element: <BerandaSayaPage /> },
-      { path: "kepegawaian/slip-saya", element: <SlipSayaPage /> },
-      { path: "kepegawaian/slip-saya/:id", element: <SlipSayaDetailPage /> },
-      { path: "kepegawaian/pengaduan-saya", element: <PengaduanSayaPage /> },
-      { path: "kepegawaian/pengaduan-saya/baru", element: <PengaduanSayaBaruPage /> },
-      { path: "kepegawaian/pengaduan-saya/:id", element: <PengaduanSayaDetailPage /> },
     ],
   }),
   grup("bendahara", "bendahara", {
@@ -167,13 +153,8 @@ export const router = createBrowserRouter([
       { path: "bendahara/amprah", element: <AmprahListPage /> },
       { path: "bendahara/amprah/:id", element: <AmprahDetailPage /> },
       { path: "bendahara/rekapitulasi", element: <RekapitulasiPage /> },
+      { path: "bendahara/notifikasi", element: <SharedNotifikasiPage /> },
       { path: "bendahara/akun-saya", element: <AkunSayaPage /> },
-      { path: "bendahara/beranda-saya", element: <BerandaSayaPage /> },
-      { path: "bendahara/slip-saya", element: <SlipSayaPage /> },
-      { path: "bendahara/slip-saya/:id", element: <SlipSayaDetailPage /> },
-      { path: "bendahara/pengaduan-saya", element: <PengaduanSayaPage /> },
-      { path: "bendahara/pengaduan-saya/baru", element: <PengaduanSayaBaruPage /> },
-      { path: "bendahara/pengaduan-saya/:id", element: <PengaduanSayaDetailPage /> },
     ],
   }),
   grup("verifikator", "verifikator", {
@@ -182,17 +163,10 @@ export const router = createBrowserRouter([
     halaman: [
       { path: "verifikator/pengajuan", element: <VerifikasiPengajuanListPage /> },
       { path: "verifikator/pengajuan/:id", element: <PemeriksaanPengajuanPage /> },
-      { path: "verifikator/jabatan", element: <PerubahanJabatanListPage /> },
-      { path: "verifikator/jabatan/:id", element: <DetailUsulanJabatanPage /> },
       { path: "verifikator/status", element: <PantauStatusPage /> },
       { path: "verifikator/audit", element: <JejakAuditPage /> },
+      { path: "verifikator/notifikasi", element: <SharedNotifikasiPage /> },
       { path: "verifikator/akun-saya", element: <AkunSayaPage /> },
-      { path: "verifikator/beranda-saya", element: <BerandaSayaPage /> },
-      { path: "verifikator/slip-saya", element: <SlipSayaPage /> },
-      { path: "verifikator/slip-saya/:id", element: <SlipSayaDetailPage /> },
-      { path: "verifikator/pengaduan-saya", element: <PengaduanSayaPage /> },
-      { path: "verifikator/pengaduan-saya/baru", element: <PengaduanSayaBaruPage /> },
-      { path: "verifikator/pengaduan-saya/:id", element: <PengaduanSayaDetailPage /> },
     ],
   }),
   grup("pj-unit", "penanggung_jawab", {
@@ -209,13 +183,8 @@ export const router = createBrowserRouter([
       { path: "pj-unit/amprah", element: <AmprahListPage /> },
       { path: "pj-unit/amprah/:id", element: <AmprahDetailPage /> },
       { path: "pj-unit/rekapitulasi", element: <RekapitulasiPage /> },
+      { path: "pj-unit/notifikasi", element: <SharedNotifikasiPage /> },
       { path: "pj-unit/akun-saya", element: <AkunSayaPage /> },
-      { path: "pj-unit/beranda-saya", element: <BerandaSayaPage /> },
-      { path: "pj-unit/slip-saya", element: <SlipSayaPage /> },
-      { path: "pj-unit/slip-saya/:id", element: <SlipSayaDetailPage /> },
-      { path: "pj-unit/pengaduan-saya", element: <PengaduanSayaPage /> },
-      { path: "pj-unit/pengaduan-saya/baru", element: <PengaduanSayaBaruPage /> },
-      { path: "pj-unit/pengaduan-saya/:id", element: <PengaduanSayaDetailPage /> },
     ],
   }),
   grup("upt-remunerasi", "upt_remunerasi", {
@@ -234,10 +203,6 @@ export const router = createBrowserRouter([
       { path: "upt-remunerasi/amprah/:id", element: <UptAmprahDetailPage /> },
       { path: "upt-remunerasi/slip", element: <UptSlipP1Page /> },
       { path: "upt-remunerasi/slip/:id", element: <UptSlipDetailPage /> },
-      { path: "upt-remunerasi/pengaduan", element: <PengaduanEskalasiPage /> },
-      { path: "upt-remunerasi/pengaduan/:id", element: <UptPengaduanDetailPage /> },
-      { path: "upt-remunerasi/penetapan", element: <PenetapanJabatanPage /> },
-      { path: "upt-remunerasi/penetapan/:id", element: <PenetapanJabatanDetailPage /> },
       { path: "upt-remunerasi/master-grade", element: <MasterGradePage /> },
       { path: "upt-remunerasi/parameter", element: <ParameterRemunerasiPage /> },
       { path: "upt-remunerasi/periode", element: <PeriodePembayaranPage /> },
@@ -249,17 +214,11 @@ export const router = createBrowserRouter([
       { path: "upt-remunerasi/penugasan", element: <Navigate to="/upt-remunerasi/akun" replace /> },
       { path: "upt-remunerasi/hak-akses", element: <Navigate to="/upt-remunerasi/akun" replace /> },
       { path: "upt-remunerasi/audit", element: <JejakAuditUPTPage /> },
-      { path: "upt-remunerasi/notifikasi", element: <NotifikasiPage /> },
+      { path: "upt-remunerasi/notifikasi", element: <SharedNotifikasiPage /> },
       { path: "upt-remunerasi/profil", element: <ProfilUPTPage /> },
       { path: "upt-remunerasi/pengaturan", element: <PengaturanSistemPage /> },
       { path: "upt-remunerasi/akun-saya", element: <AkunSayaPage /> },
       { path: "upt-remunerasi/koreksi", element: <KoreksiSusulanPage /> },
-      { path: "upt-remunerasi/beranda-saya", element: <BerandaSayaPage /> },
-      { path: "upt-remunerasi/slip-saya", element: <SlipSayaPage /> },
-      { path: "upt-remunerasi/slip-saya/:id", element: <SlipSayaDetailPage /> },
-      { path: "upt-remunerasi/pengaduan-saya", element: <PengaduanSayaPage /> },
-      { path: "upt-remunerasi/pengaduan-saya/baru", element: <PengaduanSayaBaruPage /> },
-      { path: "upt-remunerasi/pengaduan-saya/:id", element: <PengaduanSayaDetailPage /> },
     ],
   }),
   { path: "*", element: <SystemErrorPage />, errorElement: <SystemErrorPage /> },

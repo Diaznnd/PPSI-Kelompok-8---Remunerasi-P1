@@ -11,7 +11,6 @@ class DailyAttendanceParser
      */
     public static function isDailyFormat(array $firstRow): bool
     {
-        // Cek apakah ada kolom yang match pattern tanggal: "01 Nov", "02 Nov", dll
         foreach ($firstRow as $key => $value) {
             if (preg_match('/^\d{2}\s+[a-z]{3}$/i', (string) $key)) {
                 return true;
@@ -22,40 +21,25 @@ class DailyAttendanceParser
     }
 
     /**
-     * Extract periode (bulan-tahun) dari kolom tanggal header
-     * Header format: "01 Nov", "02 Des", etc
+     * Extract periode (bulan-tahun) dari kolom tanggal header ("01 Nov", "02 Des", dll)
      */
     public static function extractPeriodeFromHeaders(array $firstRow): ?array
     {
         foreach ($firstRow as $key => $value) {
             if (preg_match('/^\d{2}\s+([a-z]{3})$/i', (string) $key, $matches)) {
-                $monthName = $matches[1];
-
-                // Map Indonesian month abbreviation to number
                 $monthMap = [
-                    'jan' => 1,
-                    'feb' => 2,
-                    'mar' => 3,
-                    'apr' => 4,
-                    'mei' => 5,
-                    'jun' => 6,
-                    'jul' => 7,
-                    'agu' => 8,
-                    'sep' => 9,
-                    'okt' => 10,
-                    'nov' => 11,
-                    'des' => 12,
+                    'jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4,
+                    'mei' => 5, 'jun' => 6, 'jul' => 7, 'agu' => 8,
+                    'sep' => 9, 'okt' => 10, 'nov' => 11, 'des' => 12,
                 ];
 
-                $monthLower = strtolower($monthName);
+                $monthLower = strtolower($matches[1]);
                 if (! isset($monthMap[$monthLower])) {
                     continue;
                 }
 
                 $month = $monthMap[$monthLower];
-                $year = now()->year; // Default tahun sekarang
-
-                // Jika bulan lebih besar dari bulan sekarang, kemungkinan tahun lalu
+                $year = now()->year;
                 if ($month > now()->month + 1) {
                     $year--;
                 }
@@ -73,15 +57,9 @@ class DailyAttendanceParser
     }
 
     /**
-     * Calculate summary dari daily attendance
-     * Input: row dengan kolom tanggal (01 Nov, 02 Nov, etc)
-     * Output: array dengan hari_kerja, hadir, tidak_hadir, cuti, izin, sakit, alfa
-     *
-     * Support 2 format:
-     * 1. Dosen: Simple (H, A, C, I, S, OFF)
-     * 2. Tendik: Complex (H(4X)\nWFO\nIN 07:30\nOUT 16:00)
+     * Hitung ringkasan presensi harian dari Excel (Dosen per hari tanpa IN/OUT, Tendik dengan IN/OUT dari PT.xlsx).
      */
-    public static function calculateSummary(array $row, array $periodeInfo): array
+    public static function calculateSummary(array $row, array $periodeInfo, bool $isTendik = false): array
     {
         $year = $periodeInfo['year'];
         $month = $periodeInfo['month'];
@@ -92,74 +70,131 @@ class DailyAttendanceParser
         $cuti = 0;
         $izin = 0;
         $sakit = 0;
+        $tugasDinas = 0;
         $off = 0;
         $kosong = 0;
 
-        // Hitung hari kerja aktual (tidak termasuk weekend)
+        $tl = [0, 0, 0, 0, 0, 0];
+        $psw = [0, 0, 0, 0, 0, 0];
+        $totalMenitTerlambat = 0;
+        $totalMenitPulangCepat = 0;
+        $dailyCells = [];
+
+        // Hitung hari kerja aktual (Senin-Jumat)
         $hariKerja = 0;
         for ($day = 1; $day <= $daysInMonth; $day++) {
-            $date = Carbon::create($year, $month, $day);
-            $dayOfWeek = $date->dayOfWeek;
-
-            // Skip weekend
-            if ($dayOfWeek !== 0 && $dayOfWeek !== 6) {
+            $dow = Carbon::create($year, $month, $day)->dayOfWeek;
+            if ($dow !== 0 && $dow !== 6) {
                 $hariKerja++;
             }
         }
 
-        // Parse setiap kolom tanggal
         foreach ($row as $key => $value) {
-            // Match kolom tanggal: "01 Nov", "02 Nov", etc
-            if (preg_match('/^(\d{2})\s+[a-z]{3}$/i', (string) $key, $matches)) {
-                $day = (int) $matches[1];
+            if (! preg_match('/^(\d{2})\s+([a-z]{3})$/i', (string) $key, $matches)) {
+                continue;
+            }
+            $day = (int) $matches[1];
+            if ($day < 1 || $day > $daysInMonth) {
+                continue;
+            }
 
-                if ($day < 1 || $day > $daysInMonth) {
-                    continue;
+            $rawValue = trim((string) $value);
+            $dailyCells[(string) $key] = $rawValue;
+
+            $dow = Carbon::create($year, $month, $day)->dayOfWeek;
+            if ($dow === 0 || $dow === 6) {
+                continue;
+            }
+
+            $status = self::parseAttendanceStatus($rawValue);
+
+            switch ($status) {
+                case 'H':
+                    $hadir++;
+                    break;
+                case 'TD':
+                    $hadir++;
+                    $tugasDinas++;
+                    break;
+                case 'TL':
+                    $hadir++;
+                    if ($isTendik) {
+                        $tl[0]++;
+                    }
+                    break;
+                case 'A':
+                    $alfa++;
+                    break;
+                case 'C':
+                    $cuti++;
+                    break;
+                case 'I':
+                    $izin++;
+                    break;
+                case 'S':
+                    $sakit++;
+                    break;
+                case 'OFF':
+                case 'LIBUR':
+                    $off++;
+                    break;
+                default:
+                    $kosong++;
+                    break;
+            }
+
+            // Hanya Tendik yang dihitung IN/OUT jam masuk (07:30) dan pulang (16:00) per hari kejadian
+            if ($isTendik && in_array($status, ['H', 'TL'], true)) {
+                [$inTime, $outTime] = self::extractInOutTimes($rawValue);
+
+                if ($inTime !== null) {
+                    $lateMin = $inTime - (7 * 60 + 30); // Standar masuk 07:30
+                    if ($lateMin > 0) {
+                        // Peraturan Rektor Tabel 2.2: 0-60 menit = 0% apabila kekurangan jam kerja diganti pada hari yang sama
+                        $digantiHariSama = ($lateMin <= 60 && $outTime !== null && $outTime >= (16 * 60 + $lateMin));
+                        if (! $digantiHariSama) {
+                            $totalMenitTerlambat += $lateMin;
+                            if ($lateMin <= 60) {
+                                $tl[0]++;
+                            } elseif ($lateMin <= 75) {
+                                $tl[1]++;
+                            } elseif ($lateMin <= 90) {
+                                $tl[2]++;
+                            } elseif ($lateMin <= 105) {
+                                $tl[3]++;
+                            } elseif ($lateMin <= 120) {
+                                $tl[4]++;
+                            } else {
+                                $tl[5]++;
+                            }
+                        }
+                    }
                 }
 
-                $date = Carbon::create($year, $month, $day);
-                $dayOfWeek = $date->dayOfWeek;
-
-                // Skip weekend (tidak dihitung)
-                if ($dayOfWeek === 0 || $dayOfWeek === 6) {
-                    continue;
-                }
-
-                $rawValue = trim((string) $value);
-
-                // Parse status - support both simple (H) and complex (H(4X)\nWFO\nIN...) format
-                $status = self::parseAttendanceStatus($rawValue);
-
-                switch ($status) {
-                    case 'H':
-                        $hadir++;
-                        break;
-                    case 'A':
-                        $alfa++;
-                        break;
-                    case 'C':
-                        $cuti++;
-                        break;
-                    case 'I':
-                        $izin++;
-                        break;
-                    case 'S':
-                        $sakit++;
-                        break;
-                    case 'OFF':
-                    case 'LIBUR':
-                        $off++;
-                        break;
-                    case '':
-                    case '-':
-                        $kosong++;
-                        break;
+                if ($outTime !== null) {
+                    $earlyMin = (16 * 60) - $outTime; // Standar pulang 16:00
+                    if ($earlyMin > 0) {
+                        $totalMenitPulangCepat += $earlyMin;
+                        if ($earlyMin <= 60) {
+                            $psw[0]++;
+                        } elseif ($earlyMin <= 75) {
+                            $psw[1]++;
+                        } elseif ($earlyMin <= 90) {
+                            $psw[2]++;
+                        } elseif ($earlyMin <= 105) {
+                            $psw[3]++;
+                        } elseif ($earlyMin <= 120) {
+                            $psw[4]++;
+                        } else {
+                            $psw[5]++;
+                        }
+                    }
                 }
             }
         }
 
-        // Total tidak hadir = alfa + cuti + izin + sakit
-        $tidakHadir = $alfa + $cuti + $izin + $sakit;
+        $tidakHadir = $alfa;
+        $totalCuti = $cuti + $izin + $sakit;
 
         return [
             'hari_kerja' => $hariKerja,
@@ -169,39 +204,83 @@ class DailyAttendanceParser
             'cuti' => $cuti,
             'izin' => $izin,
             'sakit' => $sakit,
+            'tugas_kedinasan' => $tugasDinas,
             'off' => $off,
             'kosong' => $kosong,
-            'is_complete' => ($hadir + $tidakHadir + $off) >= $hariKerja,
+            'tl' => $tl,
+            'psw' => $psw,
+            'menit_terlambat' => $totalMenitTerlambat,
+            'menit_pulang_cepat' => $totalMenitPulangCepat,
+            'jam_masuk' => null,
+            'jam_pulang' => null,
+            'daily_cells' => $dailyCells,
+            'is_complete' => ($hadir + $tidakHadir + $totalCuti + $off) >= $hariKerja,
         ];
     }
 
     /**
-     * Parse attendance status dari value cell
-     * Support 2 format:
-     * 1. Simple: H, A, C, I, S, OFF
-     * 2. Complex: H(4X)\nWFO\nIN 07:30\nOUT 16:00
+     * Ekstrak jam IN dan OUT (dalam menit sejak 00:00) dari sel Tendik ("IN 07:43\nOUT 16:07" atau "06:43")
+     */
+    private static function extractInOutTimes(string $value): array
+    {
+        $inMin = null;
+        $outMin = null;
+
+        if (preg_match('/IN\s+(\d{1,2}):(\d{2})/i', $value, $m)) {
+            $inMin = ((int) $m[1]) * 60 + (int) $m[2];
+        } elseif (preg_match('/^\s*(\d{1,2}):(\d{2})\s*$/', $value, $m)) {
+            $inMin = ((int) $m[1]) * 60 + (int) $m[2];
+        }
+
+        if (preg_match('/OUT\s+(\d{1,2}):(\d{2})/i', $value, $m)) {
+            $outMin = ((int) $m[1]) * 60 + (int) $m[2];
+        }
+
+        return [$inMin, $outMin];
+    }
+
+    private static function minutesToTime(int $minutes): string
+    {
+        $h = intdiv($minutes, 60);
+        $m = $minutes % 60;
+
+        return sprintf('%02d:%02d:00', $h, $m);
+    }
+
+    /**
+     * Parse status sel harian (Dosen: H, WFH H, TD, A, C, I, S, OFF; Tendik: H(4X)\nWFO\nIN...\nOUT..., HH:MM, TL, TD)
      */
     private static function parseAttendanceStatus(string $value): string
     {
         $value = trim($value);
-
         if ($value === '' || $value === '-') {
             return '';
         }
 
-        // Format complex (Tendik): H(4X)\nWFO\nIN 07:30\nOUT 16:00
-        if (preg_match('/^([HACI])\(/i', $value, $matches)) {
+        // Format Tendik PT.xlsx: H(4X)\nWFO\nIN 07:30\nOUT 16:00 atau OFF(1X)...
+        if (preg_match('/^OFF\b/i', $value)) {
+            return 'OFF';
+        }
+        if (preg_match('/^([HACIS])\(/i', $value, $matches)) {
             return strtoupper($matches[1]);
         }
 
-        // Format simple (Dosen): H, A, C, I, S, OFF
-        $status = strtoupper($value);
-
-        if (in_array($status, ['H', 'A', 'C', 'I', 'S', 'OFF', 'LIBUR'])) {
-            return $status;
+        // Format jam langsung seperti "06:43" di data semua dosen dan tendik.xlsx
+        if (preg_match('/^\d{1,2}:\d{2}$/', $value)) {
+            return 'H';
         }
 
-        // Default: empty
+        $upper = strtoupper(preg_replace('/\s+/', ' ', $value));
+        if ($upper === 'WFH H' || str_starts_with($upper, 'WFH H') || str_starts_with($upper, 'WFO H')) {
+            return 'H';
+        }
+        if ($upper === 'TD' || $upper === 'TL') {
+            return $upper;
+        }
+        if (in_array($upper, ['H', 'A', 'C', 'I', 'S', 'OFF', 'LIBUR'], true)) {
+            return $upper;
+        }
+
         return '';
     }
 }

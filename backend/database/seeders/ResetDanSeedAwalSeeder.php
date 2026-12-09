@@ -151,7 +151,13 @@ class ResetDanSeedAwalSeeder extends Seeder
                 }
 
                 $jabInfo = $jabatans[$i % count($jabatans)];
-                $statusPegawai = ($i === 10 || $i === 20) ? 'CPNS' : 'PNS';
+                $statusPegawai = match (true) {
+                    in_array($i, [8, 9], true) => 'PT',
+                    in_array($i, [10, 20], true) => 'CPNS',
+                    in_array($i, [12, 22], true) => 'CPT',
+                    in_array($i, [18, 25], true) => 'PTT',
+                    default => 'PNS',
+                };
                 $statusTubel = ($i === 15) ? 'tugas_belajar' : 'aktif';
 
                 $pegawai = Pegawai::create([

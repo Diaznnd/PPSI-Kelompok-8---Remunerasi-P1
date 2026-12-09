@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { ArrowRight, Building2, Lock, Search, ShieldCheck } from "lucide-react"
+import { ArrowRight, Building2, Loader2, Lock, Search, ShieldCheck } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Field, PageHeading, Panel } from "@/components/pegawai/shared"
 import { FilterSelect, TH } from "@/components/verifikator/shared"
 import type { Audit } from "@/types/verifikator"
-import { useAudit } from "@/data/store-verifikator"
+import { useAuditState } from "@/data/store-verifikator"
 
 const unik = (a: string[]) => [...new Set(a)]
 const Permanen = () => (
@@ -18,7 +18,8 @@ const Permanen = () => (
 )
 
 export default function JejakAuditPage() {
-  const audit = useAudit() as (Audit & { unit?: string; perlu_persetujuan_upt?: boolean; status_persetujuan_upt?: string })[]
+  const { data: auditRaw, loading } = useAuditState()
+  const audit = auditRaw as (Audit & { unit?: string; perlu_persetujuan_upt?: boolean; status_persetujuan_upt?: string })[]
   const [dari, setDari] = useState("")
   const [sampai, setSampai] = useState("")
   const [unit, setUnit] = useState("semua")
@@ -51,6 +52,15 @@ export default function JejakAuditPage() {
     })
     return Object.entries(groups)
   }, [rows])
+
+  if (loading) {
+    return (
+      <Panel className="flex flex-col items-center justify-center gap-2.5 py-16 text-muted-foreground">
+        <Loader2 className="size-6 animate-spin text-primary" />
+        <p className="text-xs font-medium">Memuat jejak audit sistem...</p>
+      </Panel>
+    )
+  }
 
   return (
     <>

@@ -301,8 +301,9 @@ class PjUnitController extends Controller
                     'draft' => 'Draft',
                     'diajukan' => 'Diajukan',
                     'dikembalikan' => 'Dikembalikan',
-                    'diverifikasi', 'disetujui_verifikator' => 'Diverifikasi',
-                    default => 'Disetujui',
+                    'diverifikasi', 'terverifikasi', 'disetujui_verifikator' => 'Diverifikasi',
+                    'amprah_tersedia', 'disetujui', 'selesai', 'disahkan', 'netto_ditetapkan' => 'Amprah Bruto Terbit',
+                    default => 'Amprah Bruto Terbit',
                 };
 
                 $doneStep = match ($statusLabel) {
@@ -890,7 +891,7 @@ class PjUnitController extends Controller
                     'grade' => $gradeNum,
                     'remGrade' => (float) ($h->nilai_jabatan ?? $h->usulanJabatan?->jabatan?->grade?->nilai ?? 0),
                     'remP1' => (float) $h->p1_gross,
-                    'pengurangan' => (float) $h->potongan_total,
+                    'pengurangan' => (float) $h->pengurangan_rp,
                     'bruto' => (float) $h->p1_setelah_potongan,
                     'pajak' => (float) $h->pajak_pph21,
                     'netto' => (float) $h->p1_netto,

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\PjUnit;
 
 use App\Http\Controllers\Controller;
 use App\Models\PresensiReport;
+use App\Services\NotifikasiService;
 use App\Services\PresensiCalculationService;
 use App\Services\PresensiStatusService;
 use Illuminate\Http\JsonResponse;
@@ -105,6 +106,23 @@ class PresensiApprovalController extends Controller
             ], 422);
         }
 
+        $report = PresensiReport::find($reportId);
+        if ($report) {
+            $periodeLabel = $report->masa_file ?? $report->periode;
+            NotifikasiService::kirimKeRole(
+                'kepegawaian',
+                (int) $report->unit_id,
+                'Rekap Presensi Disetujui PJ Unit',
+                "Rekap presensi periode {$periodeLabel} telah disetujui Penanggung Jawab Unit."
+            );
+            NotifikasiService::kirimKeRole(
+                'bendahara',
+                (int) $report->unit_id,
+                'Presensi Siap Dihitung (P1)',
+                "Rekap presensi periode {$periodeLabel} telah disetujui PJ Unit dan siap digunakan untuk perhitungan P1."
+            );
+        }
+
         return response()->json([
             'success' => true,
             'message' => $result['message'],
@@ -134,6 +152,17 @@ class PresensiApprovalController extends Controller
                 'success' => false,
                 'message' => $result['message'],
             ], 422);
+        }
+
+        $report = PresensiReport::find($reportId);
+        if ($report) {
+            $periodeLabel = $report->masa_file ?? $report->periode;
+            NotifikasiService::kirimKeRole(
+                'kepegawaian',
+                (int) $report->unit_id,
+                'Rekap Presensi Dikembalikan PJ Unit',
+                "Rekap presensi periode {$periodeLabel} dikembalikan untuk perbaikan: {$validated['catatan_dikembalikan']}"
+            );
         }
 
         return response()->json([

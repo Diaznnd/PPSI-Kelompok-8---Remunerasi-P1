@@ -1,63 +1,69 @@
 import { useMemo, useState } from "react"
-import { Check, RotateCcw, X } from "lucide-react"
+import { Check, Loader2, RotateCcw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { FilterSelect, StatusVerifBadge, Tag, TH } from "@/components/verifikator/shared"
 import type { RiwayatKejadian, StatusVerif } from "@/types/verifikator"
-import { usePengajuan, useUsulan } from "@/data/store-verifikator"
+import { usePengajuanState } from "@/data/store-verifikator"
 import { cn } from "@/lib/utils"
 
 type Baris = { id: string; unit: string; periode: string; status: StatusVerif; diperbarui: string; tertahan?: number; riwayat: RiwayatKejadian[]; sub: string }
 const unik = (a: string[]) => [...new Set(a)]
-// Pengajuan yang sudah diteruskan tampil sebagai "Diteruskan" di halaman pantau
-const tampilStatus = (s: StatusVerif): StatusVerif => (s === "Diverifikasi" ? "Diteruskan" : s)
 
 export default function PantauStatusPage() {
-  const [tab, setTab] = useState<"p1" | "jbg">("p1")
-  const pengajuan = usePengajuan()
-  const usulan = useUsulan()
+  const { data: pengajuan, loading } = usePengajuanState()
   const [periode, setPeriode] = useState("semua")
   const [unit, setUnit] = useState("semua")
   const [status, setStatus] = useState("semua")
   const [pilih, setPilih] = useState<Baris | null>(null)
 
   const semua: Baris[] = useMemo(
-    () => tab === "p1"
-      ? pengajuan.map((p) => ({ id: p.id, unit: p.unit, periode: p.periode, status: tampilStatus(p.status), diperbarui: p.diperbarui ?? "-", tertahan: p.tertahanHari, riwayat: p.riwayat ?? [], sub: p.ke > 1 ? `Pengajuan Ulang ke-${p.ke}` : "Pengajuan ke-1" }))
-      : usulan.map((u) => ({ id: u.id, unit: u.unit, periode: "Oktober 2026", status: tampilStatus(u.status as StatusVerif), diperbarui: u.diperbarui ?? "-", riwayat: u.riwayat ?? [], sub: u.nama })),
-    [tab, pengajuan, usulan]
+    () =>
+      pengajuan.map((p) => ({
+        id: p.id,
+        unit: p.unit,
+        periode: p.periode,
+        status: p.status,
+        diperbarui: p.diperbarui ?? "-",
+        tertahan: p.tertahanHari,
+        riwayat: p.riwayat ?? [],
+        sub: p.ke > 1 ? `Pengajuan Ulang ke-${p.ke}` : "Pengajuan ke-1",
+      })),
+    [pengajuan]
   )
   const rows = semua.filter((r) => (periode === "semua" || r.periode === periode) && (unit === "semua" || r.unit === unit) && (status === "semua" || r.status === status))
 
-  const ganti = (t: "p1" | "jbg") => { setTab(t); setPeriode("semua"); setUnit("semua"); setStatus("semua") }
   const ke = pilih ? [...new Set(pilih.riwayat.map((r) => r.ke))] : []
+
+  if (loading) {
+    return (
+      <Panel className="flex flex-col items-center justify-center gap-2.5 py-16 text-muted-foreground">
+        <Loader2 className="size-6 animate-spin text-primary" />
+        <p className="text-xs font-medium">Memuat status pengajuan P1...</p>
+      </Panel>
+    )
+  }
 
   return (
     <>
-      <PageHeading title="Pantau Status Pengajuan" desc="Pantau perkembangan pengajuan tanpa mengubah data." />
-      <div className="mb-4 flex gap-6 border-b text-sm">
-        {([["p1", "Pengajuan P1"], ["jbg", "Perubahan Jabatan/Grade"]] as const).map(([k, l]) => (
-          <button key={k} onClick={() => ganti(k)} className={cn("-mb-px border-b-2 px-1 pb-2 font-medium", tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>
-        ))}
-      </div>
+      <PageHeading title="Pantau Status Pengajuan P1" desc="Pantau perkembangan status pengajuan P1 unit kerja tanpa mengubah data." />
 
       <Panel className="space-y-4 p-4">
         <div className="flex flex-wrap items-end gap-4">
           <FilterSelect label="Periode" value={periode} onChange={setPeriode} semua="Semua periode" opsi={unik(semua.map((r) => r.periode))} lebar="w-44" />
           <FilterSelect label="Unit" value={unit} onChange={setUnit} semua="Semua unit" opsi={unik(semua.map((r) => r.unit))} lebar="w-60" />
-          <FilterSelect label="Status" value={status} onChange={setStatus} semua="Semua status" opsi={["Diajukan", "Dikembalikan", "Diteruskan", "Ditetapkan"]} lebar="w-44" />
+          <FilterSelect label="Status" value={status} onChange={setStatus} semua="Semua status" opsi={["Diajukan", "Dikembalikan", "Diverifikasi", "Amprah Bruto Terbit"]} lebar="w-48" />
         </div>
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-[48rem] text-xs">
-            <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground"><tr><TH>Unit</TH><TH>Periode</TH><TH>Jenis</TH><TH>Status</TH><TH>Terakhir Diperbarui</TH><TH>Aksi</TH></tr></thead>
+          <table className="w-full min-w-[44rem] text-xs">
+            <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground"><tr><TH>Unit</TH><TH>Periode</TH><TH>Status</TH><TH>Terakhir Diperbarui</TH><TH>Aksi</TH></tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={6} className="py-10 text-center text-muted-foreground">Tidak ada data yang cocok dengan filter ini.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={5} className="py-10 text-center text-muted-foreground">Tidak ada data yang cocok dengan filter ini.</td></tr>}
               {rows.map((r) => (
                 <tr key={r.id} className="border-t odd:bg-muted/20">
                   <td className="px-4 py-4"><p className="font-bold">{r.unit}</p>{r.tertahan && <div className="mt-1"><Tag warna="red">Tertahan {r.tertahan} hari</Tag></div>}</td>
                   <td className="px-4 py-4">{r.periode}</td>
-                  <td className="px-4 py-4">{tab === "p1" ? "Pengajuan P1" : "Perubahan Jabatan"}</td>
                   <td className="px-4 py-4"><StatusVerifBadge status={r.status} /></td>
                   <td className="px-4 py-4">{r.diperbarui}</td>
                   <td className="px-4 py-4"><button onClick={() => setPilih(r)} className="font-semibold text-primary hover:underline">Lihat Riwayat</button></td>

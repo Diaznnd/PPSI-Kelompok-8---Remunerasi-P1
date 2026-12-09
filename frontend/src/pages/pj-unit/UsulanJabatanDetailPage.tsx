@@ -616,31 +616,25 @@ export default function UsulanJabatanDetailPage() {
         </Card>
       )}
 
-      {/* Action Buttons - Fixed Bottom */}
+      {/* Action Buttons */}
       {usulan.bisa_memutuskan && (
-        <div className="sticky bottom-0 -mx-8 border-t bg-background px-8 py-4 shadow-lg">
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">
-              Usulan menunggu keputusan Anda
-            </div>
-            <div className="flex gap-3">
-              <Button
-                variant="outline"
-                size="lg"
-                onClick={() => setRejectModalOpen(true)}
-                className="border-red-200 text-red-700 hover:bg-red-50"
-              >
-                <XCircle className="mr-2 size-5" />
-                Tolak Usulan
-              </Button>
-              <Button
-                size="lg"
-                onClick={() => setApproveModalOpen(true)}
-              >
-                <CheckCircle2 className="mr-2 size-5" />
-                Setujui & Tetapkan
-              </Button>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-5 py-4">
+          <div className="text-sm text-muted-foreground">
+            Usulan menunggu keputusan Anda
+          </div>
+          <div className="flex gap-3">
+            <Button
+              variant="outline"
+              onClick={() => setRejectModalOpen(true)}
+              className="border-red-200 text-red-700 hover:bg-red-50"
+            >
+              <XCircle className="mr-2 size-4" />
+              Tolak Usulan
+            </Button>
+            <Button onClick={() => setApproveModalOpen(true)}>
+              <CheckCircle2 className="mr-2 size-4" />
+              Setujui &amp; Tetapkan
+            </Button>
           </div>
         </div>
       )}
@@ -680,60 +674,71 @@ export default function UsulanJabatanDetailPage() {
 
       {/* Approve Modal */}
       <Dialog open={approveModalOpen} onOpenChange={setApproveModalOpen}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="sm:max-w-lg p-6">
+          <DialogHeader className="space-y-1.5">
             <DialogTitle>Setujui Usulan Perubahan Jabatan</DialogTitle>
-            <DialogDescription>
-              Usulan akan ditetapkan otomatis dan master data pegawai akan diperbarui.
+            <DialogDescription className="text-xs">
+              Usulan akan ditetapkan otomatis dan data kepegawaian akan diperbarui sesuai ketentuan.
             </DialogDescription>
           </DialogHeader>
-          
-          <div className="space-y-4">
-            <div className="rounded-lg border bg-muted/50 p-4">
-              <div className="font-medium">{usulan.nama} ({usulan.nip})</div>
-              <div className="text-sm text-muted-foreground mt-1">
-                {usulan.jabatanLama} (Grade {usulan.gradeLama}) → {usulan.jabatanBaru} (Grade {usulan.gradeBaru})
+
+          <div className="space-y-4 py-1">
+            <div className="rounded-lg border bg-muted/40 p-3.5 text-xs">
+              <div className="font-semibold text-foreground">{usulan.nama}</div>
+              <div className="text-muted-foreground mt-0.5 font-mono">NIP: {usulan.nip}</div>
+              <div className="mt-2 border-t pt-2 text-muted-foreground">
+                {usulan.jabatanLama} (Grade {usulan.gradeLama}) →{" "}
+                <span className="font-semibold text-foreground">
+                  {usulan.jabatanBaru} (Grade {usulan.gradeBaru})
+                </span>
               </div>
             </div>
-            
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="size-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                <div className="text-sm text-amber-900">
-                  <div className="font-medium mb-1">Konfirmasi Persetujuan</div>
-                  <div>Setelah disetujui, usulan akan:</div>
-                  <ul className="list-disc list-inside mt-1 space-y-1">
-                    <li>Ditetapkan otomatis oleh sistem</li>
-                    <li>Master data pegawai diperbarui (unit, jabatan, grade)</li>
-                    {usulan.unit_baru && <li>Pegawai dipindahkan ke unit: {usulan.unit_baru}</li>}
-                    <li>Notifikasi dikirim ke Bidang Kepegawaian</li>
+
+            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="size-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-semibold">Konfirmasi Persetujuan</div>
+                  <p className="text-amber-800/90">Setelah disetujui, sistem akan:</p>
+                  <ul className="list-disc list-inside space-y-0.5 text-amber-800/90">
+                    <li>Menetapkan usulan secara otomatis</li>
+                    <li>Memperbarui data jabatan/grade pegawai pada master kepegawaian</li>
+                    {usulan.unit_baru && <li>Memproses mutasi ke unit tujuan: {usulan.unit_baru}</li>}
+                    <li>Mengirimkan notifikasi ke Bidang Kepegawaian</li>
                   </ul>
                 </div>
               </div>
             </div>
-            
-            <div>
-              <Label htmlFor="catatan">Catatan (opsional)</Label>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="catatan" className="text-xs font-medium">
+                Catatan Persetujuan (opsional)
+              </Label>
               <Textarea
                 id="catatan"
                 placeholder="Tambahkan catatan persetujuan..."
                 value={catatan}
                 onChange={(e) => setCatatan(e.target.value)}
                 rows={3}
+                className="text-xs"
               />
             </div>
           </div>
-          
-          <DialogFooter>
-            <Button variant="outline" onClick={() => {
-              setApproveModalOpen(false)
-              setCatatan("")
-            }} disabled={submitting}>
+
+          <DialogFooter className="gap-2 pt-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setApproveModalOpen(false)
+                setCatatan("")
+              }}
+              disabled={submitting}
+            >
               Batal
             </Button>
             <Button onClick={handleApprove} disabled={submitting}>
               {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Setujui dan Tetapkan
+              Setujui &amp; Tetapkan
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -741,48 +746,62 @@ export default function UsulanJabatanDetailPage() {
 
       {/* Reject Modal */}
       <Dialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="sm:max-w-lg p-6">
+          <DialogHeader className="space-y-1.5">
             <DialogTitle>Tolak Usulan Perubahan Jabatan</DialogTitle>
-            <DialogDescription>
-              Usulan akan dikembalikan ke Bidang Kepegawaian dengan alasan penolakan.
+            <DialogDescription className="text-xs">
+              Usulan akan dikembalikan ke Bidang Kepegawaian beserta catatan perbaikan.
             </DialogDescription>
           </DialogHeader>
-          
-          <div className="space-y-4">
-            <div className="rounded-lg border bg-muted/50 p-4">
-              <div className="font-medium">{usulan.nama} ({usulan.nip})</div>
-              <div className="text-sm text-muted-foreground mt-1">
-                {usulan.jabatanLama} (Grade {usulan.gradeLama}) → {usulan.jabatanBaru} (Grade {usulan.gradeBaru})
+
+          <div className="space-y-4 py-1">
+            <div className="rounded-lg border bg-muted/40 p-3.5 text-xs">
+              <div className="font-semibold text-foreground">{usulan.nama}</div>
+              <div className="text-muted-foreground mt-0.5 font-mono">NIP: {usulan.nip}</div>
+              <div className="mt-2 border-t pt-2 text-muted-foreground">
+                {usulan.jabatanLama} (Grade {usulan.gradeLama}) →{" "}
+                <span className="font-semibold text-foreground">
+                  {usulan.jabatanBaru} (Grade {usulan.gradeBaru})
+                </span>
               </div>
             </div>
-            
-            <div>
-              <Label htmlFor="alasan" className="text-red-700">Alasan Penolakan <span className="text-red-500">*</span></Label>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="alasan" className="text-xs font-medium text-red-700">
+                Alasan Penolakan <span className="text-red-500">*</span>
+              </Label>
               <Textarea
                 id="alasan"
-                placeholder="Jelaskan alasan penolakan usulan (minimal 10 karakter)..."
+                placeholder="Jelaskan alasan penolakan atau perbaikan yang diperlukan (minimal 10 karakter)..."
                 value={alasan}
                 onChange={(e) => setAlasan(e.target.value)}
                 rows={4}
-                className="mt-1"
+                className="text-xs"
               />
-              <p className="text-xs text-muted-foreground mt-1">
-                Alasan akan dikirim ke Bidang Kepegawaian
+              <p className="text-[11px] text-muted-foreground">
+                Catatan ini akan tampil di Bidang Kepegawaian untuk dasar pengajuan ulang.
               </p>
             </div>
           </div>
-          
-          <DialogFooter>
-            <Button variant="outline" onClick={() => {
-              setRejectModalOpen(false)
-              setAlasan("")
-            }} disabled={submitting}>
+
+          <DialogFooter className="gap-2 pt-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setRejectModalOpen(false)
+                setAlasan("")
+              }}
+              disabled={submitting}
+            >
               Batal
             </Button>
-            <Button variant="destructive" onClick={handleReject} disabled={submitting || !alasan || alasan.length < 10}>
+            <Button
+              variant="destructive"
+              onClick={handleReject}
+              disabled={submitting || !alasan || alasan.trim().length < 10}
+            >
               {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Tolak Usulan
+              Tolak &amp; Kembalikan
             </Button>
           </DialogFooter>
         </DialogContent>

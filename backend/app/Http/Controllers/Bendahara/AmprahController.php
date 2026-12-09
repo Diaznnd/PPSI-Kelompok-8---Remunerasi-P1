@@ -103,7 +103,7 @@ class AmprahController extends Controller
                     'grade' => $gradeNum,
                     'remGrade' => (float) ($h->nilai_jabatan ?? $h->usulanJabatan?->jabatan?->grade?->nilai ?? 0),
                     'remP1' => (float) $h->p1_gross,
-                    'pengurangan' => (float) $h->potongan_total,
+                    'pengurangan' => (float) $h->pengurangan_rp,
                     'bruto' => (float) $h->p1_setelah_potongan,
                     'no_rekening' => $h->pegawai?->no_rekening ?? '-',
                 ];

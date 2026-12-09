@@ -432,7 +432,7 @@ export type PegawaiHitungP1Item = {
   nip: string
   grade: number
   jabatan: string
-  statusKepegawaian: "PNS" | "CPNS" | "CPT-PTNBH"
+  statusKepegawaian: "PNS" | "PT" | "CPNS" | "CPT" | "CPT-PTNBH" | "PTT"
   p1Gross: number
   pengaliStatus: number
   potonganKehadiran: number

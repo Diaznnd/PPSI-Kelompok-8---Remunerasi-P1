@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { CalendarClock, CheckCircle2, Clock, Download, Loader2, Lock, Plus, Printer, RefreshCw, Search, TriangleAlert, XCircle } from "lucide-react"
+import { AlertCircle, CalendarClock, CheckCircle2, Clock, Download, Info, Loader2, Lock, Plus, Printer, Search, Send, TriangleAlert, XCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -9,9 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AreaTeks, Bidang, Dropzone, TabBar } from "@/components/kepegawaian/ui"
 import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { usePeriodeKepeg } from "@/layouts/KepegawaianShell"
-import { REKAP_CUTI, hitungPresensi, statusHukuman, type BarisPresensi } from "@/types/kepegawaian"
+import { hitungPresensi, statusHukuman, type BarisPresensi } from "@/types/kepegawaian"
 import { persenStr } from "@/types/bendahara"
-import { imporPresensi, koreksiPresensi, useKepeg } from "@/data/store-kepegawaian"
+import { imporPresensi, koreksiPresensi } from "@/data/store-kepegawaian"
 import { kepegawaianService } from "@/services/kepegawaianService"
 import { buatDaftarPeriode } from "@/lib/periode"
 import { cn } from "@/lib/utils"
@@ -53,6 +53,7 @@ const PSW_LABELS = [
 ]
 
 function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSuccess }: { baris: any; periode?: string; reportId?: number; isBarisGagal?: boolean; onClose: () => void; onSuccess?: () => void }) {
+  const isDosen = String(baris.jenis || "Dosen").toLowerCase() === "dosen"
   const [nip, setNip] = useState(String(baris.nip || ""))
   const [hk, setHk] = useState(String(baris.hariKerja ?? 22))
   const [hadir, setHadir] = useState(String(baris.hadir ?? 0))
@@ -76,6 +77,10 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
   const [alasan, setAlasan] = useState("")
   const [galat, setGalat] = useState("")
   const [saving, setSaving] = useState(false)
+
+  const totalTerisi = angka(hadir) + angka(tidak) + angka(cuti)
+  const targetHk = angka(hk)
+  const isTotalSesuai = totalTerisi === targetHk && targetHk > 0
 
   const simpan = async () => {
     if (angka(hadir) + angka(tidak) + angka(cuti) !== angka(hk)) return setGalat("Hadir + Tidak Hadir + Cuti/Izin harus sama dengan Hari Kerja.")
@@ -107,8 +112,8 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
           cuti_alasan_penting: angka(cutiPenting),
           cuti_besar: angka(cutiBesar),
           alfa: angka(alfa),
-          tl: tl.map(angka),
-          psw: psw.map(angka),
+          tl: isDosen ? [0, 0, 0, 0, 0, 0] : tl.map(angka),
+          psw: isDosen ? [0, 0, 0, 0, 0, 0] : psw.map(angka),
           alasan: alasan.trim(),
         })
         koreksiPresensi(baris.nip, { hariKerja: angka(hk), hadir: angka(hadir), tidakHadir: angka(tidak), cuti: angka(cuti) })
@@ -133,25 +138,57 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
   }
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl!">
-        <DialogHeader><DialogTitle>{isBarisGagal ? "Koreksi Baris Presensi Gagal" : "Koreksi Data Presensi"}</DialogTitle></DialogHeader>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl!">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <span>{isBarisGagal ? "Koreksi Baris Presensi Gagal" : "Koreksi Data Presensi"}</span>
+            {!isBarisGagal && (
+              <Badge variant="outline" className={isDosen ? "border-sky-200 bg-sky-50 text-sky-800" : "border-purple-200 bg-purple-50 text-purple-800"}>
+                {isDosen ? "Dosen (Per Hari)" : "Tendik (IN / OUT)"}
+              </Badge>
+            )}
+          </DialogTitle>
+        </DialogHeader>
         <div className="space-y-4">
-          {isBarisGagal ? (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Bidang label="NIP Pegawai (koreksi jika salah)"><Input value={nip} onChange={(e) => setNip(e.target.value)} /></Bidang>
-              <Bidang label="Nama pada baris impor"><Input value={baris.nama} disabled /></Bidang>
-            </div>
-          ) : (
-            <Bidang label="Pegawai"><Input value={baris.nama} disabled /></Bidang>
-          )}
-          <div className="grid gap-3 sm:grid-cols-4">
-            <Bidang label="Hari Kerja"><Input type="number" min={0} value={hk} onChange={(e) => setHk(e.target.value)} /></Bidang>
-            <Bidang label="Hari Hadir"><Input type="number" min={0} value={hadir} onChange={(e) => setHadir(e.target.value)} /></Bidang>
-            <Bidang label="Tidak Hadir"><Input type="number" min={0} value={tidak} onChange={(e) => setTidak(e.target.value)} /></Bidang>
-            <Bidang label="Cuti/Izin Resmi"><Input type="number" min={0} value={cuti} onChange={(e) => setCuti(e.target.value)} /></Bidang>
+          {/* Card Identitas & Validasi Real-Time */}
+          <div className="rounded-xl border bg-muted/25 p-4 space-y-3">
+            {isBarisGagal ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Bidang label="NIP Pegawai (koreksi jika salah)"><Input value={nip} onChange={(e) => setNip(e.target.value)} /></Bidang>
+                <Bidang label="Nama pada baris impor"><Input value={baris.nama} disabled /></Bidang>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">{baris.nama}</p>
+                  <p className="text-xs font-mono text-muted-foreground">
+                    NIP: {baris.nip} • {baris.status_kepegawaian || "PNS"}
+                  </p>
+                </div>
+                <div className={cn(
+                  "rounded-lg border px-3 py-1.5 text-xs font-semibold",
+                  isTotalSesuai
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : "border-rose-200 bg-rose-50 text-rose-800"
+                )}>
+                  Total: {totalTerisi} / {targetHk} Hari Kerja {isTotalSesuai ? "✓ Sesuai" : "⚠ Belum Sesuai"}
+                </div>
+              </div>
+            )}
           </div>
-          {!isBarisGagal && (
-            <>
+
+          {/* Card 1: Rekap Kehadiran Harian */}
+          <div className="rounded-xl border bg-card p-4 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              1. Rekap Kehadiran Harian
+            </p>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <Bidang label="Hari Kerja"><Input type="number" min={0} value={hk} onChange={(e) => setHk(e.target.value)} /></Bidang>
+              <Bidang label="Hari Hadir"><Input type="number" min={0} value={hadir} onChange={(e) => setHadir(e.target.value)} /></Bidang>
+              <Bidang label="Tidak Hadir"><Input type="number" min={0} value={tidak} onChange={(e) => setTidak(e.target.value)} /></Bidang>
+              <Bidang label="Cuti/Izin Resmi"><Input type="number" min={0} value={cuti} onChange={(e) => setCuti(e.target.value)} /></Bidang>
+            </div>
+            {!isBarisGagal && (
               <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
                 <p className="text-xs font-semibold text-foreground">Rincian Cuti &amp; Ketidakhadiran (Hari)</p>
                 <div className="grid gap-3 sm:grid-cols-4">
@@ -164,40 +201,71 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
                   <Bidang label="Alfa"><Input type="number" min={0} value={alfa} onChange={(e) => setAlfa(e.target.value)} /></Bidang>
                 </div>
               </div>
-              <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
-                <p className="text-xs font-semibold text-foreground">Keterlambatan (TL.1 – TL.6)</p>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {TL_LABELS.map((lbl, idx) => (
-                    <Bidang key={lbl} label={lbl}>
-                      <Input
-                        type="number"
-                        min={0}
-                        value={tl[idx]}
-                        onChange={(e) => setTl((prev) => prev.map((v, j) => (j === idx ? e.target.value : v)))}
-                      />
-                    </Bidang>
-                  ))}
+            )}
+          </div>
+
+          {/* Card 2: Jam IN/OUT & TL/PSW khusus Tendik, atau Info untuk Dosen */}
+          {!isBarisGagal && (
+            isDosen ? (
+              <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 text-xs text-sky-900">
+                <p className="font-semibold">2. Pencatatan Jam IN / OUT (Tidak Berlaku untuk Dosen)</p>
+                <p className="mt-1 text-sky-800">
+                  Kehadiran Dosen dihitung per hari kerja (H, WFH, TD, Cuti, Sakit, Izin, Alfa) tanpa pencatatan jam masuk/pulang (IN/OUT), sehingga keterlambatan (TL) dan pulang cepat (PSW) bernilai 0.
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-xl border bg-card p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    2. Jumlah Hari Keterlambatan &amp; Pulang Cepat (Tendik — Tabel 2.2 &amp; 2.3)
+                  </p>
+                  <span className="text-[11px] text-muted-foreground">Dihitung per hari kejadian IN &gt; 07:30 / OUT &lt; 16:00</span>
+                </div>
+                <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+                  <p className="text-xs font-semibold text-foreground">Keterlambatan (Jumlah Hari Kejadian TL.1 – TL.6)</p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {TL_LABELS.map((lbl, idx) => (
+                      <Bidang key={lbl} label={lbl}>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={tl[idx]}
+                          onChange={(e) => setTl((prev) => prev.map((v, j) => (j === idx ? e.target.value : v)))}
+                        />
+                      </Bidang>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+                  <p className="text-xs font-semibold text-foreground">Pulang Sebelum Waktunya (Jumlah Hari Kejadian PSW.1 – PSW.6)</p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {PSW_LABELS.map((lbl, idx) => (
+                      <Bidang key={lbl} label={lbl}>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={psw[idx]}
+                          onChange={(e) => setPsw((prev) => prev.map((v, j) => (j === idx ? e.target.value : v)))}
+                        />
+                      </Bidang>
+                    ))}
+                  </div>
                 </div>
               </div>
-              <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
-                <p className="text-xs font-semibold text-foreground">Pulang Sebelum Waktunya (PSW.1 – PSW.6)</p>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {PSW_LABELS.map((lbl, idx) => (
-                    <Bidang key={lbl} label={lbl}>
-                      <Input
-                        type="number"
-                        min={0}
-                        value={psw[idx]}
-                        onChange={(e) => setPsw((prev) => prev.map((v, j) => (j === idx ? e.target.value : v)))}
-                      />
-                    </Bidang>
-                  ))}
-                </div>
-              </div>
-            </>
+            )
           )}
-          <Bidang label="Alasan Koreksi"><AreaTeks rows={3} value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="Tuliskan alasan koreksi secara rinci ..." /></Bidang>
-          {galat && <p className="text-xs text-destructive">{galat}</p>}
+
+          {/* Card 3: Alasan Koreksi */}
+          <div className="rounded-xl border bg-card p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                3. Alasan Koreksi *
+              </p>
+              <span className="text-[11px] text-muted-foreground">{alasan.trim().length} / min 5 karakter</span>
+            </div>
+            <AreaTeks rows={3} value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="Tuliskan alasan koreksi secara rinci (misal: surat izin sakit terlampir pada pengaduan)..." />
+          </div>
+          {galat && <p className="text-xs font-medium text-destructive">{galat}</p>}
         </div>
         <DialogFooter><Button variant="outline" onClick={onClose} disabled={saving}>Batal</Button><Button onClick={simpan} disabled={saving}>{saving ? "Menyimpan..." : "Simpan Koreksi"}</Button></DialogFooter>
       </DialogContent>
@@ -220,19 +288,23 @@ function ImporDialog({
 }) {
   const terbukaPertama = daftarPeriode.find((p) => !p.terkunci)?.label || DAFTAR_PERIODE[0]
   const defaultObj = daftarPeriode.find((p) => p.label === defaultPeriode && !p.terkunci)
-  const [periode, setPeriode] = useState(defaultObj ? defaultObj.label : terbukaPertama)
+  const [periode] = useState(defaultObj ? defaultObj.label : terbukaPertama)
   const [berkas, setBerkas] = useState<string | null>(null)
   const [fileObj, setFileObj] = useState<File | undefined>(undefined)
-  const [saving, setSaving] = useState(false)
+  const [previewing, setPreviewing] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [importError, setImportError] = useState("")
   const [loadingTemplate, setLoadingTemplate] = useState(false)
   const [previewData, setPreviewData] = useState<any>(null)
   const [showPreview, setShowPreview] = useState(false)
   const periodeDipilih = daftarPeriode.find((p) => p.label === periode)
+  const busy = previewing || importing
 
   const gunakanTemplateContoh = async () => {
     setLoadingTemplate(true)
+    setImportError("")
     try {
-      const response = await kepegawaianService.downloadTemplateExcel(jenisPegawai)
+      const response = await kepegawaianService.downloadTemplateExcel(jenisPegawai, periode)
       
       if (!response || !response.data) {
         throw new Error("Template tidak ditemukan")
@@ -261,42 +333,48 @@ function ImporDialog({
 
   const handlePreview = async () => {
     if (!periode || !fileObj) return
-    setSaving(true)
+    setPreviewing(true)
+    setImportError("")
     try {
       const res = await kepegawaianService.previewImportPresensi({
         periode,
         file: fileObj,
+        jenis: jenisPegawai,
       })
       setPreviewData(res)
       setShowPreview(true)
       if (res.invalid_count > 0) {
-        toast.warning(`Ditemukan ${res.invalid_count} baris dengan error. Periksa preview sebelum melanjutkan.`)
+        toast.warning(`${res.invalid_count} baris belum sesuai. Periksa pratinjau sebelum melanjutkan.`)
       } else {
-        toast.success(`Preview berhasil! Semua ${res.valid_count} baris valid.`)
+        toast.success(`Pratinjau siap! Semua ${res.valid_count} baris valid.`)
       }
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message
-      toast.error(msg || "Gagal melakukan preview.")
+      const msg = err?.response?.data?.message || err?.message || "Gagal melakukan preview."
+      setImportError(msg)
+      toast.error(msg)
     } finally {
-      setSaving(false)
+      setPreviewing(false)
     }
   }
 
   async function prosesImpor() {
     if (!periode || !berkas) return
-    setSaving(true)
+    setImporting(true)
+    setImportError("")
     try {
       const res = await kepegawaianService.importPresensi({
         periode,
         file: fileObj,
         nama_file: berkas,
+        jenis: jenisPegawai,
       })
       imporPresensi(periode, berkas)
-      toast.success(res?.message || "Import presensi berhasil.")
+      toast.success(res?.message || "Import presensi berhasil disimpan sebagai Draft.")
       onSelesai(periode)
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.response?.data?.errors?.file?.[0]
+      const msg = err?.response?.data?.message || err?.response?.data?.errors?.file?.[0] || err?.response?.data?.errors?.periode?.[0]
       if (msg) {
+        setImportError(msg)
         toast.error(msg)
       } else {
         imporPresensi(periode, berkas)
@@ -304,7 +382,7 @@ function ImporDialog({
         onSelesai(periode)
       }
     } finally {
-      setSaving(false)
+      setImporting(false)
     }
   }
 
@@ -313,92 +391,167 @@ function ImporDialog({
   if (showPreview && previewData) {
     return (
       <Dialog open onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-6xl!">
           <DialogHeader>
             <DialogTitle>Preview Import — {judulJenis}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4 rounded-lg border bg-muted/30 p-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
               <div>
                 <p className="text-xs text-muted-foreground">File</p>
-                <p className="font-semibold text-sm">{previewData.nama_file}</p>
+                <p className="font-semibold text-sm text-slate-900 truncate" title={previewData.nama_file}>{previewData.nama_file}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Format</p>
-                <p className="font-semibold text-sm">{previewData.format_type === 'daily_attendance' ? 'Daily Attendance' : 'Summary'}</p>
+                <p className="text-xs text-muted-foreground">Kelengkapan {judulJenis} Unit</p>
+                <p className="font-semibold text-sm text-slate-900">
+                  {previewData.matched_count ?? previewData.valid_count} / {previewData.expected_count ?? previewData.total_rows} pegawai aktif
+                </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Total Baris</p>
-                <p className="font-semibold text-sm">{previewData.total_rows}</p>
+                <p className="text-xs text-muted-foreground">Total Baris Excel</p>
+                <p className="font-semibold text-sm text-slate-900">{previewData.total_rows}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Valid / Invalid</p>
+                <p className="text-xs text-muted-foreground">Valid / Belum Sesuai</p>
                 <p className="font-semibold text-sm">
-                  <span className="text-green-600">{previewData.valid_count}</span> / <span className="text-red-600">{previewData.invalid_count}</span>
+                  <span className="text-emerald-700">{previewData.valid_count}</span>
+                  <span className="mx-1 text-slate-400">/</span>
+                  <span className={previewData.invalid_count > 0 ? "text-rose-700" : "text-slate-500"}>{previewData.invalid_count}</span>
                 </p>
               </div>
             </div>
 
+            {previewData.existing_draft_count > 0 && (
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5 text-xs text-emerald-900">
+                <Info className="size-4 shrink-0 text-emerald-700" />
+                <p className="font-medium">
+                  Import ulang terdeteksi: {previewData.existing_draft_count} data {judulJenis} sudah ada di Draft periode ini dan akan diperbarui otomatis tanpa duplikasi.
+                </p>
+              </div>
+            )}
+
+            {Array.isArray(previewData.missing_pegawai) &&
+              previewData.missing_pegawai.length > 0 &&
+              !(previewData.matched_count === 0 && previewData.invalid_count > 0) && (
+              <div className="rounded-lg border border-amber-200/80 bg-amber-50/50 px-3.5 py-3 space-y-2 text-xs text-slate-800">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="size-4 shrink-0 text-amber-600 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-slate-900">
+                      {previewData.missing_pegawai.length} {judulJenis} aktif di unit ini belum tercantum pada berkas
+                    </p>
+                    <p className="text-[11px] text-slate-600">
+                      Jika sudah pindah, pensiun, atau nonaktif, perbarui statusnya di menu <strong>Data Pegawai</strong> atau lengkapi barisnya pada berkas Excel:
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5 pl-6">
+                  {previewData.missing_pegawai.slice(0, 6).map((mp: any) => (
+                    <Badge key={mp.nip} variant="outline" className="border-slate-200 bg-white text-slate-700 text-[11px] font-normal">
+                      {mp.nama} ({mp.nip})
+                    </Badge>
+                  ))}
+                  {previewData.missing_pegawai.length > 6 && (
+                    <span className="self-center text-[11px] font-medium text-slate-600">+{previewData.missing_pegawai.length - 6} lainnya</span>
+                  )}
+                </div>
+              </div>
+            )}
+
             {previewData.invalid_count > 0 && (
-              <div className="rounded-lg border border-red-300 bg-red-50 p-3">
-                <p className="text-sm font-semibold text-red-900">⚠️ {previewData.message}</p>
+              <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50/60 px-3.5 py-3">
+                <AlertCircle className="size-4 shrink-0 text-rose-600 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-rose-950">{previewData.message}</p>
+                  <p className="text-xs text-rose-800 mt-0.5">
+                    Baris yang belum sesuai tidak dapat diubah di sini. Perbaiki berkas Excel atau Data Pegawai, lalu unggah ulang.
+                  </p>
+                </div>
               </div>
             )}
 
             {previewData.can_proceed && (
-              <div className="rounded-lg border border-green-300 bg-green-50 p-3">
-                <p className="text-sm font-semibold text-green-900">✓ {previewData.message}</p>
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
+                <CheckCircle2 className="size-4 shrink-0 text-emerald-700" />
+                <p className="text-sm font-medium text-emerald-900">{previewData.message}</p>
               </div>
             )}
 
-            <div className="max-h-[400px] overflow-auto rounded-lg border">
-              <table className="w-full text-xs">
-                <thead className="sticky top-0 bg-muted/80 text-left">
+            <div className="max-h-[420px] overflow-auto rounded-lg border border-slate-200">
+              <table className="w-full min-w-[64rem] text-xs">
+                <thead className="sticky top-0 bg-slate-50/95 text-left text-slate-600 backdrop-blur-xs border-b border-slate-200">
                   <tr>
-                    <th className="px-2 py-2 w-12">Baris</th>
-                    <th className="px-2 py-2 w-32">NIP</th>
-                    <th className="px-2 py-2">Nama</th>
-                    <th className="px-2 py-2 w-16 text-center">HK</th>
-                    <th className="px-2 py-2 w-16 text-center">Hadir</th>
-                    <th className="px-2 py-2 w-16 text-center">TH</th>
-                    <th className="px-2 py-2 w-16 text-center">Cuti</th>
-                    <th className="px-2 py-2 w-20 text-center">Status</th>
-                    <th className="px-2 py-2">Error</th>
+                    <th className="px-2.5 py-2.5 w-12 font-medium">Baris</th>
+                    <th className="px-2.5 py-2.5 font-medium">Nomor Pegawai / Nama</th>
+                    <th className="px-2.5 py-2.5 font-medium">Jenis &amp; Status</th>
+                    <th className="px-2.5 py-2.5 w-14 text-center font-medium">HK</th>
+                    <th className="px-2.5 py-2.5 w-14 text-center font-medium">Hadir</th>
+                    <th className="px-2.5 py-2.5 w-14 text-center font-medium">TH</th>
+                    <th className="px-2.5 py-2.5 w-14 text-center font-medium">Cuti</th>
+                    <th className="px-2.5 py-2.5 text-center font-medium">Pola Absensi</th>
+                    <th className="px-2.5 py-2.5 text-center font-medium">TL / PSW (Hari)</th>
+                    <th className="px-2.5 py-2.5 w-16 text-center font-medium">Status</th>
+                    <th className="px-2.5 py-2.5 font-medium">Keterangan</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {previewData.data.map((row: any) => (
-                    <tr key={row.baris} className={cn("border-t", row.status === 'invalid' && "bg-red-50")}>
-                      <td className="px-2 py-1.5">{row.baris}</td>
-                      <td className="px-2 py-1.5 font-mono text-[10px]">{row.nip}</td>
-                      <td className="px-2 py-1.5">{row.nama}</td>
-                      <td className="px-2 py-1.5 text-center">{row.hari_kerja}</td>
-                      <td className="px-2 py-1.5 text-center">{row.hadir}</td>
-                      <td className="px-2 py-1.5 text-center">{row.tidak_hadir}</td>
-                      <td className="px-2 py-1.5 text-center">{row.cuti}</td>
-                      <td className="px-2 py-1.5 text-center">
-                        {row.status === 'valid' ? (
-                          <span className="text-green-600 font-semibold">✓</span>
-                        ) : (
-                          <span className="text-red-600 font-semibold">✗</span>
-                        )}
-                      </td>
-                      <td className="px-2 py-1.5 text-red-600">{row.errors?.join(', ')}</td>
-                    </tr>
-                  ))}
+                  {previewData.data.map((row: any) => {
+                    const isRowDosen = String(row.jenis || "Dosen").toLowerCase() === "dosen"
+                    const tlSum = Array.isArray(row.tl) ? row.tl.reduce((a: number, b: number) => a + Number(b || 0), 0) : 0
+                    const pswSum = Array.isArray(row.psw) ? row.psw.reduce((a: number, b: number) => a + Number(b || 0), 0) : 0
+                    return (
+                      <tr key={row.baris} className={cn("border-t border-slate-100", row.status === 'invalid' && "bg-rose-50/40")}>
+                        <td className="px-2.5 py-2 text-slate-500 tabular-nums">{row.baris}</td>
+                        <td className="px-2.5 py-2">
+                          <p className="font-semibold text-slate-900">{row.nama}</p>
+                          <p className="font-mono text-[10px] text-slate-500">{row.nip}</p>
+                        </td>
+                        <td className="px-2.5 py-2">
+                          <Badge variant="outline" className={isRowDosen ? "border-slate-200 bg-slate-100 text-slate-700 text-[10px] font-medium" : "border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px] font-medium"}>
+                            {isRowDosen ? "Dosen" : "Tendik"}
+                          </Badge>
+                          <p className="text-[10px] text-slate-500 mt-0.5">{row.status_kepegawaian || "PNS"}</p>
+                        </td>
+                        <td className="px-2.5 py-2 text-center tabular-nums text-slate-700">{row.hari_kerja}</td>
+                        <td className="px-2.5 py-2 text-center tabular-nums font-medium text-slate-900">{row.hadir}</td>
+                        <td className="px-2.5 py-2 text-center tabular-nums text-slate-700">{row.tidak_hadir}</td>
+                        <td className="px-2.5 py-2 text-center tabular-nums text-slate-700">{row.cuti}</td>
+                        <td className="px-2.5 py-2 text-center">
+                          {isRowDosen ? (
+                            <span className="text-[11px] text-slate-500">Per Hari</span>
+                          ) : (
+                            <span className="text-[11px] font-medium text-slate-700">
+                              Harian IN/OUT
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-2.5 py-2 text-center font-mono text-[10px] text-slate-600">
+                          {isRowDosen ? "—" : `TL: ${tlSum} hr · PSW: ${pswSum} hr`}
+                        </td>
+                        <td className="px-2.5 py-2 text-center">
+                          {row.status === 'valid' ? (
+                            <CheckCircle2 className="mx-auto size-4 text-emerald-600" />
+                          ) : (
+                            <XCircle className="mx-auto size-4 text-rose-600" />
+                          )}
+                        </td>
+                        <td className="px-2.5 py-2 text-[11px] text-rose-700">{row.errors?.join(', ')}</td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setShowPreview(false)}>
-              Kembali Edit
+            <Button variant="outline" onClick={() => setShowPreview(false)} disabled={importing}>
+              Kembali
             </Button>
             <Button 
-              disabled={!previewData.can_proceed || saving} 
+              disabled={!previewData.can_proceed || importing} 
               onClick={prosesImpor}
             >
-              {saving ? "Menyimpan..." : `Simpan ${previewData.valid_count} Baris`}
+              {importing ? "Menyimpan Draft..." : `Simpan ${previewData.valid_count} Baris ke Draft`}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -413,42 +566,45 @@ function ImporDialog({
           <DialogTitle>Import Rekap Presensi & Cuti/Izin — {judulJenis}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <div className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2">
-            <p className="text-xs font-semibold text-sky-900">
-              Jenis Pegawai: <span className="font-bold">{judulJenis}</span>
+          <div className="rounded-lg border border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
+            <p className="text-xs font-semibold text-slate-900">
+              Jenis Pegawai: <span className="text-emerald-800">{judulJenis}</span>
             </p>
-            <p className="text-xs text-sky-700 mt-1">
+            <p className="text-xs text-slate-600 mt-0.5">
               {jenisPegawai === "dosen" 
                 ? "Data presensi akan diimpor untuk pegawai dengan jenis Dosen (tenaga pendidik)"
                 : "Data presensi akan diimpor untuk pegawai dengan jenis Tendik (tenaga kependidikan)"}
             </p>
           </div>
           <Bidang
-            label="Periode *"
-            hint={periodeDipilih?.jadwal_input ? `Jadwal input: ${periodeDipilih.jadwal_input}` : `Maksimal hingga bulan berjalan (${DAFTAR_PERIODE[0]})`}
+            label="Periode"
+            hint={periodeDipilih?.jadwal_input ? `Jadwal input: ${periodeDipilih.jadwal_input}` : `Periode aktif: ${periode}`}
           >
-            <Select value={periode} onValueChange={setPeriode}>
-              <SelectTrigger className="w-full"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
-              <SelectContent>
-                {daftarPeriode.map((p) => (
-                  <SelectItem
-                    key={p.label}
-                    value={p.label}
-                    disabled={p.terkunci}
-                    className={p.terkunci ? "text-muted-foreground opacity-50" : undefined}
-                  >
-                    {p.label}{p.terkunci ? " (Terkunci — P1 Selesai)" : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Input
+              disabled
+              value={periode}
+              className="bg-muted/50 font-medium text-foreground"
+            />
           </Bidang>
-          <p className="rounded-md bg-sky-50 px-3 py-2 text-center text-xs font-semibold text-sky-700">Pastikan format file sesuai template (.csv / .xlsx). Kolom wajib: NIP, Nama, Hari Kerja, Hadir, Tidak Hadir, Cuti, Izin.</p>
+          <p className="rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-center text-xs text-slate-600">
+            {jenisPegawai === "dosen"
+              ? `Format Matriks Harian Dosen (.xlsx / .csv) untuk rekap absensi bulan sebelumnya dari ${periode}. Kolom tanggal harian: H, WFH H, TD, C, I, S, A, OFF.`
+              : `Format Matriks Harian Tendik (.xlsx / .csv) untuk rekap absensi bulan sebelumnya dari ${periode}. Kolom tanggal harian memakai jam IN/OUT untuk menghitung jumlah hari TL & PSW.`}
+          </p>
+          {importError && (
+            <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-900">
+              <AlertCircle className="size-4 shrink-0 text-rose-600 mt-0.5" />
+              <div>
+                <p className="font-semibold text-rose-950">Berkas Belum Sesuai</p>
+                <p className="mt-0.5 text-rose-800">{importError}</p>
+              </div>
+            </div>
+          )}
           <Bidang label="File CSV / Excel (.csv, .xlsx) *">
             <Dropzone
               nama={berkas} 
-              onFile={(f) => { setBerkas(f.name); setFileObj(f) }} 
-              onHapus={() => { setBerkas(null); setFileObj(undefined) }} 
+              onFile={(f) => { setBerkas(f.name); setFileObj(f); setImportError("") }} 
+              onHapus={() => { setBerkas(null); setFileObj(undefined); setImportError("") }} 
               accept=".csv,.xlsx,.xls" 
               petunjuk="Format: .csv atau .xlsx · Maks. 10 MB" 
               className="py-8"
@@ -464,11 +620,13 @@ function ImporDialog({
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={saving}>Batal</Button>
-          <Button variant="secondary" disabled={!periode || !berkas || saving} onClick={handlePreview}>
-            {saving ? "Loading..." : "Preview Data"}
+          <Button variant="outline" onClick={onClose} disabled={busy}>Batal</Button>
+          <Button variant="secondary" disabled={!periode || !berkas || busy} onClick={handlePreview}>
+            {previewing ? "Memeriksa..." : "Preview Data"}
           </Button>
-          <Button disabled={!periode || !berkas || saving} onClick={prosesImpor}>{saving ? "Mengimpor..." : "Langsung Import"}</Button>
+          <Button disabled={!periode || !berkas || busy} onClick={prosesImpor}>
+            {importing ? "Mengimpor..." : "Langsung Import"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -476,21 +634,29 @@ function ImporDialog({
 }
 
 export default function PresensiCutiPage() {
-  const s = useKepeg()
   const { periode: periodeDefault } = usePeriodeKepeg()
+  const [hukumanList, setHukumanList] = useState<any[]>([])
   const [periode, setPeriode] = useState(
     DAFTAR_PERIODE.includes(periodeDefault) ? periodeDefault : DAFTAR_PERIODE[0]
   )
   const [tab, setTab] = useState<"data" | "cuti" | "impor">("data")
+  const [viewMode, setViewMode] = useState<"ringkasan" | "harian">("ringkasan")
   const [q, setQ] = useState("")
+  const [jenisFilter, setJenisFilter] = useState("semua")
   const [status, setStatus] = useState("semua")
   const [koreksi, setKoreksi] = useState<{ baris: any; isGagal?: boolean } | null>(null)
   const [impor, setImpor] = useState<"dosen" | "tendik" | false>(false)
   const [exportingExcel, setExportingExcel] = useState(false)
   const [printingPdf, setPrintingPdf] = useState(false)
+  const [submittingApproval, setSubmittingApproval] = useState(false)
+  const [confirmAjukanOpen, setConfirmAjukanOpen] = useState(false)
+  const [confirmBatalOpen, setConfirmBatalOpen] = useState(false)
+  const [cancelingApproval, setCancelingApproval] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [apiData, setApiData] = useState<any | null>(null)
 
   const fetchPresensi = async () => {
+    setLoading(true)
     try {
       const res = await kepegawaianService.getPresensi({ periode })
       setApiData(res)
@@ -503,6 +669,8 @@ export default function PresensiCutiPage() {
       }
     } catch {
       setApiData(null)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -510,14 +678,62 @@ export default function PresensiCutiPage() {
     fetchPresensi()
   }, [periode])
 
-  const aktifHukuman = useMemo(() => new Set(s.hukuman.filter((h) => statusHukuman(h) === "Aktif").map((h) => h.nip)), [s.hukuman])
-  const daftarPresensi: BarisPresensi[] = apiData?.data || s.presensi
-  const daftarCuti = apiData?.rekap_cuti?.length ? apiData.rekap_cuti : REKAP_CUTI
-  const daftarRiwayatImpor = apiData?.riwayat_impor?.length ? apiData.riwayat_impor : s.riwayatImpor
+  useEffect(() => {
+    kepegawaianService.getHukumanList()
+      .then((res) => {
+        if (Array.isArray(res?.data)) {
+          setHukumanList(res.data.map((h: any) => ({
+            nip: h.NIP || h.nip,
+            mulai: h.tanggal_mulai || h.mulai,
+            berakhir: h.tanggal_berakhir || h.berakhir,
+          })))
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  const aktifHukuman = useMemo(() => new Set(hukumanList.filter((h) => statusHukuman(h) === "Aktif").map((h) => h.nip)), [hukumanList])
+  const daftarPresensi: BarisPresensi[] = Array.isArray(apiData?.data) ? apiData.data : []
+  const daftarCuti = Array.isArray(apiData?.rekap_cuti) ? apiData.rekap_cuti : []
+  const daftarRiwayatImpor = Array.isArray(apiData?.riwayat_impor) ? apiData.riwayat_impor : []
   const barisGagalList: any[] = apiData?.baris_gagal || []
   const reportIdAktif: number | undefined = apiData?.report_id
   const approvalData = apiData?.approval
+  const kelengkapanData = apiData?.kelengkapan
+  const missingPegawaiList: Array<{ nip: string; nama: string; jenis?: string }> = Array.isArray(kelengkapanData?.missing_pegawai)
+    ? kelengkapanData.missing_pegawai
+    : []
+  const belumLengkap = Boolean(kelengkapanData && !kelengkapanData.lengkap)
   const statusApproval: string = approvalData?.status || "draft"
+  const terkunciApproval = statusApproval === "menunggu_approval" || statusApproval === "disetujui"
+
+  const handleAjukanApproval = async () => {
+    try {
+      setSubmittingApproval(true)
+      const res = await kepegawaianService.ajukanApprovalPresensi(periode)
+      toast.success(res?.message || "Rekap absensi berhasil diajukan ke Penanggung Jawab Unit.")
+      setConfirmAjukanOpen(false)
+      await fetchPresensi()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Gagal mengajukan rekap presensi ke PJ Unit.")
+    } finally {
+      setSubmittingApproval(false)
+    }
+  }
+
+  const handleBatalkanApproval = async () => {
+    try {
+      setCancelingApproval(true)
+      const res = await kepegawaianService.batalkanApprovalPresensi(periode)
+      toast.success(res?.message || "Pengajuan rekap absensi berhasil dibatalkan dan dikembalikan ke Draft.")
+      setConfirmBatalOpen(false)
+      await fetchPresensi()
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Gagal membatalkan pengajuan rekap presensi.")
+    } finally {
+      setCancelingApproval(false)
+    }
+  }
   const daftarPeriode: PeriodeOpsi[] = useMemo(() => {
     if (Array.isArray(apiData?.daftar_periode) && apiData.daftar_periode.length > 0) {
       return apiData.daftar_periode
@@ -586,10 +802,25 @@ export default function PresensiCutiPage() {
   const rows = useMemo(
     () => daftarPresensi.map((r: any) => ({ r, ...(r.status && r.pot !== undefined ? { pot: r.pot, status: r.status } : hitungPresensi(r, aktifHukuman)) }))
       .filter((x) => (x.r.nama + x.r.nip).toLowerCase().includes(q.toLowerCase()))
+      .filter((x) => {
+        if (jenisFilter === "semua") return true
+        const isDsn = String((x.r as any).jenis || "Dosen").toLowerCase() === "dosen"
+        return jenisFilter === "dosen" ? isDsn : !isDsn
+      })
       .filter((x) => status === "semua" || x.status === status),
-    [daftarPresensi, aktifHukuman, q, status]
+    [daftarPresensi, aktifHukuman, q, jenisFilter, status]
   )
   const th = (h: string) => <th key={h} className="px-4 py-3 text-center font-medium first:text-left">{h}</th>
+  const dailyDateCols = useMemo(() => {
+    const keys = new Set<string>()
+    for (const item of rows) {
+      const cells = (item.r as any)?.daily_cells
+      if (cells && typeof cells === "object") {
+        Object.keys(cells).forEach((k) => keys.add(k))
+      }
+    }
+    return Array.from(keys)
+  }, [rows])
 
   return (
     <>
@@ -623,12 +854,12 @@ export default function PresensiCutiPage() {
               {printingPdf ? <Loader2 className="size-4 animate-spin" /> : <Printer className="size-4" />}
               {printingPdf ? "Menyiapkan..." : "Cetak"}
             </Button>
-            <Button disabled={periodeTerkunci} onClick={() => setImpor("dosen")} title={periodeTerkunci ? (periodeStatus?.alasan_kunci || "Periode terkunci") : undefined}>
-              {periodeTerkunci ? <Lock className="size-4" /> : <Plus className="size-4" />}
+            <Button disabled={periodeTerkunci || terkunciApproval} onClick={() => setImpor("dosen")} title={periodeTerkunci ? (periodeStatus?.alasan_kunci || "Periode terkunci") : terkunciApproval ? "Rekap sudah diajukan/disetujui PJ Unit" : undefined}>
+              {periodeTerkunci || terkunciApproval ? <Lock className="size-4" /> : <Plus className="size-4" />}
               Import Presensi Dosen
             </Button>
-            <Button disabled={periodeTerkunci} onClick={() => setImpor("tendik")} title={periodeTerkunci ? (periodeStatus?.alasan_kunci || "Periode terkunci") : undefined}>
-              {periodeTerkunci ? <Lock className="size-4" /> : <Plus className="size-4" />}
+            <Button disabled={periodeTerkunci || terkunciApproval} onClick={() => setImpor("tendik")} title={periodeTerkunci ? (periodeStatus?.alasan_kunci || "Periode terkunci") : terkunciApproval ? "Rekap sudah diajukan/disetujui PJ Unit" : undefined}>
+              {periodeTerkunci || terkunciApproval ? <Lock className="size-4" /> : <Plus className="size-4" />}
               Import Presensi Tendik
             </Button>
           </div>
@@ -637,115 +868,181 @@ export default function PresensiCutiPage() {
       <div className="space-y-5">
         {periodeStatus?.jadwal_input && (
           <div className={cn(
-            "flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-xs",
-            periodeTerkunci
-              ? "border-slate-300 bg-slate-100/80 text-slate-700"
-              : "border-sky-200 bg-sky-50/70 text-sky-900"
+            "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-xs",
+            periodeTerkunci ? "text-muted-foreground" : "text-foreground"
           )}>
             <div className="flex items-center gap-2">
-              {periodeTerkunci ? <Lock className="size-4 shrink-0 text-slate-500" /> : <CalendarClock className="size-4 shrink-0 text-sky-700" />}
+              {periodeTerkunci ? <Lock className="size-4 shrink-0 text-muted-foreground" /> : <CalendarClock className="size-4 shrink-0 text-emerald-700" />}
               <span>
                 {periodeTerkunci
                   ? <>Periode <strong>{periode}</strong> terkunci ({periodeStatus.alasan_kunci || "Pengajuan P1 & amprah telah selesai"}). Hubungi <strong>UPT Remunerasi</strong> jika perlu membuka kunci kembali.</>
-                  : <><strong>Jadwal Periode {periode}:</strong> {periodeStatus.jadwal_input}.</>}
+                  : <><span className="font-medium text-foreground">Jadwal Periode {periode}:</span> <span className="text-muted-foreground">{periodeStatus.jadwal_input}.</span></>}
               </span>
             </div>
             {periodeStatus.dibuka_upt && (
-              <Badge variant="outline" className="border-sky-300 bg-white text-sky-800">
+              <Badge variant="outline" className="border-border bg-muted/40 text-foreground text-[11px] font-normal">
                 Dibuka oleh UPT Remunerasi
               </Badge>
             )}
           </div>
         )}
-        {/* Banner Status Approval PJ Unit */}
-        {statusApproval === "ditolak" && (
-          <div className="rounded-xl border border-red-300 bg-red-50/80 p-4 shadow-xs dark:border-red-900/60 dark:bg-red-950/30">
-            <div className="flex items-start gap-3">
-              <XCircle className="mt-0.5 size-5 shrink-0 text-red-600 dark:text-red-400" />
-              <div className="flex-1 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="font-semibold text-sm text-red-900 dark:text-red-200">
-                    Rekap Presensi Ditolak oleh Penanggung Jawab Unit
+        {/* Banner Status Draft (Belum Diajukan ke PJ Unit) */}
+        {statusApproval === "draft" && daftarPresensi.length > 0 && (
+          <div className="rounded-lg border border-border border-l-4 border-l-emerald-600 bg-card px-4 py-3.5 shadow-2xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <h4 className="font-semibold text-sm text-foreground">
+                    Rekap Presensi Belum Diajukan ke PJ Unit
                   </h4>
-                  <Badge variant="outline" className="border-red-300 bg-red-100 text-red-800 font-semibold">
-                    Status: Ditolak
+                  <Badge variant="outline" className="border-slate-200 bg-slate-100 text-slate-700 text-[10px] font-medium">
+                    Draft
                   </Badge>
-                </div>
-                <div className="rounded-lg border border-red-200 bg-white/80 p-3 text-xs text-red-900 dark:border-red-900/40 dark:bg-red-950/50 dark:text-red-200">
-                  <p className="font-semibold text-[11px] uppercase tracking-wider text-red-700 dark:text-red-300">
-                    Catatan Alasan Penolakan:
-                  </p>
-                  <p className="mt-1">
-                    {approvalData?.alasan_penolakan || "Terdapat ketidaksesuaian data presensi. Mohon lakukan perbaikan dan unggah ulang berkas rekap presensi."}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-red-800 dark:text-red-300">
-                  <span>Perhitungan P1 oleh Bendahara diblokir hingga berkas diperbaiki dan disetujui ulang.</span>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      className="gap-2"
-                      onClick={() => setImpor("dosen")}
+                  {kelengkapanData && (
+                    <Badge
+                      variant="outline"
+                      className="border-slate-200 bg-slate-100 text-slate-700 text-[10px] font-medium"
                     >
-                      <RefreshCw className="size-3.5" />
-                      Perbaiki Presensi Dosen
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      className="gap-2"
-                      onClick={() => setImpor("tendik")}
-                    >
-                      <RefreshCw className="size-3.5" />
-                      Perbaiki Presensi Tendik
-                    </Button>
+                      {kelengkapanData.terimpor} / {kelengkapanData.total_aktif} pegawai aktif
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Pegawai dapat melihat rekap presensi ini di portal mereka dan mengajukan pengaduan absensi jika ada ketidaksesuaian sebelum diajukan ke Penanggung Jawab Unit.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                className="gap-1.5 shrink-0"
+                disabled={submittingApproval || periodeTerkunci || barisGagalList.length > 0 || belumLengkap}
+                title={
+                  belumLengkap
+                    ? "Lengkapi import presensi seluruh pegawai aktif atau nonaktifkan pegawai yang tidak aktif di menu Data Pegawai"
+                    : undefined
+                }
+                onClick={() => setConfirmAjukanOpen(true)}
+              >
+                {submittingApproval ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                {submittingApproval ? "Mengajukan..." : "Ajukan ke PJ Unit"}
+              </Button>
+            </div>
+            {belumLengkap && missingPegawaiList.length > 0 && (
+              <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+                <Info className="size-4 shrink-0 text-slate-500 mt-0.5" />
+                <div className="space-y-1.5">
+                  <p className="text-foreground">
+                    <span className="font-medium">{missingPegawaiList.length} pegawai aktif belum masuk rekap presensi.</span>{" "}
+                    <span className="text-muted-foreground">
+                      Lengkapi import presensi (Dosen/Tendik) atau nonaktifkan pegawai yang sudah tidak aktif di menu Data Pegawai:
+                    </span>
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {missingPegawaiList.slice(0, 6).map((mp) => (
+                      <Badge key={mp.nip} variant="outline" className="border-border bg-background text-foreground text-[10px] font-normal">
+                        {mp.nama} ({mp.jenis || mp.nip})
+                      </Badge>
+                    ))}
+                    {missingPegawaiList.length > 6 && (
+                      <span className="self-center text-[11px] text-muted-foreground">+{missingPegawaiList.length - 6} lainnya</span>
+                    )}
                   </div>
                 </div>
               </div>
+            )}
+          </div>
+        )}
+
+        {/* Banner Status Approval PJ Unit */}
+        {statusApproval === "ditolak" && (
+          <div className="rounded-lg border border-border border-l-4 border-l-rose-500 bg-card px-4 py-3.5 shadow-2xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <XCircle className="size-4 shrink-0 text-rose-600" />
+                  <h4 className="font-semibold text-sm text-foreground">
+                    Rekap Presensi Ditolak oleh Penanggung Jawab Unit
+                  </h4>
+                  <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700 text-[10px] font-medium">
+                    Ditolak
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Silakan perbaiki data kehadiran langsung pada tabel di bawah atau unggah ulang berkas Excel, lalu ajukan kembali ke Penanggung Jawab Unit.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                className="gap-1.5 shrink-0"
+                disabled={submittingApproval || periodeTerkunci || barisGagalList.length > 0 || belumLengkap}
+                title={
+                  belumLengkap
+                    ? "Lengkapi import presensi seluruh pegawai aktif atau nonaktifkan pegawai yang tidak aktif di menu Data Pegawai"
+                    : undefined
+                }
+                onClick={() => setConfirmAjukanOpen(true)}
+              >
+                {submittingApproval ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                {submittingApproval ? "Mengajukan..." : "Ajukan Kembali ke PJ Unit"}
+              </Button>
+            </div>
+            <div className="rounded-md border border-rose-200/70 bg-rose-50/50 px-3.5 py-2.5 text-xs text-rose-900">
+              <span className="font-semibold">Catatan PJ Unit: </span>
+              <span>
+                {approvalData?.alasan_penolakan || "Terdapat ketidaksesuaian data presensi. Mohon lakukan perbaikan sebelum diajukan kembali."}
+              </span>
             </div>
           </div>
         )}
 
         {statusApproval === "menunggu_approval" && (
-          <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-4 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
-            <div className="flex items-start gap-3">
-              <Clock className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
-              <div className="flex-1 space-y-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="font-semibold text-sm text-amber-900 dark:text-amber-200">
+          <div className="rounded-lg border border-border border-l-4 border-l-amber-500 bg-card px-4 py-3.5 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Clock className="size-4 shrink-0 text-amber-600" />
+                  <h4 className="font-semibold text-sm text-foreground">
                     Menunggu Persetujuan Penanggung Jawab Unit
                   </h4>
-                  <Badge variant="outline" className="border-amber-300 bg-amber-100 text-amber-800 font-semibold">
+                  <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800 text-[10px] font-medium">
                     Menunggu Approval
                   </Badge>
                 </div>
-                <p className="text-xs text-amber-800 dark:text-amber-300">
-                  Data rekap presensi periode <strong>{periode}</strong> telah berhasil divalidasi. Perhitungan P1 oleh Bendahara saat ini <strong>terkunci</strong> hingga disetujui oleh Penanggung Jawab Unit.
+                <p className="text-xs text-muted-foreground">
+                  Rekap absensi bulan sebelumnya (untuk pencairan P1 <strong>{periode}</strong>) sedang menunggu persetujuan PJ Unit. Data presensi terkunci sementara; Anda dapat membatalkan pengajuan jika masih ada perbaikan sebelum disetujui PJ Unit.
                 </p>
               </div>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={cancelingApproval || periodeTerkunci}
+                onClick={() => setConfirmBatalOpen(true)}
+                className="shrink-0 text-xs"
+              >
+                {cancelingApproval ? <Loader2 className="size-3.5 animate-spin mr-1.5" /> : null}
+                Batalkan Pengajuan
+              </Button>
             </div>
           </div>
         )}
 
         {statusApproval === "disetujui" && (
-          <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 p-4 shadow-xs dark:border-emerald-900/60 dark:bg-emerald-950/30">
-            <div className="flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <div className="flex-1 space-y-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="font-semibold text-sm text-emerald-900 dark:text-emerald-200">
+          <div className="rounded-lg border border-border border-l-4 border-l-emerald-600 bg-card px-4 py-3.5 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
+                  <h4 className="font-semibold text-sm text-foreground">
                     Rekap Presensi Telah Disetujui PJ Unit
                   </h4>
-                  <Badge variant="outline" className="border-emerald-300 bg-emerald-100 text-emerald-800 font-semibold">
-                    Disetujui & Siap Hitung
+                  <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px] font-medium">
+                    Disetujui &amp; Siap Hitung
                   </Badge>
                 </div>
-                <p className="text-xs text-emerald-800 dark:text-emerald-300">
-                  Disetujui {approvalData?.approved_by ? `oleh ${approvalData.approved_by}` : ""} {approvalData?.approved_at ? `pada ${approvalData.approved_at}` : ""}. Bendahara unit kini telah diizinkan memproses kalkulasi P1.
+                <p className="text-xs text-muted-foreground">
+                  Disetujui {approvalData?.approved_by ? `oleh ${approvalData.approved_by}` : ""} {approvalData?.approved_at ? `pada ${approvalData.approved_at}` : ""}. Bendahara unit kini dapat memproses kalkulasi P1.
                 </p>
                 {approvalData?.catatan_approval && (
-                  <p className="text-[11px] italic text-emerald-700 dark:text-emerald-400">
+                  <p className="text-[11px] italic text-muted-foreground">
                     Catatan PJ Unit: &ldquo;{approvalData.catatan_approval}&rdquo;
                   </p>
                 )}
@@ -792,36 +1089,136 @@ export default function PresensiCutiPage() {
         <TabBar<"data" | "cuti" | "impor"> segmen aktif={tab} onChange={setTab} tabs={[["data", "Data Presensi"], ["cuti", "Rekap Cuti/Izin"], ["impor", "Riwayat Import"]]} />
 
         <Panel className="space-y-4 p-4">
-          {tab === "data" && (
+          {loading ? (
+            <div className="flex flex-col items-center justify-center gap-2.5 py-16 text-muted-foreground">
+              <Loader2 className="size-6 animate-spin text-primary" />
+              <p className="text-xs font-medium">Memuat data presensi...</p>
+            </div>
+          ) : tab === "data" && (
             <>
               <div className="flex flex-wrap items-center gap-3">
                 <div className="relative min-w-60 flex-1"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" placeholder="Cari Nama/NIP" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+                <Select value={jenisFilter} onValueChange={setJenisFilter}><SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="semua">Semua (Dosen &amp; Tendik)</SelectItem>
+                    <SelectItem value="dosen">Dosen (Per Hari)</SelectItem>
+                    <SelectItem value="tendik">Tendik (IN / OUT)</SelectItem>
+                  </SelectContent>
+                </Select>
                 <Input className="w-36 text-center" disabled value={periode} aria-label="Periode" />
                 <Select value={status} onValueChange={setStatus}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="semua">Semua Status</SelectItem>{Object.keys(warnaStatus).map((k) => <SelectItem key={k} value={k}>{k}</SelectItem>)}</SelectContent></Select>
+                <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("ringkasan")}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 font-medium transition-colors",
+                      viewMode === "ringkasan" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    Ringkasan Rekap
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("harian")}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 font-medium transition-colors",
+                      viewMode === "harian" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    Matriks Harian (Tanggal &amp; IN/OUT)
+                  </button>
+                </div>
               </div>
+              {viewMode === "harian" ? (
+                dailyDateCols.length === 0 ? (
+                  <div className="rounded-lg border py-10 text-center text-xs text-muted-foreground">
+                    Data matriks harian per tanggal belum tersedia. Silakan unggah ulang berkas Excel harian pada periode ini untuk melihat rincian tanggal dan jam IN/OUT.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-lg border">
+                    <table className="w-full text-[11px]">
+                      <thead className="bg-muted/50 text-muted-foreground">
+                        <tr>
+                          <th className="sticky left-0 z-10 bg-muted/95 px-3 py-2.5 text-left font-medium min-w-48 border-r">Pegawai</th>
+                          <th className="px-2.5 py-2.5 text-center font-medium whitespace-nowrap border-r">Jenis</th>
+                          {dailyDateCols.map((dKey) => (
+                            <th key={dKey} className="px-2 py-2.5 text-center font-medium whitespace-nowrap min-w-20 border-r last:border-r-0">
+                              {dKey.replace(/\b([a-z])/g, (m) => m.toUpperCase())}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.length === 0 ? (
+                          <tr>
+                            <td colSpan={2 + dailyDateCols.length} className="py-10 text-center text-muted-foreground">
+                              Tidak ada data yang cocok.
+                            </td>
+                          </tr>
+                        ) : (
+                          rows.map(({ r }) => {
+                            const rawRow = r as any
+                            const isRowDosen = String(rawRow.jenis || "Dosen").toLowerCase() === "dosen"
+                            const cells: Record<string, string> = rawRow.daily_cells || {}
+                            return (
+                              <tr key={r.nip} className="border-t odd:bg-muted/15">
+                                <td className="sticky left-0 z-10 bg-card px-3 py-2 border-r">
+                                  <p className="font-semibold text-foreground truncate max-w-44">{r.nama}</p>
+                                  <p className="font-mono text-[10px] text-muted-foreground">{r.nip}</p>
+                                </td>
+                                <td className="px-2.5 py-2 text-center border-r">
+                                  <Badge variant="outline" className={isRowDosen ? "border-slate-200 bg-slate-100 text-slate-700 text-[10px]" : "border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px]"}>
+                                    {isRowDosen ? "Dosen" : "Tendik"}
+                                  </Badge>
+                                </td>
+                                {dailyDateCols.map((dKey) => {
+                                  const rawVal = (cells[dKey] ?? "-").trim()
+                                  const upper = rawVal.toUpperCase()
+                                  const isOff = upper.startsWith("OFF") || rawVal === "-"
+                                  const isAbsent = upper === "A"
+                                  const isLeave = ["C", "I", "S"].includes(upper)
+                                  const isTd = upper === "TD"
+                                  return (
+                                    <td
+                                      key={dKey}
+                                      className={cn(
+                                        "px-1.5 py-1.5 text-center align-middle border-r last:border-r-0 whitespace-pre-line font-mono text-[10px] leading-tight",
+                                        isOff ? "text-muted-foreground/60 bg-muted/20"
+                                          : isAbsent ? "bg-rose-50/70 text-rose-700 font-semibold"
+                                          : isLeave ? "bg-amber-50/60 text-amber-800 font-semibold"
+                                          : isTd ? "bg-emerald-50/60 text-emerald-800 font-semibold"
+                                          : "text-foreground"
+                                      )}
+                                    >
+                                      {rawVal}
+                                    </td>
+                                  )
+                                })}
+                              </tr>
+                            )
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              ) : (
               <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full min-w-[78rem] text-xs">
+                <table className="w-full min-w-[74rem] text-xs">
                   <thead className="bg-muted/50 text-[11px] text-muted-foreground">
                     <tr>
                       {[
-                        "NIP / Nama",
+                        "Nomor Pegawai / Nama",
+                        "Jenis & Status",
+                        "Pola Kehadiran",
                         "Hari Kerja",
                         "Hadir",
-                        "Tidak hadir",
-                        "Cuti/izin",
-                        "TL.1",
-                        "TL.2",
-                        "TL.3",
-                        "TL.4",
-                        "TL.5",
-                        "TL.6",
-                        "PSW.1",
-                        "PSW.2",
-                        "PSW.3",
-                        "PSW.4",
-                        "PSW.5",
-                        "PSW.6",
+                        "Tidak Hadir",
+                        "Cuti/Izin",
+                        "TL (1–6)",
+                        "PSW (1–6)",
                         "Pot. Kehadiran",
                         "Status Validasi",
                         "Aksi",
@@ -829,88 +1226,186 @@ export default function PresensiCutiPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.length === 0 && <tr><td colSpan={20} className="py-10 text-center text-muted-foreground">Tidak ada data yang cocok.</td></tr>}
+                    {!loading && rows.length === 0 && (
+                      <tr><td colSpan={12} className="py-10 text-center text-muted-foreground">Tidak ada data yang cocok.</td></tr>
+                    )}
                     {rows.map(({ r, pot, status: st }) => {
-                      const tlArr = Array.isArray((r as any).tl) ? (r as any).tl : [0, 0, 0, 0, 0, 0]
-                      const pswArr = Array.isArray((r as any).psw) ? (r as any).psw : [0, 0, 0, 0, 0, 0]
+                      const rawRow = r as any
+                      const isRowDosen = String(rawRow.jenis || "Dosen").toLowerCase() === "dosen"
+                      const tlArr: number[] = Array.isArray(rawRow.tl) ? rawRow.tl : [0, 0, 0, 0, 0, 0]
+                      const pswArr: number[] = Array.isArray(rawRow.psw) ? rawRow.psw : [0, 0, 0, 0, 0, 0]
+                      const tlNonZero = tlArr.map((v, i) => (v > 0 ? `TL.${i + 1}:${v}` : null)).filter(Boolean)
+                      const pswNonZero = pswArr.map((v, i) => (v > 0 ? `PSW.${i + 1}:${v}` : null)).filter(Boolean)
                       return (
                         <tr key={r.nip} className="border-t text-center odd:bg-muted/20">
-                          <td className="px-4 py-3 text-left"><p className="font-semibold">{r.nama}</p><p className="text-[10px] text-muted-foreground">{r.nip}</p></td>
-                          <td className="px-3 py-3">{r.hariKerja}</td><td className="px-3 py-3">{r.hadir}</td><td className="px-3 py-3">{r.tidakHadir}</td><td className="px-3 py-3">{r.cuti}</td>
-                          {[0, 1, 2, 3, 4, 5].map((i) => (
-                            <td key={`tl-${i}`} className="px-2 py-3 tabular-nums">{tlArr[i] ?? 0}</td>
-                          ))}
-                          {[0, 1, 2, 3, 4, 5].map((i) => (
-                            <td key={`psw-${i}`} className="px-2 py-3 tabular-nums">{pswArr[i] ?? 0}</td>
-                          ))}
-                          <td className="px-3 py-3">{persenStr(pot)}</td>
+                          <td className="px-4 py-3 text-left">
+                            <p className="font-semibold text-foreground">{r.nama}</p>
+                            <p className="font-mono text-[10px] text-muted-foreground">{r.nip}</p>
+                            {rawRow.dikoreksi && rawRow.alasan_koreksi && (
+                              <p className="mt-1 inline-block rounded border border-border bg-muted/40 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                <span className="font-medium text-foreground">Koreksi:</span> {rawRow.alasan_koreksi}
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-3 py-3">
+                            <Badge variant="outline" className={isRowDosen ? "border-slate-200 bg-slate-100 text-slate-700 text-[10px] font-medium" : "border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px] font-medium"}>
+                              {isRowDosen ? "Dosen" : "Tendik"}
+                            </Badge>
+                            <p className="text-[10px] text-muted-foreground mt-0.5">{rawRow.status_kepegawaian || "PNS"}</p>
+                          </td>
+                          <td className="px-3 py-3">
+                            {isRowDosen ? (
+                              <span className="text-[11px] text-muted-foreground">Per Hari (Non-IN/OUT)</span>
+                            ) : (
+                              <span className="text-[11px] font-medium text-emerald-800">
+                                IN/OUT ({tlNonZero.length + pswNonZero.length > 0 ? "Ada TL/PSW" : "Tepat Waktu"})
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 tabular-nums">{r.hariKerja}</td>
+                          <td className="px-3 py-3 tabular-nums font-medium">{r.hadir}</td>
+                          <td className="px-3 py-3 tabular-nums">{r.tidakHadir}</td>
+                          <td className="px-3 py-3 tabular-nums">{r.cuti}</td>
+                          <td className="px-3 py-3">
+                            {isRowDosen ? (
+                              <span className="text-muted-foreground">—</span>
+                            ) : tlNonZero.length > 0 ? (
+                              <div className="flex flex-wrap justify-center gap-1">
+                                {tlNonZero.map((txt) => (
+                                  <Badge key={txt} variant="outline" className="border-amber-200 bg-amber-50 text-amber-800 font-mono text-[10px] px-1.5">
+                                    {txt}
+                                  </Badge>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground font-mono text-[11px]">0</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3">
+                            {isRowDosen ? (
+                              <span className="text-muted-foreground">—</span>
+                            ) : pswNonZero.length > 0 ? (
+                              <div className="flex flex-wrap justify-center gap-1">
+                                {pswNonZero.map((txt) => (
+                                  <Badge key={txt} variant="outline" className="border-amber-200 bg-amber-50 text-amber-800 font-mono text-[10px] px-1.5">
+                                    {txt}
+                                  </Badge>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground font-mono text-[11px]">0</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 font-medium tabular-nums">{persenStr(pot)}</td>
                           <td className="px-3 py-3"><Badge variant="outline" className={cn(warnaStatus[st])}>{st}</Badge></td>
-                          <td className="px-3 py-3"><Button variant="outline" size="sm" onClick={() => setKoreksi({ baris: r, isGagal: false })}>Edit</Button></td>
+                          <td className="px-3 py-3"><Button variant="outline" size="sm" disabled={terkunciApproval || periodeTerkunci} onClick={() => setKoreksi({ baris: r, isGagal: false })}>Edit</Button></td>
                         </tr>
                       )
                     })}
                   </tbody>
                 </table>
               </div>
+              )}
               <div className="flex justify-between text-[11px] text-muted-foreground"><span>{rows.length} data ditampilkan · sesuai pencarian dan filter</span><span>Halaman 1 dari 1</span></div>
             </>
           )}
 
-          {tab === "cuti" && (
+          {!loading && tab === "cuti" && (
             <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full min-w-[40rem] text-xs">
-                <thead className="bg-muted/50 text-[11px] text-muted-foreground"><tr>{["NIP / Nama", "Jenis", "Tanggal Mulai", "Tanggal Selesai", "Durasi", "Status Validasi"].map(th)}</tr></thead>
+              <table className="w-full min-w-[44rem] text-xs">
+                <thead className="bg-muted/50 text-[11px] text-muted-foreground">
+                  <tr>{["NIP / Nama", "Jenis Cuti / Izin", "Tanggal Tercatat", "Durasi", "Tarif Potongan", "Status Rekap"].map(th)}</tr>
+                </thead>
                 <tbody>
-                  {daftarCuti.map((c: any, idx: number) => (
-                    <tr key={c.nip + idx} className="border-t text-center odd:bg-muted/20">
-                      <td className="px-4 py-3 text-left"><p className="font-semibold">{c.nama}</p><p className="text-[10px] text-muted-foreground">{c.nip}</p></td>
-                      <td className="px-4 py-3">{c.jenis}</td><td className="px-4 py-3">{c.mulai}</td><td className="px-4 py-3">{c.selesai}</td><td className="px-4 py-3">{c.durasi}</td>
-                      <td className="px-4 py-3"><Badge variant="outline" className="border-emerald-200 bg-emerald-100 text-emerald-800">Disetujui</Badge></td>
+                  {daftarCuti.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-10 text-center text-muted-foreground">
+                        Tidak ada data cuti atau izin pada periode ini.
+                      </td>
                     </tr>
-                  ))}
+                  ) : (
+                    daftarCuti.map((c: any, idx: number) => (
+                      <tr key={c.nip + c.jenis + idx} className="border-t text-center odd:bg-muted/20">
+                        <td className="px-4 py-3 text-left">
+                          <p className="font-semibold">{c.nama}</p>
+                          <p className="font-mono text-[10px] text-muted-foreground">{c.nip}</p>
+                        </td>
+                        <td className="px-4 py-3 font-medium">{c.jenis}</td>
+                        <td className="px-4 py-3 text-muted-foreground">{c.tanggal_tercatat || "-"}</td>
+                        <td className="px-4 py-3 tabular-nums">{c.durasi}</td>
+                        <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">{c.tarif_potongan || "-"}</td>
+                        <td className="px-4 py-3">
+                          <Badge
+                            variant="outline"
+                            className={
+                              c.status === "Disetujui PJ Unit"
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                : c.status === "Ditolak PJ Unit"
+                                ? "border-rose-200 bg-rose-50 text-rose-800"
+                                : "border-slate-200 bg-slate-100 text-slate-700"
+                            }
+                          >
+                            {c.status || "Draft"}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
           )}
 
-          {tab === "impor" && (
+          {!loading && tab === "impor" && (
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full min-w-[48rem] text-xs">
                 <thead className="bg-muted/50 text-[11px] text-muted-foreground">
-                  <tr>{["Periode", "File", "Jml Pegawai", "Error", "Diimport Oleh", "Durasi", "Status Validasi", "Approval PJ Unit"].map(th)}</tr>
+                  <tr>{["Periode", "Jenis", "Berkas", "Jumlah Pegawai", "Diunggah Oleh", "Status", "Approval PJ Unit", "Waktu"].map(th)}</tr>
                 </thead>
                 <tbody>
-                  {daftarRiwayatImpor.map((i: any, n: number) => {
-                    const stApp = i.status_approval || "draft"
-                    return (
-                      <tr key={n} className="border-t text-center odd:bg-muted/20">
-                        <td className="px-4 py-3 text-left font-medium">{i.periode}</td>
-                        <td className="px-4 py-3">{i.file}</td>
-                        <td className="px-4 py-3">{i.pegawai}</td>
-                        <td className="px-4 py-3">{i.error}</td>
-                        <td className="px-4 py-3">{i.oleh}</td>
-                        <td className="px-4 py-3">{i.durasi}</td>
-                        <td className="px-4 py-3">
-                          <Badge variant="outline" className={i.error > 0 ? "border-amber-200 bg-amber-100 text-amber-800" : "border-emerald-200 bg-emerald-100 text-emerald-800"}>
-                            {i.status}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge variant="outline" className={cn(
-                            stApp === "disetujui" ? "border-emerald-300 bg-emerald-100 text-emerald-800" :
-                              stApp === "ditolak" ? "border-red-300 bg-red-100 text-red-800" :
-                                stApp === "menunggu_approval" ? "border-amber-300 bg-amber-100 text-amber-800" :
-                                  "border-slate-300 bg-slate-100 text-slate-800"
-                          )}>
-                            {stApp === "disetujui" ? "Disetujui" :
-                              stApp === "ditolak" ? "Ditolak" :
-                                stApp === "menunggu_approval" ? "Menunggu" :
-                                  "Draft"}
-                          </Badge>
-                        </td>
-                      </tr>
-                    )
-                  })}
+                  {daftarRiwayatImpor.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-10 text-center text-muted-foreground">
+                        Belum ada riwayat impor pada unit ini.
+                      </td>
+                    </tr>
+                  ) : (
+                    daftarRiwayatImpor.map((i: any, n: number) => {
+                      const stApp = i.status_approval || "draft"
+                      return (
+                        <tr key={n} className="border-t text-center odd:bg-muted/20">
+                          <td className="px-4 py-3 text-left font-medium">{i.periode}</td>
+                          <td className="px-4 py-3">
+                            <Badge variant="outline" className={String(i.jenis).toLowerCase() === "tendik" ? "border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px]" : "border-slate-200 bg-slate-100 text-slate-700 text-[10px]"}>
+                              {i.jenis || "Dosen"}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[11px]">{i.file}</td>
+                          <td className="px-4 py-3 tabular-nums">{i.pegawai}</td>
+                          <td className="px-4 py-3">{i.oleh}</td>
+                          <td className="px-4 py-3">
+                            <Badge variant="outline" className="border-emerald-200 bg-emerald-100 text-emerald-800">
+                              {i.status || "Berhasil"}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-3">
+                            <Badge variant="outline" className={cn(
+                              stApp === "disetujui" ? "border-emerald-300 bg-emerald-100 text-emerald-800" :
+                                stApp === "ditolak" ? "border-red-300 bg-red-100 text-red-800" :
+                                  stApp === "menunggu_approval" ? "border-amber-300 bg-amber-100 text-amber-800" :
+                                    "border-slate-300 bg-slate-100 text-slate-800"
+                            )}>
+                              {stApp === "disetujui" ? "Disetujui" :
+                                stApp === "ditolak" ? "Ditolak" :
+                                  stApp === "menunggu_approval" ? "Menunggu" :
+                                    "Draft"}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">{i.waktu || "-"}</td>
+                        </tr>
+                      )
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -933,6 +1428,58 @@ export default function PresensiCutiPage() {
           }}
         />
       )}
+
+      {/* Dialog Konfirmasi Ajukan ke PJ Unit */}
+      <Dialog open={confirmAjukanOpen} onOpenChange={setConfirmAjukanOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Ajukan Rekap Absensi ke PJ Unit?</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 text-xs text-muted-foreground">
+            <p>
+              Rekap absensi bulan sebelumnya (untuk pencairan P1 <strong className="text-foreground">{periode}</strong>) akan dikirim ke Penanggung Jawab Unit untuk diperiksa dan disahkan.
+            </p>
+            <p>
+              Setelah diajukan, data presensi dan import ulang akan <strong>dikunci sementara</strong> hingga disetujui PJ Unit atau Anda membatalkan pengajuan.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setConfirmAjukanOpen(false)} disabled={submittingApproval}>
+              Batal
+            </Button>
+            <Button size="sm" onClick={handleAjukanApproval} disabled={submittingApproval} className="gap-1.5">
+              {submittingApproval ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+              {submittingApproval ? "Mengajukan..." : "Ya, Ajukan Sekarang"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Konfirmasi Batalkan Pengajuan */}
+      <Dialog open={confirmBatalOpen} onOpenChange={setConfirmBatalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Batalkan Pengajuan Rekap Absensi?</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 text-xs text-muted-foreground">
+            <p>
+              Pengajuan rekap absensi untuk pencairan P1 <strong className="text-foreground">{periode}</strong> akan ditarik kembali dan statusnya dikembalikan menjadi <strong>Draft</strong>.
+            </p>
+            <p>
+              Setelah dibatalkan, Anda dapat melakukan koreksi atau import ulang berkas presensi sebelum mengajukannya kembali ke PJ Unit.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setConfirmBatalOpen(false)} disabled={cancelingApproval}>
+              Tutup
+            </Button>
+            <Button variant="destructive" size="sm" onClick={handleBatalkanApproval} disabled={cancelingApproval}>
+              {cancelingApproval ? <Loader2 className="size-3.5 animate-spin mr-1.5" /> : null}
+              {cancelingApproval ? "Membatalkan..." : "Ya, Batalkan Pengajuan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

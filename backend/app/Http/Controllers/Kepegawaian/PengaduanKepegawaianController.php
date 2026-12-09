@@ -11,9 +11,11 @@ use App\Models\PresensiBulanan;
 use App\Models\RoleUnit;
 use App\Models\TanggapanPengaduan;
 use App\Models\UsulanJabatan;
+use App\Services\NotifikasiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class PengaduanKepegawaianController extends Controller
 {
@@ -35,7 +37,7 @@ class PengaduanKepegawaianController extends Controller
     protected function resolvePengaduan(string|int $id): Pengaduan
     {
         if (is_numeric($id)) {
-            $found = Pengaduan::with(['pegawai.unitKerja', 'tanggapan', 'hasilPerhitungan.pengajuan'])->find((int) $id);
+            $found = Pengaduan::with(['pegawai.unitKerja', 'tanggapan', 'presensiReport'])->find((int) $id);
             if ($found) {
                 return $found;
             }
@@ -43,13 +45,13 @@ class PengaduanKepegawaianController extends Controller
 
         if (preg_match('/^ADU-(\d{4})-0*(\d+)$/i', (string) $id, $m)) {
             $num = (int) $m[2];
-            $found = Pengaduan::with(['pegawai.unitKerja', 'tanggapan', 'hasilPerhitungan.pengajuan'])->find($num);
+            $found = Pengaduan::with(['pegawai.unitKerja', 'tanggapan', 'presensiReport'])->find($num);
             if ($found) {
                 return $found;
             }
         }
 
-        return Pengaduan::with(['pegawai.unitKerja', 'tanggapan', 'hasilPerhitungan.pengajuan'])->findOrFail($id);
+        return Pengaduan::with(['pegawai.unitKerja', 'tanggapan', 'presensiReport'])->findOrFail($id);
     }
 
     protected function formatPengaduan(Pengaduan $a): array
@@ -58,19 +60,14 @@ class PengaduanKepegawaianController extends Controller
         $kode = sprintf('ADU-%s-%03d', $tahun, $a->id);
 
         $statusRaw = strtolower($a->status ?? 'diajukan');
-        $status = match (true) {
-            in_array($statusRaw, ['selesai', 'diselesaikan'], true) => 'Selesai',
-            in_array($statusRaw, ['diteruskan', 'dieskalasi', 'eskalasi', 'ditindaklanjuti'], true) || in_array(strtolower($a->tingkat ?? ''), ['upt', 'universitas'], true) => 'Diteruskan',
-            default => 'Diajukan',
-        };
+        $status = in_array($statusRaw, ['selesai', 'diselesaikan'], true) ? 'Selesai' : 'Diajukan';
 
-        $penanganan = match ($status) {
-            'Selesai' => 'Diselesaikan di unit',
-            'Diteruskan' => 'Diteruskan ke UPT Remunerasi',
-            default => 'Menunggu diagnosis',
-        };
+        $penanganan = $status === 'Selesai'
+            ? 'Diselesaikan Bidang Kepegawaian'
+            : 'Menunggu tanggapan';
 
-        $tanggapanTerakhir = $a->tanggapan?->sortByDesc('id')->first();
+        $tanggapanTerakhir = $a->tanggapan?->where('tipe', 'jawaban')->sortByDesc('id')->first()
+            ?? $a->tanggapan?->sortByDesc('id')->first();
 
         return [
             'id' => $kode,
@@ -78,15 +75,18 @@ class PengaduanKepegawaianController extends Controller
             'NIP' => $a->NIP,
             'nip' => $a->NIP,
             'nama' => $a->pegawai?->nama ?? $a->NIP,
-            'kategori' => $a->kategori ?? 'Hasil perhitungan',
+            'jabatan' => $a->pegawai?->jabatan?->nama_jabatan ?? '-',
+            'grade' => $a->pegawai?->grade?->kode_grade ?? '-',
+            'status_kepegawaian' => $a->pegawai?->status_kepegawaian ?? '-',
             'masuk' => $a->diajukan_at ? $a->diajukan_at->translatedFormat('j F Y') : now()->translatedFormat('j F Y'),
-            'periode' => $a->periode ?? 'September 2026',
-            'pengajuan' => $a->hasilPerhitungan?->pengajuan?->nomor_pengajuan ?? 'P1-FTI-2026-10',
+            'periode' => $a->periode ?? '-',
+            'judul' => $a->judul ?? '',
             'isi' => $a->uraian ?? $a->judul ?? '',
             'status' => $status,
-            'tingkat' => $a->tingkat ?? 'unit',
             'penanganan' => $penanganan,
             'tanggapan' => $tanggapanTerakhir?->isi,
+            'lampiran_nama' => $a->lampiran_nama ?: ($a->lampiran_path ? basename($a->lampiran_path) : null),
+            'lampiran_url' => $a->lampiran_path ? url('/storage/' . $a->lampiran_path) : null,
         ];
     }
 
@@ -97,7 +97,7 @@ class PengaduanKepegawaianController extends Controller
     {
         $unitId = $this->getKepegawaianUnitId($request);
 
-        $query = Pengaduan::with(['pegawai.unitKerja', 'tanggapan', 'hasilPerhitungan.pengajuan']);
+        $query = Pengaduan::with(['pegawai.unitKerja', 'tanggapan', 'presensiReport']);
         if ($unitId) {
             $query->where('unit_id', $unitId);
         }
@@ -155,7 +155,17 @@ class PengaduanKepegawaianController extends Controller
                 'status' => $u->status,
             ]);
 
-        $presensi = PresensiBulanan::where('NIP', $nip)->latest('id')->first();
+        $presensi = $pengaduan->presensi_report_id
+            ? PresensiBulanan::with('presensiReport')->where('NIP', $nip)->where('presensi_report_id', $pengaduan->presensi_report_id)->first()
+            : PresensiBulanan::with('presensiReport')->where('NIP', $nip)->latest('id')->first();
+
+        $tlTotal = $presensi
+            ? (int) (($presensi->s1 ?? 0) + ($presensi->s2 ?? 0) + ($presensi->s3 ?? 0) + ($presensi->s4 ?? 0) + ($presensi->s5 ?? 0) + ($presensi->s6 ?? 0))
+            : 0;
+        $pswTotal = $presensi
+            ? (int) (($presensi->pw1 ?? 0) + ($presensi->pw2 ?? 0) + ($presensi->pw3 ?? 0) + ($presensi->pw4 ?? 0) + ($presensi->pw5 ?? 0) + ($presensi->pw6 ?? 0))
+            : 0;
+
         $hukuman = HukumanDisiplin::where('NIP', $nip)->orderByDesc('tanggal_mulai')->get();
         $hasilP1 = HasilPerhitungan::where('NIP', $nip)->latest('id')->first();
 
@@ -166,6 +176,14 @@ class PengaduanKepegawaianController extends Controller
                 'hadir' => (int) round((float) $presensi->hadir),
                 'tidak_hadir' => (int) round((float) ($presensi->tidak_hadir ?: $presensi->alfa)),
                 'cuti_izin' => (int) round((float) ($presensi->cuti_izin ?: ($presensi->cuti_sakit + $presensi->cuti_tahunan + $presensi->izin))),
+                'tugas_kedinasan' => (int) round((float) ($presensi->tugas_kedinasan ?? 0)),
+                'tl_total' => $tlTotal,
+                'psw_total' => $pswTotal,
+                'jenis' => $pengaduan->pegawai?->jenis ?? 'Dosen',
+                'daily_cells' => $presensi->daily_cells ?? null,
+                'dikoreksi' => (bool) ($presensi->dikoreksi ?? false),
+                'alasan_koreksi' => $presensi->alasan_koreksi,
+                'status_approval' => $presensi->presensiReport?->status_approval ?? 'draft',
             ] : null,
             'hukuman_disiplin' => $hukuman->map(fn ($h) => [
                 'tingkat' => ucfirst(strtolower($h->tingkat ?? 'Ringan')),
@@ -203,14 +221,14 @@ class PengaduanKepegawaianController extends Controller
             ], 403);
         }
 
-        if (in_array(strtolower($pengaduan->status ?? ''), ['selesai', 'diteruskan'], true)) {
+        if (strtolower($pengaduan->status ?? '') === 'selesai') {
             return response()->json([
-                'message' => 'Pengaduan ini sudah selesai ditangani atau sudah diteruskan ke UPT Remunerasi.',
+                'message' => 'Pengaduan ini sudah selesai ditangani.',
             ], 422);
         }
 
         $validated = $request->validate([
-            'tindakan' => ['required', 'in:selesai,teruskan'],
+            'tindakan' => ['nullable', 'in:selesai'],
             'tanggapan' => ['required', 'string', 'min:10', 'max:2000'],
         ], [
             'tanggapan.required' => 'Isi tanggapan wajib diisi.',
@@ -220,17 +238,9 @@ class PengaduanKepegawaianController extends Controller
         /** @var JsonResponse $response */
         $response = DB::transaction(function () use ($pengaduan, $validated, $user, $unitId): JsonResponse {
             $statusSebelum = $pengaduan->status;
-            $tingkatSebelum = $pengaduan->tingkat;
 
-            if ($validated['tindakan'] === 'selesai') {
-                $pengaduan->status = 'Selesai';
-                $pengaduan->tingkat = 'unit';
-                $pengaduan->diselesaikan_at = now();
-            } else {
-                // Eskalasi ke UPT Remunerasi (FR-08 -> FR-40)
-                $pengaduan->status = 'Diteruskan';
-                $pengaduan->tingkat = 'universitas';
-            }
+            $pengaduan->status = 'Selesai';
+            $pengaduan->diselesaikan_at = now();
             $pengaduan->save();
 
             TanggapanPengaduan::create([
@@ -244,21 +254,25 @@ class PengaduanKepegawaianController extends Controller
             AuditLog::create([
                 'NIP' => $user?->NIP,
                 'unit_id' => $pengaduan->unit_id ?? $unitId,
-                'aksi' => $validated['tindakan'] === 'selesai' ? 'Selesaikan Pengaduan Pegawai' : 'Teruskan Pengaduan ke UPT Remunerasi',
+                'aksi' => 'Selesaikan Pengaduan Absensi Pegawai',
                 'objek_type' => 'Pengaduan',
                 'objek_id' => $pengaduan->id,
-                'nilai_sebelum' => ['status' => $statusSebelum, 'tingkat' => $tingkatSebelum],
-                'nilai_sesudah' => ['status' => $pengaduan->status, 'tingkat' => $pengaduan->tingkat],
+                'nilai_sebelum' => ['status' => $statusSebelum],
+                'nilai_sesudah' => ['status' => $pengaduan->status],
                 'alasan' => trim($validated['tanggapan']),
                 'dicatat_at' => now(),
             ]);
 
-            $pengaduan->load(['pegawai.unitKerja', 'tanggapan', 'hasilPerhitungan.pengajuan']);
+            $pengaduan->load(['pegawai.unitKerja', 'tanggapan', 'presensiReport']);
+
+            NotifikasiService::kirimKePegawai(
+                $pengaduan->NIP,
+                'Pengaduan Absensi Telah Diselesaikan',
+                "Pengaduan #{$pengaduan->id} ({$pengaduan->judul}) telah ditanggapi dan diselesaikan oleh Bidang Kepegawaian."
+            );
 
             return response()->json([
-                'message' => $validated['tindakan'] === 'selesai'
-                    ? 'Tanggapan terkirim dan pengaduan telah diselesaikan di tingkat unit.'
-                    : 'Pengaduan berhasil diteruskan (dieskalasi) ke UPT Remunerasi.',
+                'message' => 'Pengaduan absensi berhasil ditanggapi dan diselesaikan.',
                 'data' => $this->formatPengaduan($pengaduan),
             ]);
         });
@@ -544,6 +558,30 @@ class PengaduanKepegawaianController extends Controller
                 'total_p1_bruto' => array_sum(array_column($sampelAcuan, 'p1_bruto')),
             ],
             'data' => $sampelAcuan,
+        ]);
+    }
+
+    /**
+     * Unduh / tampilkan berkas lampiran pengaduan untuk petugas Kepegawaian Unit.
+     */
+    public function downloadLampiran(Request $request, string $id)
+    {
+        $unitId = $this->getKepegawaianUnitId($request);
+        $pengaduan = $this->resolvePengaduan($id);
+
+        if ($unitId && $pengaduan->unit_id && $pengaduan->unit_id !== $unitId) {
+            return response()->json(['message' => 'Akses ditolak.'], 403);
+        }
+
+        if (! $pengaduan->lampiran_path || ! Storage::disk('public')->exists($pengaduan->lampiran_path)) {
+            return response()->json(['message' => 'Berkas lampiran tidak ditemukan.'], 404);
+        }
+
+        $fullPath = Storage::disk('public')->path($pengaduan->lampiran_path);
+        $fileName = $pengaduan->lampiran_nama ?: basename($pengaduan->lampiran_path);
+
+        return response()->file($fullPath, [
+            'Content-Disposition' => 'inline; filename="' . str_replace('"', '', $fileName) . '"',
         ]);
     }
 }

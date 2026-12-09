@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Pegawai;
 use App\Models\PresensiReport;
 use App\Models\RoleUnit;
+use App\Services\NotifikasiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -41,7 +42,8 @@ class ApprovalPresensiController extends Controller
         }
 
         $baseQuery = PresensiReport::where('unit_id', $unitId)
-            ->where('status', 'valid');
+            ->where('status', 'valid')
+            ->whereIn('status_approval', ['menunggu_approval', 'disetujui', 'ditolak']);
 
         $stats = [
             'menunggu' => (clone $baseQuery)->where('status_approval', 'menunggu_approval')->count(),
@@ -51,8 +53,10 @@ class ApprovalPresensiController extends Controller
         ];
 
         $query = PresensiReport::with(['unitKerja', 'pegawai', 'approver'])
+            ->withCount('presensiBulanan')
             ->where('unit_id', $unitId)
-            ->where('status', 'valid');
+            ->where('status', 'valid')
+            ->whereIn('status_approval', ['menunggu_approval', 'disetujui', 'ditolak']);
 
         // Filter by approval status
         if ($request->filled('status_approval') && $request->status_approval !== 'semua') {
@@ -81,9 +85,10 @@ class ApprovalPresensiController extends Controller
             ],
             'status' => $r->status,
             'status_approval' => $r->status_approval,
-            'jumlah_valid' => $r->jumlah_valid,
+            'jumlah_valid' => (int) ($r->presensi_bulanan_count ?: $r->jumlah_valid),
             'jumlah_gagal' => $r->jumlah_gagal,
             'dimpor_at' => $r->dimpor_at?->format('Y-m-d H:i:s'),
+            'diajukan_at' => ($r->diajukan_at ?? $r->dimpor_at)?->format('Y-m-d H:i:s'),
             'approved_by' => $r->approver ? [
                 'nip' => $r->approved_by_nip,
                 'nama' => $r->approver->nama,
@@ -135,10 +140,11 @@ class ApprovalPresensiController extends Controller
             ],
             'status' => $report->status,
             'status_approval' => $report->status_approval,
-            'jumlah_valid' => $report->jumlah_valid,
+            'jumlah_valid' => $report->presensiBulanan->count() ?: (int) $report->jumlah_valid,
             'jumlah_gagal' => $report->jumlah_gagal,
             'baris_gagal' => $report->baris_gagal,
             'dimpor_at' => $report->dimpor_at?->format('Y-m-d H:i:s'),
+            'diajukan_at' => ($report->diajukan_at ?? $report->dimpor_at)?->format('Y-m-d H:i:s'),
             'approved_by' => $report->approver ? [
                 'nip' => $report->approved_by_nip,
                 'nama' => $report->approver->nama,
@@ -180,6 +186,10 @@ class ApprovalPresensiController extends Controller
                         (float) ($p->pw6 ?? 0),
                     ],
                     'lembur' => 0,
+                    'jenis' => $p->pegawai?->jenis ?? 'Dosen',
+                    'daily_cells' => $p->daily_cells ?? null,
+                    'dikoreksi' => (bool) ($p->dikoreksi ?? false),
+                    'alasan_koreksi' => $p->alasan_koreksi,
                 ];
             }),
         ];
@@ -242,6 +252,19 @@ class ApprovalPresensiController extends Controller
             ]);
 
             DB::commit();
+
+            NotifikasiService::kirimKeRole(
+                'bendahara',
+                $unitId,
+                'Rekap Absensi Disetujui PJ Unit',
+                "Rekap absensi periode {$report->periode} telah disetujui Penanggung Jawab Unit. Silakan lanjutkan proses perhitungan P1."
+            );
+            NotifikasiService::kirimKeRole(
+                'kepegawaian',
+                $unitId,
+                'Rekap Absensi Disetujui PJ Unit',
+                "Rekap absensi periode {$report->periode} telah disetujui Penanggung Jawab Unit."
+            );
 
             return response()->json([
                 'message' => 'Rekap absensi berhasil disetujui. Bendahara kini dapat melakukan perhitungan.',
@@ -311,6 +334,19 @@ class ApprovalPresensiController extends Controller
             ]);
 
             DB::commit();
+
+            NotifikasiService::kirimKeRole(
+                'bendahara',
+                $unitId,
+                'Rekap Absensi Disetujui PJ Unit',
+                "Rekap absensi periode {$report->periode} telah disetujui Penanggung Jawab Unit. Silakan lanjutkan proses perhitungan P1."
+            );
+            NotifikasiService::kirimKeRole(
+                'kepegawaian',
+                $unitId,
+                'Rekap Absensi Disetujui PJ Unit',
+                "Rekap absensi periode {$report->periode} telah disetujui Penanggung Jawab Unit."
+            );
 
             return response()->json([
                 'message' => 'Rekap absensi ditolak. Kepegawaian perlu memperbaiki dan mengunggah ulang.',

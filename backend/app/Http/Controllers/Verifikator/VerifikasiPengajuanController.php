@@ -10,6 +10,7 @@ use App\Models\Pegawai;
 use App\Models\PengajuanP1;
 use App\Models\RiwayatStatus;
 use App\Models\UsulanJabatan;
+use App\Services\NotifikasiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -271,13 +272,13 @@ class VerifikasiPengajuanController extends Controller
         $statusFormatted = $this->formatStatus($pengajuan->status);
 
         // Ambil data hasil perhitungan rincian per pegawai
-        $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade', 'presensiBulanan'])
+        $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'pegawai.jabatan.grade', 'usulanJabatan.jabatan.grade', 'presensiBulanan', 'hukumanDisiplin'])
             ->where('pengajuan_id', $pengajuan->id)
             ->get();
 
         // Jika belum ada hasil perhitungan terkait, ambil data pegawai di unit ini untuk pemeriksaan
         if ($hasilList->isEmpty()) {
-            $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade', 'presensiBulanan'])
+            $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'pegawai.jabatan.grade', 'usulanJabatan.jabatan.grade', 'presensiBulanan', 'hukumanDisiplin'])
                 ->whereHas('pegawai', fn ($p) => $p->where('unit_id', $pengajuan->unit_id))
                 ->latest('id')
                 ->take(10)
@@ -293,12 +294,38 @@ class VerifikasiPengajuanController extends Controller
             'tidakWajar' => 0,
         ];
 
-        $pegawaiRows = $hasilList->map(function ($h) use (&$kategoriCount, $pengajuan) {
+        $nips = $hasilList->pluck('NIP')->filter()->unique()->values()->all();
+
+        $hukdisNips = empty($nips)
+            ? collect()
+            : HukumanDisiplin::whereIn('NIP', $nips)
+                ->where(function ($q) {
+                    $q->whereNull('tanggal_berakhir')
+                        ->orWhere('tanggal_berakhir', '>=', now()->toDateString());
+                })
+                ->pluck('NIP')
+                ->flip();
+
+        $usulanBaruNips = empty($nips)
+            ? collect()
+            : UsulanJabatan::whereIn('NIP', $nips)
+                ->where(function ($q) {
+                    $q->whereNull('jenis_perubahan')
+                        ->orWhere('jenis_perubahan', '!=', 'Penetapan Awal');
+                })
+                ->whereIn('status', ['diverifikasi', 'ditetapkan', 'diajukan', 'menunggu_pj'])
+                ->pluck('NIP')
+                ->flip();
+
+        $pegawaiRows = $hasilList->map(function ($h) use (&$kategoriCount, $pengajuan, $hukdisNips, $usulanBaruNips) {
             $pegawai = $h->pegawai;
             $nip = $h->NIP;
             $nama = $pegawai?->nama ?? $nip;
-            $jabatanNama = $h->usulanJabatan?->jabatan?->nama_jabatan ?? ($pegawai?->jenis === 'Tendik' ? 'Pranata Komputer' : 'Lektor Kepala');
-            $gradeNum = (int) preg_replace('/\D/', '', $h->usulanJabatan?->jabatan?->grade?->kode_grade ?? '11') ?: 11;
+            $rincian = is_array($h->rincian_potongan) ? $h->rincian_potongan : [];
+            $jabatanObj = $h->usulanJabatan?->jabatan ?? $pegawai?->jabatan;
+            $gradeObj = $jabatanObj?->grade;
+            $jabatanNama = $jabatanObj?->nama_jabatan ?? ($pegawai?->jenis === 'Tendik' ? 'Tenaga Kependidikan' : 'Dosen');
+            $gradeNum = (int) preg_replace('/\D/', '', (string) ($gradeObj?->kode_grade ?? ($rincian['grade_kode'] ?? '10'))) ?: 10;
 
             $statusKepegawaian = $pegawai?->status_kepegawaian ?? 'PNS';
             $presensi = $h->presensiBulanan;
@@ -309,53 +336,109 @@ class VerifikasiPengajuanController extends Controller
             $gross = (float) ($h->p1_gross ?? $h->p1_pertimbang ?? 0);
             $setelah = (float) ($h->p1_setelah_potongan ?? 0);
 
-            // Deteksi penanda dan kategori validasi
+            // Deteksi kategori validasi
             $kategori = [];
-            $penanda = null;
 
             // 1. Kehadiran < 50%
             if ($hariKerja > 0 && ($hadir / $hariKerja) < 0.5) {
-                $penanda = 'Tidak layak bayar';
                 $kategori[] = 'kehadiran';
                 $kategori[] = 'syarat';
                 $kategoriCount['kehadiran']++;
                 $kategoriCount['syarat']++;
             }
 
-            // 2. Hukuman disiplin aktif
-            $adaHukdis = HukumanDisiplin::where('NIP', $nip)
-                ->where(function ($q) {
-                    $q->whereNull('tanggal_berakhir')
-                        ->orWhere('tanggal_berakhir', '>=', now()->toDateString());
-                })
-                ->exists();
+            // 2. Hukuman disiplin aktif (batch lookup)
+            $adaHukdis = $hukdisNips->has($nip);
             if ($adaHukdis || (float) $h->persen_hukdis > 0) {
-                $penanda = $penanda ?? 'Hukdis aktif';
                 $kategori[] = 'hukdis';
                 $kategoriCount['hukdis']++;
             }
 
-            // 3. Perubahan jabatan dalam periode ini
-            $adaUsulanBaru = UsulanJabatan::where('NIP', $nip)
-                ->whereIn('status', ['diverifikasi', 'ditetapkan', 'diajukan'])
-                ->exists();
+            // 3. Perubahan jabatan dalam periode ini (abaikan Penetapan Awal dari seeder, batch lookup)
+            $adaUsulanBaru = $usulanBaruNips->has($nip);
             if ($adaUsulanBaru) {
-                $penanda = $penanda ?? 'Jabatan berubah';
                 $kategori[] = 'jabatan';
                 $kategoriCount['jabatan']++;
             }
 
+            $tlRaw = $rincian['tl'] ?? null;
+            $tlTotal = is_array($tlRaw)
+                ? (int) array_sum(array_map('intval', $tlRaw))
+                : (int) ($tlRaw ?? (($presensi?->s1 ?? 0) + ($presensi?->s2 ?? 0) + ($presensi?->s3 ?? 0) + ($presensi?->s4 ?? 0) + ($presensi?->s5 ?? 0) + ($presensi?->s6 ?? 0)));
+
+            $pswRaw = $rincian['psw'] ?? null;
+            $pswTotal = is_array($pswRaw)
+                ? (int) array_sum(array_map('intval', $pswRaw))
+                : (int) ($pswRaw ?? (($presensi?->pw1 ?? 0) + ($presensi?->pw2 ?? 0) + ($presensi?->pw3 ?? 0) + ($presensi?->pw4 ?? 0) + ($presensi?->pw5 ?? 0) + ($presensi?->pw6 ?? 0)));
+
             $potonganRincian = [];
-            if ($h->pengurangan_rp > 0) {
+            if ($tlTotal > 0 || (float) ($rincian['persen_tl'] ?? 0) > 0) {
+                $persenTl = (float) ($rincian['persen_tl'] ?? 0);
+                $potonganRincian[] = [
+                    'label' => "Terlambat (TL: {$tlTotal}x, {$persenTl}%)",
+                    'nominal' => (float) round(($gross * $persenTl) / 100),
+                ];
+            }
+            if ($pswTotal > 0 || (float) ($rincian['persen_psw'] ?? 0) > 0) {
+                $persenPsw = (float) ($rincian['persen_psw'] ?? 0);
+                $potonganRincian[] = [
+                    'label' => "Pulang Sebelum Waktu (PSW: {$pswTotal}x, {$persenPsw}%)",
+                    'nominal' => (float) round(($gross * $persenPsw) / 100),
+                ];
+            }
+
+            $cutiMap = [
+                'sakit' => 'Cuti Sakit',
+                'bersalin12' => 'Cuti Bersalin (1-2)',
+                'bersalin3' => 'Cuti Bersalin (3)',
+                'bersalin4' => 'Cuti Bersalin (4+)',
+                'penting' => 'Cuti Alasan Penting / Izin',
+                'besar' => 'Cuti Besar',
+                'alfa' => 'Tanpa Keterangan (Alfa)',
+            ];
+            $cutiData = is_array($rincian['cuti'] ?? null) ? $rincian['cuti'] : [];
+            $totalHariCuti = array_sum(array_map('floatval', $cutiData));
+            $persenCutiTotal = (float) ($rincian['persen_cuti'] ?? 0);
+            foreach ($cutiMap as $cKey => $cLabel) {
+                $jml = (float) ($cutiData[$cKey] ?? 0);
+                if ($jml > 0) {
+                    $proporsi = $totalHariCuti > 0 ? round(($jml / $totalHariCuti) * $persenCutiTotal, 2) : 0;
+                    $potonganRincian[] = [
+                        'label' => "{$cLabel} ({$jml} hari, {$proporsi}%)",
+                        'nominal' => (float) round(($gross * $proporsi) / 100),
+                    ];
+                }
+            }
+
+            if (($rincian['cpns_rp'] ?? 0) > 0) {
+                $potonganRincian[] = [
+                    'label' => 'Penyesuaian Status CPNS/CPT ('.($rincian['cpns_persen'] ?? 20).'%)',
+                    'nominal' => (float) $rincian['cpns_rp'],
+                ];
+            }
+            if (($rincian['tubel_rp'] ?? 0) > 0) {
+                $potonganRincian[] = [
+                    'label' => 'Penyesuaian Tugas Belajar ('.($rincian['tubel_persen'] ?? 40).'%)',
+                    'nominal' => (float) $rincian['tubel_rp'],
+                ];
+            }
+            if (($rincian['skp_pengurangan_rp'] ?? 0) > 0) {
+                $potonganRincian[] = [
+                    'label' => 'Pengurangan Capaian SKP ('.($rincian['skp_pengurangan_persen'] ?? 0).'%)',
+                    'nominal' => (float) $rincian['skp_pengurangan_rp'],
+                ];
+            }
+            if (($rincian['potong_disiplin_rp'] ?? 0) > 0 || (float) $h->persen_hukdis > 0) {
+                $potHukdisRp = (float) ($rincian['potong_disiplin_rp'] ?? round(($gross * (float) $h->persen_hukdis) / 100));
+                $potonganRincian[] = [
+                    'label' => 'Potongan hukuman disiplin ('.(float) $h->persen_hukdis.'%)',
+                    'nominal' => $potHukdisRp,
+                ];
+            }
+            if (empty($potonganRincian) && (float) $h->pengurangan_rp > 0) {
                 $potonganRincian[] = [
                     'label' => 'Potongan kehadiran',
                     'nominal' => (float) $h->pengurangan_rp,
-                ];
-            }
-            if ((float) $h->persen_hukdis > 0) {
-                $potonganRincian[] = [
-                    'label' => 'Potongan hukuman disiplin ('.(float) $h->persen_hukdis.'%)',
-                    'nominal' => (float) ($gross * ((float) $h->persen_hukdis / 100)),
                 ];
             }
 
@@ -366,12 +449,13 @@ class VerifikasiPengajuanController extends Controller
                 'grade' => $gradeNum,
                 'status' => $statusKepegawaian,
                 'hariKerja' => $hariKerja,
+                'hadir' => $hadir,
                 'tidakHadir' => $tidakHadir,
                 'potKehadiran' => ((float) ($h->persen_potongan_hadir ?? 0)).'%',
                 'potHukdis' => ((float) ($h->persen_hukdis ?? 0)).'%',
                 'gross' => $gross,
+                'totalPotonganRp' => (float) $h->pengurangan_rp,
                 'setelahPotongan' => $setelah,
-                'penanda' => $penanda,
                 'kategori' => array_values(array_unique($kategori)),
                 // Rincian kalkulasi
                 'nilaiJabatan' => (int) round((float) ($h->nilai_jabatan ?? 0)),
@@ -379,6 +463,20 @@ class VerifikasiPengajuanController extends Controller
                 'porsi' => (int) round((float) ($h->persen_p1 ?? 40)),
                 'pengali' => (int) round((float) ($h->persen_status ?? 100)),
                 'potongan' => $potonganRincian,
+                'presensiDetail' => [
+                    'hari_kerja' => $hariKerja,
+                    'hadir' => $hadir,
+                    'tidak_hadir' => $tidakHadir,
+                    'cuti_izin' => (float) ($presensi?->cuti_izin ?? 0),
+                    'cuti_sakit' => (float) ($presensi?->cuti_sakit ?? ($cutiData['sakit'] ?? 0)),
+                    'cuti_tahunan' => (float) ($presensi?->cuti_tahunan ?? 0),
+                    'izin' => (float) ($presensi?->izin ?? ($cutiData['penting'] ?? 0)),
+                    'alfa' => (float) ($presensi?->alfa ?? ($cutiData['alfa'] ?? 0)),
+                    'tugas_kedinasan' => (float) ($presensi?->tugas_kedinasan ?? 0),
+                    'tl' => $tlTotal,
+                    'psw' => $pswTotal,
+                    'alasan_koreksi' => $presensi?->alasan_koreksi,
+                ],
                 'riwayatJabatan' => [
                     'judul' => "{$jabatanNama} • Grade {$gradeNum}",
                     'ket' => "SK/SPMT periode berlaku pada unit {$pengajuan->unitKerja?->nama}",
@@ -535,6 +633,25 @@ class VerifikasiPengajuanController extends Controller
                 'dicatat_at' => $now,
             ]);
 
+            NotifikasiService::kirimKeRole(
+                'upt_remunerasi',
+                null,
+                'Pengajuan P1 Terverifikasi',
+                "Pengajuan P1 {$pengajuan->nomor_pengajuan} telah diverifikasi dan siap disahkan UPT Remunerasi."
+            );
+            NotifikasiService::kirimKeRole(
+                'bendahara',
+                (int) $pengajuan->unit_id,
+                'Pengajuan P1 Disetujui Verifikator',
+                "Pengajuan P1 {$pengajuan->nomor_pengajuan} telah lolos verifikasi dan diteruskan ke UPT Remunerasi."
+            );
+            NotifikasiService::kirimKeRole(
+                'pj_unit',
+                (int) $pengajuan->unit_id,
+                'Pengajuan P1 Disetujui Verifikator',
+                "Pengajuan P1 {$pengajuan->nomor_pengajuan} telah diverifikasi oleh Verifikator Universitas."
+            );
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Pengajuan P1 berhasil diverifikasi dan diteruskan ke UPT Remunerasi untuk pengesahan.',
@@ -609,6 +726,19 @@ class VerifikasiPengajuanController extends Controller
                 'alasan' => $alasanFinal,
                 'dicatat_at' => Carbon::now(),
             ]);
+
+            NotifikasiService::kirimKeRole(
+                'bendahara',
+                (int) $pengajuan->unit_id,
+                'Pengajuan P1 Dikembalikan Verifikator',
+                "Pengajuan P1 {$pengajuan->nomor_pengajuan} dikembalikan untuk perbaikan: {$alasanFinal}"
+            );
+            NotifikasiService::kirimKeRole(
+                'pj_unit',
+                (int) $pengajuan->unit_id,
+                'Pengajuan P1 Unit Dikembalikan Verifikator',
+                "Pengajuan P1 {$pengajuan->nomor_pengajuan} dikembalikan ke Bendahara: {$alasanFinal}"
+            );
 
             return response()->json([
                 'status' => 'success',

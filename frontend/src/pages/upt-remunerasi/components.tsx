@@ -163,7 +163,7 @@ const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
   diverifikasi: { label: "Diverifikasi", className: "border-sky-200 bg-sky-100 text-sky-800" },
   terverifikasi: { label: "Terverifikasi", className: "border-sky-200 bg-sky-100 text-sky-800" },
   disahkan: { label: "Disahkan UPT", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
-  netto_ditetapkan: { label: "Netto Ditetapkan", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
+  netto_ditetapkan: { label: "Disahkan (Bruto)", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
   amprah_tersedia: { label: "Amprah Tersedia", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
 
   ditetapkan: { label: "Ditetapkan", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
@@ -483,7 +483,7 @@ export function FilterBar({
 export type ColumnDef<T> = {
   header: string
   accessorKey?: keyof T
-  cell?: (item: T) => ReactNode
+  cell?: (item: T, index?: number) => ReactNode
   className?: string
   sortable?: boolean
 }
@@ -598,7 +598,7 @@ export function DataTable<T extends Record<string, any>>({
                   {columns.map((col, colIdx) => (
                     <td key={colIdx} className={`px-4 py-3 align-middle ${col.className ?? ""}`}>
                       {col.cell
-                        ? col.cell(item)
+                        ? col.cell(item, (currentPage - 1) * pageSize + rowIdx)
                         : col.accessorKey
                           ? String(item[col.accessorKey] ?? "-")
                           : "-"}
