@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\HasilPerhitungan;
 use App\Models\PengajuanP1;
 use App\Models\RiwayatStatus;
+use App\Services\NotifikasiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -162,6 +163,13 @@ class PenerbitanSlipController extends Controller
                 'alasan' => 'Penerbitan resmi slip P1 oleh UPT Remunerasi',
                 'dicatat_at' => $waktuTerbit,
             ]);
+
+            $nips = $hasilList->pluck('NIP')->filter()->unique()->values()->all();
+            NotifikasiService::kirimKeBanyakPegawai(
+                $nips,
+                "Slip Remunerasi P1 Periode {$pengajuan->periode} Telah Terbit",
+                "Slip Remunerasi P1 periode {$pengajuan->periode} telah diterbitkan oleh UPT Remunerasi. Anda dapat melihat dan mengunduh slip di menu Slip P1."
+            );
 
             return response()->json([
                 'message' => 'Slip P1 untuk '.$pengajuan->unitKerja?->nama.' berhasil diterbitkan.',

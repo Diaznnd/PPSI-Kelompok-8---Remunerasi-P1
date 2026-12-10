@@ -30,9 +30,66 @@ class NotifikasiController extends Controller
         return 'Sistem';
     }
 
+    private function normalizePeran(?string $peran): ?string
+    {
+        if ($peran === null || trim($peran) === '') {
+            return null;
+        }
+        $p = strtolower(trim($peran));
+
+        return match ($p) {
+            'pj_unit', 'pj-unit', 'pj' => 'penanggung_jawab',
+            'upt', 'upt-remunerasi' => 'upt_remunerasi',
+            default => $p,
+        };
+    }
+
+    private function isOperationalLegacyNotif(Notifikasi $n): bool
+    {
+        $teks = strtolower((string) $n->judul.' '.(string) $n->pesan);
+        foreach ([
+            'menunggu persetujuan',
+            'menunggu verifikasi',
+            'siap hitung',
+            'untuk perhitungan',
+            'dikirim ke verifikator',
+            'pengajuan p1 baru',
+            'pengajuan p1 unit',
+            'pengajuan p1 ',
+            'rekap presensi',
+            'pengaduan absensi baru',
+            'usulan jabatan',
+            'hukuman disiplin',
+        ] as $needle) {
+            if (str_contains($teks, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function matchesPeran(Notifikasi $n, ?string $peran): bool
+    {
+        if ($peran === null) {
+            return true;
+        }
+        if ($n->peran_tujuan !== null && $n->peran_tujuan !== '') {
+            return strtolower($n->peran_tujuan) === $peran;
+        }
+
+        // Fallback untuk data notifikasi lama sebelum kolom peran_tujuan ada
+        if ($peran === 'pegawai') {
+            return ! $this->isOperationalLegacyNotif($n);
+        }
+
+        return true;
+    }
+
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
+        $peranFilter = $this->normalizePeran($request->query('peran'));
         $query = Notifikasi::where('akun_id', $user->id);
 
         if ($request->query('status') === 'belum_dibaca') {
@@ -49,25 +106,29 @@ class NotifikasiController extends Controller
             });
         }
 
-        $items = $query->orderByDesc('dibuat_at')
+        $rawItems = $query->orderByDesc('dibuat_at')
             ->orderByDesc('id')
-            ->limit(80)
+            ->limit(120)
             ->get()
-            ->map(function (Notifikasi $n) {
-                $waktu = $n->dibuat_at ?? $n->created_at;
-                $pesan = $n->pesan ?? '';
-                $kategori = $this->inferKategori((string) $n->judul, $pesan);
+            ->filter(fn (Notifikasi $n) => $this->matchesPeran($n, $peranFilter))
+            ->take(80);
 
-                return [
-                    'id' => $n->id,
-                    'kategori' => $kategori,
-                    'judul' => $n->judul,
-                    'pesan' => $pesan,
-                    'dibaca' => (bool) $n->dibaca,
-                    'waktu' => $waktu?->locale('id')->translatedFormat('d M Y, H:i').' WIB',
-                    'waktu_relatif' => $waktu?->locale('id')->diffForHumans() ?? '-',
-                ];
-            });
+        $items = $rawItems->map(function (Notifikasi $n) {
+            $waktu = $n->dibuat_at ?? $n->created_at;
+            $pesan = $n->pesan ?? '';
+            $kategori = $this->inferKategori((string) $n->judul, $pesan);
+
+            return [
+                'id' => $n->id,
+                'peran_tujuan' => $n->peran_tujuan,
+                'kategori' => $kategori,
+                'judul' => $n->judul,
+                'pesan' => $pesan,
+                'dibaca' => (bool) $n->dibaca,
+                'waktu' => $waktu?->locale('id')->translatedFormat('d M Y, H:i').' WIB',
+                'waktu_relatif' => $waktu?->locale('id')->diffForHumans() ?? '-',
+            ];
+        });
 
         if ($request->filled('kategori') && $request->query('kategori') !== 'Semua') {
             $kat = $request->query('kategori');
@@ -76,6 +137,8 @@ class NotifikasiController extends Controller
 
         $belumDibaca = Notifikasi::where('akun_id', $user->id)
             ->where('dibaca', false)
+            ->get()
+            ->filter(fn (Notifikasi $n) => $this->matchesPeran($n, $peranFilter))
             ->count();
 
         return response()->json([
@@ -102,9 +165,24 @@ class NotifikasiController extends Controller
     public function markAllAsRead(Request $request): JsonResponse
     {
         $user = $request->user();
-        Notifikasi::where('akun_id', $user->id)
-            ->where('dibaca', false)
-            ->update(['dibaca' => true]);
+        $peranFilter = $this->normalizePeran($request->query('peran') ?? $request->input('peran'));
+
+        if ($peranFilter !== null) {
+            $ids = Notifikasi::where('akun_id', $user->id)
+                ->where('dibaca', false)
+                ->get()
+                ->filter(fn (Notifikasi $n) => $this->matchesPeran($n, $peranFilter))
+                ->pluck('id')
+                ->all();
+
+            if (! empty($ids)) {
+                Notifikasi::whereIn('id', $ids)->update(['dibaca' => true]);
+            }
+        } else {
+            Notifikasi::where('akun_id', $user->id)
+                ->where('dibaca', false)
+                ->update(['dibaca' => true]);
+        }
 
         return response()->json([
             'success' => true,

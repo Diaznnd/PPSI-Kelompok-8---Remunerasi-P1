@@ -9,11 +9,17 @@ use Illuminate\Support\Facades\Log;
 
 class NotifikasiService
 {
-    public static function kirimKeAkun(int $akunId, string $judul, string $pesan): void
+    public static function kirimKeAkun(int $akunId, string $judul, string $pesan, ?string $peranTujuan = null): void
     {
         try {
+            $peran = $peranTujuan !== null ? strtolower(trim($peranTujuan)) : null;
+            if ($peran === 'pj_unit' || $peran === 'pj-unit') {
+                $peran = 'penanggung_jawab';
+            }
+
             Notifikasi::create([
                 'akun_id' => $akunId,
+                'peran_tujuan' => $peran,
                 'judul' => $judul,
                 'pesan' => $pesan,
                 'dibaca' => false,
@@ -32,7 +38,7 @@ class NotifikasiService
 
         $akun = Akun::where('NIP', $nip)->where('aktif', true)->first();
         if ($akun) {
-            self::kirimKeAkun((int) $akun->id, $judul, $pesan);
+            self::kirimKeAkun((int) $akun->id, $judul, $pesan, 'pegawai');
         }
     }
 
@@ -50,7 +56,7 @@ class NotifikasiService
             ->all();
 
         foreach ($akunIds as $akunId) {
-            self::kirimKeAkun((int) $akunId, $judul, $pesan);
+            self::kirimKeAkun((int) $akunId, $judul, $pesan, 'pegawai');
         }
     }
 
@@ -76,7 +82,7 @@ class NotifikasiService
 
         $allAkunIds = array_values(array_unique(array_merge($akunIdsFromRoleUnit, $akunIdsFromAkun)));
         foreach ($allAkunIds as $akunId) {
-            self::kirimKeAkun((int) $akunId, $judul, $pesan);
+            self::kirimKeAkun((int) $akunId, $judul, $pesan, $roleName);
         }
     }
 }
