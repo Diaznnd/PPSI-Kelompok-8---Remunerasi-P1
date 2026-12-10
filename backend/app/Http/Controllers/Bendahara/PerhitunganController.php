@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Bendahara;
 
 use App\Exports\RekapitulasiPenguranganExport;
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Grade;
 use App\Models\HasilPerhitungan;
 use App\Models\HukumanDisiplin;
@@ -1095,6 +1096,28 @@ class PerhitunganController extends Controller
             'dari_status' => $dariStatus,
             'ke_status' => $keStatus,
             'catatan_alasan' => $validated['catatan'] ?? 'Pengajuan P1 diajukan oleh Bendahara Unit.',
+            'dicatat_at' => Carbon::now(),
+        ]);
+
+        // Catat jejak audit pengajuan P1 oleh Bendahara
+        AuditLog::create([
+            'NIP' => $user->NIP,
+            'unit_id' => $unit->id,
+            'aksi' => 'Ajukan Pengajuan P1',
+            'objek_type' => 'PengajuanP1',
+            'objek_id' => $pengajuan->id,
+            'nilai_sebelum' => [
+                'status' => $dariStatus,
+                'pengajuan_ke' => $pengajuan->pengajuan_ke,
+            ],
+            'nilai_sesudah' => [
+                'status' => $keStatus,
+                'pengajuan_ke' => $pengajuan->pengajuan_ke,
+                'nomor_pengajuan' => $pengajuan->nomor_pengajuan,
+                'periode' => $periode,
+                'total_bruto' => (float) ($pengajuan->total_bruto ?? 0),
+            ],
+            'alasan' => $validated['catatan'] ?? 'Pengajuan P1 diajukan oleh Bendahara Unit ke Verifikator.',
             'dicatat_at' => Carbon::now(),
         ]);
 

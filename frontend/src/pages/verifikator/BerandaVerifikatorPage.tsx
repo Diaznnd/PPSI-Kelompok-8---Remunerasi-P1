@@ -5,7 +5,6 @@ import {
   ChevronRight,
   Clock,
   FileCheck2,
-  GitCompareArrows,
   History,
   ListChecks,
   Loader2,
@@ -17,7 +16,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { Tag } from "@/components/verifikator/shared"
-import { usePengajuanState, useStatistikState, useUsulanState } from "@/data/store-verifikator"
+import { usePengajuanState, useStatistikState } from "@/data/store-verifikator"
 import { getPeriodeSekarang } from "@/lib/periode"
 import { BannerTunggakanPeriode, type TunggakanPeriode } from "@/components/BannerTunggakanPeriode"
 import { verifikatorService } from "@/services/verifikatorService"
@@ -25,14 +24,12 @@ import { useEffect, useState } from "react"
 
 const PINTASAN: [string, string, LucideIcon][] = [
   ["Verifikasi Pengajuan P1", "/verifikator/pengajuan", FileCheck2],
-  ["Perubahan Jabatan/Grade", "/verifikator/jabatan", GitCompareArrows],
   ["Pantau Status", "/verifikator/status", History],
   ["Jejak Audit", "/verifikator/audit", ListChecks],
 ]
 
 export default function BerandaVerifikatorPage() {
   const { data: pengajuan, loading: loadingP1 } = usePengajuanState()
-  const { data: usulan, loading: loadingUsulan } = useUsulanState()
   const { stats: st, loading: loadingStats } = useStatistikState()
   const periodeAktif = getPeriodeSekarang()
   const [tunggakan, setTunggakan] = useState<TunggakanPeriode[]>([])
@@ -44,7 +41,7 @@ export default function BerandaVerifikatorPage() {
       .catch(() => {})
   }, [])
 
-  if (loadingP1 || loadingUsulan || loadingStats) {
+  if (loadingP1 || loadingStats) {
     return (
       <Panel className="flex flex-col items-center justify-center gap-2.5 py-16 text-muted-foreground">
         <Loader2 className="size-6 animate-spin text-primary" />
@@ -69,40 +66,23 @@ export default function BerandaVerifikatorPage() {
     return p.status === "Diverifikasi" || p.status === "Disetujui";
   });
   
-  const usulanMenunggu = usulan.filter((u) => u.status === "Diajukan");
-  const usulanDikembalikan = usulan.filter((u) => u.status === "Dikembalikan");
-  const usulanDisetujui = usulan.filter((u) => 
-    u.status === "Diverifikasi" || u.status === "Disetujui"
-  );
-
   const jumlahP1Menunggu = st.pengajuan || p1Menunggu.length;
-  const jumlahUsulanMenunggu = st.usulan || usulanMenunggu.length;
-  const totalMenunggu = jumlahP1Menunggu + jumlahUsulanMenunggu;
+  const totalMenunggu = jumlahP1Menunggu;
 
-  const ANTREAN = [
-    ...p1Menunggu.map((p) => ({
-      key: `p1-${p.id}`,
-      jenis: "Pengajuan P1",
-      unit: p.unit,
-      periode: p.periode || periodeAktif.label,
-      masuk: p.tanggalDiajukan || "-",
-      to: `/verifikator/pengajuan/${p.id}`,
-    })),
-    ...usulanMenunggu.map((u) => ({
-      key: `usl-${u.id}`,
-      jenis: "Perubahan Jabatan",
-      unit: u.unit,
-      periode: u.mulai || periodeAktif.label,
-      masuk: u.diajukan || "-",
-      to: `/verifikator/jabatan/${u.id}`,
-    })),
-  ]
+  const ANTREAN = p1Menunggu.map((p) => ({
+    key: `p1-${p.id}`,
+    jenis: "Pengajuan P1",
+    unit: p.unit,
+    periode: p.periode || periodeAktif.label,
+    masuk: p.tanggalDiajukan || "-",
+    to: `/verifikator/pengajuan/${p.id}`,
+  }))
 
   return (
     <>
       <PageHeading
         title="Beranda Verifikator"
-        desc={`Ringkasan antrean verifikasi P1 dan usulan jabatan periode ${periodeAktif.label}.`}
+        desc={`Ringkasan antrean verifikasi pengajuan P1 periode ${periodeAktif.label}.`}
       />
 
       <div className="space-y-6 pb-10">
@@ -117,30 +97,20 @@ export default function BerandaVerifikatorPage() {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold text-sm text-foreground">
-                      <strong>{totalMenunggu}</strong> Aksi Verifikasi Diperlukan
+                      <strong>{totalMenunggu}</strong> Pengajuan P1 Menunggu Verifikasi
                     </p>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Terdapat <strong>{jumlahP1Menunggu} Pengajuan P1</strong> dan{" "}
-                    <strong>{jumlahUsulanMenunggu} Usulan Perubahan Jabatan/Grade</strong> yang menunggu pemeriksaan Anda.
+                    Terdapat <strong>{jumlahP1Menunggu} Pengajuan P1</strong> yang menunggu pemeriksaan Anda.
                   </p>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                {jumlahP1Menunggu > 0 && (
-                  <Button asChild size="sm" className="bg-amber-600 hover:bg-amber-700 text-white">
-                    <Link to="/verifikator/pengajuan">
-                      Periksa Pengajuan P1 <ChevronRight className="ml-1 size-4" />
-                    </Link>
-                  </Button>
-                )}
-                {jumlahUsulanMenunggu > 0 && (
-                  <Button asChild size="sm" variant="outline" className="border-amber-400 bg-white/80 dark:bg-card/80 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40">
-                    <Link to="/verifikator/jabatan">
-                      Periksa Usulan Jabatan <ChevronRight className="ml-1 size-4" />
-                    </Link>
-                  </Button>
-                )}
+                <Button asChild size="sm" className="bg-amber-600 hover:bg-amber-700 text-white">
+                  <Link to="/verifikator/pengajuan">
+                    Periksa Pengajuan P1 <ChevronRight className="ml-1 size-4" />
+                  </Link>
+                </Button>
               </div>
             </div>
           </div>
@@ -149,7 +119,7 @@ export default function BerandaVerifikatorPage() {
             <div className="flex items-center gap-3">
               <CheckCircle2 className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <p className="text-xs font-medium text-emerald-900 dark:text-emerald-200">
-                Tidak ada pengajuan P1 maupun usulan jabatan yang menunggu verifikasi saat ini.
+                Tidak ada pengajuan P1 yang menunggu verifikasi saat ini.
               </p>
             </div>
           </div>
@@ -203,61 +173,13 @@ export default function BerandaVerifikatorPage() {
           </div>
         </div>
 
-        {/* Statistik Usulan Jabatan/Grade */}
-        <div>
-          <div className="mb-3 flex items-center gap-2">
-            <GitCompareArrows className="h-5 w-5 text-purple-600 dark:text-purple-400" />
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Usulan Perubahan Jabatan/Grade</h2>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Panel className="relative overflow-hidden border-l-4 border-l-amber-500 p-5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Menunggu Verifikasi</p>
-                  <p className="mt-2 text-3xl font-bold text-slate-900 dark:text-slate-100">{jumlahUsulanMenunggu}</p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Perlu segera diperiksa</p>
-                </div>
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
-                  <Clock className="size-6" />
-                </span>
-              </div>
-            </Panel>
-
-            <Panel className="relative overflow-hidden border-l-4 border-l-rose-500 p-5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Dikembalikan</p>
-                  <p className="mt-2 text-3xl font-bold text-slate-900 dark:text-slate-100">{usulanDikembalikan.length}</p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Menunggu perbaikan unit</p>
-                </div>
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300">
-                  <RotateCcw className="size-6" />
-                </span>
-              </div>
-            </Panel>
-
-            <Panel className="relative overflow-hidden border-l-4 border-l-emerald-500 p-5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Disetujui</p>
-                  <p className="mt-2 text-3xl font-bold text-slate-900 dark:text-slate-100">{usulanDisetujui.length}</p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Sudah diverifikasi</p>
-                </div>
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
-                  <CheckCircle2 className="size-6" />
-                </span>
-              </div>
-            </Panel>
-          </div>
-        </div>
-
         {/* Antrean Menunggu Verifikasi */}
         <div className="grid gap-6 lg:grid-cols-1">
           <Panel className="p-0">
             <div className="flex items-center justify-between border-b bg-gradient-to-r from-slate-50 dark:from-muted/40 to-transparent p-5">
               <div>
                 <h2 className="font-semibold leading-tight text-slate-900 dark:text-slate-100">Antrean Menunggu Verifikasi</h2>
-                <p className="text-xs text-slate-600 dark:text-slate-300">Daftar pengajuan P1 dan usulan jabatan yang perlu segera diperiksa.</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300">Daftar pengajuan P1 yang perlu segera diperiksa.</p>
               </div>
               {totalMenunggu > 0 && (
                 <Badge variant="outline" className="border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-semibold">
@@ -324,7 +246,7 @@ export default function BerandaVerifikatorPage() {
             <h2 className="font-semibold leading-tight text-slate-900 dark:text-slate-100">Pintasan Menu</h2>
           </div>
           <p className="mb-5 text-xs text-slate-600 dark:text-slate-300">Akses cepat ke halaman utama Verifikator.</p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-3">
             {PINTASAN.map(([label, to, Icon]) => (
               <Link
                 key={to}

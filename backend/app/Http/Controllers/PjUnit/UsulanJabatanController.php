@@ -206,6 +206,11 @@ class UsulanJabatanController extends Controller
         $unitId = $roleUnit->unit_id;
         $unitNama = $roleUnit->unitKerja?->nama ?? 'Unit';
 
+        $excludePenetapanAwal = function ($q) {
+            $q->whereNull('jenis_perubahan')
+                ->orWhere('jenis_perubahan', '!=', 'Penetapan Awal');
+        };
+
         $query = UsulanJabatan::with([
             'pegawai',
             'jabatan.grade',
@@ -214,7 +219,8 @@ class UsulanJabatanController extends Controller
             'unitBaru',
             'dokumen',
             'dokumenSpmt',
-        ])->where('unit_id', $unitId);
+        ])->where('unit_id', $unitId)
+            ->where($excludePenetapanAwal);
 
         // Filter status
         if ($request->filled('status') && $request->query('status') !== 'semua') {
@@ -250,9 +256,9 @@ class UsulanJabatanController extends Controller
             ->map(fn ($u) => $this->formatUsulan($u));
 
         $stats = [
-            'menunggu' => UsulanJabatan::where('unit_id', $unitId)->where('status', 'menunggu_pj')->count(),
-            'disetujui' => UsulanJabatan::where('unit_id', $unitId)->whereIn('status', ['disetujui_pj', 'ditetapkan'])->count(),
-            'ditolak' => UsulanJabatan::where('unit_id', $unitId)->where('status', 'ditolak_pj')->count(),
+            'menunggu' => UsulanJabatan::where('unit_id', $unitId)->where($excludePenetapanAwal)->where('status', 'menunggu_pj')->count(),
+            'disetujui' => UsulanJabatan::where('unit_id', $unitId)->where($excludePenetapanAwal)->whereIn('status', ['disetujui_pj', 'ditetapkan'])->count(),
+            'ditolak' => UsulanJabatan::where('unit_id', $unitId)->where($excludePenetapanAwal)->where('status', 'ditolak_pj')->count(),
         ];
 
         return response()->json([
