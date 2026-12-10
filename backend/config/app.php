@@ -56,6 +56,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | HTTPS
+    |--------------------------------------------------------------------------
+    |
+    | force_https: alihkan HTTP ke HTTPS, paksa URL yang dibangkitkan memakai
+    | https, dan kirim header HSTS. Default aktif hanya saat APP_ENV=production.
+    | hsts_max_age: durasi (detik) browser wajib memakai HTTPS; 0 = HSTS mati.
+    |
+    */
+
+    'force_https' => (bool) env('FORCE_HTTPS', env('APP_ENV') === 'production'),
+
+    'hsts_max_age' => (int) env('HSTS_MAX_AGE', 31536000),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

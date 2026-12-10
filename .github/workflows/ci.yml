@@ -1,0 +1,115 @@
+# CI SIREMUN-P1: dijalankan pada setiap Pull Request dan push ke main.
+# Railway (CD) men-deploy main secara otomatis; aktifkan "Wait for CI" di Railway
+# agar deploy hanya berjalan bila workflow ini lulus.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: siremun
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    # Variabel lingkungan menimpa isi .env (Laravel tidak menimpa env yang sudah ada).
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: siremun
+      DB_USERNAME: root
+      DB_PASSWORD: root
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Sama dengan versi default Railpack di produksi (PHP 8.4).
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, pdo_mysql, gd, zip, intl, bcmath
+          coverage: none
+
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('backend/composer.lock') }}
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Siapkan .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # Test memakai DatabaseTransactions di atas data seed (akun, unit, grade, pegawai uji).
+      - name: Migrasi & seed database
+        run: php artisan migrate --seed --force
+
+      - name: Jalankan test
+        run: php artisan test --compact
+
+      # Masih ada pelanggaran gaya lama: dilaporkan, belum memblokir. Hapus continue-on-error setelah dirapikan.
+      - name: Cek gaya kode (Pint)
+        run: vendor/bin/pint --test
+        continue-on-error: true
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cek tipe TypeScript
+        run: npx tsc -b
+
+      - name: Build produksi
+        run: npm run build
+        env:
+          VITE_API_URL: https://contoh-api.invalid/api
+
+      # Masih ada error ESLint lama: dilaporkan, belum memblokir. Hapus continue-on-error setelah dirapikan.
+      - name: Lint (ESLint)
+        run: npx eslint .
+        continue-on-error: true
