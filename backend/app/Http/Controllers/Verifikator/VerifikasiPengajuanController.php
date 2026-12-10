@@ -362,14 +362,34 @@ class VerifikasiPengajuanController extends Controller
             }
 
             $tlRaw = $rincian['tl'] ?? null;
-            $tlTotal = is_array($tlRaw)
-                ? (int) array_sum(array_map('intval', $tlRaw))
-                : (int) ($tlRaw ?? (($presensi?->s1 ?? 0) + ($presensi?->s2 ?? 0) + ($presensi?->s3 ?? 0) + ($presensi?->s4 ?? 0) + ($presensi?->s5 ?? 0) + ($presensi?->s6 ?? 0)));
+            $tlArray = is_array($tlRaw)
+                ? array_map('floatval', array_pad(array_slice($tlRaw, 0, 6), 6, 0))
+                : [
+                    (float) ($presensi?->s1 ?? 0),
+                    (float) ($presensi?->s2 ?? 0),
+                    (float) ($presensi?->s3 ?? 0),
+                    (float) ($presensi?->s4 ?? 0),
+                    (float) ($presensi?->s5 ?? 0),
+                    (float) ($presensi?->s6 ?? 0),
+                ];
+            $tlTotal = is_array($tlRaw) || $tlRaw === null
+                ? (int) array_sum($tlArray)
+                : (int) $tlRaw;
 
             $pswRaw = $rincian['psw'] ?? null;
-            $pswTotal = is_array($pswRaw)
-                ? (int) array_sum(array_map('intval', $pswRaw))
-                : (int) ($pswRaw ?? (($presensi?->pw1 ?? 0) + ($presensi?->pw2 ?? 0) + ($presensi?->pw3 ?? 0) + ($presensi?->pw4 ?? 0) + ($presensi?->pw5 ?? 0) + ($presensi?->pw6 ?? 0)));
+            $pswArray = is_array($pswRaw)
+                ? array_map('floatval', array_pad(array_slice($pswRaw, 0, 6), 6, 0))
+                : [
+                    (float) ($presensi?->pw1 ?? 0),
+                    (float) ($presensi?->pw2 ?? 0),
+                    (float) ($presensi?->pw3 ?? 0),
+                    (float) ($presensi?->pw4 ?? 0),
+                    (float) ($presensi?->pw5 ?? 0),
+                    (float) ($presensi?->pw6 ?? 0),
+                ];
+            $pswTotal = is_array($pswRaw) || $pswRaw === null
+                ? (int) array_sum($pswArray)
+                : (int) $pswRaw;
 
             $potonganRincian = [];
             if ($tlTotal > 0 || (float) ($rincian['persen_tl'] ?? 0) > 0) {
@@ -443,19 +463,44 @@ class VerifikasiPengajuanController extends Controller
             }
 
             return [
+                'id' => $h->id ?? $nip,
                 'nip' => $nip,
                 'nama' => $nama,
+                'gol' => $pegawai?->pangkat_golongan ?? '-',
+                'pangkat' => $pegawai?->pangkat_golongan ?? '-',
                 'jabatan' => $jabatanNama,
                 'grade' => $gradeNum,
+                'gradeKode' => $rincian['grade_kode'] ?? ($gradeObj?->kode_grade ?? "Grade {$gradeNum}"),
+                'isKasubbag' => (bool) ($rincian['is_kasubbag'] ?? false),
                 'status' => $statusKepegawaian,
                 'hariKerja' => $hariKerja,
                 'hadir' => $hadir,
                 'tidakHadir' => $tidakHadir,
                 'potKehadiran' => ((float) ($h->persen_potongan_hadir ?? 0)).'%',
+                'persenPotongHadir' => (float) ($h->persen_potongan_hadir ?? 0),
+                'penguranganHadirRp' => (float) ($rincian['pengurangan_hadir_rp'] ?? $h->pengurangan_rp ?? 0),
                 'potHukdis' => ((float) ($h->persen_hukdis ?? 0)).'%',
+                'remGrade' => (float) ($h->nilai_jabatan ?? 0),
+                'p1' => $gross,
                 'gross' => $gross,
+                'cpnsRp' => (float) ($rincian['cpns_rp'] ?? 0),
+                'tubelRp' => (float) ($rincian['tubel_rp'] ?? 0),
+                'skpCapaian' => (float) ($rincian['skp_capaian'] ?? 100),
+                'skpPenguranganRp' => (float) ($rincian['skp_pengurangan_rp'] ?? 0),
                 'totalPotonganRp' => (float) $h->pengurangan_rp,
                 'setelahPotongan' => $setelah,
+                'presensi' => [
+                    'hariKerja' => $hariKerja,
+                    'tl' => $tlArray,
+                    'psw' => $pswArray,
+                    'sakit' => (float) ($presensi?->cuti_sakit ?? ($cutiData['sakit'] ?? 0)),
+                    'bersalin12' => (float) ($presensi?->cuti_bersalin_1_2 ?? ($cutiData['bersalin12'] ?? 0)),
+                    'bersalin3' => (float) ($presensi?->cuti_bersalin_3 ?? ($cutiData['bersalin3'] ?? 0)),
+                    'bersalin4' => (float) ($presensi?->cuti_bersalin_4_plus ?? ($cutiData['bersalin4'] ?? 0)),
+                    'penting' => (float) ($presensi?->cuti_alasan_penting ?? ($cutiData['penting'] ?? 0)),
+                    'besar' => (float) ($presensi?->cuti_besar ?? ($cutiData['besar'] ?? 0)),
+                    'alfa' => (float) ($presensi?->alfa ?? ($cutiData['alfa'] ?? 0)),
+                ],
                 'kategori' => array_values(array_unique($kategori)),
                 // Rincian kalkulasi
                 'nilaiJabatan' => (int) round((float) ($h->nilai_jabatan ?? 0)),

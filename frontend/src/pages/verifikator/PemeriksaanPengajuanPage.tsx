@@ -2,12 +2,41 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, FileText, RotateCcw, Search } from "lucide-react";
 import { putuskan, usePengajuan } from "@/data/store-verifikator";
-import { StatusVerifBadge, TH } from "@/components/verifikator/shared";
+import { StatusVerifBadge } from "@/components/verifikator/shared";
+import { Badge } from "@/components/ui/badge";
 import { PageHeading, Panel } from "@/components/pegawai/shared";
 import { rupiah } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { kodeKeLabelPeriode } from "@/lib/periode";
 import { verifikatorService } from "@/services/verifikatorService";
+import { persenStr } from "@/types/bendahara";
 import type { PegawaiPengajuan, PengajuanVerifikasi } from "@/types/verifikator";
+
+type PegawaiPengajuanDetail = PegawaiPengajuan & {
+  pangkat?: string;
+  gradeKode?: string;
+  isKasubbag?: boolean;
+  remGrade?: number;
+  p1?: number;
+  persenPotongHadir?: number;
+  penguranganHadirRp?: number;
+  cpnsRp?: number;
+  tubelRp?: number;
+  skpCapaian?: number;
+  totalPotonganRp?: number;
+  presensi?: {
+    hariKerja?: number;
+    tl?: number[];
+    psw?: number[];
+    sakit?: number;
+    bersalin12?: number;
+    bersalin3?: number;
+    bersalin4?: number;
+    penting?: number;
+    besar?: number;
+    alfa?: number;
+  };
+};
 
 type RingkasanItem = {
   key: string;
@@ -215,30 +244,22 @@ export function PemeriksaanPengajuanPage() {
 
       {/* Alert untuk pengajuan yang sudah diverifikasi */}
       {!bisaMemutuskan && p.status !== "Diajukan" && (
-        <div className="rounded-lg border border-border border-l-4 border-l-emerald-600 bg-card px-5 py-4 shadow-2xs">
+        <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 p-4 shadow-xs dark:border-emerald-900/60 dark:bg-emerald-950/30">
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-            <div className="flex-1 space-y-2">
-              <div>
-                <h3 className="text-sm font-semibold text-foreground">
+            <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <div className="flex-1 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
                   Pengajuan Ini Sudah Diverifikasi
-                </h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Pengajuan ini telah melalui proses verifikasi dengan status{" "}
-                  <strong className="text-foreground">{p.status}</strong>. Data ditampilkan untuk keperluan pemantauan dan audit.
-                </p>
+                </h4>
+                <Badge variant="outline" className="border-emerald-300 bg-emerald-100 font-semibold text-emerald-800">
+                  {p.status}
+                </Badge>
               </div>
-              {p.riwayat && p.riwayat.length > 0 && (
-                <div className="rounded-md border border-border bg-muted/30 px-3 py-2">
-                  <p className="text-[11px] font-semibold text-foreground">Riwayat Terakhir:</p>
-                  {p.riwayat.slice(-2).map((r, i) => (
-                    <p key={i} className="mt-0.5 text-xs text-muted-foreground">
-                      • {r.aksi ? <span className="font-medium text-foreground">{r.aksi} — </span> : null}
-                      {r.oleh} pada {r.waktu}
-                    </p>
-                  ))}
-                </div>
-              )}
+              <p className="text-xs text-emerald-800 dark:text-emerald-300">
+                Pengajuan ini telah melalui proses verifikasi dengan status{" "}
+                <strong>{p.status}</strong>. Data ditampilkan untuk keperluan pemantauan dan audit.
+              </p>
             </div>
           </div>
         </div>
@@ -340,77 +361,147 @@ export function PemeriksaanPengajuanPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-max border-collapse text-left text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
-            <thead className="border-b border-slate-200 bg-slate-50/80">
+          <table className="w-full min-w-max text-[11px] [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+            <thead className="bg-muted/70 text-left text-muted-foreground">
               <tr>
-                <TH>No</TH>
-                <TH>Pegawai</TH>
-                <TH>Golongan</TH>
-                <TH>Jabatan</TH>
-                <TH>Grade</TH>
-                <th className="px-4 py-3 text-right font-medium">Hari Kerja</th>
-                <th className="px-4 py-3 text-right font-medium">Tidak Hadir</th>
-                <th className="px-4 py-3 text-right font-medium">Pot. Hadir</th>
-                <th className="px-4 py-3 text-right font-medium">Pot. Hukdis</th>
-                <th className="px-4 py-3 text-right font-medium">P1 Gross</th>
-                <th className="px-4 py-3 text-right font-medium">Setelah Potongan</th>
-                <th className="px-4 py-3 text-right font-medium">Kalkulasi</th>
+                <th rowSpan={2} className="border-r px-2 py-2 font-medium">No</th>
+                <th rowSpan={2} className="border-r px-2 py-2 font-medium">Nama &amp; NIP</th>
+                <th rowSpan={2} className="border-r px-2 py-2 font-medium">Gol.</th>
+                <th rowSpan={2} className="border-r px-2 py-2 font-medium">Grade</th>
+                <th rowSpan={2} className="border-r px-2 py-2 font-medium">Remunerasi Grade</th>
+                <th rowSpan={2} className="border-r px-2 py-2 font-medium">P1 (40%)</th>
+                <th colSpan={6} className="border-b border-r bg-amber-500/10 px-2 py-1 text-center font-medium">
+                  Pengurangan Karena Keterlambatan (TL.1 s.d TL.6)
+                </th>
+                <th colSpan={6} className="border-b border-r bg-blue-500/10 px-2 py-1 text-center font-medium">
+                  Pengurangan Karena Pulang Sebelum Waktunya (PSW.1 s.d PSW.6)
+                </th>
+                <th colSpan={7} className="border-b border-r bg-rose-500/10 px-2 py-1 text-center font-medium">
+                  Jenis Ketidakhadiran (Cuti &amp; Alfa)
+                </th>
+                <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">Jml % Hadir</th>
+                <th rowSpan={2} className="border-r px-2 py-2 font-medium">Pot. Hadir (Rp)</th>
+                <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">CPNS (20%)</th>
+                <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">Tubel (25%)</th>
+                <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">SKP Capaian</th>
+                <th rowSpan={2} className="border-r px-2 py-2 font-medium">Total Pengurangan</th>
+                <th rowSpan={2} className="border-r px-2 py-2 font-bold text-emerald-800 dark:text-emerald-300">Jumlah Bruto</th>
+                <th rowSpan={2} className="px-2 py-2 text-center font-medium">Kalkulasi</th>
+              </tr>
+              <tr className="border-t text-[10px]">
+                {["TL.1 (0.25%)", "TL.2 (0.5%)", "TL.3 (1%)", "TL.4 (1.5%)", "TL.5 (2%)", "TL.6 (2.5%)"].map((t) => (
+                  <th key={t} className="border-r px-1.5 py-1 text-center">{t}</th>
+                ))}
+                {["PSW.1 (0.25%)", "PSW.2 (0.5%)", "PSW.3 (1%)", "PSW.4 (1.5%)", "PSW.5 (2%)", "PSW.6 (2.5%)"].map((t) => (
+                  <th key={t} className="border-r px-1.5 py-1 text-center">{t}</th>
+                ))}
+                {["Sakit (1%)", "Bersalin 1-2 (1%)", "Bersalin 3 (2%)", "Bersalin 4+ (3%)", "Penting (3%)", "Besar (1.5%)", "Alfa (5%)"].map((t) => (
+                  <th key={t} className="border-r px-1.5 py-1 text-center">{t}</th>
+                ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={12} className="px-4 py-10 text-center text-sm text-slate-500">
+                  <td colSpan={33} className="px-4 py-10 text-center text-sm text-slate-500">
                     Memuat rincian pegawai...
                   </td>
                 </tr>
               ) : pegawaiFiltered.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="px-4 py-10 text-center text-sm text-slate-500">
+                  <td colSpan={33} className="px-4 py-10 text-center text-sm text-slate-500">
                     Tidak ada data pegawai yang cocok dengan filter.
                   </td>
                 </tr>
               ) : (
-                pegawaiFiltered.map((pg, idx) => (
-                  <tr key={pg.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-4 py-3 text-xs tabular-nums text-slate-500">{idx + 1}</td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-900">{pg.nama}</p>
-                      <p className="font-mono text-xs text-slate-500">{pg.nip}</p>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{pg.gol}</td>
-                    <td className="px-4 py-3 text-slate-700">{pg.jabatan}</td>
-                    <td className="px-4 py-3 font-medium text-slate-800">{pg.grade}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-700">
-                      {pg.hariKerja} hari
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-700">
-                      {pg.tidakHadir} hari
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-amber-700">
-                      {pg.potKehadiran}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-rose-700">
-                      {pg.potHukdis}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-800">
-                      {rupiah(pg.gross)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-emerald-700">
-                      {rupiah(pg.setelahPotongan)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setDetailPegawai(pg)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                        Detail
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                (pegawaiFiltered as PegawaiPengajuanDetail[]).map((pg, idx) => {
+                  const tlList = pg.presensi?.tl ?? [0, 0, 0, 0, 0, 0];
+                  const pswList = pg.presensi?.psw ?? [0, 0, 0, 0, 0, 0];
+                  const cutiList = [
+                    pg.presensi?.sakit ?? 0,
+                    pg.presensi?.bersalin12 ?? 0,
+                    pg.presensi?.bersalin3 ?? 0,
+                    pg.presensi?.bersalin4 ?? 0,
+                    pg.presensi?.penting ?? 0,
+                    pg.presensi?.besar ?? 0,
+                    pg.presensi?.alfa ?? 0,
+                  ];
+                  return (
+                    <tr key={pg.id ?? pg.nip} className="border-t odd:bg-muted/15 hover:bg-muted/30">
+                      <td className="border-r px-2 py-2 text-center text-muted-foreground">{idx + 1}</td>
+                      <td className="border-r px-2 py-2">
+                        <p className="font-semibold text-slate-900">{pg.nama}</p>
+                        <p className="font-mono text-[10px] text-muted-foreground">{pg.nip}</p>
+                      </td>
+                      <td className="border-r px-2 py-2 text-center">{pg.pangkat ?? pg.gol ?? "-"}</td>
+                      <td className="border-r px-2 py-2 text-center font-medium">
+                        {pg.gradeKode === "8-S" || pg.isKasubbag ? "8-S" : (pg.gradeKode ?? `Grade ${pg.grade}`)}
+                      </td>
+                      <td className="border-r px-2 py-2 tabular-nums">{rupiah(pg.remGrade ?? pg.nilaiJabatan ?? 0)}</td>
+                      <td className="border-r px-2 py-2 font-medium tabular-nums">{rupiah(pg.p1 ?? pg.gross ?? 0)}</td>
+                      {tlList.map((n, j) => (
+                        <td
+                          key={`tl-${j}`}
+                          className={cn(
+                            "border-r px-1.5 py-2 text-center",
+                            n > 0 && "bg-amber-100 font-bold text-amber-800 dark:bg-amber-950/40"
+                          )}
+                        >
+                          {n}
+                        </td>
+                      ))}
+                      {pswList.map((n, j) => (
+                        <td
+                          key={`psw-${j}`}
+                          className={cn(
+                            "border-r px-1.5 py-2 text-center",
+                            n > 0 && "bg-blue-100 font-bold text-blue-800 dark:bg-blue-950/40"
+                          )}
+                        >
+                          {n}
+                        </td>
+                      ))}
+                      {cutiList.map((n, j) => (
+                        <td
+                          key={`cuti-${j}`}
+                          className={cn(
+                            "border-r px-1.5 py-2 text-center",
+                            n > 0 && "bg-rose-100 font-bold text-rose-800 dark:bg-rose-950/40"
+                          )}
+                        >
+                          {n}
+                        </td>
+                      ))}
+                      <td className="border-r px-2 py-2 text-center font-medium">
+                        {pg.persenPotongHadir != null ? persenStr(pg.persenPotongHadir) : pg.potKehadiran}
+                      </td>
+                      <td className="border-r px-2 py-2 tabular-nums">{rupiah(pg.penguranganHadirRp ?? 0)}</td>
+                      <td className="border-r px-2 py-2 text-center tabular-nums">
+                        {(pg.cpnsRp ?? 0) > 0 ? rupiah(pg.cpnsRp!) : "-"}
+                      </td>
+                      <td className="border-r px-2 py-2 text-center tabular-nums">
+                        {(pg.tubelRp ?? 0) > 0 ? rupiah(pg.tubelRp!) : "-"}
+                      </td>
+                      <td className="border-r px-2 py-2 text-center">{pg.skpCapaian ?? 100}%</td>
+                      <td className="border-r px-2 py-2 font-medium tabular-nums text-amber-700 dark:text-amber-400">
+                        {rupiah(pg.totalPotonganRp ?? 0)}
+                      </td>
+                      <td className="border-r px-2 py-2 font-bold tabular-nums text-emerald-800 dark:text-emerald-300">
+                        {rupiah(pg.setelahPotongan ?? 0)}
+                      </td>
+                      <td className="px-2 py-2 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setDetailPegawai(pg)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          Detail
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -437,23 +528,29 @@ export function PemeriksaanPengajuanPage() {
             {daftarPeriksa.length === 0 ? (
               <p className="text-xs text-slate-500">Tidak ada daftar periksa tambahan.</p>
             ) : (
-              daftarPeriksa.map((item) => (
-                <label
-                  key={item.id}
-                  className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
-                >
-                  <input
-                    type="checkbox"
-                    checked={Boolean(checks[item.id])}
-                    disabled={!bisaMemutuskan}
-                    onChange={(e) =>
-                      setChecks((prev) => ({ ...prev, [item.id]: e.target.checked }))
-                    }
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
-                  />
-                  <span className="text-sm text-slate-700">{item.label}</span>
-                </label>
-              ))
+              daftarPeriksa.map((item) => {
+                const sudahTerverifikasi =
+                  !bisaMemutuskan && p.status !== "Diajukan" && p.status !== "Dikembalikan";
+                return (
+                  <label
+                    key={item.id}
+                    className={`flex items-start gap-3 rounded-lg border border-slate-200 p-3 ${
+                      bisaMemutuskan ? "cursor-pointer hover:bg-slate-50" : "cursor-default"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={sudahTerverifikasi || Boolean(checks[item.id])}
+                      disabled={!bisaMemutuskan}
+                      onChange={(e) =>
+                        setChecks((prev) => ({ ...prev, [item.id]: e.target.checked }))
+                      }
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-blue-600 text-blue-600 focus:ring-blue-600 disabled:opacity-100"
+                    />
+                    <span className="text-sm text-slate-700">{item.label}</span>
+                  </label>
+                );
+              })
             )}
           </div>
         </Panel>
