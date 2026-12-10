@@ -4,6 +4,8 @@ use App\Http\Middleware\CatatAktivitasSesi;
 use App\Http\Middleware\CekPeran;
 use App\Http\Middleware\CheckAbility;
 use App\Http\Middleware\CheckPresensiLock;
+use App\Http\Middleware\HeaderKeamanan;
+use App\Http\Middleware\PaksaHttps;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -25,6 +27,17 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Catat aktivitas pengguna per sesi untuk batas sesi tanpa aktivitas (config sanctum.idle_timeout)
         $middleware->api(append: [CatatAktivitasSesi::class]);
+
+        // HTTPS produksi: percayai proxy/load balancer (TRUSTED_PROXIES, mis. "*" atau daftar IP dipisah koma)
+        // agar Laravel mengenali koneksi HTTPS asli lewat header X-Forwarded-*.
+        // Di Railway, semua lalu lintas selalu lewat proxy Railway: percayai otomatis bila TRUSTED_PROXIES tidak diisi.
+        $proxyTepercaya = (string) env('TRUSTED_PROXIES', env('RAILWAY_ENVIRONMENT_NAME') || env('RAILWAY_PROJECT_ID') ? '*' : '');
+        if ($proxyTepercaya !== '') {
+            $middleware->trustProxies(at: $proxyTepercaya === '*' ? '*' : array_map('trim', explode(',', $proxyTepercaya)));
+        }
+
+        $middleware->prepend(PaksaHttps::class);
+        $middleware->append(HeaderKeamanan::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
