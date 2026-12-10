@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Http\Middleware\TrustProxies;
 use Tests\TestCase;
 
 class KeamananHttpsTest extends TestCase
@@ -24,6 +25,21 @@ class KeamananHttpsTest extends TestCase
         $this->post('http://localhost/api/auth/login?x=1', ['username' => 'a'])
             ->assertStatus(308)
             ->assertRedirect('https://localhost/api/auth/login?x=1');
+    }
+
+    public function test_request_https_lewat_proxy_tepercaya_tidak_dialihkan_berulang(): void
+    {
+        config(['app.force_https' => true]);
+        TrustProxies::at('*');
+
+        try {
+            // Seperti di Railway: proxy menerima HTTPS lalu meneruskan ke aplikasi lewat HTTP.
+            $this->withHeaders(['X-Forwarded-Proto' => 'https', 'X-Forwarded-Port' => '443'])
+                ->postJson('http://localhost/api/login', [])
+                ->assertStatus(422);
+        } finally {
+            TrustProxies::flushState();
+        }
     }
 
     public function test_health_check_tidak_dialihkan_agar_platform_bisa_memeriksa_lewat_http(): void
