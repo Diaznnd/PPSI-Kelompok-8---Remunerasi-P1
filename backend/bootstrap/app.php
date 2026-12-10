@@ -36,7 +36,8 @@ return Application::configure(basePath: dirname(__DIR__))
             $middleware->trustProxies(at: $proxyTepercaya === '*' ? '*' : array_map('trim', explode(',', $proxyTepercaya)));
         }
 
-        $middleware->prepend(PaksaHttps::class);
+        // Harus SETELAH TrustProxies (bawaan, urutan pertama) agar $request->secure() membaca X-Forwarded-Proto dari proxy.
+        $middleware->append(PaksaHttps::class);
         $middleware->append(HeaderKeamanan::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
