@@ -13,21 +13,32 @@ const NAMA_BULAN = [
   "Desember",
 ] as const
 
+/**
+ * Periode P1 = bulan absensi yang diolah. Perhitungan baru bisa dilakukan setelah absensi
+ * satu bulan lengkap, jadi periode yang sedang diolah adalah bulan lalu; pencairannya bulan ini.
+ */
 export function getPeriodeSekarang(): { kode: string; label: string } {
   const sekarang = new Date()
-  const tahun = sekarang.getFullYear()
-  const bulanIdx = sekarang.getMonth()
-  const bulanNum = String(bulanIdx + 1).padStart(2, "0")
+  const d = new Date(sekarang.getFullYear(), sekarang.getMonth() - 1, 1)
+  const bulanIdx = d.getMonth()
   return {
-    kode: `${tahun}-${bulanNum}`,
-    label: `${NAMA_BULAN[bulanIdx]} ${tahun}`,
+    kode: `${d.getFullYear()}-${String(bulanIdx + 1).padStart(2, "0")}`,
+    label: `${NAMA_BULAN[bulanIdx]} ${d.getFullYear()}`,
   }
+}
+
+/** Label bulan pencairan P1 untuk sebuah periode (bulan absensi + 1), mis. "2026-11" → "Desember 2026". */
+export function labelPencairan(periode: string): string {
+  const [th, bl] = labelKeKodePeriode(periode).split("-").map(Number)
+  if (!th || !bl) return ""
+  const d = new Date(th, bl, 1)
+  return `${NAMA_BULAN[d.getMonth()]} ${d.getFullYear()}`
 }
 
 export function buatDaftarPeriode(jumlahBulan = 6): string[] {
   const sekarang = new Date()
   const hasil: string[] = []
-  for (let i = 0; i < jumlahBulan; i++) {
+  for (let i = 1; i <= jumlahBulan; i++) {
     const d = new Date(sekarang.getFullYear(), sekarang.getMonth() - i, 1)
     hasil.push(`${NAMA_BULAN[d.getMonth()]} ${d.getFullYear()}`)
   }

@@ -37,7 +37,7 @@ type UnitStatusItem = {
   unit: string
   statusPengajuan: string
   amprahTersedia: boolean
-  nominalNetto: number
+  nominalBruto: number
 }
 
 type PeriodeDetailItem = {
@@ -95,10 +95,11 @@ export default function PeriodePembayaranPage() {
 
       const periods: PeriodeDetailItem[] = []
       const now = new Date()
-      for (let i = 0; i < 12; i++) {
+      // Periode = bulan absensi; periode yang sedang diolah adalah bulan lalu
+      for (let i = 1; i <= 12; i++) {
         const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
         const periode = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
-        const isAktif = periodeAktif ? periodeAktif === periode : i === 0
+        const isAktif = periodeAktif ? periodeAktif === periode : i === 1
         const bulanNama = NAMA_BULAN[d.getMonth()]
         
         periods.push({
@@ -133,7 +134,7 @@ export default function PeriodePembayaranPage() {
               penanggungJawab: "Verifikator & Rektorat",
             },
             {
-              nama: "Tahap 3: Penetapan Netto, Amprah, & Pencairan",
+              nama: "Tahap 3: Pengesahan Bruto, Amprah, & Pencairan",
               jadwalDefault: `9 - 13 ${bulanNama.slice(0, 3)} ${d.getFullYear()}`,
               tanggalMulai: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-09`,
               tanggalSelesai: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-13`,
@@ -142,9 +143,9 @@ export default function PeriodePembayaranPage() {
             },
           ],
           unitStatusList: [
-            { unit: "Fakultas Teknologi Informasi", statusPengajuan: "disetujui", amprahTersedia: true, nominalNetto: 125400000 },
-            { unit: "Fakultas Teknik", statusPengajuan: "disetujui", amprahTersedia: true, nominalNetto: 185000000 },
-            { unit: "Fakultas Ekonomi dan Bisnis", statusPengajuan: isAktif ? "verifikasi" : "disetujui", amprahTersedia: !isAktif, nominalNetto: 210000000 },
+            { unit: "Fakultas Teknologi Informasi", statusPengajuan: "disetujui", amprahTersedia: true, nominalBruto: 125400000 },
+            { unit: "Fakultas Teknik", statusPengajuan: "disetujui", amprahTersedia: true, nominalBruto: 185000000 },
+            { unit: "Fakultas Ekonomi dan Bisnis", statusPengajuan: isAktif ? "verifikasi" : "disetujui", amprahTersedia: !isAktif, nominalBruto: 210000000 },
           ],
         })
       }
@@ -216,7 +217,7 @@ export default function PeriodePembayaranPage() {
           penanggungJawab: "Verifikator & Rektorat",
         },
         {
-          nama: "Tahap 3: Penetapan Netto, Amprah, & Pencairan",
+          nama: "Tahap 3: Pengesahan Bruto, Amprah, & Pencairan",
           jadwalDefault: `9 - 13 ${nextBulanNama} ${nextYearNum}`,
           tanggalMulai: `${nextYearNum}-${String(nextMonthNum).padStart(2, "0")}-09`,
           tanggalSelesai: `${nextYearNum}-${String(nextMonthNum).padStart(2, "0")}-13`,
@@ -225,9 +226,9 @@ export default function PeriodePembayaranPage() {
         },
       ],
       unitStatusList: [
-        { unit: "Fakultas Teknologi Informasi", statusPengajuan: "draft", amprahTersedia: false, nominalNetto: 0 },
-        { unit: "Fakultas Teknik", statusPengajuan: "draft", amprahTersedia: false, nominalNetto: 0 },
-        { unit: "Fakultas Ekonomi dan Bisnis", statusPengajuan: "draft", amprahTersedia: false, nominalNetto: 0 },
+        { unit: "Fakultas Teknologi Informasi", statusPengajuan: "draft", amprahTersedia: false, nominalBruto: 0 },
+        { unit: "Fakultas Teknik", statusPengajuan: "draft", amprahTersedia: false, nominalBruto: 0 },
+        { unit: "Fakultas Ekonomi dan Bisnis", statusPengajuan: "draft", amprahTersedia: false, nominalBruto: 0 },
       ],
     }
 
@@ -364,7 +365,7 @@ export default function PeriodePembayaranPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="gap-1.5 text-xs border-amber-300 text-amber-800 hover:bg-amber-50"
+                  className="gap-1.5 text-xs border-amber-300 dark:border-amber-700/70 text-amber-800 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-amber-950/40"
                   onClick={() => setLockDialogOpen(true)}
                 >
                   <Lock className="size-3.5" /> Kunci Periode
@@ -482,13 +483,13 @@ export default function PeriodePembayaranPage() {
               <p className="text-xs text-muted-foreground italic">Belum ada pengajuan unit pada periode ini.</p>
             ) : (
               <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full text-xs">
+                <table className="w-full min-w-[32rem] text-xs">
                   <thead className="bg-muted/40 text-left text-muted-foreground border-b">
                     <tr>
                       <th className="px-3 py-2 font-medium">Unit Kerja</th>
                       <th className="px-3 py-2 font-medium">Status Pengajuan</th>
                       <th className="px-3 py-2 font-medium">Amprah</th>
-                      <th className="px-3 py-2 font-medium text-right">Nominal P1 Netto</th>
+                      <th className="px-3 py-2 font-medium text-right">Nominal P1 Bruto</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -501,14 +502,14 @@ export default function PeriodePembayaranPage() {
                         <td className="px-3 py-2">
                           <span
                             className={`font-semibold ${
-                              u.amprahTersedia ? "text-emerald-600" : "text-amber-600"
+                              u.amprahTersedia ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"
                             }`}
                           >
                             {u.amprahTersedia ? "Tersedia" : "Belum Siap"}
                           </span>
                         </td>
                         <td className="px-3 py-2 text-right font-bold text-foreground">
-                          {u.nominalNetto > 0 ? rupiah(u.nominalNetto) : "-"}
+                          {u.nominalBruto > 0 ? rupiah(u.nominalBruto) : "-"}
                         </td>
                       </tr>
                     ))}
@@ -534,7 +535,7 @@ export default function PeriodePembayaranPage() {
           </div>
         }
       >
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1">
             <Label className="text-xs">Bulan Remunerasi *</Label>
             <Select value={String(newBulan)} onValueChange={(val) => setNewBulan(Number(val))}>
@@ -593,12 +594,12 @@ export default function PeriodePembayaranPage() {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 font-bold text-rose-700">
+                <p className="mt-2 font-bold text-rose-700 dark:text-rose-300">
                   Tombol kunci dinonaktifkan sampai seluruh unit menyelesaikan amprah.
                 </p>
               </WarningBanner>
             ) : (
-              <div className="flex items-center gap-2 text-xs text-emerald-700 font-semibold bg-emerald-50 p-2 rounded">
+              <div className="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-50 dark:bg-emerald-950/40 p-2 rounded">
                 <CheckCircle2 className="size-4" />
                 Seluruh 12 unit telah selesai dan amprah tersedia. Periode aman untuk dikunci.
               </div>

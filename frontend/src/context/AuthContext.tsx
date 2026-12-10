@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
-import { api } from "@/lib/api"
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
+import { api, URL_SESI_BERAKHIR } from "@/lib/api"
+import { PengawasSesi } from "@/components/PengawasSesi"
 import type { Peran } from "@/lib/peran"
 import { getAbilities, type Ability } from "@/lib/rbac"
 
@@ -12,7 +13,8 @@ export type PeranUnit = {
 export type Akun = {
   id: number
   username: string
-  email?: string
+  email?: string | null
+  login_at?: string | null
   peran: Peran
   pegawai_id?: number
   NIP?: string
@@ -20,7 +22,11 @@ export type Akun = {
   unit_nama?: string
   daftar_peran?: PeranUnit[]
   abilities?: Ability[]
+  /** Batas sesi tanpa aktivitas (menit) dari server; 0 = tanpa batas. */
+  sesi_tanpa_aktivitas_menit?: number
 }
+
+const BATAS_SESI_BAWAAN = 30
 
 type AuthCtx = {
   akun: Akun | null
@@ -52,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           id: data.id,
           username: data.username,
           email: data.email,
+          login_at: data.login_at,
           peran: data.peran,
           nama: data.nama,
           unit_nama: data.unit_nama,
@@ -59,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           NIP: data.NIP,
           daftar_peran: data.daftar_peran,
           abilities: data.abilities && data.abilities.length > 0 ? data.abilities : getAbilities(data.peran),
+          sesi_tanpa_aktivitas_menit: data.sesi_tanpa_aktivitas_menit ?? BATAS_SESI_BAWAAN,
         })
       })
       .catch(() => {
@@ -72,11 +80,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Autentikasi langsung ke database melalui POST /api/login
     const { data } = await api.post("/login", { username, password })
     sessionStorage.setItem("token", data.token)
+    sessionStorage.setItem("aktivitas_terakhir", String(Date.now()))
 
     const user: Akun = {
       id: data.akun.id,
       username: data.akun.username,
       email: data.akun.email,
+      login_at: data.akun.login_at,
       peran: data.akun.peran,
       nama: data.akun.nama,
       unit_nama: data.akun.unit_nama,
@@ -84,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       NIP: data.akun.NIP,
       daftar_peran: data.akun.daftar_peran,
       abilities: data.abilities && data.abilities.length > 0 ? data.abilities : getAbilities(data.akun.peran),
+      sesi_tanpa_aktivitas_menit: data.sesi_tanpa_aktivitas_menit ?? BATAS_SESI_BAWAAN,
     }
 
     setAkun(user)
@@ -101,5 +112,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
   }
 
-  return <Ctx.Provider value={{ akun, loading, login, logout }}>{children}</Ctx.Provider>
+  /** Sesi berakhir karena tidak ada aktivitas: hapus token di server lalu kembali ke login dengan pesan. */
+  const akhiriSesi = useCallback(() => {
+    api.post("/logout")
+      .catch(() => {})
+      .finally(() => {
+        sessionStorage.removeItem("token")
+        sessionStorage.removeItem("aktivitas_terakhir")
+        setAkun(null)
+        window.location.href = URL_SESI_BERAKHIR
+      })
+  }, [])
+
+  const batasSesi = akun?.sesi_tanpa_aktivitas_menit ?? BATAS_SESI_BAWAAN
+
+  return (
+    <Ctx.Provider value={{ akun, loading, login, logout }}>
+      {children}
+      {akun && batasSesi > 0 && <PengawasSesi batasMenit={batasSesi} onBerakhir={akhiriSesi} />}
+    </Ctx.Provider>
+  )
 }

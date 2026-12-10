@@ -6,6 +6,7 @@ use App\Models\Akun;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -23,7 +24,7 @@ class AuthController extends Controller
             ->where('aktif', true)
             ->first();
 
-        if (!$akun || !Hash::check($request->password, $akun->password)) {
+        if (! $akun || ! Hash::check($request->password, $akun->password)) {
             throw ValidationException::withMessages([
                 'username' => ['Username atau password salah.'],
             ]);
@@ -38,9 +39,10 @@ class AuthController extends Controller
         }
         $abilities = array_values(array_unique($abilities));
 
-        $token = $akun->createToken('auth-token', $abilities)->plainTextToken;
+        $tokenBaru = $akun->createToken('auth-token', $abilities);
+        $token = $tokenBaru->plainTextToken;
 
-        $primaryUnit = $akun->roleUnits()->where('aktif', true)->whereNotNull('unit_id')->with('unitKerja')->first()?->unitKerja?->nama 
+        $primaryUnit = $akun->roleUnits()->where('aktif', true)->whereNotNull('unit_id')->with('unitKerja')->first()?->unitKerja?->nama
             ?? $akun->pegawai?->unitKerja?->nama;
         $namaLengkap = $akun->pegawai?->nama ?? $akun->username;
 
@@ -49,7 +51,8 @@ class AuthController extends Controller
             'akun' => [
                 'id' => $akun->id,
                 'username' => $akun->username,
-                'email' => $akun->username . '@unand.ac.id', // Generate email
+                'email' => $akun->pegawai?->email,
+                'login_at' => $tokenBaru->accessToken->created_at?->toIso8601String(),
                 'nama' => $namaLengkap,
                 'unit_nama' => $primaryUnit,
                 'peran' => is_object($akun->peran) ? $akun->peran->value : (string) $akun->peran,
@@ -58,6 +61,7 @@ class AuthController extends Controller
                 'pegawai_id' => $akun->pegawai_id,
             ],
             'abilities' => $abilities,
+            'sesi_tanpa_aktivitas_menit' => (int) config('sanctum.idle_timeout', 30),
         ]);
     }
 
@@ -79,16 +83,20 @@ class AuthController extends Controller
     public function me(Request $request)
     {
         $akun = $request->user();
-        $abilities = $akun->currentAccessToken()->abilities ?? [];
+        $tokenAktif = $akun->currentAccessToken();
+        $abilities = $tokenAktif->abilities ?? [];
 
-        $primaryUnit = $akun->roleUnits()->where('aktif', true)->whereNotNull('unit_id')->with('unitKerja')->first()?->unitKerja?->nama 
+        $primaryUnit = $akun->roleUnits()->where('aktif', true)->whereNotNull('unit_id')->with('unitKerja')->first()?->unitKerja?->nama
             ?? $akun->pegawai?->unitKerja?->nama;
         $namaLengkap = $akun->pegawai?->nama ?? $akun->username;
 
         return response()->json([
             'id' => $akun->id,
             'username' => $akun->username,
-            'email' => $akun->username . '@unand.ac.id', // Generate email
+            'email' => $akun->pegawai?->email,
+            'login_at' => $tokenAktif instanceof PersonalAccessToken
+                ? $tokenAktif->created_at?->toIso8601String()
+                : null,
             'nama' => $namaLengkap,
             'unit_nama' => $primaryUnit,
             'peran' => is_object($akun->peran) ? $akun->peran->value : (string) $akun->peran,
@@ -96,6 +104,7 @@ class AuthController extends Controller
             'daftar_peran' => $akun->daftar_peran,
             'pegawai_id' => $akun->pegawai_id,
             'abilities' => $abilities,
+            'sesi_tanpa_aktivitas_menit' => (int) config('sanctum.idle_timeout', 30),
         ]);
     }
 
@@ -182,20 +191,22 @@ class AuthController extends Controller
     {
         $request->validate([
             'current_password' => 'required|string',
-            'new_password' => 'required|string|min:6|confirmed',
+            'new_password' => ['required', 'string', 'min:8', 'regex:/[A-Z]/', 'regex:/[0-9]/', 'confirmed', 'different:current_password'],
         ], [
-            'current_password.required' => 'Password lama wajib diisi',
-            'new_password.required' => 'Password baru wajib diisi',
-            'new_password.min' => 'Password baru minimal 6 karakter',
-            'new_password.confirmed' => 'Konfirmasi password tidak cocok',
+            'current_password.required' => 'Kata sandi lama wajib diisi.',
+            'new_password.required' => 'Kata sandi baru wajib diisi.',
+            'new_password.min' => 'Kata sandi baru minimal 8 karakter.',
+            'new_password.regex' => 'Kata sandi baru harus mengandung huruf kapital dan angka.',
+            'new_password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
+            'new_password.different' => 'Kata sandi baru harus berbeda dari kata sandi lama.',
         ]);
 
         $akun = $request->user();
 
         // Verifikasi password lama
-        if (!Hash::check($request->current_password, $akun->password)) {
+        if (! Hash::check($request->current_password, $akun->password)) {
             throw ValidationException::withMessages([
-                'current_password' => ['Password lama tidak sesuai.'],
+                'current_password' => ['Kata sandi lama tidak sesuai.'],
             ]);
         }
 
@@ -204,7 +215,7 @@ class AuthController extends Controller
         $akun->save();
 
         return response()->json([
-            'message' => 'Password berhasil diubah',
+            'message' => 'Kata sandi berhasil diubah.',
         ]);
     }
 }

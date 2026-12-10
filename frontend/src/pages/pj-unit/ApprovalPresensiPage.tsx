@@ -186,10 +186,10 @@ export default function ApprovalPresensiPage() {
   }, [reports, apiStats])
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 lg:p-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold">Approval Rekap Absensi</h1>
+        <h1 className="text-xl font-bold sm:text-2xl">Approval Rekap Absensi</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Tinjau dan setujui rekap absensi yang diajukan oleh Bidang Kepegawaian
         </p>
@@ -293,7 +293,7 @@ export default function ApprovalPresensiPage() {
         <Card>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full min-w-[52rem]">
                 <thead className="border-b bg-muted/50">
                   <tr>
                     <th className="text-left p-4 font-semibold text-sm">Periode</th>
@@ -322,10 +322,10 @@ export default function ApprovalPresensiPage() {
                         <div className="text-xs text-muted-foreground">{report.uploader.nip}</div>
                       </td>
                       <td className="p-4 text-center">
-                        <span className="font-semibold text-green-600">{report.jumlah_valid}</span>
+                        <span className="font-semibold text-green-600 dark:text-green-400">{report.jumlah_valid}</span>
                       </td>
                       <td className="p-4 text-center">
-                        <span className="font-semibold text-red-600">{report.jumlah_gagal}</span>
+                        <span className="font-semibold text-red-600 dark:text-red-400">{report.jumlah_gagal}</span>
                       </td>
                       <td className="p-4">
                         {getStatusBadge(report.status_approval)}
@@ -383,7 +383,7 @@ export default function ApprovalPresensiPage() {
       <Dialog open={approveModalOpen} onOpenChange={setApproveModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader className="items-center text-center">
-            <div className="mb-1 flex size-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <div className="mb-1 flex size-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="size-6" />
             </div>
             <DialogTitle>Setujui Rekap Absensi</DialogTitle>
@@ -404,7 +404,7 @@ export default function ApprovalPresensiPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Data Pegawai Valid</span>
-                <span className="font-semibold text-emerald-700">{selectedReport.jumlah_valid} Pegawai</span>
+                <span className="font-semibold text-emerald-700 dark:text-emerald-300">{selectedReport.jumlah_valid} Pegawai</span>
               </div>
             </div>
           )}
@@ -445,7 +445,7 @@ export default function ApprovalPresensiPage() {
       <Dialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader className="items-center text-center">
-            <div className="mb-1 flex size-12 items-center justify-center rounded-full bg-rose-100 text-rose-700">
+            <div className="mb-1 flex size-12 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300">
               <XCircle className="size-6" />
             </div>
             <DialogTitle>Tolak Rekap Absensi</DialogTitle>

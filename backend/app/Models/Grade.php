@@ -15,12 +15,14 @@ class Grade extends Model
     protected $fillable = [
         'kode_grade',
         'nilai',
+        'aktif',
     ];
 
     protected function casts(): array
     {
         return [
             'nilai' => 'decimal:2',
+            'aktif' => 'boolean',
         ];
     }
 

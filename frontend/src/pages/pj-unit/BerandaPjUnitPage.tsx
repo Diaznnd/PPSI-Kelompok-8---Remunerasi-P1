@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext"
 import { rupiah } from "@/lib/format"
 import { pjUnitService } from "@/services/pjUnitService"
 import { cn } from "@/lib/utils"
+import { BannerTunggakanPeriode } from "@/components/BannerTunggakanPeriode"
 
 const Tahap = ({ desk, status, warna }: { desk: string; status: string; warna: string }) => (
   <>
@@ -29,6 +30,7 @@ export default function BerandaPjUnitPage() {
   const statusTerkini = dash?.pengajuan_terkini?.status || "Diverifikasi"
   const waktuTerkini = dash?.pengajuan_terkini?.diajukan_at || "8 Oktober 2026, 14.20 WIB"
   const menungguCount = Number(dash?.approval_presensi?.menunggu_count ?? dash?.statistik?.presensi_menunggu_approval ?? 0)
+  const hukdisMenunggu = Number(dash?.statistik?.hukuman_menunggu ?? 0)
 
   const KARTU: [string, string, string, LucideIcon][] = [
     ["Jumlah Pegawai Aktif", String(dash?.statistik?.pegawai_aktif ?? 0), `Unit ${unitNama}`, Users],
@@ -42,6 +44,7 @@ export default function BerandaPjUnitPage() {
       <PageHeading title="Beranda" desc={`Pemantauan remunerasi ${unitNama} periode ${periodeTerkini}.`} />
 
       <div className="space-y-6">
+        <BannerTunggakanPeriode tunggakan={dash?.tunggakan_periode} peran="pj_unit" />
         {/* Banner Alert jika ada presensi menunggu approval */}
         {menungguCount > 0 && (
           <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-4 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
@@ -69,6 +72,23 @@ export default function BerandaPjUnitPage() {
           </div>
         )}
 
+        {hukdisMenunggu > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/80 p-4 dark:border-rose-900/60 dark:bg-rose-950/30">
+            <p className="text-sm font-semibold text-rose-900 dark:text-rose-100">
+              {hukdisMenunggu} hukuman disiplin menunggu persetujuan Anda
+              <span className="block text-xs font-normal text-rose-800 dark:text-rose-300">
+                Hukuman belum memotong P1 sebelum Anda setujui. Periksa SK yang dilampirkan Kepegawaian.
+              </span>
+            </p>
+            <Link
+              to="/pj-unit/hukuman-disiplin"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+            >
+              Tinjau Hukuman <ChevronRight className="size-4" />
+            </Link>
+          </div>
+        )}
+
         <Panel className="border-primary/60 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -77,7 +97,7 @@ export default function BerandaPjUnitPage() {
               <p className="text-[11px] text-muted-foreground">Terakhir diperbarui {waktuTerkini}.</p>
             </div>
             <div className="flex items-center gap-4">
-              <Badge variant="outline" className="border-purple-200 bg-purple-100 text-purple-800">{statusTerkini}</Badge>
+              <Badge variant="outline" className="border-purple-200 dark:border-purple-800/60 bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200">{statusTerkini}</Badge>
               <Link to="/pj-unit/status" className="inline-flex items-center text-xs font-semibold text-primary hover:underline">Lihat status <ChevronRight className="size-4" /></Link>
             </div>
           </div>
@@ -105,8 +125,8 @@ export default function BerandaPjUnitPage() {
               steps={["1–5 Oktober", "6–8 Oktober", "9–13 Oktober"]}
               done={1}
               notes={{
-                0: <Tahap desk="Rekap Absensi" status="Selesai" warna="border-emerald-200 bg-emerald-100 text-emerald-800" />,
-                1: <Tahap desk="Penyusunan SK Penetapan Pembayaran P1" status="Berjalan" warna="border-amber-200 bg-amber-100 text-amber-800" />,
+                0: <Tahap desk="Rekap Absensi" status="Selesai" warna="border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200" />,
+                1: <Tahap desk="Penyusunan SK Penetapan Pembayaran P1" status="Berjalan" warna="border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200" />,
                 2: <Tahap desk="Pencairan" status="Akan datang" warna="bg-muted text-muted-foreground" />,
               }}
             />

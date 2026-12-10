@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PeriodeLockService;
+
 abstract class Controller
 {
     /**
@@ -11,7 +13,7 @@ abstract class Controller
     {
         $val = trim((string) ($input ?? ''));
         if ($val === '' || strtolower($val) === 'semua') {
-            return now()->format('Y-m');
+            return PeriodeLockService::periodeBerjalan();
         }
         if (preg_match('/^\d{4}-\d{2}$/', $val)) {
             return $val;
@@ -24,10 +26,12 @@ abstract class Controller
         foreach ($bulanMap as $nama => $num) {
             if (stripos($val, $nama) !== false) {
                 preg_match('/(\d{4})/', $val, $ym);
-                return ($ym[1] ?? date('Y')) . '-' . $num;
+
+                return ($ym[1] ?? date('Y')).'-'.$num;
             }
         }
-        return now()->format('Y-m');
+
+        return PeriodeLockService::periodeBerjalan();
     }
 
     /**
@@ -35,7 +39,7 @@ abstract class Controller
      */
     protected function formatPeriodeLabel(string $kode): string
     {
-        if (!preg_match('/^(\d{4})-(\d{2})$/', $kode, $m)) {
+        if (! preg_match('/^(\d{4})-(\d{2})$/', $kode, $m)) {
             return $kode;
         }
         $namaBulan = [
@@ -43,6 +47,7 @@ abstract class Controller
             '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
             '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
         ];
-        return ($namaBulan[$m[2]] ?? $m[2]) . ' ' . $m[1];
+
+        return ($namaBulan[$m[2]] ?? $m[2]).' '.$m[1];
     }
 }

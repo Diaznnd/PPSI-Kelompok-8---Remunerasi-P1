@@ -32,8 +32,6 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
     remP1: 0,
     pengurangan: 0,
     bruto: 0,
-    pajak: 0,
-    netto: 0,
   }
 
   const kop = amprah?.kop || {}
@@ -101,7 +99,7 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
     metaY + 13.5
   )
 
-  // Tabel Detail Pembayaran Lengkap (14 Kolom seperti UPT Remunerasi)
+  // Tabel Detail Pembayaran (hanya sampai nilai Bruto; pajak & netto diproses di luar sistem)
   autoTable(doc, {
     startY: metaY + 18,
     margin: { left: 12, right: 12 },
@@ -116,8 +114,6 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
         "Remunerasi P1",
         "Pengurangan",
         "Jumlah Bruto",
-        "Pajak",
-        "Jumlah Netto",
         "Tanda Tangan",
       ],
     ],
@@ -133,8 +129,6 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
           (item.remP1 || 0).toLocaleString("id-ID"),
           (item.pengurangan || 0).toLocaleString("id-ID"),
           (item.bruto || 0).toLocaleString("id-ID"),
-          (item.pajak || 0).toLocaleString("id-ID"),
-          (item.netto || 0).toLocaleString("id-ID"),
           `${i + 1}. ........`,
         ]
       }),
@@ -147,8 +141,6 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
         { content: (ringkasan.remP1 || 0).toLocaleString("id-ID"), styles: { halign: "right", fontStyle: "bold" } },
         { content: (ringkasan.pengurangan || 0).toLocaleString("id-ID"), styles: { halign: "right", fontStyle: "bold" } },
         { content: (ringkasan.bruto || 0).toLocaleString("id-ID"), styles: { halign: "right", fontStyle: "bold" } },
-        { content: (ringkasan.pajak || 0).toLocaleString("id-ID"), styles: { halign: "right", fontStyle: "bold" } },
-        { content: (ringkasan.netto || 0).toLocaleString("id-ID"), styles: { halign: "right", fontStyle: "bold" } },
         { content: "", styles: { fontStyle: "bold" } },
       ],
     ],
@@ -161,12 +153,8 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
       5: { halign: "right" },
       6: { halign: "right" },
       7: { halign: "right" },
-      8: { halign: "right" },
-      9: { halign: "right" },
-      10: { halign: "right" },
-      11: { halign: "right" },
-      12: { halign: "right", fontStyle: "bold" },
-      13: { halign: "center", cellWidth: 16 },
+      8: { halign: "right", fontStyle: "bold" },
+      9: { halign: "center", cellWidth: 16 },
     },
   })
 

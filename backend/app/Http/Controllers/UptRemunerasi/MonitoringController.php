@@ -5,8 +5,9 @@ namespace App\Http\Controllers\UptRemunerasi;
 use App\Http\Controllers\Controller;
 use App\Models\HasilPerhitungan;
 use App\Models\PengajuanP1;
-use App\Models\RiwayatStatus;
 use App\Models\UnitKerja;
+use App\Models\UsulanJabatan;
+use App\Services\PeriodeLockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -15,9 +16,84 @@ class MonitoringController extends Controller
     protected function authorizeUpt(Request $request): void
     {
         $user = $request->user();
-        if (!$user || !$user->hasRole('upt_remunerasi')) {
+        if (! $user || ! $user->hasRole('upt_remunerasi')) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang sebagai UPT Remunerasi.');
         }
+    }
+
+    /**
+     * Daftar read-only usulan perubahan jabatan & grade se-universitas untuk Pantau Status.
+     * GET /api/upt-remunerasi/monitoring/usulan-jabatan
+     */
+    public function usulanJabatan(Request $request): JsonResponse
+    {
+        $this->authorizeUpt($request);
+
+        $query = UsulanJabatan::with(['pegawai.unitKerja', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja'])
+            ->where(function ($q) {
+                $q->whereNull('jenis_perubahan')
+                    ->orWhereNotIn('jenis_perubahan', ['Penetapan Awal', 'Penempatan Awal']);
+            });
+
+        // Filter status usulan (terverifikasi, ditetapkan, ditolak, dll)
+        if ($request->filled('status') && $request->query('status') !== 'semua') {
+            $status = $request->query('status');
+            if ($status === 'menunggu') {
+                $query->whereIn('status', ['diajukan', 'diverifikasi', 'terverifikasi']);
+            } else {
+                $query->where('status', $status);
+            }
+        }
+
+        // Filter unit kerja
+        if ($request->filled('unit_id') && $request->query('unit_id') !== 'semua') {
+            $query->where('unit_id', $request->query('unit_id'));
+        }
+
+        // Filter pencarian nama / NIP
+        if ($request->filled('q')) {
+            $q = $request->query('q');
+            $query->whereHas('pegawai', function ($sub) use ($q) {
+                $sub->where('nama', 'like', "%{$q}%")
+                    ->orWhere('NIP', 'like', "%{$q}%");
+            });
+        }
+
+        $list = $query->latest('id')->get()->map(function ($u) {
+            return [
+                'id' => (string) $u->id,
+                'nomor_usulan' => sprintf('JBG-%s-%04d', ($u->diajukan_at ?? $u->created_at ?? now())->format('Y-m'), $u->id),
+                'nip' => $u->NIP,
+                'nama' => $u->pegawai?->nama ?? $u->NIP,
+                'unit' => $u->unitKerja?->nama ?? ($u->pegawai?->unitKerja?->nama ?? '-'),
+                'unit_id' => $u->unit_id,
+                'jenis_perubahan' => $u->jenis_perubahan ?? 'Kenaikan Jabatan',
+                'jabatan_lama' => [
+                    'nama' => $u->jabatanLama?->nama_jabatan ?? '-',
+                    'grade' => $u->jabatanLama?->grade?->kode_grade ?? '-',
+                    'nilai' => (float) ($u->jabatanLama?->grade?->nilai ?? 0),
+                ],
+                'jabatan_baru' => [
+                    'nama' => $u->jabatan?->nama_jabatan ?? '-',
+                    'grade' => $u->jabatan?->grade?->kode_grade ?? '-',
+                    'nilai' => (float) ($u->jabatan?->grade?->nilai ?? 0),
+                ],
+                'grade_baru' => $u->jabatan?->grade?->kode_grade ?? '-',
+                'nilai_grade' => (float) ($u->jabatan?->grade?->nilai ?? 0),
+                'tanggal_berlaku' => $u->tanggal_berlaku?->format('Y-m-d'),
+                'status' => $u->status,
+                'catatan_verifikator' => $u->catatan_verifikator,
+                'diajukan_oleh' => 'Bidang Kepegawaian '.($u->unitKerja?->nama ?? ''),
+                'diajukan_pada' => $u->diajukan_at?->translatedFormat('d F Y') ?? $u->created_at?->translatedFormat('d F Y'),
+            ];
+        });
+
+        return response()->json([
+            'total' => $list->count(),
+            'menunggu_penetapan' => $list->whereIn('status', ['diverifikasi', 'terverifikasi'])->count(),
+            'ditetapkan' => $list->where('status', 'ditetapkan')->count(),
+            'data' => $list,
+        ]);
     }
 
     /**
@@ -37,11 +113,11 @@ class MonitoringController extends Controller
                 'september' => '09', 'oktober' => '10', 'november' => '11', 'desember' => '12',
             ];
             $periodeNorm = $periodeInput;
-            if (!preg_match('/^\d{4}-\d{2}$/', $periodeInput)) {
+            if (! preg_match('/^\d{4}-\d{2}$/', $periodeInput)) {
                 foreach ($bulanMap as $b => $num) {
                     if (stripos($periodeInput, $b) !== false) {
                         preg_match('/(\d{4})/', $periodeInput, $ym);
-                        $periodeNorm = ($ym[1] ?? date('Y')) . '-' . $num;
+                        $periodeNorm = ($ym[1] ?? date('Y')).'-'.$num;
                         break;
                     }
                 }
@@ -58,12 +134,12 @@ class MonitoringController extends Controller
         $monitoring = $unitSemua->map(function ($unit) use ($pengajuanList, $periodeInput) {
             $pengajuan = $pengajuanList->firstWhere('unit_id', $unit->id);
 
-            if (!$pengajuan) {
+            if (! $pengajuan) {
                 return [
-                    'id' => 'UNIT-' . $unit->id,
+                    'id' => 'UNIT-'.$unit->id,
                     'unit_id' => $unit->id,
                     'unit' => $unit->nama,
-                    'periode' => $periodeInput === 'semua' ? now()->format('Y-m') : $periodeInput,
+                    'periode' => $periodeInput === 'semua' ? PeriodeLockService::periodeBerjalan() : $periodeInput,
                     'status' => 'belum_mengajukan',
                     'progress' => 0,
                     'tahap' => 'Belum Dimulai',
@@ -74,7 +150,7 @@ class MonitoringController extends Controller
             }
 
             // Hitung progress berdasarkan status
-            $progress = match($pengajuan->status) {
+            $progress = match ($pengajuan->status) {
                 'draft' => 10,
                 'diajukan' => 25,
                 'diverifikasi', 'terverifikasi' => 50,
@@ -84,7 +160,7 @@ class MonitoringController extends Controller
                 default => 0,
             };
 
-            $tahap = match($pengajuan->status) {
+            $tahap = match ($pengajuan->status) {
                 'draft' => 'Persiapan',
                 'diajukan' => 'Menunggu Verifikasi',
                 'diverifikasi', 'terverifikasi' => 'Menunggu Pengesahan P1 Bruto',
@@ -96,7 +172,7 @@ class MonitoringController extends Controller
             $riwayatTerakhir = $pengajuan->riwayatStatus()->latest('id')->first();
 
             return [
-                'id' => $pengajuan->nomor_pengajuan ?? ('P1-' . $pengajuan->id),
+                'id' => $pengajuan->nomor_pengajuan ?? ('P1-'.$pengajuan->id),
                 'unit_id' => $unit->id,
                 'unit' => $unit->nama,
                 'pengajuan_id' => $pengajuan->id,
@@ -173,7 +249,7 @@ class MonitoringController extends Controller
     {
         $this->authorizeUpt($request);
 
-        $periode = $request->query('periode', now()->format('Y-m'));
+        $periode = $request->query('periode', PeriodeLockService::periodeBerjalan());
 
         $pengajuanList = PengajuanP1::with(['unitKerja'])
             ->where('periode', $periode)
@@ -181,8 +257,7 @@ class MonitoringController extends Controller
             ->get();
 
         $kinerja = $pengajuanList->groupBy('bendahara_nama')->map(function ($items, $bendahara) {
-            $tepatWaktu = $items->filter(fn ($p) => 
-                $p->diajukan_at && $p->diajukan_at->day <= 5
+            $tepatWaktu = $items->filter(fn ($p) => $p->diajukan_at && $p->diajukan_at->day <= 5
             )->count();
 
             $terlambat = $items->count() - $tepatWaktu;
@@ -197,8 +272,8 @@ class MonitoringController extends Controller
                 'terlambat' => $terlambat,
                 'selesai' => $selesai,
                 'dalam_proses' => $items->count() - $selesai,
-                'tingkat_penyelesaian' => $items->count() > 0 
-                    ? round(($selesai / $items->count()) * 100, 1) 
+                'tingkat_penyelesaian' => $items->count() > 0
+                    ? round(($selesai / $items->count()) * 100, 1)
                     : 0,
             ];
         })->values();
@@ -217,8 +292,8 @@ class MonitoringController extends Controller
     {
         $this->authorizeUpt($request);
 
-        $periode = $request->query('periode', now()->format('Y-m'));
-        
+        $periode = $request->query('periode', PeriodeLockService::periodeBerjalan());
+
         $alerts = [];
 
         // Unit yang belum mengajukan
@@ -233,7 +308,7 @@ class MonitoringController extends Controller
                 'tipe' => 'warning',
                 'kategori' => 'pengajuan',
                 'judul' => 'Unit Belum Mengajukan',
-                'pesan' => $unitBelumMengajukan->count() . ' unit belum mengajukan remunerasi periode ' . $periode,
+                'pesan' => $unitBelumMengajukan->count().' unit belum mengajukan remunerasi periode '.$periode,
                 'unit_terkait' => $unitBelumMengajukan->pluck('nama')->values(),
                 'prioritas' => 'tinggi',
             ];
@@ -246,6 +321,7 @@ class MonitoringController extends Controller
             ->get()
             ->filter(function ($p) {
                 $riwayatTerakhir = $p->riwayatStatus()->latest('id')->first();
+
                 return $riwayatTerakhir && $riwayatTerakhir->created_at->diffInDays(now()) > 7;
             });
 
@@ -254,14 +330,14 @@ class MonitoringController extends Controller
                 'tipe' => 'danger',
                 'kategori' => 'bottleneck',
                 'judul' => 'Pengajuan Tertahan',
-                'pesan' => $pengajuanTertahan->count() . ' pengajuan tertahan lebih dari 7 hari',
+                'pesan' => $pengajuanTertahan->count().' pengajuan tertahan lebih dari 7 hari',
                 'unit_terkait' => $pengajuanTertahan->pluck('unitKerja.nama')->values(),
                 'prioritas' => 'kritis',
             ];
         }
 
         // Usulan jabatan menunggu > 14 hari
-        $usulanMenunggu = \App\Models\UsulanJabatan::whereIn('status', ['diverifikasi', 'terverifikasi'])
+        $usulanMenunggu = UsulanJabatan::whereIn('status', ['diverifikasi', 'terverifikasi'])
             ->where('created_at', '<', now()->subDays(14))
             ->count();
 
@@ -270,7 +346,7 @@ class MonitoringController extends Controller
                 'tipe' => 'warning',
                 'kategori' => 'penetapan_jabatan',
                 'judul' => 'Usulan Jabatan Menunggu',
-                'pesan' => $usulanMenunggu . ' usulan jabatan menunggu penetapan lebih dari 14 hari',
+                'pesan' => $usulanMenunggu.' usulan jabatan menunggu penetapan lebih dari 14 hari',
                 'prioritas' => 'sedang',
             ];
         }

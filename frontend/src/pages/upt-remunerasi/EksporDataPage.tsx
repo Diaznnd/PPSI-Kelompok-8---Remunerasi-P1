@@ -1,3 +1,4 @@
+import { getPeriodeSekarang } from "@/lib/periode"
 import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -18,17 +19,10 @@ type ExportHistory = {
   size?: string
 }
 
-const formatDate = (date: Date) => {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  return `${year}-${month}`
-}
-
 export default function EksporDataPage() {
-  const [periode, setPeriode] = useState(formatDate(new Date()))
+  const [periode, setPeriode] = useState(getPeriodeSekarang().kode)
   const [unitId, setUnitId] = useState<number | undefined>(undefined)
   const [tipeData, setTipeData] = useState("rekapitulasi")
-  const [statusUsulan] = useState<string | undefined>(undefined)
   const [loading, setLoading] = useState<Record<string, boolean>>({})
   const [exportHistory, setExportHistory] = useState<ExportHistory[]>([])
 
@@ -69,9 +63,6 @@ export default function EksporDataPage() {
             return
           }
           blob = await uptRemunerasiService.eksporDetailPegawaiCSV(`pengajuan-${periode}-${unitId}`)
-          break
-        case "usulan-jabatan":
-          blob = await uptRemunerasiService.eksporUsulanJabatanCSV(statusUsulan)
           break
         default:
           throw new Error("Unknown export type")
@@ -143,9 +134,7 @@ export default function EksporDataPage() {
     const labels: Record<string, string> = {
       rekapitulasi: "Rekapitulasi Universitas",
       "detail-pegawai": "Detail Pegawai per Unit",
-      "usulan-jabatan": "Usulan Jabatan",
       "distribusi-grade": "Distribusi Grade",
-      pajak: "Laporan Pajak",
     }
     return labels[type] || type
   }
@@ -203,25 +192,6 @@ export default function EksporDataPage() {
                   disabled={loading["csv-rekapitulasi"]}
                 >
                   {loading["csv-rekapitulasi"] ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Download className="w-4 h-4" />
-                  )}
-                </Button>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium">Usulan Jabatan</p>
-                  <p className="text-xs text-muted-foreground">Data usulan perubahan jabatan</p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleExportCSV("usulan-jabatan")}
-                  disabled={loading["csv-usulan-jabatan"]}
-                >
-                  {loading["csv-usulan-jabatan"] ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <Download className="w-4 h-4" />
@@ -298,7 +268,6 @@ export default function EksporDataPage() {
                   <SelectItem value="rekapitulasi">Rekapitulasi Universitas</SelectItem>
                   <SelectItem value="detail-pegawai">Detail Pegawai</SelectItem>
                   <SelectItem value="distribusi-grade">Distribusi Grade</SelectItem>
-                  <SelectItem value="pajak">Laporan Pajak</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -358,9 +327,9 @@ export default function EksporDataPage() {
                 >
                   <div className="flex items-center gap-3">
                     {item.status === "success" ? (
-                      <CheckCircle2 className="w-4 h-4 text-green-600" />
+                      <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400" />
                     ) : (
-                      <AlertCircle className="w-4 h-4 text-red-600" />
+                      <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400" />
                     )}
                     <div>
                       <p className="text-sm font-medium">{exportTypeLabel(item.type)}</p>
@@ -381,13 +350,13 @@ export default function EksporDataPage() {
       </Card>
 
       {/* Info Card */}
-      <Card className="bg-blue-50 border-blue-200">
+      <Card className="bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60">
         <CardContent className="pt-6">
           <div className="flex gap-3">
-            <AlertCircle className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+            <AlertCircle className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <p className="text-sm font-medium text-blue-900">Catatan Ekspor Data</p>
-              <ul className="text-xs text-blue-800 space-y-1 list-disc list-inside">
+              <p className="text-sm font-medium text-blue-900 dark:text-blue-200">Catatan Ekspor Data</p>
+              <ul className="text-xs text-blue-800 dark:text-blue-200 space-y-1 list-disc list-inside">
                 <li>Format CSV cocok untuk import ke aplikasi analisis data (Excel, Python, R)</li>
                 <li>Format Excel memiliki formatting dan formula yang lebih lengkap</li>
                 <li>Data yang diekspor sesuai dengan periode dan filter yang dipilih</li>

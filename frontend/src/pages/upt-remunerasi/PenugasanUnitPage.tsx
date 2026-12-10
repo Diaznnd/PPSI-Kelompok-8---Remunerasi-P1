@@ -329,7 +329,7 @@ export function PenugasanPeranSection() {
     {
       header: "Peran Otoritas",
       cell: (item) => (
-        <Badge className="text-xs bg-sky-100 text-sky-800 border-sky-200">
+        <Badge className="text-xs bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200 border-sky-200 dark:border-sky-800/60">
           {item.peran}
         </Badge>
       ),
@@ -362,7 +362,7 @@ export function PenugasanPeranSection() {
           variant="ghost"
           size="sm"
           disabled={saving}
-          className="h-8 text-xs text-rose-600 hover:bg-rose-50"
+          className="h-8 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
           onClick={async () => {
             try {
               setSaving(true)
@@ -460,7 +460,7 @@ export function PenugasanPeranSection() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredUnitList.map((unit) => (
-              <Card key={unit.id} className="flex flex-col justify-between border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+              <Card key={unit.id} className="flex flex-col justify-between border-slate-200 dark:border-border shadow-sm hover:shadow-md transition-shadow">
                 <div>
                   <div className="p-4 border-b bg-muted/20 flex items-center justify-between">
                     <div>
@@ -472,13 +472,19 @@ export function PenugasanPeranSection() {
                   </div>
 
                   <div className="p-4 space-y-4">
+                    {(!unit.bendahara || !unit.kepegawaian || !unit.penanggungJawab) && (
+                      <p className="rounded-md border border-dashed bg-muted/40 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                        Unit ini belum memiliki akun operasional lengkap. Penugasan dapat ditambahkan langsung melalui
+                        tombol <strong>Tugaskan</strong> pada peran yang masih kosong di bawah.
+                      </p>
+                    )}
                     <div className="rounded-lg border p-3 bg-card space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                          <Users className="size-3.5 text-emerald-600" /> Bendahara Pengeluaran
+                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                          <Users className="size-3.5 text-emerald-600 dark:text-emerald-400" /> Bendahara Pengeluaran
                         </span>
                         {unit.bendahara ? (
-                          <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200">
+                          <Badge variant="outline" className="text-[10px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60">
                             Aktif
                           </Badge>
                         ) : (
@@ -513,11 +519,11 @@ export function PenugasanPeranSection() {
 
                     <div className="rounded-lg border p-3 bg-card space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                          <Users className="size-3.5 text-sky-600" /> Bidang Kepegawaian
+                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                          <Users className="size-3.5 text-sky-600 dark:text-sky-400" /> Bidang Kepegawaian
                         </span>
                         {unit.kepegawaian ? (
-                          <Badge variant="outline" className="text-[10px] bg-sky-50 text-sky-700 border-sky-200">
+                          <Badge variant="outline" className="text-[10px] bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/60">
                             Aktif
                           </Badge>
                         ) : (
@@ -552,11 +558,11 @@ export function PenugasanPeranSection() {
 
                     <div className="rounded-lg border p-3 bg-card space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                          <Users className="size-3.5 text-amber-600" /> Penanggung Jawab (PJ)
+                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                          <Users className="size-3.5 text-amber-600 dark:text-amber-400" /> Penanggung Jawab (PJ)
                         </span>
                         {unit.penanggungJawab ? (
-                          <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-700 border-amber-200">
+                          <Badge variant="outline" className="text-[10px] bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60">
                             Aktif
                           </Badge>
                         ) : (
@@ -660,34 +666,34 @@ export function PenugasanPeranSection() {
       >
         <div className="space-y-4 text-xs">
           {assignError && (
-            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-              <AlertCircle className="size-4 shrink-0 text-rose-600" />
+            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 text-xs flex items-center gap-2">
+              <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
               <span>{assignError}</span>
             </div>
           )}
 
           {currentOfficial && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-2">
-              <div className="flex items-center gap-2 font-semibold text-amber-900">
-                <RefreshCw className="size-4 text-amber-600" />
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/40 p-4 space-y-2">
+              <div className="flex items-center gap-2 font-semibold text-amber-900 dark:text-amber-200">
+                <RefreshCw className="size-4 text-amber-600 dark:text-amber-400" />
                 <span>Ringkasan Pergantian Pejabat</span>
               </div>
-              <div className="flex items-center justify-between text-xs text-amber-800">
+              <div className="flex items-center justify-between text-xs text-amber-800 dark:text-amber-200">
                 <div>
-                  <p className="text-[11px] text-amber-700">Pejabat Saat Ini:</p>
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300">Pejabat Saat Ini:</p>
                   <p className="font-semibold">{currentOfficial.nama}</p>
                   <p className="text-[10px] font-mono">NIP: {currentOfficial.nip}</p>
                 </div>
-                <ArrowRight className="size-4 text-amber-600" />
+                <ArrowRight className="size-4 text-amber-600 dark:text-amber-400" />
                 <div>
-                  <p className="text-[11px] text-amber-700">Akan Digantikan Oleh:</p>
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300">Akan Digantikan Oleh:</p>
                   <p className="font-semibold">
                     {pegawaiList.find((p) => p.nip === newPegawaiNip)?.nama || "(Pilih pegawai di bawah)"}
                   </p>
                   <p className="text-[10px] font-mono">{newPegawaiNip || "-"}</p>
                 </div>
               </div>
-              <p className="text-[10px] text-amber-700 pt-1 border-t border-amber-200">
+              <p className="text-[10px] text-amber-700 dark:text-amber-300 pt-1 border-t border-amber-200 dark:border-amber-800/60">
                 Penugasan pejabat lama akan otomatis diarsipkan ke dalam Buku Riwayat Unit dengan status berakhir pada{" "}
                 {newTanggalMulai}.
               </p>
@@ -717,7 +723,7 @@ export function PenugasanPeranSection() {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-semibold text-foreground">
                 Nomor SK Penugasan <span className="text-rose-500">*</span>
@@ -772,15 +778,15 @@ export function PenugasanPeranSection() {
       >
         <div className="space-y-4 text-xs">
           {nonUnitError && (
-            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-              <AlertCircle className="size-4 shrink-0 text-rose-600" />
+            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 text-xs flex items-center gap-2">
+              <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
               <span>{nonUnitError}</span>
             </div>
           )}
 
-          <div className="rounded-lg border bg-sky-50/70 border-sky-200 px-3 py-2 flex items-center justify-between">
-            <span className="text-xs font-medium text-sky-900">Peran Otoritas</span>
-            <Badge className="text-xs bg-sky-100 text-sky-800 border-sky-200">Verifikator</Badge>
+          <div className="rounded-lg border bg-sky-50/70 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800/60 px-3 py-2 flex items-center justify-between">
+            <span className="text-xs font-medium text-sky-900 dark:text-sky-200">Peran Otoritas</span>
+            <Badge className="text-xs bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200 border-sky-200 dark:border-sky-800/60">Verifikator</Badge>
           </div>
 
           <div>
@@ -806,7 +812,7 @@ export function PenugasanPeranSection() {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-semibold text-foreground">
                 Nomor SK <span className="text-rose-500">*</span>

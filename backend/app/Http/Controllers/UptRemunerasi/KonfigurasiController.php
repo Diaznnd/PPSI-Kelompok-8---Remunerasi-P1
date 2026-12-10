@@ -4,19 +4,19 @@ namespace App\Http\Controllers\UptRemunerasi;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\KonfigurasiSistem;
 use App\Models\ParameterRemunerasi;
 use App\Services\PeriodeLockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 
 class KonfigurasiController extends Controller
 {
     protected function authorizeUpt(Request $request): void
     {
         $user = $request->user();
-        if (!$user || !$user->hasRole('upt_remunerasi')) {
+        if (! $user || ! $user->hasRole('upt_remunerasi')) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang sebagai UPT Remunerasi.');
         }
     }
@@ -33,7 +33,6 @@ class KonfigurasiController extends Controller
             'batas_pengajuan' => $this->getBatasPengajuan(),
             'mode_sistem' => $this->getModeSistem(),
             'fitur' => [
-                'auto_hitung_pajak' => $this->getFiturStatus('auto_hitung_pajak'),
                 'notifikasi_otomatis' => $this->getFiturStatus('notifikasi_otomatis'),
                 'validasi_ketat' => $this->getFiturStatus('validasi_ketat'),
             ],
@@ -55,8 +54,8 @@ class KonfigurasiController extends Controller
         ]);
 
         $periodeSebelum = $this->getPeriodeAktif();
-        
-        Cache::put('periode_aktif', $validated['periode'], now()->addMonths(3));
+
+        KonfigurasiSistem::simpan('periode_aktif', $validated['periode'], $request->user()->NIP);
 
         // Audit log
         AuditLog::create([
@@ -88,8 +87,8 @@ class KonfigurasiController extends Controller
         ]);
 
         $batasSebelum = $this->getBatasPengajuan();
-        
-        Cache::put('batas_pengajuan', $validated['tanggal'], now()->addMonths(3));
+
+        KonfigurasiSistem::simpan('batas_pengajuan', (int) $validated['tanggal'], $request->user()->NIP);
 
         // Audit log
         AuditLog::create([
@@ -122,8 +121,8 @@ class KonfigurasiController extends Controller
         ]);
 
         $modeSebelum = $this->getModeSistem();
-        
-        Cache::put('mode_sistem', $validated['mode'], now()->addDays(1));
+
+        KonfigurasiSistem::simpan('mode_sistem', $validated['mode'], $request->user()->NIP);
 
         // Audit log
         AuditLog::create([
@@ -151,13 +150,13 @@ class KonfigurasiController extends Controller
         $this->authorizeUpt($request);
 
         $validated = $request->validate([
-            'fitur' => 'required|string|in:auto_hitung_pajak,notifikasi_otomatis,validasi_ketat',
+            'fitur' => 'required|string|in:notifikasi_otomatis,validasi_ketat',
             'aktif' => 'required|boolean',
         ]);
 
         $statusSebelum = $this->getFiturStatus($validated['fitur']);
-        
-        Cache::put("fitur_{$validated['fitur']}", $validated['aktif'], now()->addMonths(1));
+
+        KonfigurasiSistem::simpan("fitur_{$validated['fitur']}", (bool) $validated['aktif'], $request->user()->NIP);
 
         // Audit log
         AuditLog::create([
@@ -219,11 +218,8 @@ class KonfigurasiController extends Controller
             ]);
         }
 
-        // Clear cache parameter
-        Cache::forget('parameter_remunerasi');
-
         return response()->json([
-            'message' => count($updated) . ' parameter berhasil diperbarui.',
+            'message' => count($updated).' parameter berhasil diperbarui.',
             'updated' => $updated,
         ]);
     }
@@ -241,7 +237,6 @@ class KonfigurasiController extends Controller
             'batas_pengajuan' => $this->getBatasPengajuan(),
             'mode_sistem' => $this->getModeSistem(),
             'fitur' => [
-                'auto_hitung_pajak' => $this->getFiturStatus('auto_hitung_pajak'),
                 'notifikasi_otomatis' => $this->getFiturStatus('notifikasi_otomatis'),
                 'validasi_ketat' => $this->getFiturStatus('validasi_ketat'),
             ],
@@ -253,9 +248,9 @@ class KonfigurasiController extends Controller
             ]),
         ];
 
-        // Simpan backup ke cache dengan TTL 30 hari
-        $backupKey = 'backup_config_' . now()->timestamp;
-        Cache::put($backupKey, $backup, now()->addDays(30));
+        // Simpan backup permanen ke tabel konfigurasi_sistem
+        $backupKey = 'backup_config_'.now()->timestamp;
+        KonfigurasiSistem::simpan($backupKey, $backup, $request->user()->NIP);
 
         return response()->json([
             'message' => 'Backup konfigurasi berhasil dibuat.',
@@ -298,40 +293,131 @@ class KonfigurasiController extends Controller
         ]);
     }
 
+    /**
+     * Pengaturan penandatangan & pola penomoran dokumen (Dokumen Template).
+     * GET /api/upt-remunerasi/konfigurasi/dokumen
+     */
+    public function dokumen(Request $request): JsonResponse
+    {
+        $this->authorizeUpt($request);
+
+        return response()->json(['data' => $this->getPengaturanDokumen()]);
+    }
+
+    /**
+     * Simpan pengaturan penandatangan & pola penomoran dokumen secara permanen.
+     * PUT /api/upt-remunerasi/konfigurasi/dokumen
+     */
+    public function updateDokumen(Request $request): JsonResponse
+    {
+        $this->authorizeUpt($request);
+
+        $aturanPenandatangan = fn (string $p): array => [
+            "{$p}" => 'required|array',
+            "{$p}.nama" => 'required|string|max:150',
+            "{$p}.nip" => 'required|string|max:30',
+            "{$p}.jabatan" => 'required|string|max:150',
+            "{$p}.pangkatGolongan" => 'nullable|string|max:100',
+            "{$p}.nomorSk" => 'nullable|string|max:100',
+            "{$p}.berlakuMulai" => 'nullable|date',
+        ];
+
+        $validated = $request->validate(array_merge(
+            $aturanPenandatangan('kepalaUpt'),
+            $aturanPenandatangan('penanggungJawab'),
+            [
+                'formatNomorAmprah' => 'required|string|max:100',
+                'formatNomorRekap' => 'required|string|max:100',
+                'kotaTandaTangan' => 'required|string|max:60',
+            ]
+        ), [
+            '*.nama.required' => 'Nama penandatangan wajib diisi.',
+            '*.nip.required' => 'NIP penandatangan wajib diisi.',
+            '*.jabatan.required' => 'Jabatan naskah dinas wajib diisi.',
+        ]);
+
+        $sebelum = $this->getPengaturanDokumen();
+        KonfigurasiSistem::simpan('pengaturan_dokumen', $validated, $request->user()->NIP);
+
+        AuditLog::create([
+            'NIP' => $request->user()->NIP,
+            'aksi' => 'Update Pengaturan Dokumen',
+            'objek_type' => 'Konfigurasi',
+            'objek_id' => null,
+            'nilai_sebelum' => $sebelum,
+            'nilai_sesudah' => $validated,
+            'alasan' => 'Perubahan penandatangan & pola penomoran dokumen resmi',
+            'dicatat_at' => Carbon::now(),
+        ]);
+
+        return response()->json([
+            'message' => 'Pengaturan penandatangan & format nomor dokumen berhasil disimpan.',
+            'data' => $validated,
+        ]);
+    }
+
     // ==========================================
     // HELPER METHODS
     // ==========================================
 
     protected function getPeriodeAktif(): string
     {
-        return Cache::get('periode_aktif', now()->format('Y-m'));
+        return (string) KonfigurasiSistem::ambil('periode_aktif', PeriodeLockService::periodeBerjalan());
     }
 
     protected function getBatasPengajuan(): int
     {
-        return (int) Cache::get('batas_pengajuan', 5);
+        return (int) KonfigurasiSistem::ambil('batas_pengajuan', 5);
     }
 
     protected function getModeSistem(): string
     {
-        return Cache::get('mode_sistem', 'normal');
+        return (string) KonfigurasiSistem::ambil('mode_sistem', 'normal');
     }
 
     protected function getFiturStatus(string $fitur): bool
     {
-        return (bool) Cache::get("fitur_{$fitur}", true);
+        return (bool) KonfigurasiSistem::ambil("fitur_{$fitur}", true);
     }
 
     protected function getParameterRemunerasi(): array
     {
-        return Cache::remember('parameter_remunerasi', now()->addHours(6), function () {
-            return ParameterRemunerasi::all()->map(fn ($p) => [
-                'id' => $p->id,
-                'kode' => $p->kode,
-                'kategori' => $p->kategori,
-                'nilai' => (float) $p->nilai,
-                'berlaku_mulai' => $p->berlaku_mulai?->format('Y-m-d'),
-            ])->toArray();
-        });
+        return ParameterRemunerasi::all()->map(fn ($p) => [
+            'id' => $p->id,
+            'kode' => $p->kode,
+            'kategori' => $p->kategori,
+            'nilai' => (float) $p->nilai,
+            'berlaku_mulai' => $p->berlaku_mulai?->format('Y-m-d'),
+        ])->toArray();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function getPengaturanDokumen(): array
+    {
+        $bawaan = [
+            'kepalaUpt' => [
+                'nama' => '',
+                'nip' => '',
+                'jabatan' => 'Kepala UPT Remunerasi',
+                'pangkatGolongan' => '',
+                'nomorSk' => '',
+                'berlakuMulai' => null,
+            ],
+            'penanggungJawab' => [
+                'nama' => '',
+                'nip' => '',
+                'jabatan' => 'Wakil Rektor II (Bidang Keuangan & Umum)',
+                'pangkatGolongan' => '',
+                'nomorSk' => '',
+                'berlakuMulai' => null,
+            ],
+            'formatNomorAmprah' => 'AMP/P1/{TAHUN}/{BULAN}/{UNIT}/{URUT}',
+            'formatNomorRekap' => 'REKAP/P1/{TAHUN}/{BULAN}/{URUT}',
+            'kotaTandaTangan' => 'Padang',
+        ];
+
+        return array_replace_recursive($bawaan, (array) KonfigurasiSistem::ambil('pengaturan_dokumen', []));
     }
 }

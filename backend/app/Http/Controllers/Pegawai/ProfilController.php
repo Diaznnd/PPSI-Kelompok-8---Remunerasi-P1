@@ -7,6 +7,8 @@ use App\Models\HasilPerhitungan;
 use App\Models\Pegawai;
 use App\Models\Pengaduan;
 use App\Models\PresensiBulanan;
+use App\Services\PeriodeLockService;
+use App\Services\PresensiHarianService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -113,7 +115,7 @@ class ProfilController extends Controller
             ->where('status', '!=', 'Selesai')
             ->count();
 
-        $periodeAktifKode = $slipTerbaru?->periode ?: now()->format('Y-m');
+        $periodeAktifKode = $slipTerbaru?->periode ?: PeriodeLockService::periodeBerjalan();
         $periodeAktifLabel = $this->formatPeriodeLabel((string) $periodeAktifKode);
 
         $slipFormatted = null;
@@ -124,6 +126,8 @@ class ProfilController extends Controller
             $bulanSlip = $parts[1] ?? date('m');
             $nomorSlip = 'SLP-P1/'.$tahunSlip.'/'.$bulanSlip.'/'.str_pad((string) $slipTerbaru->id, 6, '0', STR_PAD_LEFT);
             $bruto = (float) ($slipTerbaru->p1_setelah_potongan ?? 0);
+            $remP1 = (float) ($slipTerbaru->p1_pertimbang ?? $slipTerbaru->p1_gross ?? 0);
+            $pengurangan = (float) ($slipTerbaru->pengurangan_rp ?? 0);
             $periodeSlipLabel = $this->formatPeriodeLabel((string) $slipTerbaru->periode);
 
             $slipFormatted = [
@@ -132,12 +136,13 @@ class ProfilController extends Controller
                 'nomor' => $nomorSlip,
                 'status' => 'Terverifikasi (Bruto)',
                 'bruto' => $bruto,
-                'netto' => $bruto,
                 // PascalCase keys untuk BerandaPage.tsx
                 'IDSlip' => $idSlip,
                 'Periode' => $periodeSlipLabel,
                 'NomorSlip' => $nomorSlip,
                 'StatusSlip' => 'Terverifikasi (Bruto)',
+                'RemunerasiP1' => $remP1,
+                'PenguranganKehadiran' => $pengurangan,
                 'JumlahBruto' => $bruto,
             ];
         }
@@ -213,8 +218,11 @@ class ProfilController extends Controller
             ->where('NIP', $nip)
             ->orderByDesc('id')
             ->get()
-            ->filter(fn ($pb) => $pb->presensiReport !== null)
-            ->map(function (PresensiBulanan $pb) use ($jenisPegawai) {
+            ->filter(fn ($pb) => $pb->presensiReport !== null);
+        $penanda = app(PresensiHarianService::class)->penandaHarian($records);
+
+        $records = $records
+            ->map(function (PresensiBulanan $pb) use ($jenisPegawai, $penanda) {
                 $rep = $pb->presensiReport;
                 $statusApp = $rep->status_approval ?? 'draft';
                 $tlDetail = [
@@ -238,6 +246,8 @@ class ProfilController extends Controller
                     'id' => $pb->id,
                     'periode' => $this->formatPeriodeLabel((string) $rep->periode),
                     'periode_kode' => $rep->periode,
+                    'presensi_report_id' => $rep->id,
+                    'bulan_absensi' => $rep->periode,
                     'status_approval' => $statusApp,
                     'bisa_pengaduan' => $statusApp !== 'disetujui',
                     'alasan_penolakan' => $rep->alasan_penolakan,
@@ -257,6 +267,7 @@ class ProfilController extends Controller
                     'daily_cells' => $pb->daily_cells ?? null,
                     'dikoreksi' => (bool) ($pb->dikoreksi ?? false),
                     'alasan_koreksi' => $pb->alasan_koreksi,
+                    'penanda_harian' => (object) ($penanda[$pb->id] ?? []),
                 ];
             })
             ->values();

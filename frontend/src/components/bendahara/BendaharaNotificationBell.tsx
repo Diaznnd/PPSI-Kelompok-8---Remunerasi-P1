@@ -214,9 +214,9 @@ export function BendaharaNotificationBell() {
   }
 
   const renderIcon = (tipe: BendaharaNotif["tipe"]) => {
-    if (tipe === "warning") return <TriangleAlert className="size-4 text-amber-600" />
-    if (tipe === "success") return <FileCheck2 className="size-4 text-emerald-600" />
-    return <Clock className="size-4 text-slate-600" />
+    if (tipe === "warning") return <TriangleAlert className="size-4 text-amber-600 dark:text-amber-400" />
+    if (tipe === "success") return <FileCheck2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+    return <Clock className="size-4 text-slate-600 dark:text-slate-300" />
   }
 
   return (
@@ -243,7 +243,7 @@ export function BendaharaNotificationBell() {
               Notifikasi Bendahara
             </DropdownMenuLabel>
             {unreadCount > 0 && (
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+              <span className="rounded-full border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
                 {unreadCount} baru
               </span>
             )}
@@ -252,7 +252,7 @@ export function BendaharaNotificationBell() {
             <button
               type="button"
               onClick={handleMarkAllRead}
-              className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[11px] font-medium text-emerald-700 transition-colors hover:bg-emerald-50"
+              className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 transition-colors hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
             >
               <CheckCheck className="size-3" />
               Tandai semua sudah dibaca
@@ -273,7 +273,7 @@ export function BendaharaNotificationBell() {
                 onSelect={() => handleOpenNotif(item)}
                 className={cn(
                   "flex cursor-pointer items-start gap-3 rounded-none px-3.5 py-3 text-xs focus:bg-muted/60",
-                  !item.dibaca && "bg-emerald-50/40"
+                  !item.dibaca && "bg-emerald-50/40 dark:bg-emerald-950/40"
                 )}
               >
                 <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border bg-card">
@@ -281,7 +281,7 @@ export function BendaharaNotificationBell() {
                 </div>
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className={cn("truncate font-semibold text-foreground", !item.dibaca && "text-emerald-950")}>
+                    <span className={cn("truncate font-semibold text-foreground", !item.dibaca && "text-emerald-950 dark:text-emerald-100")}>
                       {item.judul}
                     </span>
                     {!item.dibaca && <span className="size-2 shrink-0 rounded-full bg-emerald-600" />}

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Pegawai;
 use App\Http\Controllers\Controller;
 use App\Models\HasilPerhitungan;
 use App\Models\Pegawai;
+use App\Services\PeriodeLockService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ class SlipController extends Controller
 {
     protected function formatSlipItem(HasilPerhitungan $item, array $profilPegawai, int $idx = 0): array
     {
-        $periodeStr = $this->formatPeriodeLabel((string) ($item->periode ?? now()->format('Y-m')));
+        $periodeStr = $this->formatPeriodeLabel((string) ($item->periode ?? PeriodeLockService::periodeBerjalan()));
 
         $parts = explode('-', (string) $item->periode);
         $tahun = $parts[0] ?? date('Y');
@@ -28,10 +29,7 @@ class SlipController extends Controller
         $remP1 = (float) ($item->p1_pertimbang ?? $item->p1_gross ?? 0);
         $pengurangan = (float) ($item->pengurangan_rp ?? 0);
         $bruto = (float) ($item->p1_setelah_potongan ?? max(0, $remP1 - $pengurangan));
-        // Sesuai alur bisnis: SIREMUN-P1 menghitung & memverifikasi hingga Bruto; pajak & Netto final dihitung BPP di SAKU
-        $pph21 = 0.0;
-        $pphTer = 0.0;
-        $netto = $bruto;
+        // SIREMUN-P1 hanya menghitung & memverifikasi hingga Bruto; pajak & netto final diproses BPP di SAKU
         $totalPersen = (float) ($item->total_persen_potongan ?? $item->persen_potongan_hadir ?? 0);
 
         $rawRincian = is_array($item->rincian_potongan) && count($item->rincian_potongan) > 0
@@ -122,9 +120,6 @@ class SlipController extends Controller
             'totalPersen' => $totalPersen.'%',
             'pengurangan' => $pengurangan,
             'bruto' => $bruto,
-            'pph21' => $pph21,
-            'pphTer' => $pphTer,
-            'netto' => $netto,
             'komponen' => $komponen,
             'pegawai' => $profilPegawai,
             // PascalCase keys (digunakan oleh SlipListPage.tsx & SlipDetailPage.tsx)
@@ -336,7 +331,7 @@ class SlipController extends Controller
             }
         }
 
-        // Ambil data rekap kehadiran & netto
+        // Ambil data rekap kehadiran & bruto
         $presensi = $slip->presensiBulanan;
         $absensi = $data['absensi'] ?? [];
         $hariKerja = (int) ($absensi['hari_kerja'] ?? $presensi?->hari_kerja ?? 22);
@@ -350,7 +345,7 @@ class SlipController extends Controller
             'pegawai' => $pegawai,
             'logoBase64' => $logoBase64,
             'nomorSlip' => $nomorSlip,
-            'periode' => $data['Periode'] ?? $this->formatPeriodeLabel((string) ($slip->periode ?? now()->format('Y-m'))),
+            'periode' => $data['Periode'] ?? $this->formatPeriodeLabel((string) ($slip->periode ?? PeriodeLockService::periodeBerjalan())),
             'nama' => $pegawai['Nama'] ?? ($slip->pegawai?->nama ?? 'Pegawai'),
             'nip' => $nip,
             'npwp' => $pegawai['NPWP'] ?? ($slip->pegawai?->npwp ?? '-'),
@@ -370,9 +365,6 @@ class SlipController extends Controller
             'statusHukdis' => 'Tidak Ada Hukuman Disiplin',
             'totalPersenPotongan' => $data['TotalPersenPengurangan'] ?? 0,
             'penguranganKehadiran' => number_format((float) ($data['PenguranganKehadiran'] ?? 0), 0, ',', '.'),
-            'jumlahBruto' => number_format((float) ($data['JumlahBruto'] ?? 0), 0, ',', '.'),
-            'pajakPph21' => number_format((float) ($data['PajakPPh21'] ?? 0), 0, ',', '.'),
-            'pajakTer' => number_format((float) ($data['PajakTER'] ?? 0), 0, ',', '.'),
             'jumlahBruto' => number_format($brutoFloat, 0, ',', '.'),
             'terbilang' => trim($this->angkaKeTerbilang((int) round($brutoFloat))).' Rupiah',
             'waktuCetak' => date('d/m/Y H:i:s'),
@@ -555,16 +547,24 @@ class SlipController extends Controller
 
         if (! empty($rincian['is_cpns'])) {
             $tambahan[] = [
-                'label' => 'CPNS / CPT-PTNBH',
+                'label' => 'Status CPNS',
                 'persen' => $rincian['cpns_persen'] ?? 20,
                 'nominal' => $rincian['cpns_rp'] ?? 0,
+            ];
+        }
+
+        if (! empty($rincian['is_cpt'])) {
+            $tambahan[] = [
+                'label' => 'Status CPT-PTNBH',
+                'persen' => $rincian['cpt_persen'] ?? 20,
+                'nominal' => $rincian['cpt_rp'] ?? 0,
             ];
         }
 
         if (! empty($rincian['is_tubel'])) {
             $tambahan[] = [
                 'label' => 'Tugas Belajar',
-                'persen' => $rincian['tubel_persen'] ?? 25,
+                'persen' => $rincian['tubel_persen'] ?? 40,
                 'nominal' => $rincian['tubel_rp'] ?? 0,
             ];
         }

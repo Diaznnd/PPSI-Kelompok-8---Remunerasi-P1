@@ -70,21 +70,21 @@ export default function UsulanJabatanPjPage() {
     const s = status.toLowerCase()
     if (s.includes("menunggu")) {
       return (
-        <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-700 text-[10px]">
+        <Badge variant="outline" className="border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[10px]">
           Menunggu Persetujuan
         </Badge>
       )
     }
     if (s.includes("disetujui") || s.includes("ditetapkan")) {
       return (
-        <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px]">
+        <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px]">
           Disetujui
         </Badge>
       )
     }
     if (s.includes("ditolak")) {
       return (
-        <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700 text-[10px]">
+        <Badge variant="outline" className="border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[10px]">
           Ditolak
         </Badge>
       )
@@ -115,7 +115,7 @@ export default function UsulanJabatanPjPage() {
         >
           <div className="flex items-start justify-between">
             <p className="text-xs font-medium text-muted-foreground">Menunggu Persetujuan</p>
-            <span className="rounded-lg bg-amber-50 p-1.5 text-amber-700">
+            <span className="rounded-lg bg-amber-50 dark:bg-amber-950/40 p-1.5 text-amber-700 dark:text-amber-300">
               <Clock className="size-4" />
             </span>
           </div>
@@ -133,7 +133,7 @@ export default function UsulanJabatanPjPage() {
         >
           <div className="flex items-start justify-between">
             <p className="text-xs font-medium text-muted-foreground">Disetujui</p>
-            <span className="rounded-lg bg-emerald-50 p-1.5 text-emerald-700">
+            <span className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 p-1.5 text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="size-4" />
             </span>
           </div>
@@ -151,7 +151,7 @@ export default function UsulanJabatanPjPage() {
         >
           <div className="flex items-start justify-between">
             <p className="text-xs font-medium text-muted-foreground">Ditolak</p>
-            <span className="rounded-lg bg-rose-50 p-1.5 text-rose-700">
+            <span className="rounded-lg bg-rose-50 dark:bg-rose-950/40 p-1.5 text-rose-700 dark:text-rose-300">
               <XCircle className="size-4" />
             </span>
           </div>
@@ -249,7 +249,7 @@ export default function UsulanJabatanPjPage() {
                         </span>
                       </div>
                       {item.unit_baru && (
-                        <p className="mt-0.5 text-[10px] text-sky-700">
+                        <p className="mt-0.5 text-[10px] text-sky-700 dark:text-sky-300">
                           Mutasi: {item.unit} → {item.unit_baru}
                         </p>
                       )}

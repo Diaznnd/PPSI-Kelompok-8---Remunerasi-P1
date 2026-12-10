@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { Link } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { CheckCircle2, Inbox, Search, type LucideIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -16,7 +16,9 @@ const cocok: Record<Tab, (s: StatusAduan) => boolean> = { perlu: (s) => s === "D
 export default function PengaduanKepegawaianPage() {
   const [pengaduan, setPengaduan] = useState<AduanKep[]>([])
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<Tab>("perlu")
+  const [searchParams] = useSearchParams()
+  const tabAwal = searchParams.get("tab")
+  const [tab, setTab] = useState<Tab>(tabAwal === "selesai" || tabAwal === "semua" ? tabAwal : "perlu")
   const [q, setQ] = useState("")
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export default function PengaduanKepegawaianPage() {
   }, [])
   const n = (t: Tab) => pengaduan.filter((a) => cocok[t](a.status)).length
   const rows = useMemo(() => pengaduan.filter((a) => cocok[tab](a.status)).filter((a) => (a.id + a.nama + a.isi).toLowerCase().includes(q.toLowerCase())), [pengaduan, tab, q])
-  const kartu: [Tab, string, LucideIcon, string][] = [["perlu", "Perlu ditanggapi", Inbox, "bg-sky-100 text-sky-700"], ["selesai", "Selesai", CheckCircle2, "bg-emerald-100 text-emerald-700"]]
+  const kartu: [Tab, string, LucideIcon, string][] = [["perlu", "Perlu ditanggapi", Inbox, "bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300"], ["selesai", "Selesai", CheckCircle2, "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300"]]
 
   return (
     <>

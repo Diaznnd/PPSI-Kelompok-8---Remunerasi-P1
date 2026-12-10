@@ -21,6 +21,7 @@ import {
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { Badge } from "@/components/ui/badge"
 import { buatDaftarPeriode, kodeKeLabelPeriode } from "@/lib/periode"
+import { OPSI_STATUS_PENGAJUAN, cocokFilterStatus } from "@/lib/statusPengajuan"
 
 type MonitoringRow = UPTPengajuan & {
   terakhirDiperbarui?: string
@@ -75,7 +76,7 @@ export default function PantauStatusUPTPage() {
       try {
         const [monitoringRes, usulanRes] = await Promise.all([
           uptRemunerasiService.getMonitoringStatus(periodeFilter),
-          uptRemunerasiService.getPenetapanJabatanList(),
+          uptRemunerasiService.getUsulanJabatanMonitoring(),
         ])
         const rawMonitoring = Array.isArray(monitoringRes?.monitoring)
           ? monitoringRes.monitoring
@@ -90,7 +91,6 @@ export default function PantauStatusUPTPage() {
           bendahara: item.bendahara ?? "Belum Ditugaskan",
           pegawai: Number(item.jumlah_pegawai ?? item.pegawai ?? 0),
           total: Number(item.total_bruto ?? item.total ?? 0),
-          netto: Number(item.total_netto ?? item.netto ?? 0),
           status: item.status ?? "belum_mengajukan",
           diajukanPada: item.diajukanPada ?? undefined,
           terakhirDiperbarui: item.terakhir_diperbarui ?? item.diajukanPada ?? "Belum diajukan",
@@ -139,13 +139,7 @@ export default function PantauStatusUPTPage() {
     return pengajuanList.filter((item) => {
       const matchPeriode = periodeFilter === "semua" || item.periode === periodeFilter
       const matchUnit = unitFilter === "semua" || item.unit === unitFilter
-      const stLower = String(item.status || "").toLowerCase()
-      const matchStatus =
-        statusFilter === "semua" ||
-        stLower === statusFilter ||
-        (statusFilter === "terverifikasi" && stLower === "diverifikasi") ||
-        (statusFilter === "diverifikasi" && stLower === "terverifikasi") ||
-        (statusFilter === "amprah_tersedia" && ["selesai", "disetujui", "disahkan", "netto_ditetapkan"].includes(stLower))
+      const matchStatus = cocokFilterStatus(item.status, statusFilter)
       return matchPeriode && matchUnit && matchStatus
     })
   }, [pengajuanList, periodeFilter, unitFilter, statusFilter])
@@ -153,10 +147,7 @@ export default function PantauStatusUPTPage() {
   const filteredUsulan = useMemo(() => {
     return usulanList.filter((item) => {
       const matchUnit = unitFilter === "semua" || item.unit === unitFilter
-      const matchStatus =
-        statusFilter === "semua" ||
-        item.status === statusFilter ||
-        (statusFilter === "terverifikasi" && item.status === "diverifikasi")
+      const matchStatus = statusFilter === "semua" || item.status === statusFilter
       return matchUnit && matchStatus
     })
   }, [usulanList, unitFilter, statusFilter])
@@ -426,10 +417,9 @@ export default function PantauStatusUPTPage() {
               <>
                 <option value="belum_mengajukan">Belum Mengajukan</option>
                 <option value="draft">Draft</option>
-                <option value="diajukan">Menunggu Verifikasi</option>
-                <option value="dikembalikan">Dikembalikan</option>
-                <option value="diverifikasi">Diverifikasi</option>
-                <option value="amprah_tersedia">Amprah Bruto Terbit</option>
+                {OPSI_STATUS_PENGAJUAN.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
               </>
             ) : (
               <>
@@ -497,7 +487,7 @@ export default function PantauStatusUPTPage() {
               ]}
               totalLabel="Total Bruto"
               totalValue={
-                <RupiahText value={selectedPengajuan.total} className="font-semibold text-emerald-700" />
+                <RupiahText value={selectedPengajuan.total} className="font-semibold text-emerald-700 dark:text-emerald-300" />
               }
             />
 

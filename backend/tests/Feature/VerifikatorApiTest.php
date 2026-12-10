@@ -3,13 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Akun;
+use App\Models\Amprah;
 use App\Models\AuditLog;
 use App\Models\Grade;
-use App\Models\HasilPerhitungan;
 use App\Models\Jabatan;
 use App\Models\Pegawai;
 use App\Models\PengajuanP1;
-use App\Models\RiwayatStatus;
 use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -19,10 +18,11 @@ use Tests\TestCase;
 class VerifikatorApiTest extends TestCase
 {
     use DatabaseTransactions;
+
     protected function authenticateVerifikator(): Akun
     {
         $akun = Akun::where('username', '4')->first();
-        if (!$akun) {
+        if (! $akun) {
             $akun = Akun::create([
                 'username' => '4',
                 'password' => bcrypt('4'),
@@ -31,6 +31,7 @@ class VerifikatorApiTest extends TestCase
             ]);
         }
         Sanctum::actingAs($akun, ['*']);
+
         return $akun;
     }
 
@@ -40,7 +41,7 @@ class VerifikatorApiTest extends TestCase
 
         return PengajuanP1::create([
             'unit_id' => $fti->id,
-            'nomor_pengajuan' => 'P1-2026-09-FTI-TEST-' . uniqid(),
+            'nomor_pengajuan' => 'P1-2026-09-FTI-TEST-'.uniqid(),
             'pengajuan_ke' => 1,
             'status' => 'diajukan',
             'total_remunerasi' => 51000000,
@@ -83,10 +84,21 @@ class VerifikatorApiTest extends TestCase
      */
     public function test_fr21_dan_fr22_login_logout_verifikator(): void
     {
-        // Login berhasil dengan akun Verifikator (username 4 / password 4)
+        // Login berhasil dengan akun Verifikator (dibuat khusus untuk pengujian)
+        $username = 'verif-uji-'.uniqid();
+        Akun::create([
+            'username' => $username,
+            'password' => bcrypt('rahasia-uji'),
+            'peran' => 'verifikator',
+            'aktif' => true,
+        ]);
+
+        $this->postJson('/api/login', ['username' => $username, 'password' => 'salah'])
+            ->assertStatus(422);
+
         $resLogin = $this->postJson('/api/login', [
-            'username' => '4',
-            'password' => '4',
+            'username' => $username,
+            'password' => 'rahasia-uji',
         ]);
         $resLogin->assertStatus(200)
             ->assertJsonPath('akun.peran', 'verifikator');
@@ -95,13 +107,13 @@ class VerifikatorApiTest extends TestCase
         $this->assertNotEmpty($token);
 
         // Akses endpoint beranda verifikator dengan token
-        $resDashboard = $this->withHeader('Authorization', 'Bearer ' . $token)
+        $resDashboard = $this->withHeader('Authorization', 'Bearer '.$token)
             ->getJson('/api/verifikator/dashboard');
         $resDashboard->assertStatus(200)
             ->assertJsonStructure(['statistik', 'antrean', 'jadwal_tahapan']);
 
         // Logout
-        $resLogout = $this->withHeader('Authorization', 'Bearer ' . $token)
+        $resLogout = $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/logout');
         $resLogout->assertStatus(200);
     }
@@ -163,7 +175,7 @@ class VerifikatorApiTest extends TestCase
         $this->assertDatabaseHas('audit_log', [
             'objek_type' => 'PengajuanP1',
             'objek_id' => $pengajuan->id,
-            'aksi' => 'Menyetujui pengajuan',
+            'aksi' => 'Verifikasi Pengajuan P1 (Bruto)',
         ]);
     }
 
@@ -229,57 +241,29 @@ class VerifikatorApiTest extends TestCase
     }
 
     /**
-     * FR-24: Memverifikasi Perubahan Jabatan/Grade - Menyetujui ke UPT Remunerasi
+     * FR-24: Usulan jabatan/grade kini disetujui oleh PJ Unit; Verifikator hanya dapat melihat (read-only).
      */
-    public function test_fr24_setujui_usulan_jabatan(): void
+    public function test_fr24_verifikator_tidak_dapat_menyetujui_atau_mengembalikan_usulan_jabatan(): void
     {
         $this->authenticateVerifikator();
         $usulan = $this->setupUsulanUji();
+        $statusAwal = $usulan->status;
 
-        $res = $this->postJson("/api/verifikator/jabatan/{$usulan->id}/setujui", [
+        $this->postJson("/api/verifikator/jabatan/{$usulan->id}/setujui", [
             'catatan' => 'SK dan SPMT sesuai ketentuan.',
-        ]);
+        ])->assertNotFound();
 
-        $res->assertStatus(200)
-            ->assertJsonPath('data.status', 'Diverifikasi');
+        $this->postJson("/api/verifikator/jabatan/{$usulan->id}/kembalikan", [
+            'alasan' => 'Dokumen SPMT belum ditandatangani oleh pejabat yang berwenang.',
+        ])->assertNotFound();
 
         $this->assertDatabaseHas('usulan_jabatan', [
             'id' => $usulan->id,
-            'status' => 'diverifikasi',
+            'status' => $statusAwal,
         ]);
-
-        $this->assertDatabaseHas('audit_log', [
+        $this->assertDatabaseMissing('audit_log', [
             'objek_type' => 'UsulanJabatan',
             'objek_id' => $usulan->id,
-            'aksi' => 'Menyetujui usulan jabatan',
-        ]);
-    }
-
-    /**
-     * FR-24: Memverifikasi Perubahan Jabatan/Grade - Mengembalikan dengan catatan alasan wajib
-     */
-    public function test_fr24_kembalikan_usulan_jabatan_dengan_dan_tanpa_catatan(): void
-    {
-        $this->authenticateVerifikator();
-        $usulan = $this->setupUsulanUji();
-
-        // 1. Pengembalian tanpa catatan alasan -> Wajib ditolak (422)
-        $this->postJson("/api/verifikator/jabatan/{$usulan->id}/kembalikan", [
-            'alasan' => '',
-        ])->assertStatus(422);
-
-        // 2. Pengembalian dengan catatan alasan sah -> Sukses (200)
-        $res = $this->postJson("/api/verifikator/jabatan/{$usulan->id}/kembalikan", [
-            'alasan' => 'Dokumen SPMT belum ditandatangani oleh pejabat yang berwenang.',
-        ]);
-
-        $res->assertStatus(200)
-            ->assertJsonPath('data.status', 'Dikembalikan');
-
-        $this->assertDatabaseHas('usulan_jabatan', [
-            'id' => $usulan->id,
-            'status' => 'dikembalikan',
-            'catatan_verifikator' => 'Dokumen SPMT belum ditandatangani oleh pejabat yang berwenang.',
         ]);
     }
 
@@ -309,22 +293,69 @@ class VerifikatorApiTest extends TestCase
     public function test_fr26_melihat_jejak_audit(): void
     {
         $this->authenticateVerifikator();
+        $fti = UnitKerja::firstOrCreate(['nama' => 'Fakultas Teknologi Informasi'], ['jenis' => 'Fakultas', 'aktif' => true]);
+        $feb = UnitKerja::firstOrCreate(['nama' => 'Fakultas Ekonomi dan Bisnis'], ['jenis' => 'Fakultas', 'aktif' => true]);
 
-        // Buat satu audit log uji
-        AuditLog::create([
-            'NIP' => '198204152008011002',
-            'unit_id' => 1,
-            'aksi' => 'Menyetujui pengajuan',
-            'objek_type' => 'PengajuanP1',
-            'objek_id' => 1,
-            'nilai_sebelum' => ['status' => 'diajukan'],
-            'nilai_sesudah' => ['status' => 'diverifikasi'],
+        $usulan = $this->setupUsulanUji();
+
+        $log = AuditLog::create([
+            'NIP' => $usulan->NIP,
+            'unit_id' => $fti->id,
+            'aksi' => 'Menyetujui Usulan Mutasi (Teruskan ke Unit Tujuan)',
+            'objek_type' => 'UsulanJabatan',
+            'objek_id' => $usulan->id,
+            'nilai_sebelum' => ['status' => 'menunggu_pj'],
+            'nilai_sesudah' => ['status' => 'menunggu_kepegawaian_tujuan', 'unit_baru_id' => $feb->id],
             'alasan' => 'Pengujian jejak audit verifikator',
             'dicatat_at' => now(),
         ]);
 
         $res = $this->getJson('/api/verifikator/audit');
-        $res->assertStatus(200)
-            ->assertJsonStructure(['total', 'data']);
+        $res->assertOk()->assertJsonStructure(['total', 'data']);
+
+        $item = collect($res->json('data'))->firstWhere('id', (string) $log->id);
+        $this->assertSame('Penanggung Jawab Unit', $item['peran']);
+        $this->assertStringStartsWith('Usulan JBG-', $item['objek']);
+        $this->assertSame([
+            ['field' => 'status', 'label' => 'Status', 'sebelum' => 'Menunggu PJ Unit', 'sesudah' => 'Menunggu Kepegawaian Unit Tujuan', 'berubah' => true],
+            ['field' => 'unit_baru_id', 'label' => 'Unit Tujuan', 'sebelum' => '-', 'sesudah' => 'Fakultas Ekonomi dan Bisnis', 'berubah' => true],
+        ], $item['perubahan']);
+    }
+
+    public function test_verifikator_dapat_melihat_dan_mengekspor_amprah(): void
+    {
+        $this->authenticateVerifikator();
+        $pengajuan = $this->setupPengajuanUji();
+        $pengajuan->update(['status' => 'amprah_tersedia', 'periode' => '2026-09']);
+
+        $amprah = Amprah::create([
+            'pengajuan_id' => $pengajuan->id,
+            'nomor_amprah' => 'AMP-UJI-'.$pengajuan->id,
+            'kelompok' => 'Semua Pegawai',
+            'status' => 'terbit',
+            'total_bruto' => 50250000,
+            'jumlah_pegawai' => 0,
+            'tanggal_terbit' => now(),
+            'psk_nama' => 'Ketua UPT Uji',
+        ]);
+
+        $this->getJson('/api/verifikator/pengajuan')
+            ->assertOk()
+            ->assertJsonFragment(['raw_id' => $pengajuan->id, 'amprah_id' => $amprah->id]);
+
+        $this->getJson("/api/verifikator/amprah/{$amprah->id}")
+            ->assertOk()
+            ->assertJson([
+                'nomor' => 'AMP-UJI-'.$pengajuan->id,
+                'unit_nama' => 'Fakultas Teknologi Informasi',
+                'periode' => 'September 2026',
+                'ppk_nama' => 'Ketua UPT Uji',
+                'readonly' => true,
+            ])
+            ->assertJsonStructure(['ringkasan' => ['pegawai', 'remP1', 'pengurangan', 'bruto'], 'data']);
+
+        $this->get("/api/verifikator/amprah/{$amprah->id}/excel")
+            ->assertOk()
+            ->assertDownload('Amprah_AMP-UJI-'.$pengajuan->id.'_2026-09.xlsx');
     }
 }

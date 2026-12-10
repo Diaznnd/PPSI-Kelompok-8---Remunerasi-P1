@@ -30,7 +30,7 @@ type SlipPegawaiStatus = "terbit" | "belum_terbit" | "gagal"
 type SlipPegawaiRow = {
   nip: string
   nama: string
-  grade: number
+  grade: number | null
   jabatan?: string
   statusKepegawaian?: string
   pengaliStatus?: number
@@ -40,7 +40,6 @@ type SlipPegawaiRow = {
   rekeningMasked: string
   nilaiJabatan: number
   remunerasiPerJabatan: number
-  tarifPajakPersen?: number
   rincianKehadiran?: any[]
   rincianHukdis?: string
   potonganHukdis?: number
@@ -79,7 +78,7 @@ export default function SlipDetailPage() {
         const mappedRows: SlipPegawaiRow[] = (found.pegawai_list || []).map((p: any) => ({
           nip: p.NIP || p.nip,
           nama: p.nama,
-          grade: p.grade || 1,
+          grade: p.grade ?? null,
           jabatan: p.jabatan || '',
           statusKepegawaian: p.status_kepegawaian || 'Aktif',
           pengaliStatus: p.pengali_status || 100,
@@ -89,7 +88,6 @@ export default function SlipDetailPage() {
           rekeningMasked: p.rekening_masked || "Bank Nagari •••• ****",
           nilaiJabatan: p.nilai_jabatan || 0,
           remunerasiPerJabatan: p.remun_per_jabatan || 0,
-          tarifPajakPersen: p.tarif_pajak_persen || 5,
           rincianKehadiran: p.rincian_kehadiran || [],
           rincianHukdis: p.rincian_hukdis || 'Tidak ada hukuman disiplin',
           potonganHukdis: p.potongan_hukdis || 0,
@@ -141,7 +139,7 @@ export default function SlipDetailPage() {
     },
     {
       header: "Grade",
-      cell: (r) => <Badge variant="outline" className="font-mono text-[11px]">G{r.grade}</Badge>,
+      cell: (r) => <Badge variant="outline" className="font-mono text-[11px]">{r.grade ? `G${r.grade}` : "-"}</Badge>,
       className: "w-20",
     },
     {
@@ -152,15 +150,15 @@ export default function SlipDetailPage() {
       header: "Status Slip",
       cell: (r) =>
         r.statusSlip === "terbit" ? (
-          <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[11px]">
+          <Badge className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/60 text-[11px]">
             Terbit
           </Badge>
         ) : r.statusSlip === "gagal" ? (
-          <Badge className="bg-rose-100 text-rose-800 border-rose-200 text-[11px]">
+          <Badge className="bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800/60 text-[11px]">
             Gagal Terbit
           </Badge>
         ) : (
-          <Badge variant="outline" className="bg-slate-100 text-slate-600 border-slate-200 text-[11px]">
+          <Badge variant="outline" className="bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300 border-slate-200 dark:border-border text-[11px]">
             Belum Terbit
           </Badge>
         ),
@@ -207,7 +205,7 @@ export default function SlipDetailPage() {
         </div>
         <div>
           <p className="text-muted-foreground">Jabatan / Grade</p>
-          <p className="font-medium">{selectedSlip.jabatan || 'N/A'} (Grade {selectedSlip.grade})</p>
+          <p className="font-medium">{selectedSlip.jabatan || 'N/A'} (Grade {selectedSlip.grade ?? "-"})</p>
         </div>
       </div>
 
@@ -235,7 +233,7 @@ export default function SlipDetailPage() {
         <p className="font-semibold text-foreground border-b pb-1">Pengurangan Kehadiran & Hukuman Disiplin</p>
         {selectedSlip.rincianKehadiran && selectedSlip.rincianKehadiran.length > 0 ? (
           selectedSlip.rincianKehadiran.map((rk: any, i: number) => (
-            <div key={i} className="flex justify-between text-rose-700">
+            <div key={i} className="flex justify-between text-rose-700 dark:text-rose-300">
               <span>• {rk.jenis} ({rk.jumlah}, {rk.persenPotongan}%)</span>
               <span>- {rupiah(rk.nominal)}</span>
             </div>
@@ -243,15 +241,15 @@ export default function SlipDetailPage() {
         ) : (
           <p className="text-muted-foreground italic">• Tidak ada pengurangan kehadiran</p>
         )}
-        <div className="flex justify-between text-rose-700">
+        <div className="flex justify-between text-rose-700 dark:text-rose-300">
           <span>• {selectedSlip.rincianHukdis || 'Tidak ada hukuman disiplin'}</span>
           <span>- {rupiah(selectedSlip.potonganHukdis || 0)}</span>
         </div>
       </div>
 
-      <div className="rounded-lg border bg-emerald-50/40 border-emerald-200 p-3 space-y-1.5">
-        <p className="font-semibold text-emerald-950 border-b border-emerald-200 pb-1">Ringkasan Pembayaran</p>
-        <div className="flex justify-between text-sm font-bold text-emerald-800 pt-0.5">
+      <div className="rounded-lg border bg-emerald-50/40 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 p-3 space-y-1.5">
+        <p className="font-semibold text-emerald-950 dark:text-emerald-100 border-b border-emerald-200 dark:border-emerald-800/60 pb-1">Ringkasan Pembayaran</p>
+        <div className="flex justify-between text-sm font-bold text-emerald-800 dark:text-emerald-200 pt-0.5">
           <span>Total P1 Bruto</span>
           <span>{rupiah(selectedSlip.p1SetelahPotongan || selectedSlip.p1Gross)}</span>
         </div>
@@ -304,13 +302,13 @@ export default function SlipDetailPage() {
         </div>
         <div className="rounded-xl border bg-card p-4">
           <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-            <CheckCircle2 className="size-3.5 text-emerald-600" /> Slip Terbit (Sampel)
+            <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" /> Slip Terbit (Sampel)
           </p>
-          <p className="mt-1 text-lg font-bold text-emerald-700">{terbitCount} / {rows.length}</p>
+          <p className="mt-1 text-lg font-bold text-emerald-700 dark:text-emerald-300">{terbitCount} / {rows.length}</p>
         </div>
         <div className="rounded-xl border bg-card p-4">
           <p className="text-xs text-muted-foreground">Gagal Terbit</p>
-          <p className="mt-1 text-lg font-bold text-rose-600">{gagalCount}</p>
+          <p className="mt-1 text-lg font-bold text-rose-600 dark:text-rose-400">{gagalCount}</p>
         </div>
       </div>
 

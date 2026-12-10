@@ -54,6 +54,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Batas Sesi Tanpa Aktivitas (menit)
+    |--------------------------------------------------------------------------
+    |
+    | Token ditolak bila pengguna tidak beraktivitas selama durasi ini. Request
+    | latar (header X-Aktivitas-Latar, mis. polling notifikasi) tidak dihitung
+    | sebagai aktivitas. Isi 0 untuk menonaktifkan.
+    |
+    */
+
+    'idle_timeout' => (int) env('SESI_TANPA_AKTIVITAS_MENIT', 30),
+
+    /*
+    |--------------------------------------------------------------------------
     | Token Prefix
     |--------------------------------------------------------------------------
     |

@@ -3,10 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Akun;
-use App\Models\AuditLog;
 use App\Models\Pegawai;
 use App\Models\Pengaduan;
-use App\Models\TanggapanPengaduan;
 use App\Models\UnitKerja;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Laravel\Sanctum\Sanctum;
@@ -15,10 +13,11 @@ use Tests\TestCase;
 class KepegawaianFR08Test extends TestCase
 {
     use DatabaseTransactions;
+
     protected function authenticateKepegawaian(): Akun
     {
         $akun = Akun::where('username', '3')->first();
-        if (!$akun) {
+        if (! $akun) {
             $akun = Akun::create([
                 'username' => '3',
                 'password' => bcrypt('3'),
@@ -27,6 +26,7 @@ class KepegawaianFR08Test extends TestCase
             ]);
         }
         Sanctum::actingAs($akun, ['*']);
+
         return $akun;
     }
 
@@ -41,12 +41,13 @@ class KepegawaianFR08Test extends TestCase
         return Pengaduan::create([
             'NIP' => $pegawai->NIP,
             'unit_id' => $fti->id,
-            'kategori' => 'Presensi',
-            'periode' => 'Oktober 2026',
-            'judul' => 'Keberatan Pemotongan Kehadiran',
+            'periode' => '2026-10',
+            'tanggal_absensi' => '2026-09-14',
+            'status_tercatat' => 'A',
+            'status_diajukan' => 'S',
+            'judul' => 'Koreksi absensi 14 September 2026: Alpa → Sakit',
             'uraian' => 'Cuti sakit 1 hari tercatat sebagai tidak hadir tanpa keterangan.',
             'status' => 'Diajukan',
-            'tingkat' => 'unit',
             'diajukan_at' => now(),
         ]);
     }
@@ -70,12 +71,16 @@ class KepegawaianFR08Test extends TestCase
 
         $res = $this->getJson("/api/kepegawaian/pengaduan/{$pengaduan->id}");
         $res->assertStatus(200)
+            ->assertJsonPath('data.status_diajukan_label', 'Sakit')
             ->assertJsonStructure([
                 'data' => [
                     'id',
                     'nip',
                     'nama',
-                    'kategori',
+                    'tanggal_absensi',
+                    'status_tercatat',
+                    'status_diajukan',
+                    'koreksi_diterapkan',
                     'diagnosis' => [
                         'riwayat_jabatan',
                         'presensi',
@@ -103,40 +108,32 @@ class KepegawaianFR08Test extends TestCase
         $this->assertDatabaseHas('pengaduan', [
             'id' => $pengaduan->id,
             'status' => 'Selesai',
-            'tingkat' => 'unit',
+            'koreksi_diterapkan' => false,
         ]);
 
         $this->assertDatabaseHas('audit_log', [
             'objek_type' => 'Pengaduan',
             'objek_id' => $pengaduan->id,
-            'aksi' => 'Selesaikan Pengaduan Pegawai',
+            'aksi' => 'Selesaikan Pengaduan Absensi Pegawai',
         ]);
     }
 
-    public function test_fr08_teruskan_pengaduan_ke_upt_remunerasi(): void
+    /**
+     * Pengaduan absensi diselesaikan di unit; eskalasi ke UPT Remunerasi sudah tidak didukung.
+     */
+    public function test_fr08_teruskan_pengaduan_ke_upt_ditolak(): void
     {
         $this->authenticateKepegawaian();
         $pengaduan = $this->setupPengaduanUji();
 
-        $payload = [
+        $this->postJson("/api/kepegawaian/pengaduan/{$pengaduan->id}/tanggapi", [
             'tindakan' => 'teruskan',
             'tanggapan' => 'Akar permasalahan ada pada penetapan grade oleh UPT Remunerasi, tiket kami teruskan.',
-        ];
-
-        $res = $this->postJson("/api/kepegawaian/pengaduan/{$pengaduan->id}/tanggapi", $payload);
-        $res->assertStatus(200)
-            ->assertJsonPath('data.status', 'Diteruskan');
+        ])->assertStatus(422)->assertJsonValidationErrors('tindakan');
 
         $this->assertDatabaseHas('pengaduan', [
             'id' => $pengaduan->id,
-            'status' => 'Diteruskan',
-            'tingkat' => 'universitas',
-        ]);
-
-        $this->assertDatabaseHas('audit_log', [
-            'objek_type' => 'Pengaduan',
-            'objek_id' => $pengaduan->id,
-            'aksi' => 'Teruskan Pengaduan ke UPT Remunerasi',
+            'status' => 'Diajukan',
         ]);
     }
 

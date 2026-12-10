@@ -198,16 +198,16 @@ export default function UsulanJabatanDetailPage() {
   const getStatusBadge = (status: string) => {
     const statusLower = status.toLowerCase()
     if (statusLower.includes("menunggu")) {
-      return <Badge className="bg-amber-100 text-amber-700 border-amber-200">Menunggu Persetujuan</Badge>
+      return <Badge className="bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60">Menunggu Persetujuan</Badge>
     }
     if (statusLower.includes("disetujui")) {
-      return <Badge className="bg-purple-100 text-purple-700 border-purple-200">Disetujui PJ Unit</Badge>
+      return <Badge className="bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800/60">Disetujui PJ Unit</Badge>
     }
     if (statusLower.includes("ditetapkan")) {
-      return <Badge className="bg-green-100 text-green-700 border-green-200">Ditetapkan</Badge>
+      return <Badge className="bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 border-green-200 dark:border-green-800/60">Ditetapkan</Badge>
     }
     if (statusLower.includes("ditolak")) {
-      return <Badge className="bg-red-100 text-red-700 border-red-200">Ditolak</Badge>
+      return <Badge className="bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/60">Ditolak</Badge>
     }
     return <Badge>{status}</Badge>
   }
@@ -245,8 +245,8 @@ export default function UsulanJabatanDetailPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* Header with Back Button */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
           <Button variant="ghost" size="sm" asChild>
             <Link to="/pj-unit/usulan-jabatan">
               <ArrowLeft className="mr-2 size-4" />
@@ -254,8 +254,8 @@ export default function UsulanJabatanDetailPage() {
             </Link>
           </Button>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Detail Usulan Perubahan Jabatan</h1>
-            <p className="text-muted-foreground mt-1">Nomor: {usulan.nomor}</p>
+            <h1 className="text-xl font-bold tracking-tight break-words sm:text-2xl">Detail Usulan Perubahan Jabatan</h1>
+            <p className="text-muted-foreground mt-1 break-all">Nomor: {usulan.nomor}</p>
           </div>
         </div>
         {getStatusBadge(usulan.status)}
@@ -263,13 +263,13 @@ export default function UsulanJabatanDetailPage() {
 
       {/* Alert - Bisa Memutuskan */}
       {usulan.bisa_memutuskan && (
-        <Card className="border-amber-200 bg-amber-50/50">
+        <Card className="border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/40">
           <CardContent className="pt-6">
             <div className="flex items-start gap-3">
-              <AlertCircle className="size-5 text-amber-600 flex-shrink-0 mt-0.5" />
+              <AlertCircle className="size-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
               <div className="flex-1">
-                <h3 className="font-semibold text-amber-900">Usulan Menunggu Persetujuan Anda</h3>
-                <p className="text-sm text-amber-700 mt-1">
+                <h3 className="font-semibold text-amber-900 dark:text-amber-200">Usulan Menunggu Persetujuan Anda</h3>
+                <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
                   Silakan tinjau detail usulan dan dokumen pendukung di bawah, kemudian putuskan untuk menyetujui atau menolak usulan ini.
                 </p>
               </div>
@@ -306,7 +306,7 @@ export default function UsulanJabatanDetailPage() {
               </div>
               <div>
                 <div className="text-sm text-muted-foreground">Jenis Perubahan</div>
-                <Badge variant="outline" className="bg-indigo-50 text-indigo-700">
+                <Badge variant="outline" className="bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">
                   {usulan.jenis}
                 </Badge>
               </div>
@@ -347,27 +347,27 @@ export default function UsulanJabatanDetailPage() {
             </div>
 
             {/* New Position */}
-            <div className="rounded-lg border-2 border-green-200 bg-green-50/50 p-6">
-              <div className="text-sm font-medium text-green-700 mb-4 flex items-center gap-2">
+            <div className="rounded-lg border-2 border-green-200 dark:border-green-800/60 bg-green-50/50 dark:bg-green-950/40 p-6">
+              <div className="text-sm font-medium text-green-700 dark:text-green-300 mb-4 flex items-center gap-2">
                 <TrendingUp className="size-4" />
                 Jabatan Usulan (Baru)
               </div>
               <div className="space-y-4">
                 <div>
-                  <div className="text-xs text-green-600">Jabatan</div>
-                  <div className="font-semibold text-lg text-green-900">{usulan.jabatanBaru}</div>
+                  <div className="text-xs text-green-600 dark:text-green-400">Jabatan</div>
+                  <div className="font-semibold text-lg text-green-900 dark:text-green-200">{usulan.jabatanBaru}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-green-600">Grade</div>
-                  <div className="font-mono text-lg font-bold text-green-900">Grade {usulan.gradeBaru}</div>
+                  <div className="text-xs text-green-600 dark:text-green-400">Grade</div>
+                  <div className="font-mono text-lg font-bold text-green-900 dark:text-green-200">Grade {usulan.gradeBaru}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-green-600">Nilai Jabatan</div>
-                  <div className="font-semibold text-lg text-green-900">{formatRupiah(usulan.nilaiBaru)}</div>
+                  <div className="text-xs text-green-600 dark:text-green-400">Nilai Jabatan</div>
+                  <div className="font-semibold text-lg text-green-900 dark:text-green-200">{formatRupiah(usulan.nilaiBaru)}</div>
                   {usulan.dampak !== 0 && (
                     <div className={cn(
                       "text-sm font-semibold mt-2 flex items-center gap-1",
-                      usulan.dampak > 0 ? "text-green-600" : "text-red-600"
+                      usulan.dampak > 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"
                     )}>
                       {usulan.dampak > 0 ? "↑" : "↓"} {usulan.dampak > 0 ? "Kenaikan" : "Penurunan"}: {formatRupiah(Math.abs(usulan.dampak))}
                     </div>
@@ -381,51 +381,51 @@ export default function UsulanJabatanDetailPage() {
 
       {/* Mutasi Section */}
       {usulan.unit_baru && (
-        <Card className="border-blue-200 bg-blue-50/30">
+        <Card className="border-blue-200 dark:border-blue-800/60 bg-blue-50/30 dark:bg-blue-950/40">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
-              <Building2 className="size-5 text-blue-600" />
+              <Building2 className="size-5 text-blue-600 dark:text-blue-400" />
               Informasi Mutasi Unit
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 md:grid-cols-3">
               <div>
-                <div className="text-sm text-blue-700 font-medium">Unit Asal</div>
+                <div className="text-sm text-blue-700 dark:text-blue-300 font-medium">Unit Asal</div>
                 <div className="font-semibold">{usulan.unit}</div>
               </div>
               <div className="flex items-center justify-center">
                 <ArrowLeft className="size-6 text-blue-400 rotate-180" />
               </div>
               <div>
-                <div className="text-sm text-blue-700 font-medium">Unit Tujuan</div>
+                <div className="text-sm text-blue-700 dark:text-blue-300 font-medium">Unit Tujuan</div>
                 <div className="font-semibold">{usulan.unit_baru}</div>
               </div>
             </div>
             
-            <div className="rounded-lg border border-blue-300 bg-white p-4">
+            <div className="rounded-lg border border-blue-300 dark:border-blue-700/70 bg-white dark:bg-card p-4">
               <div className="flex items-start gap-2">
-                <Calendar className="size-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                <Calendar className="size-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-medium text-blue-900">Logika Cut-off Mutasi</div>
-                  <div className="text-sm text-blue-700 mt-1">
+                  <div className="font-medium text-blue-900 dark:text-blue-200">Logika Cut-off Mutasi</div>
+                  <div className="text-sm text-blue-700 dark:text-blue-300 mt-1">
                     Tanggal berlaku: <span className="font-semibold">{usulan.mulai}</span>
                   </div>
                   {usulan.cutoff_mutasi && (
                     <div className="mt-2 text-sm">
                       {usulan.cutoff_mutasi === 'awal' ? (
-                        <div className="text-blue-600">
-                          ✓ Tanggal 1-15 (awal bulan) → Pegawai masih mengikuti perhitungan P1 <strong>unit lama</strong> ({usulan.unit})
+                        <div className="text-blue-600 dark:text-blue-400">
+                          ✓ Tanggal 1-15 (15 hari kalender awal bulan, Pasal 16 ayat 4) → P1 bulan berjalan mengikuti perhitungan <strong>unit baru</strong> ({usulan.unit_baru})
                         </div>
                       ) : (
-                        <div className="text-blue-600">
-                          ✓ Tanggal 16-31 (akhir bulan) → Pegawai mengikuti perhitungan P1 <strong>unit baru</strong> ({usulan.unit_baru})
+                        <div className="text-blue-600 dark:text-blue-400">
+                          ✓ Tanggal 16-31 (setelah batas 15 hari) → P1 bulan berjalan masih mengikuti perhitungan <strong>unit lama</strong> ({usulan.unit}); unit baru mulai bulan berikutnya
                         </div>
                       )}
                     </div>
                   )}
                   {usulan.effective_unit && (
-                    <div className="mt-2 text-xs text-blue-600 bg-blue-50 rounded px-2 py-1 inline-block">
+                    <div className="mt-2 text-xs text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 rounded px-2 py-1 inline-block">
                       Perhitungan P1 dibebankan ke: <strong>{usulan.effective_unit}</strong>
                     </div>
                   )}
@@ -491,8 +491,8 @@ export default function UsulanJabatanDetailPage() {
             <div className="rounded-lg border p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="rounded-lg bg-purple-100 p-2">
-                    <FileText className="size-5 text-purple-600" />
+                  <div className="rounded-lg bg-purple-100 dark:bg-purple-900/40 p-2">
+                    <FileText className="size-5 text-purple-600 dark:text-purple-400" />
                   </div>
                   <div>
                     <div className="font-medium">SPMT (Surat Perintah Melaksanakan Tugas)</div>
@@ -560,8 +560,8 @@ export default function UsulanJabatanDetailPage() {
           <CardContent className="space-y-3">
             {usulan.approved_by_pj && (
               <div className="flex items-start gap-3 pb-3 border-b">
-                <div className="rounded-full bg-green-100 p-2">
-                  <CheckCircle2 className="size-4 text-green-600" />
+                <div className="rounded-full bg-green-100 dark:bg-green-900/40 p-2">
+                  <CheckCircle2 className="size-4 text-green-600 dark:text-green-400" />
                 </div>
                 <div className="flex-1">
                   <div className="font-medium">Disetujui oleh PJ Unit</div>
@@ -596,8 +596,8 @@ export default function UsulanJabatanDetailPage() {
 
             {usulan.rejected_by_pj && (
               <div className="flex items-start gap-3">
-                <div className="rounded-full bg-red-100 p-2">
-                  <XCircle className="size-4 text-red-600" />
+                <div className="rounded-full bg-red-100 dark:bg-red-900/40 p-2">
+                  <XCircle className="size-4 text-red-600 dark:text-red-400" />
                 </div>
                 <div className="flex-1">
                   <div className="font-medium">Ditolak oleh PJ Unit</div>
@@ -605,7 +605,7 @@ export default function UsulanJabatanDetailPage() {
                     {usulan.rejected_by_pj} • {usulan.rejected_by_pj_at}
                   </div>
                   {usulan.catatan_pj && (
-                    <div className="mt-2 text-sm text-red-700 bg-red-50 rounded p-2 border border-red-200">
+                    <div className="mt-2 text-sm text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 rounded p-2 border border-red-200 dark:border-red-800/60">
                       <strong>Alasan:</strong> {usulan.catatan_pj}
                     </div>
                   )}
@@ -626,7 +626,7 @@ export default function UsulanJabatanDetailPage() {
             <Button
               variant="outline"
               onClick={() => setRejectModalOpen(true)}
-              className="border-red-200 text-red-700 hover:bg-red-50"
+              className="border-red-200 dark:border-red-800/60 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40"
             >
               <XCircle className="mr-2 size-4" />
               Tolak Usulan
@@ -641,7 +641,7 @@ export default function UsulanJabatanDetailPage() {
 
       {/* PDF Viewer Modal */}
       <Dialog open={pdfPreviewOpen} onOpenChange={setPdfPreviewOpen}>
-        <DialogContent className="max-w-4xl h-[80vh]">
+        <DialogContent className="flex h-[85vh] flex-col sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>{currentPdfDoc?.title || "Dokumen PDF"}</DialogTitle>
             <DialogDescription>
@@ -694,13 +694,13 @@ export default function UsulanJabatanDetailPage() {
               </div>
             </div>
 
-            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900">
+            <div className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/40 p-3.5 text-xs text-amber-900 dark:text-amber-200">
               <div className="flex items-start gap-2.5">
-                <AlertCircle className="size-4 text-amber-600 shrink-0 mt-0.5" />
+                <AlertCircle className="size-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <div className="font-semibold">Konfirmasi Persetujuan</div>
-                  <p className="text-amber-800/90">Setelah disetujui, sistem akan:</p>
-                  <ul className="list-disc list-inside space-y-0.5 text-amber-800/90">
+                  <p className="text-amber-800/90 dark:text-amber-200">Setelah disetujui, sistem akan:</p>
+                  <ul className="list-disc list-inside space-y-0.5 text-amber-800/90 dark:text-amber-200">
                     <li>Menetapkan usulan secara otomatis</li>
                     <li>Memperbarui data jabatan/grade pegawai pada master kepegawaian</li>
                     {usulan.unit_baru && <li>Memproses mutasi ke unit tujuan: {usulan.unit_baru}</li>}
@@ -767,7 +767,7 @@ export default function UsulanJabatanDetailPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="alasan" className="text-xs font-medium text-red-700">
+              <Label htmlFor="alasan" className="text-xs font-medium text-red-700 dark:text-red-300">
                 Alasan Penolakan <span className="text-red-500">*</span>
               </Label>
               <Textarea

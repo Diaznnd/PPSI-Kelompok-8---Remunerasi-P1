@@ -12,10 +12,12 @@ use App\Models\RoleUnit;
 use App\Models\TanggapanPengaduan;
 use App\Models\UsulanJabatan;
 use App\Services\NotifikasiService;
+use App\Services\PresensiHarianService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class PengaduanKepegawaianController extends Controller
 {
@@ -37,7 +39,7 @@ class PengaduanKepegawaianController extends Controller
     protected function resolvePengaduan(string|int $id): Pengaduan
     {
         if (is_numeric($id)) {
-            $found = Pengaduan::with(['pegawai.unitKerja', 'tanggapan', 'presensiReport'])->find((int) $id);
+            $found = Pengaduan::with(['pegawai.unitKerja', 'tanggapan.pegawai', 'presensiReport'])->find((int) $id);
             if ($found) {
                 return $found;
             }
@@ -45,13 +47,13 @@ class PengaduanKepegawaianController extends Controller
 
         if (preg_match('/^ADU-(\d{4})-0*(\d+)$/i', (string) $id, $m)) {
             $num = (int) $m[2];
-            $found = Pengaduan::with(['pegawai.unitKerja', 'tanggapan', 'presensiReport'])->find($num);
+            $found = Pengaduan::with(['pegawai.unitKerja', 'tanggapan.pegawai', 'presensiReport'])->find($num);
             if ($found) {
                 return $found;
             }
         }
 
-        return Pengaduan::with(['pegawai.unitKerja', 'tanggapan', 'presensiReport'])->findOrFail($id);
+        return Pengaduan::with(['pegawai.unitKerja', 'tanggapan.pegawai', 'presensiReport'])->findOrFail($id);
     }
 
     protected function formatPengaduan(Pengaduan $a): array
@@ -86,7 +88,31 @@ class PengaduanKepegawaianController extends Controller
             'penanganan' => $penanganan,
             'tanggapan' => $tanggapanTerakhir?->isi,
             'lampiran_nama' => $a->lampiran_nama ?: ($a->lampiran_path ? basename($a->lampiran_path) : null),
-            'lampiran_url' => $a->lampiran_path ? url('/storage/' . $a->lampiran_path) : null,
+            'lampiran_url' => $a->lampiran_path ? url('/storage/'.$a->lampiran_path) : null,
+            'tanggal_absensi' => $a->tanggal_absensi?->format('Y-m-d'),
+            'tanggal_absensi_label' => $a->tanggal_absensi?->locale('id')->translatedFormat('l, j F Y'),
+            'status_tercatat' => $a->status_tercatat,
+            'status_tercatat_label' => PresensiHarianService::STATUS[$a->status_tercatat] ?? $a->status_tercatat,
+            'status_diajukan' => $a->status_diajukan,
+            'status_diajukan_label' => PresensiHarianService::STATUS[$a->status_diajukan] ?? $a->status_diajukan,
+            'koreksi_diterapkan' => (bool) $a->koreksi_diterapkan,
+            'jam_masuk_diajukan' => $a->jam_masuk_diajukan ? substr((string) $a->jam_masuk_diajukan, 0, 5) : null,
+            'jam_pulang_diajukan' => $a->jam_pulang_diajukan ? substr((string) $a->jam_pulang_diajukan, 0, 5) : null,
+            'diselesaikan' => $a->diselesaikan_at?->locale('id')->translatedFormat('j F Y, H.i'),
+            'riwayat' => ($a->tanggapan ?? collect())
+                ->sortBy(fn ($t) => [$t->dikirim_at ?? $t->created_at, $t->id])
+                ->values()
+                ->map(fn (TanggapanPengaduan $t) => [
+                    'id' => $t->id,
+                    'tipe' => $t->tipe,
+                    'dari' => $t->tipe === 'jawaban'
+                        ? 'Bidang Kepegawaian'.($t->pegawai?->nama ? " ({$t->pegawai->nama})" : '')
+                        : ($t->pegawai?->nama ?? $a->pegawai?->nama ?? 'Pegawai'),
+                    'waktu' => ($t->dikirim_at ?? $t->created_at)?->locale('id')->translatedFormat('j F Y, H.i'),
+                    'isi' => $t->isi,
+                    'lampiran_url' => $t->lampiran_path ? url('/storage/'.$t->lampiran_path) : null,
+                ])
+                ->all(),
         ];
     }
 
@@ -97,7 +123,7 @@ class PengaduanKepegawaianController extends Controller
     {
         $unitId = $this->getKepegawaianUnitId($request);
 
-        $query = Pengaduan::with(['pegawai.unitKerja', 'tanggapan', 'presensiReport']);
+        $query = Pengaduan::with(['pegawai.unitKerja', 'tanggapan.pegawai', 'presensiReport']);
         if ($unitId) {
             $query->where('unit_id', $unitId);
         }
@@ -172,6 +198,11 @@ class PengaduanKepegawaianController extends Controller
         $formatted['diagnosis'] = [
             'riwayat_jabatan' => $riwayatJabatan,
             'presensi' => $presensi ? [
+                'id' => $presensi->id,
+                'bulan_absensi' => $presensi->presensiReport ? app(PresensiHarianService::class)->bulanAbsensi($presensi->presensiReport)->format('Y-m') : null,
+                'status_harian_saat_ini' => $pengaduan->tanggal_absensi
+                    ? app(PresensiHarianService::class)->statusPadaTanggal($presensi, $pengaduan->tanggal_absensi)
+                    : null,
                 'hari_kerja' => (int) round((float) $presensi->hari_kerja),
                 'hadir' => (int) round((float) $presensi->hadir),
                 'tidak_hadir' => (int) round((float) ($presensi->tidak_hadir ?: $presensi->alfa)),
@@ -230,6 +261,10 @@ class PengaduanKepegawaianController extends Controller
         $validated = $request->validate([
             'tindakan' => ['nullable', 'in:selesai'],
             'tanggapan' => ['required', 'string', 'min:10', 'max:2000'],
+            'terapkan_koreksi' => ['nullable', 'boolean'],
+            'status_koreksi' => ['nullable', 'string', 'in:'.implode(',', array_keys(PresensiHarianService::STATUS))],
+            'jam_masuk' => ['nullable', 'date_format:H:i'],
+            'jam_pulang' => ['nullable', 'date_format:H:i'],
         ], [
             'tanggapan.required' => 'Isi tanggapan wajib diisi.',
             'tanggapan.min' => 'Tanggapan minimal 10 karakter.',
@@ -238,6 +273,34 @@ class PengaduanKepegawaianController extends Controller
         /** @var JsonResponse $response */
         $response = DB::transaction(function () use ($pengaduan, $validated, $user, $unitId): JsonResponse {
             $statusSebelum = $pengaduan->status;
+
+            // Tindak lanjut: terapkan koreksi ke absensi harian (ringkasan rekap ikut dihitung ulang)
+            if (! empty($validated['terapkan_koreksi'])) {
+                if (! $pengaduan->tanggal_absensi) {
+                    throw ValidationException::withMessages([
+                        'terapkan_koreksi' => ['Pengaduan ini tidak menyebutkan tanggal absensi. Koreksi manual melalui menu Presensi & Cuti/Izin.'],
+                    ]);
+                }
+                $presensi = PresensiBulanan::with(['presensiReport', 'pegawai'])
+                    ->where('NIP', $pengaduan->NIP)
+                    ->where('presensi_report_id', $pengaduan->presensi_report_id)
+                    ->first();
+                if (! $presensi) {
+                    throw ValidationException::withMessages(['terapkan_koreksi' => ['Data rekap absensi pegawai untuk pengaduan ini tidak ditemukan.']]);
+                }
+
+                app(PresensiHarianService::class)->ubahSel(
+                    $presensi,
+                    $pengaduan->tanggal_absensi->copy(),
+                    $validated['status_koreksi'] ?? $pengaduan->status_diajukan,
+                    $validated['jam_masuk'] ?? null,
+                    $validated['jam_pulang'] ?? null,
+                    'Tindak lanjut pengaduan: '.trim($validated['tanggapan']),
+                    $user?->NIP,
+                    $pengaduan,
+                );
+                $pengaduan->koreksi_diterapkan = true;
+            }
 
             $pengaduan->status = 'Selesai';
             $pengaduan->diselesaikan_at = now();
@@ -258,17 +321,18 @@ class PengaduanKepegawaianController extends Controller
                 'objek_type' => 'Pengaduan',
                 'objek_id' => $pengaduan->id,
                 'nilai_sebelum' => ['status' => $statusSebelum],
-                'nilai_sesudah' => ['status' => $pengaduan->status],
+                'nilai_sesudah' => ['status' => $pengaduan->status, 'koreksi_diterapkan' => (bool) $pengaduan->koreksi_diterapkan],
                 'alasan' => trim($validated['tanggapan']),
                 'dicatat_at' => now(),
             ]);
 
-            $pengaduan->load(['pegawai.unitKerja', 'tanggapan', 'presensiReport']);
+            $pengaduan->load(['pegawai.unitKerja', 'tanggapan.pegawai', 'presensiReport']);
 
             NotifikasiService::kirimKePegawai(
                 $pengaduan->NIP,
                 'Pengaduan Absensi Telah Diselesaikan',
                 "Pengaduan #{$pengaduan->id} ({$pengaduan->judul}) telah ditanggapi dan diselesaikan oleh Bidang Kepegawaian."
+                    .($pengaduan->koreksi_diterapkan ? ' Absensi harian Anda telah dikoreksi.' : '')
             );
 
             return response()->json([
@@ -581,7 +645,7 @@ class PengaduanKepegawaianController extends Controller
         $fileName = $pengaduan->lampiran_nama ?: basename($pengaduan->lampiran_path);
 
         return response()->file($fullPath, [
-            'Content-Disposition' => 'inline; filename="' . str_replace('"', '', $fileName) . '"',
+            'Content-Disposition' => 'inline; filename="'.str_replace('"', '', $fileName).'"',
         ]);
     }
 }

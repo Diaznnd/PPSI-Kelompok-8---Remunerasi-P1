@@ -2,7 +2,7 @@ import { useState } from "react"
 import { NavLink, Outlet } from "react-router-dom"
 import {
   LayoutGrid, FileText, MessageCircle, LogOut,
-  Bell, Archive, BarChart3, History, Users,
+  Bell, Archive, BarChart3, History, Users, Menu,
 } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { menuByRole } from "./menu-by-role"
@@ -14,6 +14,8 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
 } from "@/components/ui/dialog"
+import { ThemeToggle } from "@/components/ThemeToggle"
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 
 const PERIODE_AKTIF_APP = getPeriodeSekarang().label
 
@@ -38,6 +40,7 @@ const menuIcon: Record<string, React.ReactNode> = {
 export default function AppShell() {
   const { akun, logout } = useAuth()
   const [logoutOpen, setLogoutOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const periode = PERIODE_AKTIF_APP
   if (!akun) return null
 
@@ -47,13 +50,12 @@ export default function AppShell() {
     .map((s) => s[0]?.toUpperCase() ?? "")
     .join("")
 
-  return (
-    <div className="flex h-screen overflow-hidden">
-      {/* ===== SIDEBAR ===== */}
-      <aside className="flex w-60 flex-shrink-0 flex-col bg-sidebar text-sidebar-foreground">
+  function renderSidebar(tutup?: () => void) {
+    return (
+      <>
         {/* Logo */}
         <div className="flex items-center gap-3 px-5 py-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 p-1">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 dark:bg-card/10 p-1">
             <img
               src="/LOGO UNAND.svg"
               alt="Logo Universitas Andalas"
@@ -78,6 +80,7 @@ export default function AppShell() {
               <li key={m.to}>
                 <NavLink
                   to={m.to}
+                  onClick={tutup}
                   className={({ isActive }) =>
                     `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors ${
                       isActive
@@ -106,6 +109,7 @@ export default function AppShell() {
                   <li key={m.to}>
                     <NavLink
                       to={m.to}
+                      onClick={tutup}
                       className={({ isActive }) =>
                         `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors ${
                           isActive
@@ -129,7 +133,7 @@ export default function AppShell() {
             Akun
           </p>
           <button
-            onClick={() => setLogoutOpen(true)}
+            onClick={() => { tutup?.(); setLogoutOpen(true) }}
             className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/50 hover:text-white"
           >
             <LogOut size={16} className="opacity-80" />
@@ -142,30 +146,53 @@ export default function AppShell() {
           <p className="text-[10px] text-sidebar-foreground/40">Periode aktif</p>
           <p className="mt-0.5 text-sm font-semibold text-white">{periode}</p>
         </div>
+      </>
+    )
+  }
+
+  return (
+    <div className="flex h-screen overflow-hidden">
+      {/* ===== SIDEBAR (desktop ≥1024px) ===== */}
+      <aside className="hidden w-60 flex-shrink-0 flex-col bg-sidebar text-sidebar-foreground lg:flex">
+        {renderSidebar()}
       </aside>
 
-      {/* ===== MAIN AREA ===== */}
-      <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Header */}
-        <header className="flex h-14 flex-shrink-0 items-center justify-between border-b bg-white px-6">
-          <NavbarTimePhaseIndicator />
+      {/* ===== DRAWER (tablet & HP) ===== */}
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        <SheetContent side="left" showCloseButton={false} className="w-[85vw] max-w-60 gap-0 border-0 bg-sidebar p-0 text-sidebar-foreground">
+          <SheetTitle className="sr-only">Menu navigasi</SheetTitle>
+          {renderSidebar(() => setMenuOpen(false))}
+        </SheetContent>
+      </Sheet>
 
-          <div className="flex items-center gap-4">
+      {/* ===== MAIN AREA ===== */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Header */}
+        <header className="flex h-14 flex-shrink-0 items-center justify-between gap-2 border-b bg-card px-3 sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <Button variant="outline" size="icon" className="shrink-0 lg:hidden" onClick={() => setMenuOpen(true)} aria-label="Buka menu navigasi">
+              <Menu className="size-4" />
+            </Button>
+            <div className="min-w-0 truncate"><NavbarTimePhaseIndicator /></div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-4">
+            <ThemeToggle />
             <button className="relative rounded-full p-1.5 hover:bg-muted">
               <Bell size={18} className="text-muted-foreground" />
               <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-primary" />
             </button>
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
                 {initials || "UN"}
               </div>
-              <div className="text-right">
-                <p className="text-sm font-semibold leading-tight">
+              <div className="hidden min-w-0 max-w-48 text-right md:block">
+                <p className="truncate text-sm font-semibold leading-tight">
                   {akun.nama || akun.username.split("@")[0].split(".").map(
                     (s) => s.charAt(0).toUpperCase() + s.slice(1)
                   ).join(" ")}
                 </p>
-                <p className="text-xs text-muted-foreground leading-tight">
+                <p className="truncate text-xs text-muted-foreground leading-tight">
                   {labelPeran[akun.peran]} {akun.unit_nama ? `• ${akun.unit_nama}` : ""}
                 </p>
               </div>
@@ -174,14 +201,14 @@ export default function AppShell() {
         </header>
 
         {/* Content */}
-        <main className="flex-1 overflow-y-auto bg-background p-6">
+        <main className="flex-1 overflow-x-hidden overflow-y-auto bg-background px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
           <Outlet />
         </main>
       </div>
 
       {/* Logout Dialog */}
       <Dialog open={logoutOpen} onOpenChange={setLogoutOpen}>
-        <DialogContent className="max-w-sm text-center">
+        <DialogContent className="text-center sm:max-w-sm">
           <DialogHeader className="items-center">
             <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
               <LogOut size={22} className="text-primary" />

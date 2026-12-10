@@ -1,5 +1,5 @@
 import { api } from "@/lib/api"
-import type { Slip, Pengaduan, ProfilPegawai } from "@/types/pegawai"
+import type { Slip, ProfilPegawai, SlipListItem, PengaduanListItem } from "@/types/pegawai"
 
 export const pegawaiService = {
   /**
@@ -26,7 +26,7 @@ export const pegawaiService = {
   /**
    * Mengambil daftar seluruh slip P1 milik pegawai dari database
    */
-  async getSlips(): Promise<Slip[]> {
+  async getSlips(): Promise<SlipListItem[]> {
     const res = await api.get("/pegawai/slip")
     return res.data.data
   },
@@ -42,7 +42,7 @@ export const pegawaiService = {
   /**
    * Mengambil daftar riwayat pengaduan pegawai dari database
    */
-  async getPengaduanList(): Promise<Pengaduan[]> {
+  async getPengaduanList(): Promise<PengaduanListItem[]> {
     const res = await api.get("/pegawai/pengaduan")
     return res.data.data
   },
@@ -53,14 +53,6 @@ export const pegawaiService = {
   async getPengaduanDetail(id: string) {
     const res = await api.get(`/pegawai/pengaduan/${id}`)
     return res.data.data
-  },
-
-  /**
-   * Mengunduh slip P1 format PDF
-   */
-  async downloadSlipPdf(id: string) {
-    const res = await api.get(`/pegawai/slip/${id}/pdf?download=1`, { responseType: "blob" })
-    return res.data
   },
 
   /**
@@ -75,27 +67,22 @@ export const pegawaiService = {
    * Mengirimkan pengaduan baru ke database
    */
   async kirimPengaduan(payload: {
-    kategori?: string
-    judul: string
-    deskripsi?: string
-    uraian?: string
-    periode?: string
-    lampiran?: File | null
+    periode: string
+    tanggal_absensi: string
+    status_diajukan: string
+    uraian: string
     berkas?: File | null
+    jam_masuk?: string
+    jam_pulang?: string
   }) {
     const formData = new FormData()
-    if (payload.kategori) {
-      formData.append("kategori", payload.kategori)
-    }
-    formData.append("judul", payload.judul)
-    formData.append("uraian", payload.uraian || payload.deskripsi || "")
-    if (payload.periode) {
-      formData.append("periode", payload.periode)
-    }
-    const file = payload.berkas || payload.lampiran
-    if (file) {
-      formData.append("berkas", file)
-    }
+    formData.append("periode", payload.periode)
+    formData.append("tanggal_absensi", payload.tanggal_absensi)
+    formData.append("status_diajukan", payload.status_diajukan)
+    formData.append("uraian", payload.uraian)
+    if (payload.berkas) formData.append("berkas", payload.berkas)
+    if (payload.jam_masuk) formData.append("jam_masuk", payload.jam_masuk)
+    if (payload.jam_pulang) formData.append("jam_pulang", payload.jam_pulang)
 
     const res = await api.post("/pegawai/pengaduan", formData, {
       headers: { "Content-Type": "multipart/form-data" },
@@ -105,43 +92,33 @@ export const pegawaiService = {
 
   /**
    * Mengirimkan pesan/tanggapan lanjutan pada percakapan pengaduan
+   * (/api/pegawai/pengaduan/{id}/pesan). Menerima payload objek atau teks pesan.
    */
-  async kirimPesanPengaduan(id: string, payload: { pesan: string; lampiran?: File } | string) {
+  async kirimPesanPengaduan(
+    pengaduanId: string | number,
+    payload: { pesan: string; lampiran?: File | null } | string,
+    berkas?: File | null
+  ) {
     const formData = new FormData()
     const pesan = typeof payload === "string" ? payload : payload.pesan
     formData.append("pesan", pesan)
-    if (typeof payload === "object" && payload?.lampiran) {
-      formData.append("lampiran", payload.lampiran)
-    }
-
-    const res = await api.post(`/pegawai/pengaduan/${id}/tanggapan`, formData, {
-      headers: { "Content-Type": "multipart/form-data" },
-    })
-    return res.data
-  },
-
-  /**
-   * Alias untuk tanggapi pengaduan
-   */
-  async tanggapiPengaduan(id: string, payload: { pesan: string; lampiran?: File } | string) {
-    return this.kirimPesanPengaduan(id, payload)
-  },
-
-  /**
-   * Mengirim pesan balasan pada tiket pengaduan (/api/pegawai/pengaduan/{id}/pesan)
-   */
-  async kirimPesanPengaduan(pengaduanId: string | number, pesan: string, berkas?: File | null) {
-    const formData = new FormData()
-    formData.append("pesan", pesan)
     formData.append("teks", pesan)
-    if (berkas) {
-      formData.append("berkas", berkas)
+    const file = berkas ?? (typeof payload === "object" ? payload.lampiran : null)
+    if (file) {
+      formData.append("berkas", file)
     }
 
     const res = await api.post(`/pegawai/pengaduan/${pengaduanId}/pesan`, formData, {
       headers: { "Content-Type": "multipart/form-data" },
     })
     return res.data.data
+  },
+
+  /**
+   * Alias untuk tanggapi pengaduan
+   */
+  async tanggapiPengaduan(id: string | number, payload: { pesan: string; lampiran?: File | null } | string) {
+    return this.kirimPesanPengaduan(id, payload)
   },
 
   /**

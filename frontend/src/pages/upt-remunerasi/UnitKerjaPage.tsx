@@ -254,7 +254,7 @@ export default function UnitKerjaPage() {
           <Button
             variant="ghost"
             size="sm"
-            className={`h-8 gap-1 text-xs ${item.status === "aktif" ? "text-rose-600 hover:text-rose-700" : "text-emerald-600 hover:text-emerald-700"
+            className={`h-8 gap-1 text-xs ${item.status === "aktif" ? "text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300" : "text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300"
               }`}
             onClick={() => handleToggleStatus(item)}
           >
@@ -455,7 +455,7 @@ export default function UnitKerjaPage() {
           </WarningBanner>
         )}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="kode" className="text-xs">
               Kode Unit *
@@ -499,7 +499,7 @@ export default function UnitKerjaPage() {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="induk" className="text-xs">
               Induk Unit

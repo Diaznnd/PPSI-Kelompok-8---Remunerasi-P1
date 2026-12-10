@@ -1,5 +1,6 @@
 import { api } from "@/lib/api"
 import { getPeriodeSekarang } from "@/lib/periode"
+import type { PenandatanganConfig } from "@/types/upt"
 
 export const uptRemunerasiService = {
   // ==========================================
@@ -11,53 +12,38 @@ export const uptRemunerasiService = {
   },
 
   // ==========================================
-  // 2. PENETAPAN JABATAN & GRADE
+  // 2. PANTAU USULAN JABATAN & GRADE (READ-ONLY)
   // ==========================================
-  async getPenetapanJabatanList(params?: { status?: string; unit_id?: string; q?: string }) {
-    const res = await api.get("/upt-remunerasi/penetapan-jabatan", { params })
-    return res.data
-  },
-
-  async getPenetapanJabatanDetail(id: string) {
-    const res = await api.get(`/upt-remunerasi/penetapan-jabatan/${id}`)
-    return res.data
-  },
-
-  async tetapkanJabatan(id: string, payload: { sk_penetapan?: string; catatan?: string }) {
-    const res = await api.post(`/upt-remunerasi/penetapan-jabatan/${id}/tetapkan`, payload)
+  async getUsulanJabatanMonitoring(params?: { status?: string; unit_id?: string; q?: string }) {
+    const res = await api.get("/upt-remunerasi/monitoring/usulan-jabatan", { params })
     return res.data
   },
 
   // ==========================================
-  // 3. APPROVAL BERTINGKAT & PENETAPAN NETTO
+  // 3. APPROVAL BERTINGKAT & PENGESAHAN P1 BRUTO
   // ==========================================
-  async getHitungPajakList(periode: string = getPeriodeSekarang().kode) {
-    const res = await api.get("/upt-remunerasi/hitung-pajak", { params: { periode } })
+  async getPengesahanList(periode: string = getPeriodeSekarang().kode) {
+    const res = await api.get("/upt-remunerasi/pengesahan", { params: { periode } })
     return res.data
   },
 
-  async getHitungPajakDetail(id: string) {
-    const res = await api.get(`/upt-remunerasi/hitung-pajak/${id}`)
-    return res.data
-  },
-
-  async tetapkanNetto(id: string, payload?: { catatan?: string }) {
-    const res = await api.post(`/upt-remunerasi/hitung-pajak/${id}/tetapkan-netto`, payload || {})
+  async getPengesahanDetail(id: string) {
+    const res = await api.get(`/upt-remunerasi/pengesahan/${id}`)
     return res.data
   },
 
   async sahkanPengajuan(id: string, payload?: { catatan?: string }) {
-    const res = await api.post(`/upt-remunerasi/hitung-pajak/${id}/sahkan`, payload || {})
+    const res = await api.post(`/upt-remunerasi/pengesahan/${id}/sahkan`, payload || {})
     return res.data
   },
 
   async getLembarVerifikasi(id: string) {
-    const res = await api.get(`/upt-remunerasi/hitung-pajak/${id}/lembar-verifikasi`)
+    const res = await api.get(`/upt-remunerasi/pengesahan/${id}/lembar-verifikasi`)
     return res.data
   },
 
   async exportLembarVerifikasiPdf(id: string) {
-    const res = await api.get(`/upt-remunerasi/hitung-pajak/${id}/lembar-verifikasi/pdf`, {
+    const res = await api.get(`/upt-remunerasi/pengesahan/${id}/lembar-verifikasi/pdf`, {
       responseType: "blob",
     })
     return res.data as Blob
@@ -84,19 +70,14 @@ export const uptRemunerasiService = {
     return res.data
   },
 
-  async generateAmprah(payload: { periode: string; kelompok: string }) {
-    const res = await api.post("/upt-remunerasi/amprah/generate", payload)
-    return res.data
-  },
-
   async getAmprahDetail(id: string) {
     const res = await api.get(`/upt-remunerasi/amprah/${id}`)
     return res.data
   },
 
-  async downloadAmprahFile(id: string, format: "PDF" | "Excel") {
-    const endpoint = format === "PDF" ? `/upt-remunerasi/amprah/${id}/pdf` : `/upt-remunerasi/amprah/${id}/excel`
-    const res = await api.get(endpoint, { responseType: "blob" })
+  /** Unduh Excel amprah (format sama dengan Bendahara Unit & PJ Unit). PDF dibuat di frontend. */
+  async downloadAmprahExcel(id: string) {
+    const res = await api.get(`/upt-remunerasi/amprah/${id}/excel`, { responseType: "blob" })
     return res.data as Blob
   },
 
@@ -133,18 +114,21 @@ export const uptRemunerasiService = {
     return res.data
   },
 
+  async toggleGradeStatus(id: string | number) {
+    const res = await api.patch(`/upt-remunerasi/master/grade/${id}/toggle`)
+    return res.data
+  },
+
   async getMasterParameters() {
     const res = await api.get("/upt-remunerasi/master/parameter")
     return res.data
   },
 
-  async updateParameter(id: string | number, nilai: number) {
-    const res = await api.put(`/upt-remunerasi/master/parameter/${id}`, { nilai })
-    return res.data
-  },
-
-  async getTarifPajak() {
-    const res = await api.get("/upt-remunerasi/master/tarif-pajak")
+  async updateParameter(
+    id: string | number,
+    payload: { nilai: number; berlaku_mulai?: string; dasar_hukum?: string; alasan?: string; dihitung_ambang?: boolean },
+  ) {
+    const res = await api.put(`/upt-remunerasi/master/parameter/${id}`, payload)
     return res.data
   },
 
@@ -266,11 +250,6 @@ export const uptRemunerasiService = {
     return res.data
   },
 
-  async getLaporanPajak(periode: string) {
-    const res = await api.get("/upt-remunerasi/laporan/pajak", { params: { periode } })
-    return res.data
-  },
-
   async getLaporanKeterlambatan(periode: string, batas_tanggal: string) {
     const res = await api.get("/upt-remunerasi/laporan/keterlambatan", { params: { periode, batas_tanggal } })
     return res.data
@@ -323,14 +302,6 @@ export const uptRemunerasiService = {
     return res.data
   },
 
-  async eksporUsulanJabatanCSV(status?: string) {
-    const res = await api.get("/upt-remunerasi/ekspor/usulan-jabatan-csv", {
-      params: { status },
-      responseType: "blob",
-    })
-    return res.data
-  },
-
   async getDataEksporExcel(params: { periode: string; tipe: string; unit_id?: number }) {
     const res = await api.get("/upt-remunerasi/ekspor/data-excel", { params })
     return res.data
@@ -376,6 +347,16 @@ export const uptRemunerasiService = {
 
   async backupKonfigurasi() {
     const res = await api.post("/upt-remunerasi/konfigurasi/backup")
+    return res.data
+  },
+
+  async getPengaturanDokumen() {
+    const res = await api.get("/upt-remunerasi/konfigurasi/dokumen")
+    return res.data
+  },
+
+  async simpanPengaturanDokumen(payload: PenandatanganConfig) {
+    const res = await api.put("/upt-remunerasi/konfigurasi/dokumen", payload)
     return res.data
   },
 

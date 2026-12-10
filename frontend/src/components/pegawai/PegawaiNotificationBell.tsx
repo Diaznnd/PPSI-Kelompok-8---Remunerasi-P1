@@ -104,7 +104,7 @@ export function PegawaiNotificationBell() {
           items.push({
             id,
             judul: `Pengaduan ${p.NomorPengaduan || ""}: ${status}`.trim(),
-            pesan: p.Judul || p.Kategori || "Pembaruan status pengaduan remunerasi P1 Anda.",
+            pesan: p.Judul || p.Kategori || "Pembaruan status pengaduan absensi Anda.",
             waktu: formatWaktu(tanggalRaw, p.Periode || "Terbaru"),
             link: `/pegawai/pengaduan/${p.IDPengaduan}`,
             kategori: "pengaduan",

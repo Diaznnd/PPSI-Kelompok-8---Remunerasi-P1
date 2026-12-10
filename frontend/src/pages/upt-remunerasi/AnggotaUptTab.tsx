@@ -35,11 +35,11 @@ import { Badge } from "@/components/ui/badge"
 const STATUS_BADGE_MAP: Record<StatusAnggotaUPT, { label: string; className: string }> = {
   aktif: {
     label: "Aktif",
-    className: "border-emerald-200 bg-emerald-100 text-emerald-800",
+    className: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200",
   },
   peran_dicabut: {
     label: "Peran Dicabut",
-    className: "border-amber-200 bg-amber-100 text-amber-800",
+    className: "border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200",
   },
 }
 
@@ -387,7 +387,7 @@ export default function AnggotaUptTab() {
                 disabled={cabutDisabled}
                 title={cabutTooltip}
                 onClick={() => handleOpenCabut(row)}
-                className="h-7 gap-1 px-2 text-[11px] text-rose-700 border-rose-200 hover:bg-rose-50 disabled:opacity-50"
+                className="h-7 gap-1 px-2 text-[11px] text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50"
               >
                 <UserMinus className="size-3.5" />
                 Cabut Peran UPT
@@ -403,7 +403,7 @@ export default function AnggotaUptTab() {
                   setRepromoteAlasan("")
                   setRepromoteError("")
                 }}
-                className="h-7 gap-1 px-2 text-[11px] text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                className="h-7 gap-1 px-2 text-[11px] text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
               >
                 <RotateCcw className="size-3.5" />
                 Beri Peran Kembali
@@ -522,7 +522,7 @@ export default function AnggotaUptTab() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="font-semibold text-foreground">
-                Pilih Pegawai <span className="text-rose-600">*</span>
+                Pilih Pegawai <span className="text-rose-600 dark:text-rose-400">*</span>
               </label>
               <span className="text-[11px] text-muted-foreground">
                 {kandidatPegawai.length} kandidat tersedia
@@ -585,7 +585,7 @@ export default function AnggotaUptTab() {
                         {isVerifikator ? (
                           <Badge
                             variant="outline"
-                            className="border-rose-200 bg-rose-50 text-rose-700 text-[10px]"
+                            className="border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[10px]"
                           >
                             Verifikator
                           </Badge>
@@ -608,7 +608,7 @@ export default function AnggotaUptTab() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <label className="font-semibold text-foreground">
-                  Nomor SK / ST Penugasan <span className="text-rose-600">*</span>
+                  Nomor SK / ST Penugasan <span className="text-rose-600 dark:text-rose-400">*</span>
                 </label>
                 <Input
                   value={promoteSk}
@@ -634,14 +634,14 @@ export default function AnggotaUptTab() {
                 rows={2}
                 value={promoteAlasan}
                 onChange={(e) => setPromoteAlasan(e.target.value)}
-                placeholder="Contoh: Penambahan admin untuk verifikasi pajak dan amprah..."
+                placeholder="Contoh: Penambahan admin untuk verifikasi P1 bruto dan amprah..."
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs"
               />
             </div>
           </div>
 
-          <div className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-[11px] text-sky-900">
-            <AlertCircle className="size-4 shrink-0 text-sky-600" />
+          <div className="flex items-center gap-2 rounded-lg border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/40 px-3 py-2 text-[11px] text-sky-900 dark:text-sky-200">
+            <AlertCircle className="size-4 shrink-0 text-sky-600 dark:text-sky-400" />
             <span>Pegawai terpilih akan memperoleh akses admin UPT penuh dan tercatat di Jejak Audit.</span>
           </div>
         </div>
@@ -691,7 +691,7 @@ export default function AnggotaUptTab() {
 
           <div className="space-y-1">
             <label className="font-semibold text-foreground">
-              Alasan Pencabutan <span className="text-rose-600">*</span>
+              Alasan Pencabutan <span className="text-rose-600 dark:text-rose-400">*</span>
             </label>
             <textarea
               rows={3}
@@ -740,7 +740,7 @@ export default function AnggotaUptTab() {
           )}
           <div className="space-y-1">
             <label className="font-semibold text-foreground">
-              Nomor SK / ST Penugasan <span className="text-rose-600">*</span>
+              Nomor SK / ST Penugasan <span className="text-rose-600 dark:text-rose-400">*</span>
             </label>
             <Input
               value={repromoteSk}
@@ -751,7 +751,7 @@ export default function AnggotaUptTab() {
           </div>
           <div className="space-y-1">
             <label className="font-semibold text-foreground">
-              Alasan Pemberian Peran Kembali <span className="text-rose-600">*</span>
+              Alasan Pemberian Peran Kembali <span className="text-rose-600 dark:text-rose-400">*</span>
             </label>
             <textarea
               rows={3}

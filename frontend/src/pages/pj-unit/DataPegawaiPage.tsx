@@ -115,7 +115,7 @@ export default function DataPegawaiPage() {
                     <td className="px-3 py-3">{p.status}</td>
                     <td className="px-3 py-3">{p.sejak}</td>
                     <td className="px-3 py-3">
-                      {p.aktif ? <Badge variant="outline" className="border-emerald-200 bg-emerald-100 text-emerald-800">Aktif</Badge> : <Badge variant="secondary">Tidak Aktif</Badge>}
+                      {p.aktif ? <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200">Aktif</Badge> : <Badge variant="secondary">Tidak Aktif</Badge>}
                     </td>
                   </tr>
                 ))}

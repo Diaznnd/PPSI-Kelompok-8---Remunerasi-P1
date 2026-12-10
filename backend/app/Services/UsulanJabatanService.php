@@ -4,8 +4,8 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\Notifikasi;
+use App\Models\ParameterRemunerasi;
 use App\Models\Pegawai;
-use App\Models\RoleUnit;
 use App\Models\UsulanJabatan;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -14,22 +14,24 @@ class UsulanJabatanService
 {
     /**
      * Hitung minggu mutasi berdasarkan tanggal berlaku
-     * Tanggal 1-15 = minggu 1-2 (unit lama)
-     * Tanggal 16-31 = minggu 3-4 (unit baru)
+     * Tanggal 1-15 = minggu 1-2 (P1 bulan berjalan di unit baru, Pasal 16 ayat 4)
+     * Tanggal 16-31 = minggu 3-4 (P1 bulan berjalan masih di unit lama)
      */
     public function hitungCutoffMutasi(Carbon $tanggalBerlaku): string
     {
-        $hari = $tanggalBerlaku->day;
+        // Batas cut-off diatur UPT pada parameter CUTOFF_TANGGAL_JABATAN (default tanggal 15):
+        // tanggal 1 s.d. batas => awal (unit baru), setelah batas => akhir (unit lama untuk bulan berjalan)
+        $batas = (int) (ParameterRemunerasi::where('kode', 'CUTOFF_TANGGAL_JABATAN')->value('nilai') ?? 15);
+        $batas = max(1, min(31, $batas ?: 15));
 
-        // Tanggal 1-15: awal-tengah bulan (unit lama)
-        // Tanggal 16-31: tengah-akhir bulan (unit baru)
-        return $hari <= 15 ? 'awal' : 'akhir';
+        return $tanggalBerlaku->day <= $batas ? 'awal' : 'akhir';
     }
 
     /**
      * Tentukan unit efektif untuk perhitungan P1 berdasarkan logika mutasi
-     * - Mutasi tanggal 1-15: tetap ikut unit LAMA
-     * - Mutasi tanggal 16-31: ikut unit BARU
+     * sesuai Pasal 16 ayat (4) Peraturan Rektor (15 hari kalender awal bulan):
+     * - Mutasi tanggal 1-15: P1 bulan berjalan ikut unit BARU
+     * - Mutasi tanggal 16-31: P1 bulan berjalan tetap ikut unit LAMA (unit baru mulai bulan berikutnya)
      * - Jika bukan mutasi: pakai unit asal
      */
     public function tentukanEffectiveUnit(?int $unitLama, ?int $unitBaru, Carbon $tanggalBerlaku): ?int
@@ -41,13 +43,13 @@ class UsulanJabatanService
 
         $cutoff = $this->hitungCutoffMutasi($tanggalBerlaku);
 
-        // Mutasi awal-tengah (1-15): ikut unit LAMA
+        // Mutasi dalam 15 hari kalender awal bulan (1-15): ikut unit BARU
         if ($cutoff === 'awal') {
-            return $unitLama;
+            return $unitBaru;
         }
 
-        // Mutasi tengah-akhir (16-31): ikut unit BARU
-        return $unitBaru;
+        // Mutasi setelah tanggal 15 (16-31): bulan berjalan masih ikut unit LAMA
+        return $unitLama;
     }
 
     /**
@@ -70,13 +72,12 @@ class UsulanJabatanService
                 'grade_id' => $usulan->jabatan?->kode_id ?? $usulan->jabatan?->grade_id ?? $pegawai->grade_id,
             ];
 
-            // Jika mutasi / pindah unit (unit_baru_id berbeda dari unit_id), hitung cut-off Pasal 16 (1-15 unit lama, 16-31 unit baru)
+            // Jika mutasi / pindah unit (unit_baru_id berbeda dari unit_id), hitung cut-off Pasal 16 ayat 4 (1-15 unit baru, 16-31 unit lama)
             $effectiveUnitId = null;
             $jenisLower = strtolower($usulan->jenis_perubahan ?? '');
             $isMutasi = $usulan->unit_baru_id && (int) $usulan->unit_baru_id !== (int) $usulan->unit_id;
 
             if ($isMutasi && $usulan->tanggal_berlaku) {
-                $cutoff = $this->hitungCutoffMutasi($usulan->tanggal_berlaku);
                 $effectiveUnitId = $this->tentukanEffectiveUnit(
                     $usulan->unit_id,
                     $usulan->unit_baru_id,
@@ -85,7 +86,8 @@ class UsulanJabatanService
 
                 $usulan->update([
                     'effective_unit_id' => $effectiveUnitId,
-                    'minggu_mutasi' => $cutoff,
+                    // Kolom minggu_mutasi bertipe integer: simpan minggu ke-1..4, bukan label 'awal'/'akhir'
+                    'minggu_mutasi' => MutasiUnitService::hitungMingguMutasi($usulan->tanggal_berlaku),
                 ]);
 
                 // Master data pegawai pindah ke unit baru
@@ -125,7 +127,7 @@ class UsulanJabatanService
                 $effectiveUnitNama = $usulan->effectiveUnit?->nama ?? 'unit';
                 $alasanDetail .= sprintf(
                     '. Mutasi cut-off: %s (P1 bulan ini dibebankan ke %s)',
-                    $usulan->minggu_mutasi === 'awal' ? 'Tgl 1-15 - unit lama' : 'Tgl 16-31 - unit baru',
+                    $this->hitungCutoffMutasi($usulan->tanggal_berlaku) === 'awal' ? 'Tgl 1-15 - unit baru' : 'Tgl 16-31 - unit lama',
                     $effectiveUnitNama
                 );
             }

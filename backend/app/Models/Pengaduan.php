@@ -25,6 +25,12 @@ class Pengaduan extends Model
         'diajukan_at',
         'diselesaikan_at',
         'periode',
+        'tanggal_absensi',
+        'status_tercatat',
+        'status_diajukan',
+        'jam_masuk_diajukan',
+        'jam_pulang_diajukan',
+        'koreksi_diterapkan',
     ];
 
     protected function casts(): array
@@ -32,6 +38,8 @@ class Pengaduan extends Model
         return [
             'diajukan_at' => 'datetime',
             'diselesaikan_at' => 'datetime',
+            'tanggal_absensi' => 'date',
+            'koreksi_diterapkan' => 'boolean',
         ];
     }
 

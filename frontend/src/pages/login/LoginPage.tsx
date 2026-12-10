@@ -11,6 +11,7 @@ import {
   Workflow,
   Zap,
   Loader2,
+  Clock,
 } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/context/AuthContext"
@@ -18,6 +19,7 @@ import { labelPeran, prefixPeran, type Peran } from "@/lib/peran"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { ThemeToggle } from "@/components/ThemeToggle"
 
 // Shortcut login untuk development (berdasarkan ResetDanSeedAwalSeeder.php)
 // Password: password123 (sesuai line 102: $passwordHash = Hash::make('password123');)
@@ -136,10 +138,13 @@ export default function LoginPage() {
 
 
   return (
-    <div className="grid min-h-screen bg-white lg:grid-cols-2">
+    <div className="relative grid min-h-screen bg-white dark:bg-card lg:grid-cols-2">
+      <div className="absolute right-4 top-4 z-20">
+        <ThemeToggle />
+      </div>
       {/* Panel kiri: Latar putih lembut dengan grid tipis */}
       <div
-        className="relative hidden flex-col justify-between overflow-hidden border-r border-border/70 bg-[#fafcfb] p-10 xl:p-14 lg:flex"
+        className="relative hidden flex-col justify-between overflow-hidden border-r border-border/70 bg-[#fafcfb] dark:bg-background p-10 xl:p-14 lg:flex"
         style={{
           backgroundImage:
             "linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px)",
@@ -182,7 +187,7 @@ export default function LoginPage() {
           <ul className="space-y-4 pt-1">
             {FITUR.map(({ icon: Icon, judul, desk }) => (
               <li key={judul} className="flex items-start gap-3.5">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-white text-primary shadow-2xs">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-white dark:bg-card text-primary shadow-2xs">
                   <Icon className="size-4" />
                 </div>
                 <div>
@@ -201,7 +206,7 @@ export default function LoginPage() {
       </div>
 
       {/* Panel kanan: Form Login */}
-      <div className="flex flex-col justify-center bg-white px-6 py-10 sm:px-10 lg:px-14">
+      <div className="flex flex-col justify-center bg-white dark:bg-card px-6 py-10 sm:px-10 lg:px-14">
         <div className="mx-auto w-full max-w-[380px] space-y-6">
           {/* Header brand khusus tampilan mobile/tablet */}
           <div className="flex items-center justify-center gap-3 lg:hidden">
@@ -228,6 +233,13 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {new URLSearchParams(location.search).get("sesi") === "berakhir" && (
+            <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+              <Clock className="mt-0.5 size-4 shrink-0" />
+              <span>Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali.</span>
+            </div>
+          )}
+
           <form onSubmit={onSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="username" className="text-xs font-medium text-foreground">
@@ -237,7 +249,7 @@ export default function LoginPage() {
                 <User className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="username"
-                  className="h-10 bg-white pl-9 text-sm"
+                  className="h-10 bg-white dark:bg-card pl-9 text-sm"
                   placeholder="nama@unand.ac.id atau username"
                   value={username}
                   onChange={(e) => {
@@ -266,7 +278,7 @@ export default function LoginPage() {
                 <Input
                   id="password"
                   type={lihat ? "text" : "password"}
-                  className="h-10 bg-white px-9 text-sm"
+                  className="h-10 bg-white dark:bg-card px-9 text-sm"
                   placeholder="Masukkan kata sandi"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -302,7 +314,7 @@ export default function LoginPage() {
                   <Zap className="size-3.5 text-primary" />
                   Akun Demo (Dev)
                 </div>
-                <div className="inline-flex rounded-md border bg-white p-0.5 text-[10px] font-medium">
+                <div className="inline-flex rounded-md border bg-white dark:bg-card p-0.5 text-[10px] font-medium">
                   <button
                     type="button"
                     onClick={() => setShortcutUnit("fti")}
@@ -347,7 +359,7 @@ export default function LoginPage() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-auto flex-col items-start gap-0.5 bg-white px-2.5 py-1.5 text-left hover:border-primary/40"
+                    className="h-auto flex-col items-start gap-0.5 bg-white dark:bg-card px-2.5 py-1.5 text-left hover:border-primary/40"
                     onClick={() => handleLogin(shortcut.username, shortcut.password)}
                     disabled={kirim}
                   >

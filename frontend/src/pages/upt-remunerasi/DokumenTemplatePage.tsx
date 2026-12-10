@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   FileText,
   Download,
@@ -8,6 +8,7 @@ import {
   Building,
   Shield,
   Eye,
+  Loader2,
 } from "lucide-react"
 import {
   PageHeader,
@@ -24,14 +25,29 @@ import {
   type PenandatanganConfig,
 } from "@/types/upt"
 import { Label } from "@/components/ui/label"
+import { uptRemunerasiService } from "@/services/uptRemunerasiService"
+import { getPeriodeSekarang, labelPencairan } from "@/lib/periode"
+
+const PERIODE_BERJALAN = getPeriodeSekarang()
 
 export default function DokumenTemplatePage() {
   const [config, setConfig] = useState<PenandatanganConfig>(dokumenConfigInitial)
   const [activeTab, setActiveTab] = useState<"penandatangan" | "template">("penandatangan")
   const [previewModalOpen, setPreviewModalOpen] = useState(false)
+  const [memuat, setMemuat] = useState(true)
+  const [menyimpan, setMenyimpan] = useState(false)
 
-  const sampleYear = "2026"
-  const sampleMonth = "10"
+  useEffect(() => {
+    uptRemunerasiService
+      .getPengaturanDokumen()
+      .then((res) => {
+        if (res?.data) setConfig({ ...dokumenConfigInitial, ...res.data })
+      })
+      .catch(() => Toast.error("Gagal memuat pengaturan dokumen."))
+      .finally(() => setMemuat(false))
+  }, [])
+
+  const [sampleYear, sampleMonth] = PERIODE_BERJALAN.kode.split("-")
   const sampleUnit = "FTI"
   const sampleUrut = "001"
 
@@ -46,8 +62,18 @@ export default function DokumenTemplatePage() {
     .replace("{BULAN}", sampleMonth)
     .replace("{URUT}", sampleUrut)
 
-  const handleSaveConfig = () => {
-    Toast.success("Pengaturan penandatangan & format nomor dokumen berhasil disimpan!")
+  const handleSaveConfig = async () => {
+    setMenyimpan(true)
+    try {
+      const res = await uptRemunerasiService.simpanPengaturanDokumen(config)
+      if (res?.data) setConfig({ ...dokumenConfigInitial, ...res.data })
+      Toast.success(res?.message || "Pengaturan penandatangan & format nomor dokumen berhasil disimpan!")
+    } catch (error: unknown) {
+      const pesan = (error as { response?: { data?: { message?: string } } })?.response?.data?.message
+      Toast.error(pesan || "Gagal menyimpan pengaturan dokumen.")
+    } finally {
+      setMenyimpan(false)
+    }
   }
 
   const columnsTemplate: ColumnDef<(typeof dokumenTemplate)[0]>[] = [
@@ -96,8 +122,9 @@ export default function DokumenTemplatePage() {
             >
               <Eye className="size-3.5" /> Pratinjau Lembar TTD
             </Button>
-            <Button size="sm" className="gap-1.5 text-xs" onClick={handleSaveConfig}>
-              <Save className="size-3.5" /> Simpan Pengaturan
+            <Button size="sm" className="gap-1.5 text-xs" onClick={handleSaveConfig} disabled={memuat || menyimpan}>
+              {menyimpan ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+              {menyimpan ? "Menyimpan..." : "Simpan Pengaturan"}
             </Button>
           </div>
         }
@@ -128,7 +155,13 @@ export default function DokumenTemplatePage() {
         </button>
       </div>
 
-      {activeTab === "penandatangan" && (
+      {activeTab === "penandatangan" && memuat && (
+        <div className="flex min-h-[200px] items-center justify-center">
+          <Loader2 className="size-6 animate-spin text-primary" />
+        </div>
+      )}
+
+      {activeTab === "penandatangan" && !memuat && (
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="rounded-xl border bg-card p-6 shadow-none space-y-4">
             <div className="flex items-center gap-2 border-b pb-3">
@@ -153,7 +186,7 @@ export default function DokumenTemplatePage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs">NIP *</Label>
                   <Input
@@ -180,7 +213,7 @@ export default function DokumenTemplatePage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs">Jabatan Naskah Dinas *</Label>
                   <Input
@@ -233,7 +266,7 @@ export default function DokumenTemplatePage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs">NIP *</Label>
                   <Input
@@ -260,7 +293,7 @@ export default function DokumenTemplatePage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs">Jabatan Naskah Dinas *</Label>
                   <Input
@@ -352,7 +385,7 @@ export default function DokumenTemplatePage() {
 
           <p className="leading-relaxed">
             Telah diperiksa dan diverifikasi secara berjenjang oleh Unit Kerja dan Unit Pelaksana Teknis
-            (UPT) Remunerasi Universitas Andalas untuk periode pembayaran <strong>Oktober 2026</strong>.
+            (UPT) Remunerasi Universitas Andalas untuk periode <strong>{PERIODE_BERJALAN.label}</strong> (pencairan {labelPencairan(PERIODE_BERJALAN.kode)}).
           </p>
 
           <div className="pt-8 grid grid-cols-2 gap-12 text-center">
@@ -370,7 +403,7 @@ export default function DokumenTemplatePage() {
 
             <div className="space-y-16">
               <p>
-                {config.kotaTandaTangan}, 31 Oktober 2026<br />
+                {config.kotaTandaTangan}, {new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}<br />
                 <strong>{config.kepalaUpt.jabatan}</strong>
               </p>
               <div>

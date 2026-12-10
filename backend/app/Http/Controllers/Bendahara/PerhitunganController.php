@@ -56,7 +56,7 @@ class PerhitunganController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
-        $periode = $request->query('periode', now()->format('Y-m'));
+        $periode = $request->query('periode', PeriodeLockService::periodeBerjalan());
 
         $totalPegawai = Pegawai::where('unit_id', $unit->id)->where('aktif', true)->count();
         $presensiReport = PresensiReport::where('unit_id', $unit->id)->where('periode', $periode)->first();
@@ -287,7 +287,7 @@ class PerhitunganController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
-        $periode = $request->input('periode', now()->format('Y-m'));
+        $periode = $request->input('periode', PeriodeLockService::periodeBerjalan());
 
         // VALIDASI: Cegah hitung ulang jika pengajuan periode ini sudah diajukan/diverifikasi/disahkan
         $existingPengajuan = PengajuanP1::where('unit_id', $unit->id)
@@ -376,9 +376,17 @@ class PerhitunganController extends Controller
             $batasKetidakhadiranMax = (float) ($paramMap['BATAS_KETIDAKHADIRAN_MAX'] ?? 50);
             $persenStatusCpns = (float) ($paramMap['PERSEN_STATUS_CPNS'] ?? 80);
             $persenStatusTubel = (float) ($paramMap['PERSEN_STATUS_TUBEL'] ?? 60);
-            $potHukdisSedang = (float) ($paramMap['POTONGAN_HUKDIS_SEDANG'] ?? 25);
-            $potHukdisBerat = (float) ($paramMap['POTONGAN_HUKDIS_BERAT'] ?? 100);
+            $persenStatusCpt = (float) ($paramMap['PERSEN_STATUS_CPT_PTNBH'] ?? 80);
+            $potHukdis = [
+                'ringan' => (float) ($paramMap['POTONGAN_HUKDIS_RINGAN'] ?? 0),
+                'sedang' => (float) ($paramMap['POTONGAN_HUKDIS_SEDANG'] ?? 25),
+                'berat' => (float) ($paramMap['POTONGAN_HUKDIS_BERAT'] ?? 100),
+            ];
             $syaratSkpMin = (float) ($paramMap['SYARAT_SKP_MIN'] ?? 50);
+            // Jenis ketidakhadiran yang dihitung ke ambang 50% (diatur UPT pada Parameter Remunerasi)
+            $dihitungAmbang = ParameterRemunerasi::where('kategori', 'Ketidakhadiran')->pluck('dihitung_ambang', 'kode')
+                ->map(fn ($v) => (bool) $v);
+            $masukAmbang = fn (string $kode): bool => $dihitungAmbang->get($kode, true);
 
             // Generate nomor pengajuan unik dengan nama unit penuh (tanpa spasi)
             $unitNama = str_replace(' ', '', $unit->nama); // Contoh: "FakultasTeknologiInformasi"
@@ -482,6 +490,13 @@ class PerhitunganController extends Controller
                     ->sortByDesc(fn ($j) => (float) ($j->grade?->nilai ?? 0))
                     ->first();
 
+                // Hukuman disiplin terberat yang disetujui & berlaku pada periode ini.
+                // Penurunan/pembebasan jabatan: selama masa hukuman P1 memakai jabatan hasil hukuman.
+                $hukdis = HukumanDisiplin::terberatUntukPeriode($p->NIP, $periode)?->loadMissing('jabatanTujuan.grade');
+                if ($hukdis?->isPerubahanJabatan() && $hukdis->jabatanTujuan) {
+                    $jabatanTerpilih = $hukdis->jabatanTujuan;
+                }
+
                 $usulan = $p->usulanJabatanTerakhir;
                 $namaJabatan = $jabatanTerpilih?->nama_jabatan ?? 'Pegawai';
                 $gradeKode = $jabatanTerpilih?->grade?->kode_grade ?? $p->grade?->kode_grade ?? 'Grade 10';
@@ -559,29 +574,37 @@ class PerhitunganController extends Controller
                 $persenPotongHadir = $persenTL + $persenPSW + $persenCuti;
 
                 // Cek Aturan Fisik > batas maksimal (default 50%)
-                $totalFisik = $cutiSakit + $cutiBersalin12 + $cutiBersalin3 + $cutiBersalin4 + $cutiPenting + $cutiBesar + $izin + $alfa;
+                $totalFisik = ($masukAmbang('POTONGAN_CUTI_SAKIT') ? $cutiSakit : 0)
+                    + ($masukAmbang('POTONGAN_CUTI_BERSALIN_1_2') ? $cutiBersalin12 : 0)
+                    + ($masukAmbang('POTONGAN_CUTI_BERSALIN_3') ? $cutiBersalin3 : 0)
+                    + ($masukAmbang('POTONGAN_CUTI_BERSALIN_4_PLUS') ? $cutiBersalin4 : 0)
+                    + ($masukAmbang('POTONGAN_CUTI_ALASAN_PENTING') ? $cutiPenting + $izin : 0)
+                    + ($masukAmbang('POTONGAN_CUTI_BESAR') ? $cutiBesar : 0)
+                    + ($masukAmbang('POTONGAN_ALFA') ? $alfa : 0);
                 $persenFisik = ($hariKerja > 0) ? ($totalFisik / $hariKerja) * 100 : 0;
                 $remNol = $persenFisik > $batasKetidakhadiranMax;
                 $alasanNol = $remNol ? "Ketidakhadiran fisik di atas {$batasKetidakhadiranMax}% hari kerja (".round($persenFisik, 1).'%)' : null;
 
                 $penguranganHadirRp = round(($p1Gross * $persenPotongHadir) / 100);
 
-                // Faktor Khusus: CPNS, CPT, PTT & Tugas Belajar sesuai Peraturan Rektor
+                // Faktor status pegawai sesuai Peraturan Rektor (Pedoman Remunerasi Bab II 2.1):
+                // PNS 100%, CPNS 80%, CPT-PTNBH 80%, Tugas Belajar meninggalkan tugas 60%; PTT bukan penerima P1.
+                // PT (Pegawai Tetap PTNBH) dibayar 100% seperti PNS (keputusan UPT Remunerasi).
+                // Status Tugas Belajar menggantikan (tidak ditumpuk dengan) faktor CPNS/CPT.
                 $statusPeg = strtoupper(trim((string) ($p->status_kepegawaian ?? '')));
                 $isPtt = in_array($statusPeg, ['PTT', 'PEGAWAI TIDAK TETAP', 'NON-PNS', 'KONTRAK'], true);
-                $isCpns = ! $isPtt && (
-                    in_array($statusPeg, ['CPNS', 'CPT', 'CPT-PTNBH'], true)
-                    || str_contains($statusPeg, 'CPNS')
-                    || str_contains($statusPeg, 'CPT')
-                );
-                $cpnsPersen = $isCpns ? max(0.0, 100.0 - $persenStatusCpns) : 0.0;
-                $cpnsRp = $isCpns ? round(($p1Gross * $cpnsPersen) / 100) : 0;
-
                 $isTubel = ! $isPtt && (
                     $p->status_tugas_belajar === 'tugas_belajar'
                     || stripos($statusPeg, 'TUGAS BELAJAR') !== false
                     || stripos($statusPeg, 'TUBEL') !== false
                 );
+                $isCpt = ! $isPtt && ! $isTubel && str_contains($statusPeg, 'CPT');
+                $isCpns = ! $isPtt && ! $isTubel && ! $isCpt && str_contains($statusPeg, 'CPNS');
+
+                $cpnsPersen = $isCpns ? max(0.0, 100.0 - $persenStatusCpns) : 0.0;
+                $cpnsRp = $isCpns ? round(($p1Gross * $cpnsPersen) / 100) : 0;
+                $cptPersen = $isCpt ? max(0.0, 100.0 - $persenStatusCpt) : 0.0;
+                $cptRp = $isCpt ? round(($p1Gross * $cptPersen) / 100) : 0;
                 $tubelPersen = $isTubel ? max(0.0, 100.0 - $persenStatusTubel) : 0.0;
                 $tubelRp = $isTubel ? round(($p1Gross * $tubelPersen) / 100) : 0;
 
@@ -592,8 +615,10 @@ class PerhitunganController extends Controller
                     $deskripsiStatus = 'PTT (0% / Non-Penerima P1)';
                 } elseif ($isTubel) {
                     $deskripsiStatus = "Tugas Belajar ({$persenStatusTubel}% / Potongan {$tubelPersen}%)";
+                } elseif ($isCpt) {
+                    $deskripsiStatus = "CPT-PTNBH ({$persenStatusCpt}% / Potongan {$cptPersen}%)";
                 } elseif ($isCpns) {
-                    $deskripsiStatus = ($p->status_kepegawaian ?: 'CPNS')." ({$persenStatusCpns}% / Potongan {$cpnsPersen}%)";
+                    $deskripsiStatus = "CPNS ({$persenStatusCpns}% / Potongan {$cpnsPersen}%)";
                 }
 
                 // Penyetaraan Penilaian SKP / Kinerja / Perilaku Individu (Sheet FORM.xlsx)
@@ -645,27 +670,15 @@ class PerhitunganController extends Controller
                     $alasanNol = $alasanNol ?: "Capaian SKP di bawah {$syaratSkpMin}% (tidak memenuhi syarat bayar)";
                 }
 
-                // Potongan Hukuman Disiplin
-                $hukdis = HukumanDisiplin::where('NIP', $p->NIP)
-                    ->where(function ($q) {
-                        $q->whereNull('tanggal_mulai')
-                            ->orWhere('tanggal_mulai', '<=', now());
-                    })
-                    ->where(function ($q) {
-                        $q->whereNull('tanggal_berakhir')
-                            ->orWhere('tanggal_berakhir', '>=', now());
-                    })
-                    ->first();
-                $persenHukdis = 0;
-                if ($hukdis) {
-                    $tingkatLower = strtolower($hukdis->tingkat ?? '');
-                    if ($tingkatLower === 'sedang') {
-                        $persenHukdis = $potHukdisSedang;
-                    } elseif ($tingkatLower === 'berat') {
-                        $persenHukdis = $potHukdisBerat;
-                        $remNol = true;
-                        $alasanNol = $alasanNol ?: "Hukuman Disiplin Tingkat Berat (Potongan {$potHukdisBerat}%)";
-                    }
+                // Potongan Hukuman Disiplin ($hukdis sudah ditentukan di atas)
+                $persenHukdis = $hukdis ? $hukdis->persenPotongan($potHukdis) : 0.0;
+                $keteranganHukdis = null;
+                if ($hukdis?->isPerubahanJabatan()) {
+                    $keteranganHukdis = "Hukdis berat ({$hukdis->jenis}): selama masa hukuman P1 dihitung dari jabatan "
+                        .($hukdis->jabatanTujuan?->nama_jabatan ?? 'hasil hukuman').', tanpa potongan persentase.';
+                } elseif ($hukdis && $persenHukdis >= 100) {
+                    $remNol = true;
+                    $alasanNol = $alasanNol ?: "Hukuman Disiplin Tingkat Berat — {$hukdis->jenis} (Potongan {$persenHukdis}%)";
                 }
                 $potonganDisiplinRp = round(($p1Gross * $persenHukdis) / 100);
 
@@ -674,7 +687,7 @@ class PerhitunganController extends Controller
                     $totalPenguranganRp = $p1Gross;
                     $p1Bruto = 0;
                 } else {
-                    $totalPenguranganRp = $penguranganHadirRp + $cpnsRp + $tubelRp + $potonganDisiplinRp + $skpPenguranganRp;
+                    $totalPenguranganRp = $penguranganHadirRp + $cpnsRp + $cptRp + $tubelRp + $potonganDisiplinRp + $skpPenguranganRp;
                     $p1Bruto = max(0, $p1Gross - $totalPenguranganRp);
                 }
 
@@ -702,6 +715,10 @@ class PerhitunganController extends Controller
                     'is_cpns' => $isCpns,
                     'cpns_persen' => $cpnsPersen,
                     'cpns_rp' => $cpnsRp,
+                    'is_cpt' => $isCpt,
+                    'cpt_persen' => $cptPersen,
+                    'cpt_rp' => $cptRp,
+                    'is_ptt' => $isPtt,
                     'is_tubel' => $isTubel,
                     'tubel_persen' => $tubelPersen,
                     'tubel_rp' => $tubelRp,
@@ -711,6 +728,9 @@ class PerhitunganController extends Controller
                     'skp_pengurangan_rp' => $skpPenguranganRp,
                     'persen_hukdis' => $persenHukdis,
                     'potong_disiplin_rp' => $potonganDisiplinRp,
+                    'hukdis_jenis' => $hukdis?->jenis,
+                    'hukdis_nomor_sk' => $hukdis?->nomor_sk,
+                    'hukdis_keterangan' => $keteranganHukdis,
                     'total_pengurangan_rp' => $totalPenguranganRp,
                     'p1_bruto' => $p1Bruto,
                 ];
@@ -731,13 +751,13 @@ class PerhitunganController extends Controller
                         'pir' => $pir,
                         'persen_p1' => $persenP1,
                         'p1_gross' => $p1Gross,
-                        'persen_status' => $isPtt ? 0.0 : (100.0 - $cpnsPersen - $tubelPersen),
+                        'persen_status' => $isPtt ? 0.0 : (100.0 - $cpnsPersen - $cptPersen - $tubelPersen),
                         'p1_pertimbang' => $p1Gross,
                         'pengurangan_rp' => $totalPenguranganRp,
                         'pengali_status' => $deskripsiStatus,
                         'persen_potongan_hadir' => $persenPotongHadir,
                         'persen_hukdis' => $persenHukdis,
-                        'total_persen_potongan' => $persenPotongHadir + $cpnsPersen + $tubelPersen + $persenHukdis + $skpPenguranganPersen,
+                        'total_persen_potongan' => $persenPotongHadir + $cpnsPersen + $cptPersen + $tubelPersen + $persenHukdis + $skpPenguranganPersen,
                         'rincian_potongan' => $rincianPotongan,
                         'alasan_nol' => $alasanNol,
                         'p1_setelah_potongan' => $p1Bruto,
@@ -784,7 +804,7 @@ class PerhitunganController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
-        $periode = $request->query('periode', now()->format('Y-m'));
+        $periode = $request->query('periode', PeriodeLockService::periodeBerjalan());
 
         $pengajuan = PengajuanP1::where('unit_id', $unit->id)
             ->where('periode', $periode)
@@ -842,6 +862,10 @@ class PerhitunganController extends Controller
                 'isCpns' => (bool) ($rinc['is_cpns'] ?? false),
                 'cpnsPersen' => (float) ($rinc['cpns_persen'] ?? 0),
                 'cpnsRp' => (float) ($rinc['cpns_rp'] ?? 0),
+                'isCpt' => (bool) ($rinc['is_cpt'] ?? false),
+                'cptPersen' => (float) ($rinc['cpt_persen'] ?? 0),
+                'cptRp' => (float) ($rinc['cpt_rp'] ?? 0),
+                'isPtt' => (bool) ($rinc['is_ptt'] ?? false),
                 'isTubel' => (bool) ($rinc['is_tubel'] ?? false),
                 'tubelPersen' => (float) ($rinc['tubel_persen'] ?? 0),
                 'tubelRp' => (float) ($rinc['tubel_rp'] ?? 0),
@@ -925,7 +949,7 @@ class PerhitunganController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
-        $periode = $request->query('periode', now()->format('Y-m'));
+        $periode = $request->query('periode', PeriodeLockService::periodeBerjalan());
 
         $data = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade', 'presensiBulanan'])
             ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id))

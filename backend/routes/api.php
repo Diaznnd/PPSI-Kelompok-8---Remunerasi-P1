@@ -1,22 +1,24 @@
 <?php
 
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\Bendahara\AmprahController as BendaharaAmprahController;
 use App\Http\Controllers\Bendahara\DashboardController as BendaharaDashboardController;
 use App\Http\Controllers\Bendahara\PerhitunganController as BendaharaPerhitunganController;
 use App\Http\Controllers\Bendahara\RekapitulasiController as BendaharaRekapitulasiController;
 use App\Http\Controllers\Bendahara\StatusPengajuanController as BendaharaStatusPengajuanController;
 use App\Http\Controllers\Kepegawaian\HukumanDisiplinController as KepegawaianHukumanDisiplinController;
+use App\Http\Controllers\Kepegawaian\HukumanDisiplinUjiController;
 use App\Http\Controllers\Kepegawaian\ImporPresensiController as KepegawaianImporPresensiController;
 use App\Http\Controllers\Kepegawaian\PengaduanKepegawaianController as KepegawaianPengaduanController;
 use App\Http\Controllers\Kepegawaian\PresensiController as KepegawaianPresensiController;
 use App\Http\Controllers\Kepegawaian\StatusPegawaiController as KepegawaianStatusPegawaiController;
 use App\Http\Controllers\Kepegawaian\UsulanJabatanController as KepegawaianUsulanJabatanController;
+use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\Pegawai\PengaduanController as PegawaiPengaduanController;
 use App\Http\Controllers\Pegawai\ProfilController as PegawaiProfilController;
 use App\Http\Controllers\Pegawai\SlipController as PegawaiSlipController;
 use App\Http\Controllers\PenanggungJawab\ApprovalPresensiController;
+use App\Http\Controllers\PjUnit\HukumanDisiplinController as PjHukumanDisiplinController;
 use App\Http\Controllers\PjUnit\PjUnitController;
 use App\Http\Controllers\PjUnit\PresensiApprovalController as PjPresensiApprovalController;
 use App\Http\Controllers\PjUnit\UsulanJabatanController;
@@ -24,7 +26,6 @@ use App\Http\Controllers\UptRemunerasi\AmprahUniversitasController as UptAmprahU
 use App\Http\Controllers\UptRemunerasi\AuditLogController as UptAuditLogController;
 use App\Http\Controllers\UptRemunerasi\DashboardController as UptDashboardController;
 use App\Http\Controllers\UptRemunerasi\EksporController as UptEksporController;
-use App\Http\Controllers\UptRemunerasi\HitungPajakController as UptHitungPajakController;
 use App\Http\Controllers\UptRemunerasi\KonfigurasiController as UptKonfigurasiController;
 use App\Http\Controllers\UptRemunerasi\LaporanController as UptLaporanController;
 use App\Http\Controllers\UptRemunerasi\ManajemenAkunController as UptManajemenAkunController;
@@ -32,7 +33,8 @@ use App\Http\Controllers\UptRemunerasi\MasterDataController as UptMasterDataCont
 use App\Http\Controllers\UptRemunerasi\MonitoringController as UptMonitoringController;
 use App\Http\Controllers\UptRemunerasi\NotifikasiController as UptNotifikasiController;
 use App\Http\Controllers\UptRemunerasi\PenerbitanSlipController as UptPenerbitanSlipController;
-use App\Http\Controllers\UptRemunerasi\PenetapanJabatanController as UptPenetapanJabatanController;
+use App\Http\Controllers\UptRemunerasi\PengesahanP1Controller as UptPengesahanP1Controller;
+use App\Http\Controllers\Verifikator\AmprahVerifikatorController as VerifikatorAmprahController;
 use App\Http\Controllers\Verifikator\AuditLogVerifikatorController as VerifikatorAuditLogController;
 use App\Http\Controllers\Verifikator\DashboardController as VerifikatorDashboardController;
 use App\Http\Controllers\Verifikator\PantauStatusController as VerifikatorPantauStatusController;
@@ -107,6 +109,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/hukuman', [KepegawaianHukumanDisiplinController::class, 'index']);
         Route::post('/hukuman', [KepegawaianHukumanDisiplinController::class, 'store']);
         Route::put('/hukuman/{id}', [KepegawaianHukumanDisiplinController::class, 'update']);
+        Route::post('/hukuman/{id}/batalkan', [KepegawaianHukumanDisiplinController::class, 'batalkan']);
+        Route::post('/hukuman/{id}/tinjau-pemulihan', [KepegawaianHukumanDisiplinController::class, 'tinjauPemulihan']);
+        // KHUSUS LOKAL: data uji alur hukuman disiplin
+        if (app()->environment(['local', 'testing'])) {
+            Route::post('/hukuman-uji/generate', [HukumanDisiplinUjiController::class, 'generate']);
+            Route::delete('/hukuman-uji', [HukumanDisiplinUjiController::class, 'hapus']);
+        }
+        Route::get('/hukuman/{id}/sk', [KepegawaianHukumanDisiplinController::class, 'sk']);
 
         // L3 & L4 (FR-07, NFR-11): Impor Presensi & Cuti/Izin, Baris Gagal, dan Koreksi Presensi
         // OLD PRESENSI (keeping for backward compatibility)
@@ -117,6 +127,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/presensi/batalkan-pengajuan', [KepegawaianPresensiController::class, 'batalkanPengajuan']);
         Route::get('/presensi/template-excel', [KepegawaianPresensiController::class, 'downloadTemplateExcel']); // Download template from DB
         Route::put('/presensi/baris-gagal/{reportId}/{barisIndex}', [KepegawaianPresensiController::class, 'koreksiBarisGagal']);
+        Route::put('/presensi-bulanan/{id}/harian', [KepegawaianPresensiController::class, 'koreksiHarian']);
         Route::put('/presensi/{nip}', [KepegawaianPresensiController::class, 'koreksiPresensi']);
         Route::get('/presensi/export', [KepegawaianPresensiController::class, 'exportCsv']);
         Route::get('/presensi/export-excel', [KepegawaianPresensiController::class, 'exportExcel']);
@@ -164,6 +175,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/status', [PjUnitController::class, 'statusPengajuan']);        // L8 (FR-18)
         Route::get('/amprah', [PjUnitController::class, 'amprahIndex']);
         Route::get('/amprah/{id}', [PjUnitController::class, 'amprahShow']);
+        Route::get('/amprah/{id}/excel', [PjUnitController::class, 'amprahExcel']);
         Route::get('/ekspor-excel', [PjUnitController::class, 'eksporExcel']);
         Route::get('/lembar-verifikasi/{id}', [PjUnitController::class, 'lembarVerifikasi']);
         Route::get('/lembar-verifikasi/{id}/pdf', [PjUnitController::class, 'exportLembarVerifikasiPdf']);
@@ -186,8 +198,16 @@ Route::middleware('auth:sanctum')->group(function () {
         // Approval Usulan Jabatan/Grade (NEW)
         Route::get('/usulan-jabatan', [UsulanJabatanController::class, 'index']);
         Route::get('/usulan-jabatan/{id}', [UsulanJabatanController::class, 'show']);
+        Route::get('/usulan-jabatan/{id}/dokumen/{dokumenId}', [UsulanJabatanController::class, 'dokumen']);
         Route::post('/usulan-jabatan/{id}/setujui', [UsulanJabatanController::class, 'setujui']);
         Route::post('/usulan-jabatan/{id}/tolak', [UsulanJabatanController::class, 'tolak']);
+
+        // Persetujuan Hukuman Disiplin (dicatat Kepegawaian)
+        Route::get('/hukuman-disiplin', [PjHukumanDisiplinController::class, 'index']);
+        Route::get('/hukuman-disiplin/{id}', [PjHukumanDisiplinController::class, 'show']);
+        Route::get('/hukuman-disiplin/{id}/sk', [PjHukumanDisiplinController::class, 'sk']);
+        Route::post('/hukuman-disiplin/{id}/setujui', [PjHukumanDisiplinController::class, 'setujui']);
+        Route::post('/hukuman-disiplin/{id}/tolak', [PjHukumanDisiplinController::class, 'tolak']);
 
         // L10: Penolakan tegas terhadap seluruh percobaan modifikasi data (Hanya Baca / Read-Only)
         Route::match(['post', 'put', 'patch', 'delete'], '/pegawai/{any?}', [PjUnitController::class, 'rejectWriteAction'])->where('any', '.*');
@@ -211,6 +231,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/lembar-verifikasi/{id}/pdf', [BendaharaStatusPengajuanController::class, 'exportLembarVerifikasiPdf']);
         Route::get('/amprah', [BendaharaAmprahController::class, 'index']);
         Route::get('/amprah/{id}', [BendaharaAmprahController::class, 'show']);
+        Route::get('/amprah/{id}/excel', [BendaharaAmprahController::class, 'excel']);
         Route::get('/rekapitulasi', [BendaharaRekapitulasiController::class, 'index']);
     });
 
@@ -224,6 +245,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // FR-23: Memverifikasi Pengajuan P1
         Route::get('/pengajuan', [VerifikatorPengajuanController::class, 'index']);
+        Route::get('/hukuman-disiplin/{id}/sk', [VerifikatorPengajuanController::class, 'skHukumanDisiplin']);
         Route::get('/pengajuan/{id}', [VerifikatorPengajuanController::class, 'show']);
         Route::post('/pengajuan/{id}/setujui', [VerifikatorPengajuanController::class, 'setujui']);
         Route::post('/pengajuan/{id}/verifikasi', [VerifikatorPengajuanController::class, 'setujui']);
@@ -245,6 +267,10 @@ Route::middleware('auth:sanctum')->group(function () {
         // FR-25: Memantau Status Pengajuan P1
         Route::get('/status', [VerifikatorPantauStatusController::class, 'index']);
 
+        // Dokumen Amprah P1 (read-only, format sama dengan Bendahara/UPT)
+        Route::get('/amprah/{id}', [VerifikatorAmprahController::class, 'show']);
+        Route::get('/amprah/{id}/excel', [VerifikatorAmprahController::class, 'excel']);
+
         // FR-26: Melihat Jejak Audit
         Route::get('/audit', [VerifikatorAuditLogController::class, 'index']);
         Route::get('/audit-log', [VerifikatorAuditLogController::class, 'index']);
@@ -258,18 +284,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/dashboard', [UptDashboardController::class, 'index']);
 
         // Penetapan Jabatan/Grade
-        Route::get('/penetapan-jabatan', [UptPenetapanJabatanController::class, 'index']);
-        Route::get('/penetapan-jabatan/{id}', [UptPenetapanJabatanController::class, 'show']);
-        Route::post('/penetapan-jabatan/{id}/tetapkan', [UptPenetapanJabatanController::class, 'tetapkan']);
-        Route::get('/dokumen/{dokumenId}', [UptPenetapanJabatanController::class, 'previewDokumen']);
 
-        // Approval Bertingkat Pengajuan & Penetapan Netto
-        Route::get('/hitung-pajak', [UptHitungPajakController::class, 'index']);
-        Route::get('/hitung-pajak/{id}', [UptHitungPajakController::class, 'detail']);
-        Route::post('/hitung-pajak/{id}/tetapkan-netto', [UptHitungPajakController::class, 'tetapkanNetto']);
-        Route::post('/hitung-pajak/{id}/sahkan', [UptHitungPajakController::class, 'tetapkanNetto']);
-        Route::get('/hitung-pajak/{id}/lembar-verifikasi', [UptHitungPajakController::class, 'lembarVerifikasi']);
-        Route::get('/hitung-pajak/{id}/lembar-verifikasi/pdf', [UptHitungPajakController::class, 'exportLembarVerifikasiPdf']);
+        // Approval Bertingkat Pengajuan & Pengesahan P1 Bruto
+        Route::get('/pengesahan', [UptPengesahanP1Controller::class, 'index']);
+        Route::get('/pengesahan/{id}', [UptPengesahanP1Controller::class, 'detail']);
+        Route::post('/pengesahan/{id}/sahkan', [UptPengesahanP1Controller::class, 'sahkan']);
+        Route::get('/pengesahan/{id}/lembar-verifikasi', [UptPengesahanP1Controller::class, 'lembarVerifikasi']);
+        Route::get('/pengesahan/{id}/lembar-verifikasi/pdf', [UptPengesahanP1Controller::class, 'exportLembarVerifikasiPdf']);
 
         // Penerbitan Slip P1
         Route::get('/penerbitan-slip', [UptPenerbitanSlipController::class, 'index']);
@@ -277,9 +298,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Amprah Universitas
         Route::get('/amprah', [UptAmprahUniversitasController::class, 'index']);
-        Route::post('/amprah/generate', [UptAmprahUniversitasController::class, 'generate']);
         Route::get('/amprah/{id}', [UptAmprahUniversitasController::class, 'show']);
-        Route::get('/amprah/{id}/pdf', [UptAmprahUniversitasController::class, 'downloadPdf']);
         Route::get('/amprah/{id}/excel', [UptAmprahUniversitasController::class, 'downloadExcel']);
 
         // Master Data
@@ -290,11 +309,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/master/grade', [UptMasterDataController::class, 'listGrades']);
         Route::put('/master/grade/{id}', [UptMasterDataController::class, 'updateGrade']);
+        Route::patch('/master/grade/{id}/toggle', [UptMasterDataController::class, 'toggleGradeStatus']);
 
         Route::get('/master/parameter', [UptMasterDataController::class, 'listParameters']);
         Route::put('/master/parameter/{id}', [UptMasterDataController::class, 'updateParameter']);
 
-        Route::get('/master/tarif-pajak', [UptMasterDataController::class, 'listTarifPajak']);
         Route::get('/master/pegawai', [UptMasterDataController::class, 'listPegawai']);
 
         // Manajemen Akun & Hak Akses (RBAC)
@@ -311,6 +330,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Monitoring & Tracking
         Route::get('/monitoring/status', [UptMonitoringController::class, 'statusPengajuan']);
+        Route::get('/monitoring/usulan-jabatan', [UptMonitoringController::class, 'usulanJabatan']);
         Route::get('/monitoring/timeline/{pengajuanId}', [UptMonitoringController::class, 'timelinePengajuan']);
         Route::get('/monitoring/kinerja-bendahara', [UptMonitoringController::class, 'kinerjaBendahara']);
         Route::get('/monitoring/alerts', [UptMonitoringController::class, 'alerts']);
@@ -319,7 +339,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/laporan/rekapitulasi', [UptLaporanController::class, 'rekapitulasiUniversitas']);
         Route::get('/laporan/distribusi-grade', [UptLaporanController::class, 'distribusiGrade']);
         Route::get('/laporan/tren', [UptLaporanController::class, 'trenRemunerasi']);
-        Route::get('/laporan/pajak', [UptLaporanController::class, 'laporanPajak']);
         Route::get('/laporan/keterlambatan', [UptLaporanController::class, 'laporanKeterlambatan']);
 
         // Notifikasi
@@ -332,7 +351,6 @@ Route::middleware('auth:sanctum')->group(function () {
         // Ekspor Data
         Route::get('/ekspor/rekapitulasi-csv', [UptEksporController::class, 'eksporRekapitulasiCSV']);
         Route::get('/ekspor/detail-pegawai-csv', [UptEksporController::class, 'eksporDetailPegawaiCSV']);
-        Route::get('/ekspor/usulan-jabatan-csv', [UptEksporController::class, 'eksporUsulanJabatanCSV']);
         Route::get('/ekspor/data-excel', [UptEksporController::class, 'dataEksporExcel']);
 
         // Konfigurasi Sistem
@@ -344,6 +362,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/konfigurasi/fitur', [UptKonfigurasiController::class, 'toggleFitur']);
         Route::put('/konfigurasi/parameter-batch', [UptKonfigurasiController::class, 'updateParameterBatch']);
         Route::post('/konfigurasi/backup', [UptKonfigurasiController::class, 'backup']);
+        Route::get('/konfigurasi/dokumen', [UptKonfigurasiController::class, 'dokumen']);
+        Route::put('/konfigurasi/dokumen', [UptKonfigurasiController::class, 'updateDokumen']);
     });
 
     // ========================================================

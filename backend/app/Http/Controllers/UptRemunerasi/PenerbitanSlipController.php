@@ -42,7 +42,7 @@ class PenerbitanSlipController extends Controller
             ->latest('id')
             ->get()
             ->map(function ($p) {
-                $hasilList = HasilPerhitungan::with(['pegawai', 'usulanJabatan.jabatan.grade'])
+                $hasilList = HasilPerhitungan::with(['pegawai.jabatan.grade', 'usulanJabatan.jabatan.grade', 'hukumanDisiplin'])
                     ->where('pengajuan_id', $p->id)
                     ->get();
                 $totalPegawai = $hasilList->count();
@@ -56,8 +56,14 @@ class PenerbitanSlipController extends Controller
                 }
 
                 $pegawaiList = $hasilList->map(function ($h) {
-                    $kodeGrade = $h->usulanJabatan?->jabatan?->grade?->kode_grade ?? '10';
-                    $gradeNum = (int) preg_replace('/[^0-9]/', '', (string) $kodeGrade) ?: 10;
+                    $rincian = is_array($h->rincian_potongan) ? $h->rincian_potongan : [];
+                    $jabatanObj = $h->usulanJabatan?->jabatan ?? $h->pegawai?->jabatan;
+                    $kodeGrade = $jabatanObj?->grade?->kode_grade ?? ($rincian['grade_kode'] ?? null);
+                    $gradeNum = $kodeGrade !== null ? ((int) preg_replace('/[^0-9]/', '', (string) $kodeGrade) ?: null) : null;
+                    $potHukdis = (float) ($rincian['potong_disiplin_rp'] ?? 0);
+                    $rincianHukdis = $h->hukumanDisiplin
+                        ? trim(($h->hukumanDisiplin->tingkat ?? '').' — '.($h->hukumanDisiplin->jenis ?? 'Hukuman Disiplin'), ' —')
+                        : ($potHukdis > 0 ? 'Hukuman Disiplin Aktif' : 'Tidak ada hukuman disiplin');
                     $rek = $h->pegawai?->no_rekening;
                     $rekMasked = $rek ? ('•••• '.substr($rek, -4)) : ('•••• '.substr($h->NIP, -4));
 
@@ -66,21 +72,19 @@ class PenerbitanSlipController extends Controller
                         'NIP' => $h->NIP,
                         'nama' => $h->pegawai?->nama ?? $h->NIP,
                         'grade' => $gradeNum,
-                        'jabatan' => $h->usulanJabatan?->jabatan?->nama_jabatan ?? 'Pegawai',
+                        'jabatan' => $jabatanObj?->nama_jabatan ?? '-',
                         'status_kepegawaian' => $h->pegawai?->status_kepegawaian ?? 'PNS',
                         'pengali_status' => (int) round((float) ($h->persen_status ?? 100)),
                         'p1_bruto' => (float) $h->p1_gross,
                         'p1_setelah_potongan' => (float) $h->p1_setelah_potongan,
-                        'pajak' => 0.0,
-                        'tarif_pajak_persen' => (float) ($h->rincian_potongan['tarif_pajak_persen'] ?? 0),
                         'slip_terbit' => $h->slip_terbit_at !== null,
                         'slip_gagal' => false,
                         'rekening_masked' => $rekMasked,
                         'nilai_jabatan' => (float) ($h->nilai_jabatan ?? 0),
                         'remun_per_jabatan' => (float) ($h->p1_pertimbang ?? $h->p1_gross ?? 0),
-                        'rincian_kehadiran' => $h->rincian_potongan ?? [],
-                        'rincian_hukdis' => $h->potongan_hukdis > 0 ? 'Potongan hukuman disiplin' : 'Tidak ada hukuman disiplin',
-                        'potongan_hukdis' => (float) ($h->potongan_hukdis ?? 0),
+                        'rincian_kehadiran' => $rincian,
+                        'rincian_hukdis' => $rincianHukdis,
+                        'potongan_hukdis' => $potHukdis,
                     ];
                 })->values();
 

@@ -59,7 +59,6 @@ export default function AmprahDetailPage() {
   }
 
   const unitNama = amprah.unit_nama || akun?.unit_nama || "Unit Kerja"
-  const rows = Array.isArray(amprah.data) ? amprah.data : []
 
   const unduhExcel = async () => {
     const periodeKode = amprah.periode_kode
@@ -69,8 +68,8 @@ export default function AmprahDetailPage() {
     }
     try {
       const blob = isPjUnit
-        ? await pjUnitService.downloadRekapExcel(periodeKode)
-        : await bendaharaService.downloadRekapExcel(periodeKode)
+        ? await pjUnitService.downloadAmprahExcel(amprah.id)
+        : await bendaharaService.downloadAmprahExcel(amprah.id)
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
@@ -121,10 +120,10 @@ export default function AmprahDetailPage() {
                 </Button>
               )}
               <Button variant="outline" size="sm" onClick={() => window.print()} className="h-9 gap-1.5 text-xs">
-                <Printer className="size-3.5 text-slate-600" /> Cetak
+                <Printer className="size-3.5 text-slate-600 dark:text-slate-300" /> Cetak
               </Button>
               <Button variant="outline" size="sm" onClick={unduhExcel} className="h-9 gap-1.5 text-xs">
-                <FileSpreadsheet className="size-3.5 text-emerald-600" /> Ekspor Excel
+                <FileSpreadsheet className="size-3.5 text-emerald-600 dark:text-emerald-400" /> Ekspor Excel
               </Button>
               <Button
                 size="sm"

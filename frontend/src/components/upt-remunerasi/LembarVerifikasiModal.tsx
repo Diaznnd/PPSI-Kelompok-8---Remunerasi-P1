@@ -60,7 +60,7 @@ export function LembarVerifikasiModal({ open, onOpenChange, data }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[92vw] max-w-[95vw] w-[95vw] overflow-y-auto max-h-[95vh] p-0 print:p-0 print:max-w-none">
-        <DialogHeader className="p-5 pb-4 border-b flex flex-row items-center justify-between print:hidden bg-slate-50">
+        <DialogHeader className="p-4 pr-12 pb-4 sm:p-5 sm:pr-12 border-b flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between print:hidden bg-slate-50 dark:bg-muted/40">
           <DialogTitle className="text-lg font-semibold">Lembar Verifikasi Resmi UPT</DialogTitle>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
@@ -70,7 +70,8 @@ export function LembarVerifikasiModal({ open, onOpenChange, data }: Props) {
         </DialogHeader>
 
         {/* Area Dokumen Resmi (Format Sesuai SK / Lembar Verifikasi UNAND) */}
-        <div ref={printRef} className="p-8 sm:p-12 lg:p-16 bg-white text-black font-serif print:p-10 leading-relaxed max-w-[1200px] mx-auto">
+        <div className="overflow-x-auto print:overflow-visible">
+        <div ref={printRef} className="tema-kertas min-w-[46rem] p-8 sm:p-12 lg:p-16 bg-white dark:bg-card text-black font-serif print:min-w-0 print:p-10 leading-relaxed max-w-[1200px] mx-auto">
           {/* KOP SURAT */}
           <div className="flex items-start gap-6 border-b-[3px] border-black pb-4 mb-2">
             <img
@@ -107,7 +108,7 @@ export function LembarVerifikasiModal({ open, onOpenChange, data }: Props) {
               LEMBAR VERIFIKASI
             </h2>
             {data.pengajuan.nomor_pengajuan && (
-              <p className="text-sm font-sans text-gray-600 mt-2">
+              <p className="text-sm font-sans text-gray-600 dark:text-slate-300 mt-2">
                 Nomor: {data.pengajuan.nomor_pengajuan}
               </p>
             )}
@@ -164,9 +165,10 @@ export function LembarVerifikasiModal({ open, onOpenChange, data }: Props) {
                 [Tanda Tangan & Cap Digital]
               </div>
               <p className="font-bold underline decoration-2 underline-offset-2 mt-3">{namaPejabat}</p>
-              <p className="font-sans text-sm text-gray-700">NIP. {nipPejabat}</p>
+              <p className="font-sans text-sm text-gray-700 dark:text-slate-200">NIP. {nipPejabat}</p>
             </div>
           </div>
+        </div>
         </div>
       </DialogContent>
     </Dialog>

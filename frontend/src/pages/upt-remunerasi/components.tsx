@@ -31,13 +31,13 @@ import { rupiah } from "@/lib/format"
 import { getPeriodeSekarang } from "@/lib/periode"
 
 const legacyStatusClass: Record<string, string> = {
-  Menunggu: "border-amber-200 bg-amber-100 text-amber-800",
-  Diproses: "border-sky-200 bg-sky-100 text-sky-800",
-  Selesai: "border-emerald-200 bg-emerald-100 text-emerald-800",
-  Dikembalikan: "border-red-200 bg-red-100 text-red-800",
-  Diteruskan: "border-purple-200 bg-purple-100 text-purple-800",
-  "Disetujui Verifikator": "border-sky-200 bg-sky-100 text-sky-800",
-  Ditetapkan: "border-emerald-200 bg-emerald-100 text-emerald-800",
+  Menunggu: "border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200",
+  Diproses: "border-sky-200 dark:border-sky-800/60 bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200",
+  Selesai: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200",
+  Dikembalikan: "border-red-200 dark:border-red-800/60 bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200",
+  Diteruskan: "border-purple-200 dark:border-purple-800/60 bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200",
+  "Disetujui Verifikator": "border-sky-200 dark:border-sky-800/60 bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200",
+  Ditetapkan: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200",
 }
 
 export function Status({ children }: { children: string }) {
@@ -55,7 +55,7 @@ export function Table({ headers, children }: { headers: string[]; children: Reac
         <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
           <tr>
             {headers.map((header) => (
-              <th key={header} className="px-4 py-3 font-medium">
+              <th key={header} className="px-4 py-3 font-medium whitespace-nowrap">
                 {header}
               </th>
             ))}
@@ -109,12 +109,12 @@ export function PageHeader({
   actions?: ReactNode
 }) {
   return (
-    <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-center">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="min-w-0">
+        <h1 className="text-xl font-bold tracking-tight break-words text-foreground sm:text-2xl">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm break-words text-muted-foreground">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 sm:justify-end">{actions}</div>}
     </div>
   )
 }
@@ -146,7 +146,7 @@ export function StatCard({
         <div className="mt-2 text-2xl font-bold tracking-tight">{value}</div>
         {subtitle && <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>}
         {trend && (
-          <p className={`mt-1 text-xs font-medium ${trend.positive ? "text-emerald-600" : "text-amber-600"}`}>
+          <p className={`mt-1 text-xs font-medium ${trend.positive ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
             {trend.text}
           </p>
         )}
@@ -156,36 +156,36 @@ export function StatCard({
 }
 
 const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
-  belum_mengajukan: { label: "Belum Mengajukan", className: "border-slate-200 bg-slate-100 text-slate-600" },
-  draft: { label: "Draft", className: "border-slate-200 bg-slate-100 text-slate-700" },
-  diajukan: { label: "Menunggu Verifikasi", className: "border-amber-200 bg-amber-100 text-amber-800" },
-  dikembalikan: { label: "Dikembalikan", className: "border-rose-200 bg-rose-100 text-rose-800" },
-  diverifikasi: { label: "Diverifikasi", className: "border-sky-200 bg-sky-100 text-sky-800" },
-  terverifikasi: { label: "Terverifikasi", className: "border-sky-200 bg-sky-100 text-sky-800" },
-  disahkan: { label: "Disahkan UPT", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
-  netto_ditetapkan: { label: "Disahkan (Bruto)", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
-  amprah_tersedia: { label: "Amprah Tersedia", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
+  belum_mengajukan: { label: "Belum Mengajukan", className: "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300" },
+  draft: { label: "Draft", className: "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200" },
+  diajukan: { label: "Menunggu Verifikasi", className: "border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200" },
+  dikembalikan: { label: "Dikembalikan", className: "border-rose-200 dark:border-rose-800/60 bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200" },
+  diverifikasi: { label: "Diverifikasi", className: "border-sky-200 dark:border-sky-800/60 bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200" },
+  terverifikasi: { label: "Terverifikasi", className: "border-sky-200 dark:border-sky-800/60 bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200" },
+  disahkan: { label: "Disahkan UPT", className: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200" },
+  netto_ditetapkan: { label: "Disahkan (Bruto)", className: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200" },
+  amprah_tersedia: { label: "Amprah Tersedia", className: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200" },
 
-  ditetapkan: { label: "Ditetapkan", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
-  ditolak: { label: "Ditolak", className: "border-rose-200 bg-rose-100 text-rose-800" },
+  ditetapkan: { label: "Ditetapkan", className: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200" },
+  ditolak: { label: "Ditolak", className: "border-rose-200 dark:border-rose-800/60 bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200" },
 
-  belum_disusun: { label: "Belum Disusun", className: "border-slate-200 bg-slate-100 text-slate-700" },
-  tersedia: { label: "Tersedia", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
+  belum_disusun: { label: "Belum Disusun", className: "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200" },
+  tersedia: { label: "Tersedia", className: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200" },
 
-  belum_terbit: { label: "Belum Terbit", className: "border-slate-200 bg-slate-100 text-slate-700" },
-  terbit: { label: "Terbit", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
-  gagal: { label: "Gagal", className: "border-rose-200 bg-rose-100 text-rose-800" },
+  belum_terbit: { label: "Belum Terbit", className: "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200" },
+  terbit: { label: "Terbit", className: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200" },
+  gagal: { label: "Gagal", className: "border-rose-200 dark:border-rose-800/60 bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200" },
 
-  ditindaklanjuti: { label: "Ditindaklanjuti", className: "border-amber-200 bg-amber-100 text-amber-800" },
-  diteruskan: { label: "Diteruskan", className: "border-purple-200 bg-purple-100 text-purple-800" },
-  selesai: { label: "Selesai", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
+  ditindaklanjuti: { label: "Ditindaklanjuti", className: "border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200" },
+  diteruskan: { label: "Diteruskan", className: "border-purple-200 dark:border-purple-800/60 bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200" },
+  selesai: { label: "Selesai", className: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200" },
 
-  belum_dibuka: { label: "Belum Dibuka", className: "border-slate-200 bg-slate-100 text-slate-700" },
-  terbuka: { label: "Terbuka", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
-  terkunci: { label: "Terkunci", className: "border-amber-200 bg-amber-100 text-amber-800" },
+  belum_dibuka: { label: "Belum Dibuka", className: "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200" },
+  terbuka: { label: "Terbuka", className: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200" },
+  terkunci: { label: "Terkunci", className: "border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200" },
 
-  aktif: { label: "Aktif", className: "border-emerald-200 bg-emerald-100 text-emerald-800" },
-  nonaktif: { label: "Nonaktif", className: "border-rose-200 bg-rose-100 text-rose-800" },
+  aktif: { label: "Aktif", className: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200" },
+  nonaktif: { label: "Nonaktif", className: "border-rose-200 dark:border-rose-800/60 bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200" },
 }
 
 export function StatusBadge({ status, className = "" }: { status?: string | null; className?: string }) {
@@ -210,7 +210,7 @@ export function StatusBadge({ status, className = "" }: { status?: string | null
   }
 
   return (
-    <Badge variant="outline" className={`border-slate-200 bg-slate-50 text-slate-700 ${className}`}>
+    <Badge variant="outline" className={`border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 text-slate-700 dark:text-slate-200 ${className}`}>
       {status}
     </Badge>
   )
@@ -230,9 +230,9 @@ export function WarningBanner({
   children: ReactNode
 }) {
   const styles = {
-    info: "border-blue-200 bg-blue-50 text-blue-900 [&>svg]:text-blue-600",
-    warning: "border-amber-200 bg-amber-50 text-amber-900 [&>svg]:text-amber-600",
-    error: "border-rose-200 bg-rose-50 text-rose-900 [&>svg]:text-rose-600",
+    info: "border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200 [&>svg]:text-blue-600",
+    warning: "border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 [&>svg]:text-amber-600",
+    error: "border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 [&>svg]:text-rose-600",
   }
 
   const icons = {
@@ -388,6 +388,7 @@ export function FormDialog({
   description,
   children,
   footer,
+  size = "lg",
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -395,16 +396,20 @@ export function FormDialog({
   description?: string
   children: ReactNode
   footer?: ReactNode
+  /** Lebar dialog: lg (default, form ringkas) atau xl (form bertahap/impor). */
+  size?: "lg" | "xl"
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent
+        className={`flex max-h-[90vh] flex-col gap-0 overflow-hidden bg-background p-0 ${size === "xl" ? "sm:max-w-xl" : "sm:max-w-lg"}`}
+      >
+        <DialogHeader className="border-b px-5 pt-5 pb-3">
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        <div className="py-2 space-y-4">{children}</div>
-        {footer && <DialogFooter className="mt-4">{footer}</DialogFooter>}
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">{children}</div>
+        {footer && <DialogFooter className="m-0 rounded-b-xl px-5 py-3">{footer}</DialogFooter>}
       </DialogContent>
     </Dialog>
   )
@@ -534,12 +539,12 @@ export function DataTable<T extends Record<string, any>>({
 
   if (error) {
     return (
-      <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-8 text-center">
-        <AlertCircle className="mx-auto size-8 text-rose-600" />
-        <h3 className="mt-2 text-base font-semibold text-rose-900">Gagal Memuat Data</h3>
-        <p className="mt-1 text-sm text-rose-700">{error}</p>
+      <div className="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/50 dark:bg-rose-950/40 p-8 text-center">
+        <AlertCircle className="mx-auto size-8 text-rose-600 dark:text-rose-400" />
+        <h3 className="mt-2 text-base font-semibold text-rose-900 dark:text-rose-200">Gagal Memuat Data</h3>
+        <p className="mt-1 text-sm text-rose-700 dark:text-rose-300">{error}</p>
         {onRetry && (
-          <Button onClick={onRetry} variant="outline" size="sm" className="mt-4 gap-2 border-rose-300">
+          <Button onClick={onRetry} variant="outline" size="sm" className="mt-4 gap-2 border-rose-300 dark:border-rose-700/70">
             <RefreshCw className="size-4" />
             Muat Ulang
           </Button>
@@ -555,7 +560,7 @@ export function DataTable<T extends Record<string, any>>({
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr>
               {columns.map((col, idx) => (
-                <th key={idx} className={`px-4 py-3 font-medium ${col.className ?? ""}`}>
+                <th key={idx} className={`px-4 py-3 font-medium whitespace-nowrap ${col.className ?? ""}`}>
                   {col.sortable && col.accessorKey ? (
                     <button
                       onClick={() => handleSort(col.accessorKey as string)}
@@ -804,22 +809,22 @@ export function PrintPreview({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[95vw] max-w-[95vw] w-[95vw] max-h-[95vh] overflow-hidden p-0 print:static print:translate-x-0 print:translate-y-0 print:max-w-none print:max-h-none print:w-full print:overflow-visible print:ring-0 print:shadow-none">
-        <DialogHeader className="px-6 py-5 border-b bg-slate-50 print:hidden">
-          <DialogTitle className="text-xl font-bold">{title}</DialogTitle>
+        <DialogHeader className="px-4 py-4 sm:px-6 sm:py-5 border-b bg-slate-50 dark:bg-muted/40 print:hidden">
+          <DialogTitle className="pr-8 text-base font-bold sm:text-xl">{title}</DialogTitle>
           <DialogDescription className="text-sm mt-1">Format siap cetak standar A4 Universitas Andalas.</DialogDescription>
         </DialogHeader>
-        <div className="overflow-y-auto overflow-x-auto bg-slate-100 p-8 print:bg-white print:p-0 print:overflow-visible print:max-h-none" style={{ maxHeight: 'calc(95vh - 180px)' }}>
-          <div id="print-preview-document-area" className="w-full max-w-[1400px] mx-auto bg-white px-12 py-10 border-2 rounded-xl shadow-2xl print:border-0 print:rounded-none print:shadow-none print:p-0 print:max-w-none">
+        <div className="overflow-y-auto overflow-x-auto bg-slate-100 dark:bg-muted p-3 sm:p-8 print:bg-white print:p-0 print:overflow-visible print:max-h-none" style={{ maxHeight: 'calc(95vh - 180px)' }}>
+          <div id="print-preview-document-area" className="tema-kertas w-full min-w-[56rem] max-w-[1400px] mx-auto bg-white dark:bg-card px-6 py-6 sm:px-12 sm:py-10 border-2 rounded-xl shadow-2xl print:border-0 print:rounded-none print:shadow-none print:p-0 print:max-w-none print:min-w-0">
             {children}
           </div>
         </div>
-        <DialogFooter className="px-6 py-5 border-t gap-3 bg-slate-50 flex-row justify-end print:hidden">
-          <Button variant="outline" onClick={() => onOpenChange(false)} size="lg" className="min-w-[120px]">
+        <DialogFooter className="px-4 py-4 sm:px-6 sm:py-5 border-t gap-3 bg-slate-50 dark:bg-muted/40 flex-col-reverse sm:flex-row sm:justify-end print:hidden">
+          <Button variant="outline" onClick={() => onOpenChange(false)} size="lg" className="sm:min-w-[120px]">
             Tutup
           </Button>
           <Button
             onClick={handlePrint}
-            className="gap-2 min-w-[180px]"
+            className="gap-2 sm:min-w-[180px]"
             size="lg"
           >
             <Printer className="size-5" />

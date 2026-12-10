@@ -63,19 +63,19 @@ export default function PerubahanJabatanListPage() {
 
       <div className="space-y-6 pb-10">
         {/* READ-ONLY Badge */}
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
+        <div className="flex items-center justify-between gap-4 rounded-lg border border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-950/40 p-4">
           <div className="flex items-center gap-3">
-            <div className="rounded-full bg-blue-100 p-2">
-              <Clock className="size-5 text-blue-600" />
+            <div className="rounded-full bg-blue-100 dark:bg-blue-900/40 p-2">
+              <Clock className="size-5 text-blue-600 dark:text-blue-400" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-blue-900">Mode Monitoring - Read Only</p>
-              <p className="text-xs text-blue-700">
+              <p className="text-sm font-semibold text-blue-900 dark:text-blue-200">Mode Monitoring - Read Only</p>
+              <p className="text-xs text-blue-700 dark:text-blue-300">
                 Approval usulan jabatan sekarang dilakukan oleh PJ Unit. Verifikator hanya memantau log audit.
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="border-blue-300 bg-blue-100 text-blue-700 font-medium">
+          <Badge variant="outline" className="border-blue-300 dark:border-blue-700/70 bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-medium">
             Audit Trail
           </Badge>
         </div>
@@ -89,7 +89,7 @@ export default function PerubahanJabatanListPage() {
           <Panel className="border-l-4 border-l-amber-500 p-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Menunggu PJ Unit</span>
-              <Clock className="size-4 text-amber-600" />
+              <Clock className="size-4 text-amber-600 dark:text-amber-400" />
             </div>
             <p className="mt-1 text-2xl font-bold text-amber-700 dark:text-amber-400">
               {rows.filter((r) => r.status === "Diajukan" || r.status === "Menunggu PJ Unit").length}
@@ -98,7 +98,7 @@ export default function PerubahanJabatanListPage() {
           <Panel className="border-l-4 border-l-purple-500 p-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Disetujui PJ</span>
-              <CheckCircle2 className="size-4 text-purple-600" />
+              <CheckCircle2 className="size-4 text-purple-600 dark:text-purple-400" />
             </div>
             <p className="mt-1 text-2xl font-bold text-purple-700 dark:text-purple-400">
               {rows.filter((r) => r.status === "Disetujui PJ Unit").length}
@@ -107,7 +107,7 @@ export default function PerubahanJabatanListPage() {
           <Panel className="border-l-4 border-l-emerald-500 p-4">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Ditetapkan</span>
-              <CheckCircle2 className="size-4 text-emerald-600" />
+              <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
             </div>
             <p className="mt-1 text-2xl font-bold text-emerald-700 dark:text-emerald-400">
               {rows.filter((r) => r.status === "Ditetapkan" || r.status === "Diverifikasi").length}
@@ -175,12 +175,12 @@ export default function PerubahanJabatanListPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     {jmlDiajukan > 0 && (
-                      <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-800">
+                      <Badge variant="outline" className="border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200">
                         {jmlDiajukan} Menunggu
                       </Badge>
                     )}
                     {jmlVerif > 0 && (
-                      <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800">
+                      <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200">
                         {jmlVerif} Diverifikasi
                       </Badge>
                     )}

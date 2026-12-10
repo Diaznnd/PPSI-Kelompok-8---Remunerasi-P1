@@ -94,7 +94,7 @@ export function VerifikasiPengajuanListPage() {
         <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Menunggu Verifikasi</span>
-            <span className="rounded-lg bg-amber-50 p-1.5 text-amber-700">
+            <span className="rounded-lg bg-amber-50 dark:bg-amber-950/40 p-1.5 text-amber-700 dark:text-amber-300">
               <Clock className="h-4 w-4" />
             </span>
           </div>
@@ -105,7 +105,7 @@ export function VerifikasiPengajuanListPage() {
         <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Dikembalikan</span>
-            <span className="rounded-lg bg-rose-50 p-1.5 text-rose-700">
+            <span className="rounded-lg bg-rose-50 dark:bg-rose-950/40 p-1.5 text-rose-700 dark:text-rose-300">
               <RotateCcw className="h-4 w-4" />
             </span>
           </div>
@@ -116,7 +116,7 @@ export function VerifikasiPengajuanListPage() {
         <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-muted-foreground">Diverifikasi</span>
-            <span className="rounded-lg bg-emerald-50 p-1.5 text-emerald-700">
+            <span className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 p-1.5 text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="h-4 w-4" />
             </span>
           </div>
@@ -130,7 +130,7 @@ export function VerifikasiPengajuanListPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-1 flex-wrap items-end gap-3">
             <div className="min-w-[240px] flex-1 max-w-sm">
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
+              <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
                 Cari Pengajuan
               </label>
               <div className="relative">
@@ -140,7 +140,7 @@ export function VerifikasiPengajuanListPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Nomor pengajuan, unit, atau bendahara..."
-                  className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                  className="w-full rounded-lg border border-slate-200 dark:border-border bg-white dark:bg-card py-2 pl-9 pr-3 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                 />
               </div>
             </div>
@@ -162,9 +162,9 @@ export function VerifikasiPengajuanListPage() {
             />
           </div>
 
-          <div className="text-xs font-medium text-slate-500">
-            Menampilkan <span className="font-semibold text-slate-800">{rows.length}</span> dari{" "}
-            <span className="font-semibold text-slate-800">{list.length}</span> pengajuan
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Menampilkan <span className="font-semibold text-slate-800 dark:text-slate-100">{rows.length}</span> dari{" "}
+            <span className="font-semibold text-slate-800 dark:text-slate-100">{list.length}</span> pengajuan
           </div>
         </div>
       </Panel>
@@ -173,7 +173,7 @@ export function VerifikasiPengajuanListPage() {
       <Panel className="overflow-hidden p-0">
         <div className="overflow-x-auto">
           <table className="w-full min-w-max border-collapse text-left text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
-            <thead className="border-b border-slate-200 bg-slate-50/80">
+            <thead className="border-b border-slate-200 dark:border-border bg-slate-50/80 dark:bg-muted/40">
               <tr>
                 <TH>No. Pengajuan</TH>
                 <TH>Unit Kerja</TH>
@@ -187,10 +187,10 @@ export function VerifikasiPengajuanListPage() {
                 <th className="px-4 py-3 text-right font-medium">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-border">
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-10 text-center text-sm text-slate-500">
+                  <td colSpan={10} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                     Tidak ada pengajuan P1 yang sesuai dengan filter.
                   </td>
                 </tr>
@@ -206,7 +206,7 @@ export function VerifikasiPengajuanListPage() {
                     key={p.id}
                     className="hover:bg-muted/30 transition-colors"
                   >
-                    <td className="px-4 py-3.5 font-mono text-xs font-semibold text-slate-900">
+                    <td className="px-4 py-3.5 font-mono text-xs font-semibold text-slate-900 dark:text-slate-100">
                       <div className="flex items-center gap-2">
                         <span>{p.id}</span>
                         {benarMenunggu && (
@@ -214,19 +214,19 @@ export function VerifikasiPengajuanListPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 font-medium text-slate-800">{p.unit}</td>
-                    <td className="px-4 py-3.5 text-slate-600">{formatPeriode(p.periode)}</td>
-                    <td className="px-4 py-3.5 text-slate-700">{p.bendahara}</td>
-                    <td className="px-4 py-3.5 text-right tabular-nums text-slate-700">
+                    <td className="px-4 py-3.5 font-medium text-slate-800 dark:text-slate-100">{p.unit}</td>
+                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-300">{formatPeriode(p.periode)}</td>
+                    <td className="px-4 py-3.5 text-slate-700 dark:text-slate-200">{p.bendahara}</td>
+                    <td className="px-4 py-3.5 text-right tabular-nums text-slate-700 dark:text-slate-200">
                       {p.jumlahPegawai} org
                     </td>
-                    <td className="px-4 py-3.5 text-right tabular-nums text-slate-800">
+                    <td className="px-4 py-3.5 text-right tabular-nums text-slate-800 dark:text-slate-100">
                       {rupiah(p.totalGross)}
                     </td>
-                    <td className="px-4 py-3.5 text-right tabular-nums text-rose-600">
+                    <td className="px-4 py-3.5 text-right tabular-nums text-rose-600 dark:text-rose-400">
                       {p.totalPotongan > 0 ? `-${rupiah(p.totalPotongan)}` : rupiah(0)}
                     </td>
-                    <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-emerald-700">
+                    <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
                       {rupiah(p.totalSetelah)}
                     </td>
                     <td className="px-4 py-3.5">
@@ -238,7 +238,7 @@ export function VerifikasiPengajuanListPage() {
                         className={
                           benarMenunggu
                             ? "inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-800"
-                            : "inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            : "inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-border bg-white dark:bg-card px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-muted/40"
                         }
                       >
                         <Eye className="h-3.5 w-3.5" />

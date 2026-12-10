@@ -208,7 +208,7 @@ export default function DetailUsulanPage() {
         title={`Usulan ${u.id}`}
         desc={`${u.nama} • ${u.nip}`}
         action={
-          <Badge variant="outline" className={warnaUsulan[u.status] || "border-slate-200 bg-slate-100 text-slate-700"}>
+          <Badge variant="outline" className={warnaUsulan[u.status] || "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200"}>
             {u.status}
           </Badge>
         }
@@ -228,7 +228,7 @@ export default function DetailUsulanPage() {
         </Panel>
 
         {st === "menunggu_pj" && (
-          <div className="flex gap-2 rounded-xl border border-sky-200 bg-sky-50 p-4 text-xs text-sky-900">
+          <div className="flex gap-2 rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 p-4 text-xs text-sky-900 dark:text-sky-200">
             <Info className="mt-0.5 size-4 shrink-0" />
             <div>
               <p className="font-semibold">Menunggu persetujuan Penanggung Jawab Unit</p>
@@ -237,7 +237,7 @@ export default function DetailUsulanPage() {
           </div>
         )}
         {st === "menunggu_kepegawaian_tujuan" && (
-          <div className="flex gap-2 rounded-xl border border-sky-200 bg-sky-50 p-4 text-xs text-sky-900">
+          <div className="flex gap-2 rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 p-4 text-xs text-sky-900 dark:text-sky-200">
             <Info className="mt-0.5 size-4 shrink-0" />
             <div>
               <p className="font-semibold">Menunggu penerimaan Kepegawaian Unit Tujuan</p>
@@ -246,8 +246,8 @@ export default function DetailUsulanPage() {
           </div>
         )}
         {isRejected && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
-            <div className="flex gap-2 text-xs text-red-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 p-4">
+            <div className="flex gap-2 text-xs text-red-800 dark:text-red-200">
               <XCircle className="mt-0.5 size-4 shrink-0" />
               <div>
                 <p className="font-semibold">{u.status}</p>
@@ -301,7 +301,7 @@ export default function DetailUsulanPage() {
               ) : (
                 jenisDok.map((d) => (
                   <div key={d.judul} className="flex items-center gap-3 rounded-lg border p-3">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded bg-red-50 text-red-600">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400">
                       <FileText className="size-4" />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -354,7 +354,8 @@ export default function DetailUsulanPage() {
                 Lihat data pegawai
               </Link>
             </div>
-            <table className="w-full text-xs">
+            <div className="w-full overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-xs">
               <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
                 <tr>
                   {["Jabatan", "Grade", "Mulai berlaku", "Berakhir", "Keterangan"].map((h) => (
@@ -375,7 +376,7 @@ export default function DetailUsulanPage() {
                       <td className="px-4 py-3">
                         <Badge
                           variant={r.status === "Berlaku" ? "outline" : "secondary"}
-                          className={r.status === "Berlaku" ? "border-emerald-200 bg-emerald-100 text-emerald-800" : ""}
+                          className={r.status === "Berlaku" ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200" : ""}
                         >
                           {r.status}
                         </Badge>
@@ -389,7 +390,7 @@ export default function DetailUsulanPage() {
                     <td className="px-4 py-3">-</td>
                     <td className="px-4 py-3 text-muted-foreground">Sekarang</td>
                     <td className="px-4 py-3">
-                      <Badge variant="outline" className="border-emerald-200 bg-emerald-100 text-emerald-800">
+                      <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200">
                         Berlaku
                       </Badge>
                     </td>
@@ -397,6 +398,7 @@ export default function DetailUsulanPage() {
                 )}
               </tbody>
             </table>
+            </div>
           </Panel>
         </div>
       </div>

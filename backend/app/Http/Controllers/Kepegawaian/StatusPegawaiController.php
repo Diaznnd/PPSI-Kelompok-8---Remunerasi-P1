@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Pegawai;
 use App\Models\RoleUnit;
-use App\Models\UsulanJabatan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -17,18 +16,27 @@ use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StatusPegawaiController extends Controller
 {
     /**
+     * Alasan sah penonaktifan pegawai. Tugas belajar tidak termasuk karena
+     * pegawai tugas belajar tetap aktif (ditangani lewat status tugas belajar).
+     *
+     * @var list<string>
+     */
+    public const ALASAN_NONAKTIF = ['Pensiun', 'Pemberhentian', 'Meninggal dunia', 'Mutasi keluar instansi'];
+
+    /**
      * Dapatkan RoleUnit aktif untuk pengguna Kepegawaian
      */
     protected function getKepegawaianRoleUnit(Request $request): ?RoleUnit
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return null;
         }
 
@@ -68,7 +76,7 @@ class StatusPegawaiController extends Controller
             'NIP' => $p->NIP,
             'nip' => $p->NIP,
             'nama' => $p->nama,
-            'email' => $p->email ?? (strtolower(preg_replace('/[^a-zA-Z0-9]/', '.', explode(',', $p->nama)[0])) . '@unand.ac.id'),
+            'email' => $p->email ?? (strtolower(preg_replace('/[^a-zA-Z0-9]/', '.', explode(',', $p->nama)[0])).'@unand.ac.id'),
             'jenis' => $jenisNormalized,
             'unit_id' => $p->unit_id,
             'unit_nama' => $p->unitKerja?->nama ?? '-',
@@ -184,7 +192,7 @@ class StatusPegawaiController extends Controller
     {
         [$query, $roleUnit] = $this->buildFilteredPegawaiQuery($request);
 
-        $pegawaiList = $query->orderBy('nama')->get()->map(fn($p) => $this->formatPegawai($p));
+        $pegawaiList = $query->orderBy('nama')->get()->map(fn ($p) => $this->formatPegawai($p));
 
         return response()->json([
             'unit_kerja' => $roleUnit?->unitKerja?->nama ?? ($request->user()?->pegawai?->unitKerja?->nama ?? 'Fakultas Teknologi Informasi'),
@@ -199,7 +207,7 @@ class StatusPegawaiController extends Controller
     public function exportExcel(Request $request): StreamedResponse
     {
         [$query, $roleUnit] = $this->buildFilteredPegawaiQuery($request);
-        $pegawaiList = $query->orderBy('nama')->get()->map(fn($p) => $this->formatPegawai($p));
+        $pegawaiList = $query->orderBy('nama')->get()->map(fn ($p) => $this->formatPegawai($p));
 
         $user = $request->user();
         $unitNama = $roleUnit?->unitKerja?->nama
@@ -207,28 +215,28 @@ class StatusPegawaiController extends Controller
             ?? 'Fakultas Teknologi Informasi';
         $namaPencetak = $user?->pegawai?->nama ?? $user?->nama ?? $user?->username ?? 'Admin Kepegawaian';
         $nipPencetak = $user?->NIP ?? '-';
-        $tanggalCetak = Carbon::now()->locale('id')->translatedFormat('d F Y, H:i') . ' WIB';
+        $tanggalCetak = Carbon::now()->locale('id')->translatedFormat('d F Y, H:i').' WIB';
         $tanggalSurat = Carbon::now()->locale('id')->translatedFormat('d F Y');
 
         $filterParts = [];
         if ($request->filled('jenis') && $request->query('jenis') !== 'semua') {
-            $filterParts[] = 'Jenis: ' . $request->query('jenis');
+            $filterParts[] = 'Jenis: '.$request->query('jenis');
         }
         if ($request->filled('status') && $request->query('status') !== 'semua') {
-            $filterParts[] = 'Status: ' . $request->query('status');
+            $filterParts[] = 'Status: '.$request->query('status');
         }
         if ($request->filled('aktif') && $request->query('aktif') !== 'semua') {
-            $filterParts[] = 'Keaktifan: ' . ucfirst((string) $request->query('aktif'));
+            $filterParts[] = 'Keaktifan: '.ucfirst((string) $request->query('aktif'));
         }
         if ($request->filled('q')) {
-            $filterParts[] = 'Cari: "' . $request->query('q') . '"';
+            $filterParts[] = 'Cari: "'.$request->query('q').'"';
         }
         $filterKeterangan = count($filterParts) > 0 ? implode(' | ', $filterParts) : 'Semua Data';
 
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $spreadsheet->getProperties()
             ->setCreator('SIREMUN-P1 Universitas Andalas')
-            ->setTitle('Data Pegawai - ' . $unitNama)
+            ->setTitle('Data Pegawai - '.$unitNama)
             ->setSubject('Ekspor Data Pegawai Unit Kerja');
 
         $sheet = $spreadsheet->getActiveSheet();
@@ -254,11 +262,11 @@ class StatusPegawaiController extends Controller
 
         // Logo UNAND di kolom A1:A5
         $logoPath = public_path('images/logo_unand.png');
-        if (!file_exists($logoPath)) {
+        if (! file_exists($logoPath)) {
             $logoPath = public_path('logo_unand.png');
         }
         if (file_exists($logoPath)) {
-            $drawing = new Drawing();
+            $drawing = new Drawing;
             $drawing->setName('Logo Universitas Andalas');
             $drawing->setDescription('Logo Universitas Andalas');
             $drawing->setPath($logoPath);
@@ -273,7 +281,7 @@ class StatusPegawaiController extends Controller
         $kopBaris = [
             1 => ['KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI', 10, false, '1F2937', 16],
             2 => ['UNIVERSITAS ANDALAS', 14, true, '065F46', 20],
-            3 => ['SISTEM REMUNERASI P1 (SIREMUN-P1) — KEPEGAWAIAN ' . strtoupper($unitNama), 10, true, '111827', 17],
+            3 => ['SISTEM REMUNERASI P1 (SIREMUN-P1) — KEPEGAWAIAN '.strtoupper($unitNama), 10, true, '111827', 17],
             4 => ['Gedung Rektorat, Limau Manis Padang Kode Pos 25163 • Telepon: 0751-71181, 71175, 71086, 71087, 71699', 8.5, false, '4B5563', 14],
             5 => ['Faksimile: 0751-71085 • Website: www.unand.ac.id • e-mail: sekretariatrektor@unand.ac.id', 8.5, false, '4B5563', 15],
         ];
@@ -315,7 +323,7 @@ class StatusPegawaiController extends Controller
         $metaRows = [
             8 => ['Unit Kerja', $unitNama, 'Tanggal Ekspor', $tanggalCetak],
             9 => ['Dicetak Oleh', "{$namaPencetak} (NIP. {$nipPencetak})", 'Filter Aktif', $filterKeterangan],
-            10 => ['Jumlah Data', $pegawaiList->count() . ' Pegawai', 'Sumber Data', 'SIREMUN-P1 UNAND'],
+            10 => ['Jumlah Data', $pegawaiList->count().' Pegawai', 'Sumber Data', 'SIREMUN-P1 UNAND'],
         ];
         foreach ($metaRows as $r => [$lbl1, $val1, $lbl2, $val2]) {
             $sheet->getRowDimension($r)->setRowHeight(17);
@@ -325,9 +333,9 @@ class StatusPegawaiController extends Controller
             $sheet->mergeCells("I{$r}:J{$r}");
 
             $sheet->setCellValue("A{$r}", $lbl1);
-            $sheet->setCellValue("C{$r}", ': ' . $val1);
+            $sheet->setCellValue("C{$r}", ': '.$val1);
             $sheet->setCellValue("G{$r}", $lbl2);
-            $sheet->setCellValue("I{$r}", ': ' . $val2);
+            $sheet->setCellValue("I{$r}", ': '.$val2);
 
             $sheet->getStyle("A{$r}:B{$r}")->getFont()->setBold(true)->setSize(9.5);
             $sheet->getStyle("G{$r}:H{$r}")->getFont()->setBold(true)->setSize(9.5);
@@ -472,28 +480,28 @@ class StatusPegawaiController extends Controller
         $ttdRow = $row + 2;
         $sheet->mergeCells("H{$ttdRow}:J{$ttdRow}");
         $sheet->setCellValue("H{$ttdRow}", "Padang, {$tanggalSurat}");
-        $sheet->mergeCells('H' . ($ttdRow + 1) . ':J' . ($ttdRow + 1));
-        $sheet->setCellValue('H' . ($ttdRow + 1), "Kepegawaian {$unitNama}");
-        $sheet->mergeCells('H' . ($ttdRow + 5) . ':J' . ($ttdRow + 5));
-        $sheet->setCellValue('H' . ($ttdRow + 5), $namaPencetak);
-        $sheet->mergeCells('H' . ($ttdRow + 6) . ':J' . ($ttdRow + 6));
-        $sheet->setCellValue('H' . ($ttdRow + 6), "NIP. {$nipPencetak}");
+        $sheet->mergeCells('H'.($ttdRow + 1).':J'.($ttdRow + 1));
+        $sheet->setCellValue('H'.($ttdRow + 1), "Kepegawaian {$unitNama}");
+        $sheet->mergeCells('H'.($ttdRow + 5).':J'.($ttdRow + 5));
+        $sheet->setCellValue('H'.($ttdRow + 5), $namaPencetak);
+        $sheet->mergeCells('H'.($ttdRow + 6).':J'.($ttdRow + 6));
+        $sheet->setCellValue('H'.($ttdRow + 6), "NIP. {$nipPencetak}");
 
-        $sheet->getStyle("H{$ttdRow}:J" . ($ttdRow + 6))->applyFromArray([
+        $sheet->getStyle("H{$ttdRow}:J".($ttdRow + 6))->applyFromArray([
             'font' => ['name' => 'Calibri', 'size' => 9.5],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
-        $sheet->getStyle('H' . ($ttdRow + 5))->getFont()->setBold(true)->setUnderline(true);
+        $sheet->getStyle('H'.($ttdRow + 5))->getFont()->setBold(true)->setUnderline(true);
 
         // Pengaturan cetak Landscape A4 agar rapi saat di-print
         $sheet->getPageSetup()
-            ->setOrientation(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE)
-            ->setPaperSize(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A4)
+            ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
+            ->setPaperSize(PageSetup::PAPERSIZE_A4)
             ->setFitToWidth(1)
             ->setFitToHeight(0);
 
         $slugUnit = preg_replace('/[^a-zA-Z0-9]+/', '_', strtolower($unitNama));
-        $filename = "Data_Pegawai_{$slugUnit}_" . date('Ymd_His') . '.xlsx';
+        $filename = "Data_Pegawai_{$slugUnit}_".date('Ymd_His').'.xlsx';
 
         return response()->streamDownload(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);
@@ -584,7 +592,7 @@ class StatusPegawaiController extends Controller
         $roleUnit = $this->getKepegawaianRoleUnit($request);
         $unitId = $roleUnit?->unit_id ?? $user?->pegawai?->unit_id;
 
-        if (!$unitId) {
+        if (! $unitId) {
             return response()->json([
                 'message' => 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.',
             ], 403);
@@ -639,7 +647,7 @@ class StatusPegawaiController extends Controller
     public function update(Request $request, string $nip): JsonResponse
     {
         // FR-03: Jabatan dan grade tidak dapat diubah dari fitur ini, melainkan harus melalui FR-04
-        if ($request->filled('jabatan_id') || ($request->has('jabatan') && !empty($request->input('jabatan'))) || ($request->has('grade') && !empty($request->input('grade')))) {
+        if ($request->filled('jabatan_id') || ($request->has('jabatan') && ! empty($request->input('jabatan'))) || ($request->has('grade') && ! empty($request->input('grade')))) {
             return response()->json([
                 'message' => 'Jabatan dan grade tidak dapat diubah dari fitur Data Pegawai, melainkan harus melalui fitur Mengajukan Perubahan Jabatan/Grade (FR-04).',
                 'errors' => [
@@ -758,11 +766,14 @@ class StatusPegawaiController extends Controller
         }
 
         $validated = $request->validate([
-            'alasan' => ['nullable', 'string', 'max:150'],
+            'alasan' => ['required', 'string', Rule::in(self::ALASAN_NONAKTIF)],
             'keterangan' => ['nullable', 'string', 'max:500'],
+        ], [
+            'alasan.required' => 'Alasan penonaktifan wajib dipilih.',
+            'alasan.in' => 'Alasan penonaktifan harus salah satu dari: '.implode(', ', self::ALASAN_NONAKTIF).'. Pegawai tugas belajar tidak perlu dinonaktifkan.',
         ]);
 
-        $alasan = $validated['alasan'] ?? 'Mutasi keluar unit';
+        $alasan = $validated['alasan'];
         $ket = isset($validated['keterangan']) ? trim($validated['keterangan']) : '';
         $alasanLengkap = $ket !== '' ? "{$alasan} — {$ket}" : $alasan;
 

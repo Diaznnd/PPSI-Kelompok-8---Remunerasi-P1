@@ -65,10 +65,10 @@ export default function StatusPengajuanPage() {
   const latestHistory = s.riwayat?.[0]
 
   const statusBadgeClass = s.dikembalikan
-    ? "border-amber-200 bg-amber-50 text-amber-800"
+    ? "border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200"
     : s.done >= 4
-    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-    : "border-slate-200 bg-slate-100 text-slate-700"
+    ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200"
+    : "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200"
 
   return (
     <>
@@ -104,10 +104,10 @@ export default function StatusPengajuanPage() {
                     className={cn(
                       "flex size-11 shrink-0 items-center justify-center rounded-lg border",
                       s.dikembalikan
-                        ? "border-amber-200 bg-amber-50 text-amber-600"
+                        ? "border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400"
                         : s.done >= 4
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-600"
-                        : "border-slate-200 bg-slate-50 text-slate-600"
+                        ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400"
+                        : "border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 text-slate-600 dark:text-slate-300"
                     )}
                   >
                     {s.dikembalikan ? (
@@ -144,10 +144,10 @@ export default function StatusPengajuanPage() {
                 </div>
 
                 <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col sm:items-end">
-                  <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700 text-[11px]">
+                  <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 text-slate-700 dark:text-slate-200 text-[11px]">
                     Tahap {s.done} dari 4
                   </Badge>
-                  <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700 text-[11px]">
+                  <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 text-slate-700 dark:text-slate-200 text-[11px]">
                     {s.riwayat.length} Putaran Evaluasi
                   </Badge>
                 </div>
@@ -192,7 +192,7 @@ export default function StatusPengajuanPage() {
               <Panel className="p-5">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-[11px] font-medium text-muted-foreground">Putaran Pengajuan</p>
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300">
                     <RotateCcw className="size-4" />
                   </span>
                 </div>
@@ -208,7 +208,7 @@ export default function StatusPengajuanPage() {
                   <span
                     className={cn(
                       "flex size-8 shrink-0 items-center justify-center rounded-lg",
-                      s.dikembalikan ? "bg-amber-50 text-amber-600" : "bg-emerald-50 text-emerald-600"
+                      s.dikembalikan ? "bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400" : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400"
                     )}
                   >
                     {s.dikembalikan ? <TriangleAlert className="size-4" /> : <FileCheck2 className="size-4" />}
@@ -244,7 +244,7 @@ export default function StatusPengajuanPage() {
                     s.dikembalikan
                       ? {
                           1: (
-                            <span className="flex items-center gap-1 text-[10px] text-amber-700">
+                            <span className="flex items-center gap-1 text-[10px] text-amber-700 dark:text-amber-300">
                               <TriangleAlert className="size-3" /> Perlu dikoreksi
                             </span>
                           ),
@@ -254,9 +254,9 @@ export default function StatusPengajuanPage() {
                 />
               </div>
               {s.dikembalikan && (
-                <div className="m-4 mt-0 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3">
-                  <p className="flex items-center gap-2 text-xs text-amber-900">
-                    <TriangleAlert className="size-4 shrink-0 text-amber-600" /> Perbaikan diperlukan berdasarkan
+                <div className="m-4 mt-0 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/40 px-4 py-3">
+                  <p className="flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200">
+                    <TriangleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" /> Perbaikan diperlukan berdasarkan
                     catatan Verifikator.
                   </p>
                   <Button asChild size="sm">
@@ -304,8 +304,8 @@ export default function StatusPengajuanPage() {
                             className={cn(
                               "text-[11px] font-medium",
                               r.keputusan === "Disetujui"
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                : "border-amber-200 bg-amber-50 text-amber-800"
+                                ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
+                                : "border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200"
                             )}
                           >
                             {r.keputusan === "Disetujui" && <CheckCircle2 className="mr-1 size-3" />}
@@ -340,7 +340,7 @@ export default function StatusPengajuanPage() {
                 <DialogTitle>Catatan Pengembalian Verifikator</DialogTitle>
                 <DialogDescription>Catatan evaluasi pengajuan yang harus diperbaiki.</DialogDescription>
               </DialogHeader>
-              <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-4 text-xs leading-relaxed text-amber-950">
+              <div className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/40 p-4 text-xs leading-relaxed text-amber-950 dark:text-amber-100">
                 {catatan}
               </div>
               <DialogFooter>

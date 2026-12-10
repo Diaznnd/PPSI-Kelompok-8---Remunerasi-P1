@@ -148,14 +148,14 @@ export default function AkunHakAksesDetailPage() {
 
   const peranColor = (peran: string) => {
     const colors: Record<string, string> = {
-      upt_remunerasi: "bg-purple-100 text-purple-800",
-      pegawai: "bg-blue-100 text-blue-800",
-      kepegawaian: "bg-green-100 text-green-800",
-      bendahara: "bg-yellow-100 text-yellow-800",
-      verifikator: "bg-orange-100 text-orange-800",
-      penanggung_jawab: "bg-pink-100 text-pink-800",
+      upt_remunerasi: "bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200",
+      pegawai: "bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200",
+      kepegawaian: "bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200",
+      bendahara: "bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-200",
+      verifikator: "bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-200",
+      penanggung_jawab: "bg-pink-100 dark:bg-pink-900/40 text-pink-800 dark:text-pink-200",
     }
-    return colors[peran] || "bg-gray-100 text-gray-800"
+    return colors[peran] || "bg-gray-100 dark:bg-muted text-gray-800 dark:text-slate-100"
   }
 
   if (loading) {
@@ -250,7 +250,7 @@ export default function AkunHakAksesDetailPage() {
           </CardHeader>
           <CardContent className="space-y-6">
             {/* Basic Info */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label className="text-xs text-muted-foreground">Username</Label>
                 <p className="text-sm font-medium">{akun.username}</p>
@@ -347,7 +347,7 @@ export default function AkunHakAksesDetailPage() {
           <CardDescription>Tindakan yang dapat dilakukan pada akun ini</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <Button variant="outline" onClick={() => navigate(`/upt-remunerasi/akun?edit=${akun.id}`)}>
               <Shield className="w-4 h-4 mr-2" />
               Edit Peran & Unit
@@ -356,7 +356,7 @@ export default function AkunHakAksesDetailPage() {
               variant="outline"
               onClick={handleToggleStatus}
               disabled={submitting}
-              className={akun.aktif ? "" : "border-green-500 text-green-700 hover:bg-green-50"}
+              className={akun.aktif ? "" : "border-green-500 text-green-700 dark:text-green-300 hover:bg-green-50 dark:hover:bg-green-950/40"}
             >
               {submitting ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -400,7 +400,7 @@ export default function AkunHakAksesDetailPage() {
             </div>
 
             {newPassword && newPassword.length < 6 && (
-              <p className="text-xs text-red-600">Password minimal 6 karakter</p>
+              <p className="text-xs text-red-600 dark:text-red-400">Password minimal 6 karakter</p>
             )}
           </div>
 

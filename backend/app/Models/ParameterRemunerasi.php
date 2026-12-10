@@ -17,6 +17,7 @@ class ParameterRemunerasi extends Model
         'kategori',
         'nilai',
         'satuan',
+        'dihitung_ambang',
         'keterangan',
         'batas_min',
         'batas_maks',
@@ -29,6 +30,7 @@ class ParameterRemunerasi extends Model
     {
         return [
             'nilai' => 'decimal:4',
+            'dihitung_ambang' => 'boolean',
             'batas_min' => 'decimal:4',
             'batas_maks' => 'decimal:4',
             'berlaku_mulai' => 'date',

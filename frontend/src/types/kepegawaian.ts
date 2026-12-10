@@ -66,7 +66,7 @@ export const JENIS_USULAN = [
 export const KATEGORI_ADU = [
   "Hasil perhitungan",
   "Presensi",
-  "Pajak dan potongan",
+  "Potongan",
   "Jabatan/grade",
   "Lainnya",
 ]
@@ -195,7 +195,8 @@ export type BarisPresensi = {
   persenPotongan?: number
 }
 
-export type StatusHukuman = "Aktif" | "Akan berlaku" | "Berakhir" | "Selesai"
+export type StatusHukuman = "Aktif" | "Akan berlaku" | "Berakhir" | "Selesai" | "Menunggu persetujuan" | "Ditolak" | "Dibatalkan"
+export type StatusPersetujuanHukuman = "menunggu_persetujuan" | "disetujui" | "ditolak" | "dibatalkan"
 export type Hukuman = {
   id: string
   nip: string
@@ -214,9 +215,41 @@ export type Hukuman = {
   uraian?: string
   potongan?: number
   status?: StatusHukuman
+  raw_id?: number
+  potongan_p1?: number
+  perubahan_jabatan?: boolean
+  status_persetujuan?: StatusPersetujuanHukuman
+  bisa_diubah?: boolean
+  bisa_dibatalkan?: boolean
+  ada_sk?: boolean
+  sk_nama?: string | null
+  diputuskan_at?: string | null
+  catatan_keputusan?: string | null
+  dibatalkan_at?: string | null
+  alasan_pembatalan?: string | null
+  jabatan_asal?: JabatanRingkas | null
+  jabatan_tujuan?: JabatanRingkas | null
+  jabatan_tujuan_id?: number | null
+  perlu_tinjau_pemulihan?: boolean
+  pemulihan_ditinjau_at?: string | null
+  catatan_pemulihan?: string | null
 }
 
+export type JabatanRingkas = { id: number; nama: string; grade?: string | null; nilai?: number }
+
+/** Kategori jabatan non-pengelola: tujuan "pembebasan dari jabatan" (selaras HukumanDisiplin::KATEGORI_PELAKSANA). */
+export const KATEGORI_PELAKSANA = ["dosen_fungsional", "tendik_fungsional_pelaksana", "dokter"]
+
+const LABEL_PERSETUJUAN: Partial<Record<StatusPersetujuanHukuman, StatusHukuman>> = {
+  menunggu_persetujuan: "Menunggu persetujuan",
+  ditolak: "Ditolak",
+  dibatalkan: "Dibatalkan",
+}
+
+/** Status hukuman: hanya yang disetujui PJ Unit yang bisa Aktif/Akan berlaku/Berakhir. */
 export const statusHukuman = (hOrMulai: any, tglSelesai?: string): StatusHukuman => {
+  const persetujuan = typeof hOrMulai === "object" ? (hOrMulai?.status_persetujuan as StatusPersetujuanHukuman | undefined) : undefined
+  if (persetujuan && LABEL_PERSETUJUAN[persetujuan]) return LABEL_PERSETUJUAN[persetujuan]!
   const mulai = typeof hOrMulai === "string" ? hOrMulai : (hOrMulai?.mulai || hOrMulai?.tglMulai || "")
   const berakhir = typeof hOrMulai === "string" ? (tglSelesai || "") : (hOrMulai?.berakhir || hOrMulai?.tglSelesai || "")
   const now = new Date().toISOString().split("T")[0]

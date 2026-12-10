@@ -68,8 +68,6 @@ export type PegawaiP1 = {
   pengali: number
   pengali_status?: string
   hukdis: number
-  pajak: number
-  tarifPajakPersen?: number
   npwp: string
   presensi: Presensi
   remGrade?: number
@@ -81,6 +79,10 @@ export type PegawaiP1 = {
   isCpns?: boolean
   cpnsPersen?: number
   cpnsRp?: number
+  isCpt?: boolean
+  cptPersen?: number
+  cptRp?: number
+  isPtt?: boolean
   isTubel?: boolean
   tubelPersen?: number
   tubelRp?: number
@@ -90,7 +92,6 @@ export type PegawaiP1 = {
   pengurangan?: number
   potongDisiplin?: number
   bruto?: number
-  netto?: number
   remNol?: boolean
   alasan_nol?: string | null
   rincianPotongan?: any
@@ -110,7 +111,7 @@ export type Amprah = {
   nomor: string
   kelompok: string
   jumlah: number
-  netto: number
+  bruto: number
   terbit: string
   tersedia: boolean
 }
@@ -118,7 +119,54 @@ export type Amprah = {
 export const persenStr = (n: number) =>
   (Math.round(n * 100) / 100).toString().replace(".", ",") + "%"
 
-export function hitung(p: PegawaiP1) {
+/**
+ * Potongan status pegawai sesuai Peraturan Rektor (Pedoman Remunerasi Bab II 2.1):
+ * CPNS & CPT-PTNBH dibayar 80%, Tugas Belajar meninggalkan tugas 60%, PTT bukan penerima P1.
+ */
+export const POTONGAN_STATUS = { cpns: 20, cpt: 20, tubel: 40, ptt: 100 } as const
+
+export type HasilHitung = ReturnType<typeof hitungLokal>
+
+/**
+ * Nilai P1 per pegawai. Bila data berasal dari mesin perhitungan backend (punya `bruto`),
+ * angka backend dipakai apa adanya agar tampilan sama persis dengan yang tersimpan & diajukan.
+ */
+export function hitung(p: PegawaiP1): HasilHitung {
+  const lokal = hitungLokal(p)
+  if (p.bruto === undefined || p.pengurangan === undefined) return lokal
+
+  return {
+    ...lokal,
+    remGrade: p.remGrade ?? lokal.remGrade,
+    p1: p.p1 ?? lokal.p1,
+    remP1: p.remP1 ?? p.p1 ?? lokal.p1,
+    totalPersen: p.totalPersen ?? lokal.totalPersen,
+    persenPotongHadir: p.persenPotongHadir ?? lokal.persenPotongHadir,
+    penguranganHadirRp: p.penguranganHadirRp ?? lokal.penguranganHadirRp,
+    isCpns: !!p.isCpns,
+    cpnsPersen: p.cpnsPersen ?? 0,
+    cpnsRp: p.cpnsRp ?? 0,
+    isCpt: !!p.isCpt,
+    cptPersen: p.cptPersen ?? 0,
+    cptRp: p.cptRp ?? 0,
+    isTubel: !!p.isTubel,
+    tubelPersen: p.tubelPersen ?? 0,
+    tubelRp: p.tubelRp ?? 0,
+    isPtt: !!p.isPtt,
+    pttRp: p.isPtt ? (p.p1 ?? lokal.p1) : 0,
+    skpNilai: p.skpNilai ?? lokal.skpNilai,
+    skpCapaian: p.skpCapaian ?? lokal.skpCapaian,
+    skpPenguranganRp: p.skpPenguranganRp ?? lokal.skpPenguranganRp,
+    pengurangan: p.pengurangan,
+    potongDisiplin: p.potongDisiplin ?? 0,
+    bruto: p.bruto,
+    remNol: p.remNol ?? lokal.remNol,
+    alasanNol: p.alasan_nol ?? null,
+  }
+}
+
+/** Perhitungan cadangan di sisi klien (dipakai bila data belum dihitung mesin backend). */
+function hitungLokal(p: PegawaiP1) {
   const pr = p.presensi
   const isKasubbag =
     p.isKasubbag ||
@@ -155,16 +203,19 @@ export function hitung(p: PegawaiP1) {
     pr.alfa * 5.0
   const persenHadir = persenTL + persenPSW + persenCuti
 
-  const isCpns = p.isCpns || p.pengali === 80
-  const cpnsPersen = isCpns ? 20 : 0
-  const cpnsRp = Math.round((p1 * cpnsPersen) / 100)
-
+  // Satu pegawai hanya kena satu faktor status; Tugas Belajar menggantikan CPNS/CPT.
+  const isPtt = !!p.isPtt
   const isTubel =
-    p.isTubel ||
-    p.pengali === 75 ||
-    p.jabatan.toLowerCase().includes("tugas belajar")
-  const tubelPersen = isTubel ? 25 : 0
+    !isPtt && (!!p.isTubel || p.pengali === 60 || p.jabatan.toLowerCase().includes("tugas belajar"))
+  const isCpt = !isPtt && !isTubel && !!p.isCpt
+  const isCpns = !isPtt && !isTubel && !isCpt && (!!p.isCpns || p.pengali === 80)
+  const cpnsPersen = isCpns ? POTONGAN_STATUS.cpns : 0
+  const cpnsRp = Math.round((p1 * cpnsPersen) / 100)
+  const cptPersen = isCpt ? POTONGAN_STATUS.cpt : 0
+  const cptRp = Math.round((p1 * cptPersen) / 100)
+  const tubelPersen = isTubel ? POTONGAN_STATUS.tubel : 0
   const tubelRp = Math.round((p1 * tubelPersen) / 100)
+  const pttRp = isPtt ? p1 : 0
 
   const skpNilai = p.skpNilai ?? 100
   let skpCapaian = 100
@@ -183,23 +234,11 @@ export function hitung(p: PegawaiP1) {
   const penguranganHadirRp = remNol ? p1 : Math.round((p1 * persenHadir) / 100)
   const potongDisiplin = remNol ? 0 : Math.round((p1 * p.hukdis) / 100)
 
-  const totalPengurangan = remNol
-    ? p1
-    : penguranganHadirRp + cpnsRp + tubelRp + potongDisiplin + skpPenguranganRp
+  const totalPengurangan =
+    remNol || isPtt
+      ? p1
+      : Math.min(p1, penguranganHadirRp + cpnsRp + cptRp + tubelRp + potongDisiplin + skpPenguranganRp)
   const bruto = Math.max(0, p1 - totalPengurangan)
-
-  let tarifPajakPersen = p.tarifPajakPersen ?? 5
-  if (p.pangkat.includes("IV/") || p.pangkat.includes("Pembina")) {
-    tarifPajakPersen = 15
-  } else if (p.pangkat.includes("III/") || p.pangkat.includes("Penata")) {
-    tarifPajakPersen = 5
-  } else if (p.pangkat.includes("II/") || p.pangkat.includes("Pengatur")) {
-    tarifPajakPersen = 5
-  } else if (p.pangkat.includes("I/") || p.pangkat.includes("Juru")) {
-    tarifPajakPersen = 0
-  }
-  const pajak = Math.round((bruto * tarifPajakPersen) / 100)
-  const netto = Math.max(0, bruto - pajak)
 
   return {
     remGrade,
@@ -207,27 +246,31 @@ export function hitung(p: PegawaiP1) {
     remP1: p1,
     totalPersen: remNol
       ? persenFisik
-      : persenHadir + cpnsPersen + tubelPersen + p.hukdis + (100 - skpCapaian),
+      : persenHadir + cpnsPersen + cptPersen + tubelPersen + p.hukdis + (100 - skpCapaian),
     persenPotongHadir: persenHadir,
     penguranganHadirRp,
     isCpns,
     cpnsPersen,
     cpnsRp,
+    isCpt,
+    cptPersen,
+    cptRp,
     isTubel,
     tubelPersen,
     tubelRp,
+    isPtt,
+    pttRp,
     skpNilai,
     skpCapaian,
     skpPenguranganRp,
     pengurangan: totalPengurangan,
     potongDisiplin,
     bruto,
-    tarifPajakPersen,
-    pajak,
-    netto,
-    remNol,
+    remNol: remNol || isPtt,
     alasanNol: remNol
       ? `Ketidakhadiran fisik di atas 50% hari kerja (${Math.round(persenFisik)}%)`
-      : null,
+      : isPtt
+      ? "Pegawai Tidak Tetap (PTT) tidak menerima insentif P1"
+      : (null as string | null),
   }
 }

@@ -184,16 +184,16 @@ export default function DetailUsulanJabatanPage() {
       <PageHeading title="Detail Usulan Perubahan Jabatan/Grade" desc={u.id} action={<StatusVerifBadge status={u.status} />} />
 
       {/* READ-ONLY INFO BANNER */}
-      <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
+      <div className="mb-4 rounded-lg border border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-950/40 p-4">
         <div className="flex items-start gap-3">
-          <div className="rounded-full bg-blue-100 p-2">
-            <svg className="size-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="rounded-full bg-blue-100 dark:bg-blue-900/40 p-2">
+            <svg className="size-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
           <div className="flex-1">
-            <h4 className="text-sm font-semibold text-blue-900">Mode Audit Log (READ-ONLY)</h4>
-            <p className="mt-1 text-xs text-blue-700">
+            <h4 className="text-sm font-semibold text-blue-900 dark:text-blue-200">Mode Audit Log (READ-ONLY)</h4>
+            <p className="mt-1 text-xs text-blue-700 dark:text-blue-300">
               Halaman ini hanya untuk melihat histori usulan perubahan jabatan/grade. 
               Approval usulan kini dilakukan oleh PJ Unit, kemudian sistem akan otomatis menetapkan perubahan data pegawai.
             </p>
@@ -216,7 +216,7 @@ export default function DetailUsulanJabatanPage() {
 
         <Panel className="space-y-4">
           <Nomor n="02" judul="Perbandingan Data" desk="Baris hijau menunjukkan nilai yang berubah." />
-          <div className="overflow-hidden rounded-lg border">
+          <div className="overflow-x-auto rounded-lg border">
             <table className="w-full text-xs">
               <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
                 <tr>
@@ -292,7 +292,7 @@ export default function DetailUsulanJabatanPage() {
                 <Download className="size-4" /> Unduh PDF
               </button>
             </div>
-            <div className="flex min-h-[480px] items-center justify-center bg-slate-100">
+            <div className="flex min-h-[480px] items-center justify-center bg-slate-100 dark:bg-muted">
               {loadingPdf ? (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" /> Memuat berkas PDF...
@@ -320,7 +320,7 @@ export default function DetailUsulanJabatanPage() {
                     {x.tipe === "ok" ? (
                       <CheckCircle2 className="size-4 shrink-0 text-primary" />
                     ) : (
-                      <AlertTriangle className="size-4 shrink-0 text-orange-600" />
+                      <AlertTriangle className="size-4 shrink-0 text-orange-600 dark:text-orange-400" />
                     )}
                     <div>
                       <p className="font-semibold">{x.judul}</p>

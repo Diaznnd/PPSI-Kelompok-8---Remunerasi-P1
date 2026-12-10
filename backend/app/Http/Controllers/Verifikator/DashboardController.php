@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Verifikator;
 
 use App\Http\Controllers\Controller;
 use App\Models\PengajuanP1;
-use App\Models\RoleUnit;
 use App\Models\UsulanJabatan;
+use App\Services\TunggakanPeriodeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -47,10 +47,10 @@ class DashboardController extends Controller
         $pengajuanMenunggu = (clone $pengajuanQuery)
             ->where(function ($q) {
                 $q->where('status', 'diajukan')
-                  ->orWhere(function ($sq) {
-                      $sq->whereIn('status', ['draft'])
-                         ->whereDoesntHave('riwayatStatus', fn($r) => $r->where('ke_status', 'diverifikasi'));
-                  });
+                    ->orWhere(function ($sq) {
+                        $sq->whereIn('status', ['draft'])
+                            ->whereDoesntHave('riwayatStatus', fn ($r) => $r->where('ke_status', 'diverifikasi'));
+                    });
             })
             ->count();
         $usulanMenunggu = (clone $usulanQuery)->where('status', 'diajukan')->count();
@@ -61,7 +61,7 @@ class DashboardController extends Controller
 
         // Pengajuan disetujui: yang ada riwayat diverifikasi (sudah diproses verifikator)
         $pengajuanDisetujui = (clone $pengajuanQuery)
-            ->whereHas('riwayatStatus', fn($r) => $r->where('ke_status', 'diverifikasi'))
+            ->whereHas('riwayatStatus', fn ($r) => $r->where('ke_status', 'diverifikasi'))
             ->count();
         $usulanDisetujui = (clone $usulanQuery)->whereIn('status', ['diverifikasi', 'disetujui_verifikator', 'ditetapkan'])->count();
         $totalDisetujui = $pengajuanDisetujui + $usulanDisetujui;
@@ -76,7 +76,7 @@ class DashboardController extends Controller
                 $tglMasuk = $p->diajukan_at ?? $p->created_at ?? Carbon::now();
                 $hari = max(1, (int) Carbon::parse($tglMasuk)->diffInDays(Carbon::now()));
                 $nomor = $p->nomor_pengajuan ?: sprintf('P1-2026-09-%03d', $p->id);
-                
+
                 // Tentukan status untuk display
                 $sudahDiverifikasi = $p->riwayatStatus()->where('ke_status', 'diverifikasi')->exists();
                 $statusDisplay = $sudahDiverifikasi ? 'Sudah Diverifikasi' : 'Menunggu Verifikasi';
@@ -143,7 +143,7 @@ class DashboardController extends Controller
             ],
             [
                 'tgl' => '9–13',
-                'desk' => 'Penetapan SK Pembayaran P1, Netto, dan Pencairan',
+                'desk' => 'Pengesahan P1 Bruto, Amprah, dan Pencairan',
                 'status' => 'Akan datang',
                 'warna' => 'bg-muted text-muted-foreground',
             ],
@@ -151,6 +151,7 @@ class DashboardController extends Controller
 
         return response()->json([
             'status' => 'success',
+            'tunggakan_periode' => app(TunggakanPeriodeService::class)->daftar($unitId),
             'periode' => 'Oktober 2026',
             'verifikator' => [
                 'nama' => $request->user()?->nama ?? 'Verifikator Remunerasi',

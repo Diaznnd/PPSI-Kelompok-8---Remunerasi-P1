@@ -44,21 +44,21 @@ export function Field({ label, value }: { label: string; value: ReactNode }) {
 
 export function PageHeading({ title, desc, action }: { title: string; desc?: string; action?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        {desc && <p className="mt-1 text-sm text-muted-foreground">{desc}</p>}
+    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-xl font-bold tracking-tight break-words sm:text-2xl">{title}</h1>
+        {desc && <p className="mt-1 text-sm break-words text-muted-foreground">{desc}</p>}
       </div>
-      {action}
+      {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
     </div>
   )
 }
 
 const warnaStatus: Record<StatusPengaduan, string> = {
-  Diajukan: "border-sky-200 bg-sky-100 text-sky-800",
-  Ditindaklanjuti: "border-amber-200 bg-amber-100 text-amber-800",
-  Diteruskan: "border-purple-200 bg-purple-100 text-purple-800",
-  Selesai: "border-emerald-200 bg-emerald-100 text-emerald-800",
+  Diajukan: "border-sky-200 dark:border-sky-800/60 bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200",
+  Ditindaklanjuti: "border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200",
+  Diteruskan: "border-purple-200 dark:border-purple-800/60 bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200",
+  Selesai: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200",
 }
 
 export function StatusBadge({ status }: { status: StatusPengaduan }) {

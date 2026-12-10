@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Verifikator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Kepegawaian\HukumanDisiplinController;
 use App\Models\AuditLog;
 use App\Models\HasilPerhitungan;
 use App\Models\HukumanDisiplin;
@@ -15,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class VerifikasiPengajuanController extends Controller
 {
@@ -66,7 +68,7 @@ class VerifikasiPengajuanController extends Controller
 
     /**
      * Format status ke bentuk TitleCase untuk frontend
-     * "Ditetapkan" = status final (amprah tersedia, netto ditetapkan)
+     * "Ditetapkan" = status final (P1 bruto disahkan, amprah tersedia)
      */
     protected function formatStatus(?string $status): string
     {
@@ -89,7 +91,7 @@ class VerifikasiPengajuanController extends Controller
     {
         $unitId = $this->getVerifikatorUnitId($request);
 
-        $query = PengajuanP1::with(['unitKerja', 'riwayatStatus', 'hasilPerhitungan']);
+        $query = PengajuanP1::with(['unitKerja', 'riwayatStatus', 'hasilPerhitungan', 'amprah']);
 
         if ($unitId) {
             $query->where('unit_id', $unitId);
@@ -248,6 +250,7 @@ class VerifikasiPengajuanController extends Controller
                     'tertahan_hari' => $hariTertahan,
                     'diperbarui' => Carbon::parse($p->updated_at ?? $tglDiajukan)->translatedFormat('d F Y, H.i').' WIB',
                     'riwayat' => $riwayatList->values()->all(),
+                    'amprah_id' => $p->amprah->sortByDesc('id')->first()?->id,
                     'sudah_diverifikasi' => $sudahDiverifikasi,
                 ];
             });
@@ -299,10 +302,7 @@ class VerifikasiPengajuanController extends Controller
         $hukdisNips = empty($nips)
             ? collect()
             : HukumanDisiplin::whereIn('NIP', $nips)
-                ->where(function ($q) {
-                    $q->whereNull('tanggal_berakhir')
-                        ->orWhere('tanggal_berakhir', '>=', now()->toDateString());
-                })
+                ->berlakuUntukPeriode((string) $pengajuan->periode)
                 ->pluck('NIP')
                 ->flip();
 
@@ -432,8 +432,14 @@ class VerifikasiPengajuanController extends Controller
 
             if (($rincian['cpns_rp'] ?? 0) > 0) {
                 $potonganRincian[] = [
-                    'label' => 'Penyesuaian Status CPNS/CPT ('.($rincian['cpns_persen'] ?? 20).'%)',
+                    'label' => 'Penyesuaian Status CPNS ('.($rincian['cpns_persen'] ?? 20).'%)',
                     'nominal' => (float) $rincian['cpns_rp'],
+                ];
+            }
+            if (($rincian['cpt_rp'] ?? 0) > 0) {
+                $potonganRincian[] = [
+                    'label' => 'Penyesuaian Status CPT-PTNBH ('.($rincian['cpt_persen'] ?? 20).'%)',
+                    'nominal' => (float) $rincian['cpt_rp'],
                 ];
             }
             if (($rincian['tubel_rp'] ?? 0) > 0) {
@@ -462,8 +468,20 @@ class VerifikasiPengajuanController extends Controller
                 ];
             }
 
+            $hukdisRow = $h->hukumanDisiplin;
+            $hukdisInfo = $hukdisRow ? [
+                'id' => $hukdisRow->id,
+                'tingkat' => ucfirst(strtolower((string) $hukdisRow->tingkat)),
+                'jenis' => $hukdisRow->jenis,
+                'nomor_sk' => $hukdisRow->nomor_sk,
+                'mulai' => $hukdisRow->tanggal_mulai?->format('Y-m-d'),
+                'berakhir' => $hukdisRow->tanggal_berakhir?->format('Y-m-d'),
+                'ada_sk' => (bool) $hukdisRow->sk_path,
+                'keterangan' => $rincian['hukdis_keterangan'] ?? null,
+            ] : null;
+
             return [
-                'id' => $h->id ?? $nip,
+                'hukdis_info' => $hukdisInfo,
                 'nip' => $nip,
                 'nama' => $nama,
                 'gol' => $pegawai?->pangkat_golongan ?? '-',
@@ -484,6 +502,7 @@ class VerifikasiPengajuanController extends Controller
                 'p1' => $gross,
                 'gross' => $gross,
                 'cpnsRp' => (float) ($rincian['cpns_rp'] ?? 0),
+                'cptRp' => (float) ($rincian['cpt_rp'] ?? 0),
                 'tubelRp' => (float) ($rincian['tubel_rp'] ?? 0),
                 'skpCapaian' => (float) ($rincian['skp_capaian'] ?? 100),
                 'skpPenguranganRp' => (float) ($rincian['skp_pengurangan_rp'] ?? 0),
@@ -796,5 +815,13 @@ class VerifikasiPengajuanController extends Controller
                 ],
             ]);
         });
+    }
+
+    /**
+     * Unduh SK hukuman disiplin yang dipakai dalam perhitungan P1 (bukti untuk verifikasi).
+     */
+    public function skHukumanDisiplin(string $id): StreamedResponse|JsonResponse
+    {
+        return HukumanDisiplinController::unduhSk(HukumanDisiplin::findOrFail((int) $id));
     }
 }

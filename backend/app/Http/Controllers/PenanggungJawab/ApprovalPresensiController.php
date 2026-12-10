@@ -8,6 +8,7 @@ use App\Models\Pegawai;
 use App\Models\PresensiReport;
 use App\Models\RoleUnit;
 use App\Services\NotifikasiService;
+use App\Services\PresensiHarianService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -124,6 +125,8 @@ class ApprovalPresensiController extends Controller
             return response()->json(['message' => 'Anda tidak berwenang melihat laporan ini'], 403);
         }
 
+        $penanda = app(PresensiHarianService::class)->penandaHarian($report->presensiBulanan);
+
         $data = [
             'id' => $report->id,
             'periode' => $report->periode,
@@ -153,7 +156,7 @@ class ApprovalPresensiController extends Controller
             'catatan_approval' => $report->catatan_approval,
             'alasan_penolakan' => $report->alasan_penolakan,
             'can_be_approved' => $report->canBeApproved(),
-            'detail_presensi' => $report->presensiBulanan->map(function ($p) {
+            'detail_presensi' => $report->presensiBulanan->map(function ($p) use ($penanda) {
                 $cutiTotal = (float) (($p->cuti_bersalin_1_2 ?? 0) + ($p->cuti_bersalin_3 ?? 0) + ($p->cuti_bersalin_4_plus ?? 0) + ($p->cuti_alasan_penting ?? 0) + ($p->cuti_besar ?? 0) + ($p->cuti_tahunan ?? 0));
                 $terlambatHari = (float) (($p->s1 ?? 0) + ($p->s2 ?? 0) + ($p->s3 ?? 0) + ($p->s4 ?? 0) + ($p->s5 ?? 0) + ($p->s6 ?? 0));
                 $pulangCepatHari = (float) (($p->pw1 ?? 0) + ($p->pw2 ?? 0) + ($p->pw3 ?? 0) + ($p->pw4 ?? 0) + ($p->pw5 ?? 0) + ($p->pw6 ?? 0));
@@ -190,6 +193,7 @@ class ApprovalPresensiController extends Controller
                     'daily_cells' => $p->daily_cells ?? null,
                     'dikoreksi' => (bool) ($p->dikoreksi ?? false),
                     'alasan_koreksi' => $p->alasan_koreksi,
+                    'penanda_harian' => (object) ($penanda[$p->id] ?? []),
                 ];
             }),
         ];

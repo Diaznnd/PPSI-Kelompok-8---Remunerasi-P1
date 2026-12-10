@@ -80,19 +80,19 @@ export function DetailDrawer({
               <Skeleton className="h-20 w-full rounded-xl" />
             </div>
           ) : error ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-6 text-center">
-              <AlertCircle className="mx-auto size-7 text-rose-600" />
-              <p className="mt-2 text-sm font-semibold text-rose-900">
+            <div className="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/40 p-6 text-center">
+              <AlertCircle className="mx-auto size-7 text-rose-600 dark:text-rose-400" />
+              <p className="mt-2 text-sm font-semibold text-rose-900 dark:text-rose-200">
                 Gagal Memuat Rincian
               </p>
-              <p className="mt-1 text-sm text-rose-700">{error}</p>
+              <p className="mt-1 text-sm text-rose-700 dark:text-rose-300">{error}</p>
               {onRetry && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={onRetry}
-                  className="mt-4 gap-2 border-rose-300"
+                  className="mt-4 gap-2 border-rose-300 dark:border-rose-700/70"
                 >
                   <RefreshCw className="size-3.5" />
                   Muat Ulang
@@ -148,7 +148,7 @@ export function DrawerSection({
               </h3>
             )}
             {badge && (
-              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+              <span className="inline-flex items-center rounded-full border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-emerald-200">
                 {badge}
               </span>
             )}
@@ -236,7 +236,7 @@ export function DrawerSummaryCard({
           <span className="text-xs font-medium text-muted-foreground">
             {totalLabel}
           </span>
-          <span className="text-right text-base font-semibold tabular-nums text-emerald-700">
+          <span className="text-right text-base font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
             {totalValue}
           </span>
         </div>
@@ -299,16 +299,16 @@ export function DrawerTimelineItem({
             <Check className="size-3.5 stroke-[2.5]" />
           </div>
         ) : isCurrent ? (
-          <div className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-emerald-700 bg-emerald-50">
+          <div className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40">
             <span className="size-2.5 rounded-full bg-emerald-700" />
           </div>
         ) : (
-          <div className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-slate-300 bg-background" />
+          <div className="flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-slate-300 dark:border-border bg-background" />
         )}
         {!isLast && (
           <div
             className={`my-1 w-px flex-1 ${
-              isDone ? "bg-emerald-300" : "bg-border"
+              isDone ? "bg-emerald-300 dark:bg-emerald-800" : "bg-border"
             }`}
           />
         )}
@@ -318,7 +318,7 @@ export function DrawerTimelineItem({
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5">
           <p
             className={`text-sm font-semibold ${
-              isPending ? "text-slate-500" : "text-foreground"
+              isPending ? "text-slate-500 dark:text-slate-400" : "text-foreground"
             }`}
           >
             {tahap}
@@ -326,7 +326,7 @@ export function DrawerTimelineItem({
           <div className="shrink-0 text-right">
             <span
               className={`block whitespace-nowrap text-xs ${
-                isPending ? "text-slate-500" : "text-muted-foreground"
+                isPending ? "text-slate-500 dark:text-slate-400" : "text-muted-foreground"
               }`}
             >
               {tanggal || "-"}
@@ -342,7 +342,7 @@ export function DrawerTimelineItem({
         {pelaku && (
           <p
             className={`mt-0.5 text-xs ${
-              isPending ? "text-slate-500" : "text-muted-foreground"
+              isPending ? "text-slate-500 dark:text-slate-400" : "text-muted-foreground"
             }`}
           >
             Pelaku: {pelaku}
@@ -352,7 +352,7 @@ export function DrawerTimelineItem({
         {catatan && (
           <p
             className={`mt-1 text-sm italic leading-relaxed break-words ${
-              isPending ? "text-slate-500" : "text-slate-600"
+              isPending ? "text-slate-500 dark:text-slate-400" : "text-slate-600 dark:text-slate-300"
             }`}
           >
             {catatan}

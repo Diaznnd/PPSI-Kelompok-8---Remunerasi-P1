@@ -179,7 +179,7 @@ export default function NotifikasiPage() {
                 key={item.id}
                 className={cn(
                   "flex items-start justify-between gap-4 px-4 py-3.5 transition-colors",
-                  !item.dibaca ? "bg-emerald-50/25" : "hover:bg-muted/30"
+                  !item.dibaca ? "bg-emerald-50/25 dark:bg-emerald-950/40" : "hover:bg-muted/30"
                 )}
               >
                 <div className="flex items-start gap-3 min-w-0">
@@ -195,7 +195,7 @@ export default function NotifikasiPage() {
                       <p className={cn("text-sm", item.dibaca ? "font-medium text-foreground" : "font-semibold text-foreground")}>
                         {item.judul}
                       </p>
-                      <Badge variant="outline" className="border-slate-200 bg-slate-100 text-slate-700 text-[10px] font-normal">
+                      <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 text-[10px] font-normal">
                         {item.kategori}
                       </Badge>
                     </div>
@@ -212,7 +212,7 @@ export default function NotifikasiPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleMarkRead(item.id)}
-                      className="h-8 gap-1 text-xs text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50"
+                      className="h-8 gap-1 text-xs text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 dark:hover:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
                     >
                       <Check className="size-3.5" />
                       <span className="hidden sm:inline">Tandai dibaca</span>

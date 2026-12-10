@@ -5,16 +5,22 @@ import { cn } from "@/lib/utils"
 import type { StatusVerif } from "@/types/verifikator"
 
 const WARNA_STATUS: Record<StatusVerif, string> = {
-  Diajukan: "border-sky-200 bg-sky-100 text-sky-800",
-  Dikembalikan: "border-orange-200 bg-orange-100 text-orange-800",
-  Diverifikasi: "border-purple-200 bg-purple-100 text-purple-800",
-  Diteruskan: "border-purple-200 bg-purple-100 text-purple-800",
-  Disetujui: "border-emerald-200 bg-emerald-100 text-emerald-800",
-  Ditetapkan: "border-emerald-200 bg-emerald-100 text-emerald-800",
+  Diajukan: "border-sky-200 dark:border-sky-800/60 bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200",
+  Dikembalikan: "border-orange-200 dark:border-orange-800/60 bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-200",
+  Diverifikasi: "border-purple-200 dark:border-purple-800/60 bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200",
+  "Amprah Bruto Terbit": "border-teal-200 dark:border-teal-800/60 bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-200",
+  Diteruskan: "border-purple-200 dark:border-purple-800/60 bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200",
+  Disetujui: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200",
+  Ditetapkan: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200",
 }
 
-export const StatusVerifBadge = ({ status }: { status: StatusVerif }) => (
-  <Badge variant="outline" className={cn("font-medium", WARNA_STATUS[status])}>{status}</Badge>
+export const StatusVerifBadge = ({ status }: { status: StatusVerif | (string & {}) }) => (
+  <Badge
+    variant="outline"
+    className={cn("font-medium", WARNA_STATUS[status as StatusVerif] ?? "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200")}
+  >
+    {status}
+  </Badge>
 )
 
 export const Tag = ({ children, warna = "orange" }: { children: ReactNode; warna?: "orange" | "red" | "sky" | "purple" }) => (
@@ -22,10 +28,10 @@ export const Tag = ({ children, warna = "orange" }: { children: ReactNode; warna
     variant="outline"
     className={cn(
       "text-[10px]",
-      warna === "orange" && "border-orange-200 bg-orange-100 text-orange-800",
-      warna === "red" && "border-red-200 bg-red-100 text-red-700",
-      warna === "sky" && "border-sky-200 bg-sky-100 text-sky-800",
-      warna === "purple" && "border-purple-200 bg-purple-100 text-purple-800"
+      warna === "orange" && "border-orange-200 dark:border-orange-800/60 bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-200",
+      warna === "red" && "border-red-200 dark:border-red-800/60 bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300",
+      warna === "sky" && "border-sky-200 dark:border-sky-800/60 bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200",
+      warna === "purple" && "border-purple-200 dark:border-purple-800/60 bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200"
     )}
   >
     {children}

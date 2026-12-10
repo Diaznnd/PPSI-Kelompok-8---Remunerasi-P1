@@ -117,8 +117,6 @@ class LaporanController extends Controller
                 'pegawai' => (int) ($row->pegawai ?? 0),
                 'gross' => (float) ($row->gross ?? 0),
                 'bruto' => (float) ($row->bruto ?? 0),
-                'pajak' => 0.0,
-                'netto' => (float) ($row->bruto ?? 0),
             ];
         })->values();
 
@@ -215,46 +213,6 @@ class LaporanController extends Controller
             'periode_awal' => $validated['periode_awal'],
             'periode_akhir' => $validated['periode_akhir'],
             'data_tren' => $tren,
-        ]);
-    }
-
-    /**
-     * Laporan pajak PPh21 per unit
-     */
-    public function laporanPajak(Request $request): JsonResponse
-    {
-        $this->authorizeUpt($request);
-
-        $validated = $request->validate([
-            'periode' => 'required|string|regex:/^\d{4}-\d{2}$/',
-        ]);
-
-        $periode = $validated['periode'];
-
-        $pengajuanList = PengajuanP1::with('unitKerja')
-            ->where('periode', $periode)
-            ->get();
-
-        $laporanPajak = $pengajuanList->map(function ($pengajuan) {
-            return [
-                'unit' => $pengajuan->unitKerja->nama,
-                'jumlah_wajib_pajak' => 0,
-                'total_bruto' => (float) $pengajuan->total_bruto,
-                'persentase_pajak' => 0,
-            ];
-        });
-
-        $totalPajak = [
-            'total_unit' => $laporanPajak->count(),
-            'total_wajib_pajak' => $laporanPajak->sum('jumlah_wajib_pajak'),
-            'total_bruto' => $laporanPajak->sum('total_bruto'),
-        ];
-
-        return response()->json([
-            'periode' => $periode,
-            'ringkasan' => $totalPajak,
-            'per_unit' => $laporanPajak->values(),
-            'dibuat_pada' => now()->translatedFormat('d F Y, H:i'),
         ]);
     }
 

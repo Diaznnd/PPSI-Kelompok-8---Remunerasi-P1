@@ -17,6 +17,10 @@ export type UPTStatus =
   | "diajukan"
   | "dikembalikan"
   | "terverifikasi"
+  | "diverifikasi"
+  | "disahkan"
+  | "disetujui"
+  | "selesai"
   | "netto_ditetapkan"
   | "amprah_tersedia"
   | "Menunggu"
@@ -58,7 +62,6 @@ export type UPTPengajuan = {
   bendahara: string
   pegawai: number
   total: number
-  netto: number
   status: UPTStatus
   catatan?: string
   diajukanPada?: string
@@ -140,7 +143,6 @@ export type ParameterItem = {
     | "Hukuman Disiplin"
     | "Ambang & Syarat Bayar"
     | "Aturan Perubahan Jabatan"
-    | "Pajak"
     | "Jadwal Bulanan"
   nama: string
   nilai: string
@@ -187,7 +189,7 @@ export type PeriodeDetailItem = {
     unit: string
     statusPengajuan: UPTStatus
     amprahTersedia: boolean
-    nominalNetto: number
+    nominalBruto: number
   }[]
 }
 
@@ -216,10 +218,9 @@ export type PenandatanganConfig = {
 export type JejakAuditAksi =
   | "Verifikasi Pengajuan"
   | "Penetapan Jabatan"
-  | "Penetapan Netto & Pajak"
+  | "Pengesahan P1 Bruto"
   | "Penerbitan Slip P1"
   | "Penerbitan Amprah"
-  | "Koreksi Pajak Manual"
   | "Perubahan Parameter"
   | "Perubahan Master Grade"
   | "Pengelolaan Akun"
@@ -244,12 +245,13 @@ export type JejakAuditItem = {
   pelaku: string
   peran: string
   unit: string
-  aksi: JejakAuditAksi
+  /** Teks aksi asli sebagaimana dicatat oleh peran pelaku */
+  aksi: string
   objek: string
   detail: string
-  hasil: "Berhasil" | "Gagal"
+  hasil?: "Berhasil" | "Gagal"
   alasan?: string
-  perubahan?: { field: string; sebelum: string; sesudah: string }[]
+  perubahan?: { field: string; label?: string; sebelum: string; sesudah: string; berubah?: boolean }[]
 }
 
 export type PeranTambahan =
@@ -443,9 +445,6 @@ export type PegawaiHitungP1Item = {
   persenKetidakhadiran: number
   melebihiAmbang50: boolean
   p1SetelahPotongan: number
-  tarifPajakPersen: number
-  pajak: number
-  netto: number
   flags: {
     ketidakhadiranLebih50: boolean
     hukumanDisiplinAktif: boolean
@@ -454,13 +453,6 @@ export type PegawaiHitungP1Item = {
     dikoreksiBendahara: boolean
   }
   catatan: string
-  riwayatKoreksiPajak: {
-    waktu: string
-    oleh: string
-    nominalLama: number
-    nominalBaru: number
-    alasan: string
-  }[]
 }
 
 export const matrixHakAksesDetail: MatriksHakAksesRow[] = [
@@ -546,7 +538,6 @@ export const matrixHakAksesDetail: MatriksHakAksesRow[] = [
   },
 ]
 
-// tarifPajakMock removed - fetch from parameterService.getTarifPajak() API
 // dokumenTemplate removed - fetch from appropriate API endpoint
 
 export const dokumenConfigInitial: PenandatanganConfig = {
@@ -578,7 +569,7 @@ export const dokumenConfigInitial: PenandatanganConfig = {
 // ========================================
 // FALLBACK EXPORTS (for legacy/static imports until API migration completes)
 // ========================================
-export const auditUPT: AuditUPTItem[] = []
+export const auditUPT: JejakAuditItem[] = []
 export const akunPenggunaInitial: AkunUserItem[] = []
 export const daftarPegawai: any[] = []
 export const unitKerja: any[] = []

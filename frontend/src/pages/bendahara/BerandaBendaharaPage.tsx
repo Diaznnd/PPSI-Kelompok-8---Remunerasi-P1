@@ -10,6 +10,7 @@ import { Stepper } from "@/components/bendahara/Stepper"
 import { bendaharaService } from "@/services/bendaharaService"
 import { getPeriodeSekarang } from "@/lib/periode"
 import { cn } from "@/lib/utils"
+import { BannerTunggakanPeriode } from "@/components/BannerTunggakanPeriode"
 
 export default function BerandaBendaharaPage() {
   const { akun } = useAuth()
@@ -53,15 +54,15 @@ export default function BerandaBendaharaPage() {
 
         const badgeColor = (statusLabel: string) => {
           if (statusLabel === "Selesai" || statusLabel === "Siap Dijalankan") {
-            return "border-emerald-200 bg-emerald-50 text-emerald-700"
+            return "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
           }
           if (statusLabel === "Perlu Perbaikan" || statusLabel === "Dikembalikan") {
-            return "border-amber-200 bg-amber-50 text-amber-800"
+            return "border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200"
           }
           if (statusLabel === "Sedang Berjalan" || statusLabel === "Menunggu Approval") {
-            return "border-sky-200 bg-sky-50 text-sky-700"
+            return "border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300"
           }
-          return "border-slate-200 bg-slate-100 text-slate-600"
+          return "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300"
         }
 
         if (Array.isArray(res?.jadwal)) {
@@ -182,6 +183,7 @@ export default function BerandaBendaharaPage() {
       />
 
       <div className="space-y-6">
+        <BannerTunggakanPeriode tunggakan={data?.tunggakan_periode} peran="bendahara" />
         <Panel className="p-0">
           <div className="flex items-start justify-between p-6 pb-4">
             <div>
@@ -189,15 +191,15 @@ export default function BerandaBendaharaPage() {
               <p className="text-xs text-muted-foreground">Periode {periodeAktif.label}</p>
             </div>
             {alur.dikembalikan ? (
-              <Badge variant="outline" className="border-orange-200 bg-orange-100 text-orange-800">
+              <Badge variant="outline" className="border-orange-200 dark:border-orange-800/60 bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-200">
                 Dikembalikan
               </Badge>
             ) : alur.status === "belum_mulai" || alur.done_step === 0 ? (
-              <Badge variant="outline" className="border-slate-200 bg-slate-100 text-slate-700 uppercase">
+              <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 uppercase">
                 Belum Mulai
               </Badge>
             ) : (
-              <Badge variant="outline" className="border-emerald-200 bg-emerald-100 text-emerald-800 uppercase">
+              <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 uppercase">
                 {alur.status || "Draft"}
               </Badge>
             )}
@@ -246,11 +248,11 @@ export default function BerandaBendaharaPage() {
         <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
           <Panel>
             <PanelTitle icon={CheckCircle2} title="Kesiapan Data Periode" desc="Data sumber dari Bidang Kepegawaian." />
-            <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs">
-              <p className="font-semibold text-emerald-800">
+            <div className="mt-5 rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 p-3 text-xs">
+              <p className="font-semibold text-emerald-800 dark:text-emerald-200">
                 {data?.kesiapan?.presensi_siap ? "Rekap presensi sudah tersedia" : "Menunggu unggahan presensi"}
               </p>
-              <p className="text-emerald-700">
+              <p className="text-emerald-700 dark:text-emerald-300">
                 {data?.kesiapan?.waktu_unggah
                   ? `Diunggah Bidang Kepegawaian pada ${data.kesiapan.waktu_unggah}.`
                   : "Presensi diproses oleh Bidang Kepegawaian."}

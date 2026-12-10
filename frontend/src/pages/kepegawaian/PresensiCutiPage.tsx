@@ -13,8 +13,12 @@ import { hitungPresensi, statusHukuman, type BarisPresensi } from "@/types/kepeg
 import { persenStr } from "@/types/bendahara"
 import { imporPresensi, koreksiPresensi } from "@/data/store-kepegawaian"
 import { kepegawaianService } from "@/services/kepegawaianService"
-import { buatDaftarPeriode } from "@/lib/periode"
+import { buatDaftarPeriode, labelKeKodePeriode, labelPencairan } from "@/lib/periode"
+import { STATUS_HARIAN, bulanDariKunci, jamSel, labelStatusHarian, parseStatusSel, tanggalDariKunci } from "@/lib/absensiHarian"
 import { cn } from "@/lib/utils"
+import { KalenderAbsensi } from "@/components/absensi/KalenderAbsensi"
+import { GAYA_PENANDA, jenisPenandaBulan, penandaDariServer } from "@/components/absensi/kalender"
+import { labelBulanAbsensi } from "@/lib/absensiHarian"
 
 const DAFTAR_PERIODE = buatDaftarPeriode(6)
 
@@ -29,9 +33,9 @@ type PeriodeOpsi = {
 }
 
 const warnaStatus: Record<string, string> = {
-  Valid: "border-emerald-200 bg-emerald-100 text-emerald-800",
-  "Tidak Layak Bayar": "border-red-200 bg-red-100 text-red-800",
-  "Hukuman Aktif": "border-amber-200 bg-amber-100 text-amber-800",
+  Valid: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200",
+  "Tidak Layak Bayar": "border-red-200 dark:border-red-800/60 bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200",
+  "Hukuman Aktif": "border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200",
 }
 const angka = (v: string) => Math.max(0, Math.floor(Number(v) || 0))
 
@@ -143,7 +147,7 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
           <DialogTitle className="flex items-center gap-2">
             <span>{isBarisGagal ? "Koreksi Baris Presensi Gagal" : "Koreksi Data Presensi"}</span>
             {!isBarisGagal && (
-              <Badge variant="outline" className={isDosen ? "border-sky-200 bg-sky-50 text-sky-800" : "border-purple-200 bg-purple-50 text-purple-800"}>
+              <Badge variant="outline" className={isDosen ? "border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-200" : "border-purple-200 dark:border-purple-800/60 bg-purple-50 dark:bg-purple-950/40 text-purple-800 dark:text-purple-200"}>
                 {isDosen ? "Dosen (Per Hari)" : "Tendik (IN / OUT)"}
               </Badge>
             )}
@@ -168,8 +172,8 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
                 <div className={cn(
                   "rounded-lg border px-3 py-1.5 text-xs font-semibold",
                   isTotalSesuai
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                    : "border-rose-200 bg-rose-50 text-rose-800"
+                    ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200"
+                    : "border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200"
                 )}>
                   Total: {totalTerisi} / {targetHk} Hari Kerja {isTotalSesuai ? "✓ Sesuai" : "⚠ Belum Sesuai"}
                 </div>
@@ -207,9 +211,9 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
           {/* Card 2: Jam IN/OUT & TL/PSW khusus Tendik, atau Info untuk Dosen */}
           {!isBarisGagal && (
             isDosen ? (
-              <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 text-xs text-sky-900">
+              <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/40 p-4 text-xs text-sky-900 dark:text-sky-200">
                 <p className="font-semibold">2. Pencatatan Jam IN / OUT (Tidak Berlaku untuk Dosen)</p>
-                <p className="mt-1 text-sky-800">
+                <p className="mt-1 text-sky-800 dark:text-sky-200">
                   Kehadiran Dosen dihitung per hari kerja (H, WFH, TD, Cuti, Sakit, Izin, Alfa) tanpa pencatatan jam masuk/pulang (IN/OUT), sehingga keterlambatan (TL) dan pulang cepat (PSW) bernilai 0.
                 </p>
               </div>
@@ -268,6 +272,84 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
           {galat && <p className="text-xs font-medium text-destructive">{galat}</p>}
         </div>
         <DialogFooter><Button variant="outline" onClick={onClose} disabled={saving}>Batal</Button><Button onClick={simpan} disabled={saving}>{saving ? "Menyimpan..." : "Simpan Koreksi"}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+type EditSel = { baris: any; kunci: string; tanggal: string; sel: string; isTendik: boolean }
+
+/** Edit manual satu tanggal absensi harian; ringkasan rekap dihitung ulang oleh server. */
+function HarianDialog({ edit, onClose, onSuccess }: { edit: EditSel; onClose: () => void; onSuccess: () => void }) {
+  const lama = parseStatusSel(edit.sel)
+  const jamLama = jamSel(edit.sel)
+  const [status, setStatus] = useState(lama && lama !== "OFF" ? lama : "H")
+  const [jamMasuk, setJamMasuk] = useState(jamLama.masuk)
+  const [jamPulang, setJamPulang] = useState(jamLama.pulang)
+  const [alasan, setAlasan] = useState("")
+  const [saving, setSaving] = useState(false)
+  const pakaiJam = edit.isTendik && ["H", "TL"].includes(status)
+  const labelTanggal = new Date(`${edit.tanggal}T00:00:00`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+
+  async function simpan() {
+    if (alasan.trim().length < 5) return void toast.error("Alasan koreksi minimal 5 karakter.")
+    setSaving(true)
+    try {
+      await kepegawaianService.koreksiHarian(edit.baris.id, {
+        tanggal: edit.tanggal,
+        status,
+        ...(pakaiJam && jamMasuk ? { jam_masuk: jamMasuk } : {}),
+        ...(pakaiJam && jamPulang ? { jam_pulang: jamPulang } : {}),
+        alasan: alasan.trim(),
+      })
+      toast.success("Absensi harian dikoreksi dan ringkasan rekap diperbarui.")
+      onSuccess()
+      onClose()
+    } catch (err: any) {
+      const errs = err?.response?.data?.errors
+      toast.error((errs && (Object.values(errs)[0] as string[])?.[0]) || err?.response?.data?.message || "Gagal menyimpan koreksi harian.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md!">
+        <DialogHeader>
+          <DialogTitle>Edit Absensi Harian</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 text-xs">
+          <div className="rounded-lg border bg-muted/40 p-3">
+            <p className="font-semibold text-foreground">{edit.baris.nama}</p>
+            <p className="text-muted-foreground">{labelTanggal}</p>
+            <p className="mt-1">
+              Tercatat: <span className="font-semibold">{lama || "-"} · {labelStatusHarian(lama)}</span>
+              {edit.sel && edit.sel !== lama && <span className="block whitespace-pre-line font-mono text-[10px] text-muted-foreground">{edit.sel}</span>}
+            </p>
+          </div>
+          <Bidang label="Status baru">
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs">
+              {STATUS_HARIAN.map((s) => (
+                <option key={s.kode} value={s.kode}>{s.kode} — {s.label}</option>
+              ))}
+            </select>
+          </Bidang>
+          {pakaiJam && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Bidang label="Jam masuk (IN)"><Input type="time" value={jamMasuk} onChange={(e) => setJamMasuk(e.target.value)} /></Bidang>
+              <Bidang label="Jam pulang (OUT)"><Input type="time" value={jamPulang} onChange={(e) => setJamPulang(e.target.value)} /></Bidang>
+            </div>
+          )}
+          <Bidang label="Alasan koreksi *">
+            <AreaTeks rows={3} value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="Contoh: Dinas luar sesuai Surat Tugas No. 123/UN16/2026" />
+          </Bidang>
+          <p className="text-[11px] text-muted-foreground">Hadir, Tidak Hadir, Cuti/Izin, Dinas Luar, serta TL/PSW pada ringkasan rekap akan dihitung ulang otomatis.</p>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={saving}>Batal</Button>
+          <Button onClick={simpan} disabled={saving || alasan.trim().length < 5}>{saving ? "Menyimpan..." : "Simpan Koreksi"}</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
@@ -348,6 +430,9 @@ function ImporDialog({
       } else {
         toast.success(`Pratinjau siap! Semua ${res.valid_count} baris valid.`)
       }
+      if (res.tanpa_jam_pulang?.pesan) {
+        toast.warning(res.tanpa_jam_pulang.pesan)
+      }
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || "Gagal melakukan preview."
       setImportError(msg)
@@ -370,6 +455,9 @@ function ImporDialog({
       })
       imporPresensi(periode, berkas)
       toast.success(res?.message || "Import presensi berhasil disimpan sebagai Draft.")
+      if (res?.peringatan) {
+        toast.warning(res.peringatan, { duration: 10000 })
+      }
       onSelesai(periode)
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.response?.data?.errors?.file?.[0] || err?.response?.data?.errors?.periode?.[0]
@@ -396,34 +484,34 @@ function ImporDialog({
             <DialogTitle>Preview Import — {judulJenis}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 rounded-xl border border-slate-200 dark:border-border bg-slate-50/70 dark:bg-muted/40 p-4">
               <div>
                 <p className="text-xs text-muted-foreground">File</p>
-                <p className="font-semibold text-sm text-slate-900 truncate" title={previewData.nama_file}>{previewData.nama_file}</p>
+                <p className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate" title={previewData.nama_file}>{previewData.nama_file}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Kelengkapan {judulJenis} Unit</p>
-                <p className="font-semibold text-sm text-slate-900">
+                <p className="font-semibold text-sm text-slate-900 dark:text-slate-100">
                   {previewData.matched_count ?? previewData.valid_count} / {previewData.expected_count ?? previewData.total_rows} pegawai aktif
                 </p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Total Baris Excel</p>
-                <p className="font-semibold text-sm text-slate-900">{previewData.total_rows}</p>
+                <p className="font-semibold text-sm text-slate-900 dark:text-slate-100">{previewData.total_rows}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Valid / Belum Sesuai</p>
                 <p className="font-semibold text-sm">
-                  <span className="text-emerald-700">{previewData.valid_count}</span>
+                  <span className="text-emerald-700 dark:text-emerald-300">{previewData.valid_count}</span>
                   <span className="mx-1 text-slate-400">/</span>
-                  <span className={previewData.invalid_count > 0 ? "text-rose-700" : "text-slate-500"}>{previewData.invalid_count}</span>
+                  <span className={previewData.invalid_count > 0 ? "text-rose-700 dark:text-rose-300" : "text-slate-500 dark:text-slate-400"}>{previewData.invalid_count}</span>
                 </p>
               </div>
             </div>
 
             {previewData.existing_draft_count > 0 && (
-              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5 text-xs text-emerald-900">
-                <Info className="size-4 shrink-0 text-emerald-700" />
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/40 px-3.5 py-2.5 text-xs text-emerald-900 dark:text-emerald-200">
+                <Info className="size-4 shrink-0 text-emerald-700 dark:text-emerald-300" />
                 <p className="font-medium">
                   Import ulang terdeteksi: {previewData.existing_draft_count} data {judulJenis} sudah ada di Draft periode ini dan akan diperbarui otomatis tanpa duplikasi.
                 </p>
@@ -433,53 +521,77 @@ function ImporDialog({
             {Array.isArray(previewData.missing_pegawai) &&
               previewData.missing_pegawai.length > 0 &&
               !(previewData.matched_count === 0 && previewData.invalid_count > 0) && (
-              <div className="rounded-lg border border-amber-200/80 bg-amber-50/50 px-3.5 py-3 space-y-2 text-xs text-slate-800">
+              <div className="rounded-lg border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/40 px-3.5 py-3 space-y-2 text-xs text-slate-800 dark:text-slate-100">
                 <div className="flex items-start gap-2">
-                  <AlertCircle className="size-4 shrink-0 text-amber-600 mt-0.5" />
+                  <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
                   <div className="space-y-0.5">
-                    <p className="font-semibold text-slate-900">
+                    <p className="font-semibold text-slate-900 dark:text-slate-100">
                       {previewData.missing_pegawai.length} {judulJenis} aktif di unit ini belum tercantum pada berkas
                     </p>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
                       Jika sudah pindah, pensiun, atau nonaktif, perbarui statusnya di menu <strong>Data Pegawai</strong> atau lengkapi barisnya pada berkas Excel:
                     </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5 pl-6">
                   {previewData.missing_pegawai.slice(0, 6).map((mp: any) => (
-                    <Badge key={mp.nip} variant="outline" className="border-slate-200 bg-white text-slate-700 text-[11px] font-normal">
+                    <Badge key={mp.nip} variant="outline" className="border-slate-200 dark:border-border bg-white dark:bg-card text-slate-700 dark:text-slate-200 text-[11px] font-normal">
                       {mp.nama} ({mp.nip})
                     </Badge>
                   ))}
                   {previewData.missing_pegawai.length > 6 && (
-                    <span className="self-center text-[11px] font-medium text-slate-600">+{previewData.missing_pegawai.length - 6} lainnya</span>
+                    <span className="self-center text-[11px] font-medium text-slate-600 dark:text-slate-300">+{previewData.missing_pegawai.length - 6} lainnya</span>
                   )}
                 </div>
               </div>
             )}
 
             {previewData.invalid_count > 0 && (
-              <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50/60 px-3.5 py-3">
-                <AlertCircle className="size-4 shrink-0 text-rose-600 mt-0.5" />
+              <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50/60 dark:bg-rose-950/40 px-3.5 py-3">
+                <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-rose-950">{previewData.message}</p>
-                  <p className="text-xs text-rose-800 mt-0.5">
+                  <p className="text-sm font-semibold text-rose-950 dark:text-rose-100">{previewData.message}</p>
+                  <p className="text-xs text-rose-800 dark:text-rose-200 mt-0.5">
                     Baris yang belum sesuai tidak dapat diubah di sini. Perbaiki berkas Excel atau Data Pegawai, lalu unggah ulang.
                   </p>
                 </div>
               </div>
             )}
 
-            {previewData.can_proceed && (
-              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
-                <CheckCircle2 className="size-4 shrink-0 text-emerald-700" />
-                <p className="text-sm font-medium text-emerald-900">{previewData.message}</p>
+            {previewData.tanpa_jam_pulang?.jumlah_hari > 0 && (
+              <div className="rounded-lg border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/40 px-3.5 py-3 space-y-2 text-xs text-slate-800 dark:text-slate-100">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-slate-900 dark:text-slate-100">Jam pulang (OUT) belum ada — perlu tindakan</p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      {previewData.tanpa_jam_pulang.pesan} Import tetap dapat dilanjutkan.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5 pl-6">
+                  {previewData.tanpa_jam_pulang.rincian.slice(0, 6).map((r: { nip: string; nama: string; tanggal: string[] }) => (
+                    <Badge key={r.nip} variant="outline" className="border-slate-200 dark:border-border bg-white dark:bg-card text-slate-700 dark:text-slate-200 text-[11px] font-normal">
+                      {r.nama} · {r.tanggal.map((t) => Number(t.slice(8, 10))).join(", ")}
+                    </Badge>
+                  ))}
+                  {previewData.tanpa_jam_pulang.rincian.length > 6 && (
+                    <span className="self-center text-[11px] font-medium text-slate-600 dark:text-slate-300">+{previewData.tanpa_jam_pulang.rincian.length - 6} lainnya</span>
+                  )}
+                </div>
               </div>
             )}
 
-            <div className="max-h-[420px] overflow-auto rounded-lg border border-slate-200">
+            {previewData.can_proceed && (
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/40 px-3.5 py-2.5">
+                <CheckCircle2 className="size-4 shrink-0 text-emerald-700 dark:text-emerald-300" />
+                <p className="text-sm font-medium text-emerald-900 dark:text-emerald-200">{previewData.message}</p>
+              </div>
+            )}
+
+            <div className="max-h-[420px] overflow-auto rounded-lg border border-slate-200 dark:border-border">
               <table className="w-full min-w-[64rem] text-xs">
-                <thead className="sticky top-0 bg-slate-50/95 text-left text-slate-600 backdrop-blur-xs border-b border-slate-200">
+                <thead className="sticky top-0 bg-slate-50/95 dark:bg-muted/40 text-left text-slate-600 dark:text-slate-300 backdrop-blur-xs border-b border-slate-200 dark:border-border">
                   <tr>
                     <th className="px-2.5 py-2.5 w-12 font-medium">Baris</th>
                     <th className="px-2.5 py-2.5 font-medium">Nomor Pegawai / Nama</th>
@@ -500,42 +612,45 @@ function ImporDialog({
                     const tlSum = Array.isArray(row.tl) ? row.tl.reduce((a: number, b: number) => a + Number(b || 0), 0) : 0
                     const pswSum = Array.isArray(row.psw) ? row.psw.reduce((a: number, b: number) => a + Number(b || 0), 0) : 0
                     return (
-                      <tr key={row.baris} className={cn("border-t border-slate-100", row.status === 'invalid' && "bg-rose-50/40")}>
-                        <td className="px-2.5 py-2 text-slate-500 tabular-nums">{row.baris}</td>
+                      <tr key={row.baris} className={cn("border-t border-slate-100 dark:border-border", row.status === 'invalid' && "bg-rose-50/40 dark:bg-rose-950/40")}>
+                        <td className="px-2.5 py-2 text-slate-500 dark:text-slate-400 tabular-nums">{row.baris}</td>
                         <td className="px-2.5 py-2">
-                          <p className="font-semibold text-slate-900">{row.nama}</p>
-                          <p className="font-mono text-[10px] text-slate-500">{row.nip}</p>
+                          <p className="font-semibold text-slate-900 dark:text-slate-100">{row.nama}</p>
+                          <p className="font-mono text-[10px] text-slate-500 dark:text-slate-400">{row.nip}</p>
                         </td>
                         <td className="px-2.5 py-2">
-                          <Badge variant="outline" className={isRowDosen ? "border-slate-200 bg-slate-100 text-slate-700 text-[10px] font-medium" : "border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px] font-medium"}>
+                          <Badge variant="outline" className={isRowDosen ? "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 text-[10px] font-medium" : "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-[10px] font-medium"}>
                             {isRowDosen ? "Dosen" : "Tendik"}
                           </Badge>
-                          <p className="text-[10px] text-slate-500 mt-0.5">{row.status_kepegawaian || "PNS"}</p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{row.status_kepegawaian || "PNS"}</p>
                         </td>
-                        <td className="px-2.5 py-2 text-center tabular-nums text-slate-700">{row.hari_kerja}</td>
-                        <td className="px-2.5 py-2 text-center tabular-nums font-medium text-slate-900">{row.hadir}</td>
-                        <td className="px-2.5 py-2 text-center tabular-nums text-slate-700">{row.tidak_hadir}</td>
-                        <td className="px-2.5 py-2 text-center tabular-nums text-slate-700">{row.cuti}</td>
+                        <td className="px-2.5 py-2 text-center tabular-nums text-slate-700 dark:text-slate-200">{row.hari_kerja}</td>
+                        <td className="px-2.5 py-2 text-center tabular-nums font-medium text-slate-900 dark:text-slate-100">{row.hadir}</td>
+                        <td className="px-2.5 py-2 text-center tabular-nums text-slate-700 dark:text-slate-200">{row.tidak_hadir}</td>
+                        <td className="px-2.5 py-2 text-center tabular-nums text-slate-700 dark:text-slate-200">{row.cuti}</td>
                         <td className="px-2.5 py-2 text-center">
                           {isRowDosen ? (
-                            <span className="text-[11px] text-slate-500">Per Hari</span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">Per Hari</span>
                           ) : (
-                            <span className="text-[11px] font-medium text-slate-700">
+                            <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200">
                               Harian IN/OUT
                             </span>
                           )}
                         </td>
-                        <td className="px-2.5 py-2 text-center font-mono text-[10px] text-slate-600">
+                        <td className="px-2.5 py-2 text-center font-mono text-[10px] text-slate-600 dark:text-slate-300">
                           {isRowDosen ? "—" : `TL: ${tlSum} hr · PSW: ${pswSum} hr`}
                         </td>
                         <td className="px-2.5 py-2 text-center">
                           {row.status === 'valid' ? (
-                            <CheckCircle2 className="mx-auto size-4 text-emerald-600" />
+                            <CheckCircle2 className="mx-auto size-4 text-emerald-600 dark:text-emerald-400" />
                           ) : (
-                            <XCircle className="mx-auto size-4 text-rose-600" />
+                            <XCircle className="mx-auto size-4 text-rose-600 dark:text-rose-400" />
                           )}
                         </td>
-                        <td className="px-2.5 py-2 text-[11px] text-rose-700">{row.errors?.join(', ')}</td>
+                        <td className="px-2.5 py-2 text-[11px]">
+                          {row.errors?.length > 0 && <p className="text-rose-700 dark:text-rose-300">{row.errors.join(', ')}</p>}
+                          {row.peringatan?.length > 0 && <p className="text-amber-700 dark:text-amber-300">{row.peringatan.join(', ')}</p>}
+                        </td>
                       </tr>
                     )
                   })}
@@ -566,11 +681,11 @@ function ImporDialog({
           <DialogTitle>Import Rekap Presensi & Cuti/Izin — {judulJenis}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <div className="rounded-lg border border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
-            <p className="text-xs font-semibold text-slate-900">
-              Jenis Pegawai: <span className="text-emerald-800">{judulJenis}</span>
+          <div className="rounded-lg border border-slate-200 dark:border-border bg-slate-50/80 dark:bg-muted/40 px-3.5 py-2.5">
+            <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+              Jenis Pegawai: <span className="text-emerald-800 dark:text-emerald-200">{judulJenis}</span>
             </p>
-            <p className="text-xs text-slate-600 mt-0.5">
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
               {jenisPegawai === "dosen" 
                 ? "Data presensi akan diimpor untuk pegawai dengan jenis Dosen (tenaga pendidik)"
                 : "Data presensi akan diimpor untuk pegawai dengan jenis Tendik (tenaga kependidikan)"}
@@ -586,17 +701,17 @@ function ImporDialog({
               className="bg-muted/50 font-medium text-foreground"
             />
           </Bidang>
-          <p className="rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-center text-xs text-slate-600">
+          <p className="rounded-lg border border-slate-200 dark:border-border bg-slate-50/60 dark:bg-muted/40 px-3.5 py-2.5 text-center text-xs text-slate-600 dark:text-slate-300">
             {jenisPegawai === "dosen"
-              ? `Format Matriks Harian Dosen (.xlsx / .csv) untuk rekap absensi bulan sebelumnya dari ${periode}. Kolom tanggal harian: H, WFH H, TD, C, I, S, A, OFF.`
-              : `Format Matriks Harian Tendik (.xlsx / .csv) untuk rekap absensi bulan sebelumnya dari ${periode}. Kolom tanggal harian memakai jam IN/OUT untuk menghitung jumlah hari TL & PSW.`}
+              ? `Format Matriks Harian Dosen (.xlsx / .csv) untuk rekap absensi ${periode}. Kolom tanggal harian: H, WFH H, TD, C, I, S, A, OFF.`
+              : `Format Matriks Harian Tendik (.xlsx / .csv) untuk rekap absensi ${periode}. Kolom tanggal harian memakai jam IN/OUT untuk menghitung jumlah hari TL & PSW.`}
           </p>
           {importError && (
-            <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-900">
-              <AlertCircle className="size-4 shrink-0 text-rose-600 mt-0.5" />
+            <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/40 p-3 text-xs text-rose-900 dark:text-rose-200">
+              <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
               <div>
-                <p className="font-semibold text-rose-950">Berkas Belum Sesuai</p>
-                <p className="mt-0.5 text-rose-800">{importError}</p>
+                <p className="font-semibold text-rose-950 dark:text-rose-100">Berkas Belum Sesuai</p>
+                <p className="mt-0.5 text-rose-800 dark:text-rose-200">{importError}</p>
               </div>
             </div>
           )}
@@ -640,11 +755,13 @@ export default function PresensiCutiPage() {
     DAFTAR_PERIODE.includes(periodeDefault) ? periodeDefault : DAFTAR_PERIODE[0]
   )
   const [tab, setTab] = useState<"data" | "cuti" | "impor">("data")
-  const [viewMode, setViewMode] = useState<"ringkasan" | "harian">("ringkasan")
+  const [viewMode, setViewMode] = useState<"ringkasan" | "harian" | "kalender">("ringkasan")
+  const [nipKalender, setNipKalender] = useState("")
   const [q, setQ] = useState("")
   const [jenisFilter, setJenisFilter] = useState("semua")
   const [status, setStatus] = useState("semua")
   const [koreksi, setKoreksi] = useState<{ baris: any; isGagal?: boolean } | null>(null)
+  const [editSel, setEditSel] = useState<EditSel | null>(null)
   const [impor, setImpor] = useState<"dosen" | "tendik" | false>(false)
   const [exportingExcel, setExportingExcel] = useState(false)
   const [printingPdf, setPrintingPdf] = useState(false)
@@ -822,6 +939,14 @@ export default function PresensiCutiPage() {
     return Array.from(keys)
   }, [rows])
 
+  /** Periode P1 = bulan absensi yang diolah. */
+  const bulanAbsensiPeriode = useMemo(() => (/^\d{4}-\d{2}$/.test(labelKeKodePeriode(periode)) ? labelKeKodePeriode(periode) : ""), [periode])
+  const barisKalender = useMemo(
+    () => (rows.find(({ r }) => r.nip === nipKalender) ?? rows[0])?.r as any,
+    [rows, nipKalender]
+  )
+  const editHarianTerkunci = terkunciApproval || periodeTerkunci
+
   return (
     <>
       <PageHeading
@@ -872,7 +997,7 @@ export default function PresensiCutiPage() {
             periodeTerkunci ? "text-muted-foreground" : "text-foreground"
           )}>
             <div className="flex items-center gap-2">
-              {periodeTerkunci ? <Lock className="size-4 shrink-0 text-muted-foreground" /> : <CalendarClock className="size-4 shrink-0 text-emerald-700" />}
+              {periodeTerkunci ? <Lock className="size-4 shrink-0 text-muted-foreground" /> : <CalendarClock className="size-4 shrink-0 text-emerald-700 dark:text-emerald-300" />}
               <span>
                 {periodeTerkunci
                   ? <>Periode <strong>{periode}</strong> terkunci ({periodeStatus.alasan_kunci || "Pengajuan P1 & amprah telah selesai"}). Hubungi <strong>UPT Remunerasi</strong> jika perlu membuka kunci kembali.</>
@@ -895,13 +1020,13 @@ export default function PresensiCutiPage() {
                   <h4 className="font-semibold text-sm text-foreground">
                     Rekap Presensi Belum Diajukan ke PJ Unit
                   </h4>
-                  <Badge variant="outline" className="border-slate-200 bg-slate-100 text-slate-700 text-[10px] font-medium">
+                  <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 text-[10px] font-medium">
                     Draft
                   </Badge>
                   {kelengkapanData && (
                     <Badge
                       variant="outline"
-                      className="border-slate-200 bg-slate-100 text-slate-700 text-[10px] font-medium"
+                      className="border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 text-[10px] font-medium"
                     >
                       {kelengkapanData.terimpor} / {kelengkapanData.total_aktif} pegawai aktif
                     </Badge>
@@ -928,7 +1053,7 @@ export default function PresensiCutiPage() {
             </div>
             {belumLengkap && missingPegawaiList.length > 0 && (
               <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
-                <Info className="size-4 shrink-0 text-slate-500 mt-0.5" />
+                <Info className="size-4 shrink-0 text-slate-500 dark:text-slate-400 mt-0.5" />
                 <div className="space-y-1.5">
                   <p className="text-foreground">
                     <span className="font-medium">{missingPegawaiList.length} pegawai aktif belum masuk rekap presensi.</span>{" "}
@@ -958,11 +1083,11 @@ export default function PresensiCutiPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <XCircle className="size-4 shrink-0 text-rose-600" />
+                  <XCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
                   <h4 className="font-semibold text-sm text-foreground">
                     Rekap Presensi Ditolak oleh Penanggung Jawab Unit
                   </h4>
-                  <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700 text-[10px] font-medium">
+                  <Badge variant="outline" className="border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[10px] font-medium">
                     Ditolak
                   </Badge>
                 </div>
@@ -985,7 +1110,7 @@ export default function PresensiCutiPage() {
                 {submittingApproval ? "Mengajukan..." : "Ajukan Kembali ke PJ Unit"}
               </Button>
             </div>
-            <div className="rounded-md border border-rose-200/70 bg-rose-50/50 px-3.5 py-2.5 text-xs text-rose-900">
+            <div className="rounded-md border border-rose-200/70 dark:border-rose-800/60 bg-rose-50/50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-900 dark:text-rose-200">
               <span className="font-semibold">Catatan PJ Unit: </span>
               <span>
                 {approvalData?.alasan_penolakan || "Terdapat ketidaksesuaian data presensi. Mohon lakukan perbaikan sebelum diajukan kembali."}
@@ -999,16 +1124,16 @@ export default function PresensiCutiPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <Clock className="size-4 shrink-0 text-amber-600" />
+                  <Clock className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
                   <h4 className="font-semibold text-sm text-foreground">
                     Menunggu Persetujuan Penanggung Jawab Unit
                   </h4>
-                  <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800 text-[10px] font-medium">
+                  <Badge variant="outline" className="border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-[10px] font-medium">
                     Menunggu Approval
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Rekap absensi bulan sebelumnya (untuk pencairan P1 <strong>{periode}</strong>) sedang menunggu persetujuan PJ Unit. Data presensi terkunci sementara; Anda dapat membatalkan pengajuan jika masih ada perbaikan sebelum disetujui PJ Unit.
+                  Rekap absensi <strong>{periode}</strong> (pencairan P1 {labelPencairan(periode)}) sedang menunggu persetujuan PJ Unit. Data presensi terkunci sementara; Anda dapat membatalkan pengajuan jika masih ada perbaikan sebelum disetujui PJ Unit.
                 </p>
               </div>
               <Button
@@ -1030,11 +1155,11 @@ export default function PresensiCutiPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
+                  <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   <h4 className="font-semibold text-sm text-foreground">
                     Rekap Presensi Telah Disetujui PJ Unit
                   </h4>
-                  <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700 text-[10px] font-medium">
+                  <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium">
                     Disetujui &amp; Siap Hitung
                   </Badge>
                 </div>
@@ -1052,13 +1177,13 @@ export default function PresensiCutiPage() {
         )}
 
         {barisGagalList.length > 0 && (
-          <Panel className="space-y-3 border-amber-300 bg-amber-50/60 p-4">
-            <div className="flex items-center gap-2 text-xs font-semibold text-amber-900">
-              <TriangleAlert className="size-4 text-amber-600" />
+          <Panel className="space-y-3 border-amber-300 dark:border-amber-700/70 bg-amber-50/60 dark:bg-amber-950/40 p-4">
+            <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
+              <TriangleAlert className="size-4 text-amber-600 dark:text-amber-400" />
               <span>{barisGagalList.length} Baris Presensi Gagal Validasi pada Periode {periode} (Perlu Koreksi Sebelum Perhitungan P1)</span>
             </div>
             <div className="overflow-x-auto rounded-lg border bg-card">
-              <table className="w-full text-xs">
+              <table className="w-full min-w-[40rem] text-xs">
                 <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2">Baris</th>
@@ -1129,16 +1254,122 @@ export default function PresensiCutiPage() {
                   >
                     Matriks Harian (Tanggal &amp; IN/OUT)
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("kalender")}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 font-medium transition-colors",
+                      viewMode === "kalender" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    Kalender per Pegawai
+                  </button>
                 </div>
               </div>
-              {viewMode === "harian" ? (
+              {viewMode === "kalender" ? (
+                rows.length === 0 ? (
+                  <div className="rounded-lg border py-10 text-center text-xs text-muted-foreground">Tidak ada data yang cocok.</div>
+                ) : (
+                  <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
+                    <div className="max-h-[34rem] space-y-1 overflow-y-auto rounded-lg border p-1.5">
+                      {rows.map(({ r }) => {
+                        const raw = r as any
+                        const aktifDipilih = barisKalender?.nip === r.nip
+                        return (
+                          <button
+                            key={r.nip}
+                            type="button"
+                            onClick={() => setNipKalender(r.nip)}
+                            className={cn(
+                              "w-full rounded-md px-2.5 py-2 text-left text-xs transition-colors",
+                              aktifDipilih ? "bg-primary/10 text-primary" : "hover:bg-muted"
+                            )}
+                          >
+                            <p className="flex items-center justify-between gap-2">
+                              <span className="truncate font-semibold">{r.nama}</span>
+                              <span className="flex shrink-0 gap-0.5">
+                                {jenisPenandaBulan(raw.penanda_harian).map((p) => (
+                                  <span key={p.jenis} title={p.label} className={cn("size-2 rounded-full", GAYA_PENANDA[p.jenis].titik)} />
+                                ))}
+                              </span>
+                            </p>
+                            <p className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
+                              <span>{r.nip}</span>
+                              <span>{String(raw.jenis || "Dosen").toLowerCase() === "dosen" ? "Dosen" : "Tendik"}</span>
+                            </p>
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    {barisKalender && (
+                      <div className="space-y-3 rounded-lg border p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="font-semibold">{barisKalender.nama}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {barisKalender.nip} · Absensi {bulanAbsensiPeriode ? labelBulanAbsensi(bulanAbsensiPeriode) : periode}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 text-[11px]">
+                            {[
+                              ["Hari kerja", barisKalender.hariKerja],
+                              ["Hadir", barisKalender.hadir],
+                              ["Tidak hadir", barisKalender.tidakHadir],
+                              ["Cuti/Izin", barisKalender.cuti],
+                            ].map(([label, nilai]) => (
+                              <span key={String(label)} className="rounded-md border bg-muted/30 px-2 py-0.5">
+                                {label}: <strong>{nilai ?? 0}</strong>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          {editHarianTerkunci
+                            ? "Rekap sedang diajukan/disetujui PJ Unit atau periode terkunci — absensi harian tidak dapat diedit."
+                            : "Klik tanggal hari kerja untuk mengedit absensi harian. Ringkasan rekap dihitung ulang otomatis."}
+                        </p>
+                        {barisKalender.daily_cells && Object.keys(barisKalender.daily_cells).length > 0 && bulanAbsensiPeriode ? (
+                          <KalenderAbsensi
+                            bulanAbsensi={bulanAbsensiPeriode}
+                            cells={barisKalender.daily_cells}
+                            tampilkanJam={String(barisKalender.jenis || "Dosen").toLowerCase() !== "dosen"}
+                            tanggalDipilih={editSel?.baris?.nip === barisKalender.nip ? editSel?.tanggal : undefined}
+                            bisaDipilih={(h) => !h.akhirPekan && !editHarianTerkunci && !!barisKalender.id}
+                            penanda={(t) => penandaDariServer(barisKalender.penanda_harian?.[t])}
+                            onPilih={(h) =>
+                              setEditSel({
+                                baris: barisKalender,
+                                kunci: h.tanggal.slice(8, 10),
+                                tanggal: h.tanggal,
+                                sel: h.raw,
+                                isTendik: String(barisKalender.jenis || "Dosen").toLowerCase() !== "dosen",
+                              })
+                            }
+                          />
+                        ) : (
+                          <div className="rounded-lg border border-dashed py-10 text-center text-xs text-muted-foreground">
+                            Rincian harian pegawai ini belum tersedia. Unggah ulang berkas Excel harian untuk periode ini.
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              ) : viewMode === "harian" ? (
                 dailyDateCols.length === 0 ? (
                   <div className="rounded-lg border py-10 text-center text-xs text-muted-foreground">
                     Data matriks harian per tanggal belum tersedia. Silakan unggah ulang berkas Excel harian pada periode ini untuk melihat rincian tanggal dan jam IN/OUT.
                   </div>
                 ) : (
+                  <div className="space-y-2">
+                  <p className="text-[11px] text-muted-foreground">
+                    {terkunciApproval || periodeTerkunci
+                      ? "Rekap sedang diajukan/disetujui PJ Unit atau periode terkunci — absensi harian tidak dapat diedit."
+                      : "Klik sel tanggal (hari kerja) untuk mengedit absensi harian. Ringkasan rekap dihitung ulang otomatis."}
+                  </p>
                   <div className="overflow-x-auto rounded-lg border">
-                    <table className="w-full text-[11px]">
+                    <table className="w-full min-w-max text-[11px]">
                       <thead className="bg-muted/50 text-muted-foreground">
                         <tr>
                           <th className="sticky left-0 z-10 bg-muted/95 px-3 py-2.5 text-left font-medium min-w-48 border-r">Pegawai</th>
@@ -1169,28 +1400,35 @@ export default function PresensiCutiPage() {
                                   <p className="font-mono text-[10px] text-muted-foreground">{r.nip}</p>
                                 </td>
                                 <td className="px-2.5 py-2 text-center border-r">
-                                  <Badge variant="outline" className={isRowDosen ? "border-slate-200 bg-slate-100 text-slate-700 text-[10px]" : "border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px]"}>
+                                  <Badge variant="outline" className={isRowDosen ? "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 text-[10px]" : "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-[10px]"}>
                                     {isRowDosen ? "Dosen" : "Tendik"}
                                   </Badge>
                                 </td>
                                 {dailyDateCols.map((dKey) => {
                                   const rawVal = (cells[dKey] ?? "-").trim()
+                                  const bulanAbsensi = bulanDariKunci(dKey, labelKeKodePeriode(periode))
+                                  const tanggal = bulanAbsensi ? tanggalDariKunci(dKey, bulanAbsensi) : ""
+                                  const hariDalamPekan = tanggal ? new Date(`${tanggal}T00:00:00`).getDay() : 0
+                                  const bisaEdit = !!tanggal && hariDalamPekan !== 0 && hariDalamPekan !== 6 && !terkunciApproval && !periodeTerkunci && !!rawRow.id
                                   const upper = rawVal.toUpperCase()
                                   const isOff = upper.startsWith("OFF") || rawVal === "-"
-                                  const isAbsent = upper === "A"
+                                  const isAbsent = upper === "A" || upper === "TD"
                                   const isLeave = ["C", "I", "S"].includes(upper)
-                                  const isTd = upper === "TD"
+                                  const isDl = upper === "DL"
                                   return (
                                     <td
                                       key={dKey}
                                       className={cn(
                                         "px-1.5 py-1.5 text-center align-middle border-r last:border-r-0 whitespace-pre-line font-mono text-[10px] leading-tight",
+                                        bisaEdit && "cursor-pointer hover:outline hover:outline-2 hover:-outline-offset-2 hover:outline-primary/60",
                                         isOff ? "text-muted-foreground/60 bg-muted/20"
-                                          : isAbsent ? "bg-rose-50/70 text-rose-700 font-semibold"
-                                          : isLeave ? "bg-amber-50/60 text-amber-800 font-semibold"
-                                          : isTd ? "bg-emerald-50/60 text-emerald-800 font-semibold"
+                                          : isAbsent ? "bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-semibold"
+                                          : isLeave ? "bg-amber-50/60 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-semibold"
+                                          : isDl ? "bg-emerald-50/60 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 font-semibold"
                                           : "text-foreground"
                                       )}
+                                      title={bisaEdit ? "Klik untuk mengedit absensi tanggal ini" : undefined}
+                                      onClick={bisaEdit ? () => setEditSel({ baris: rawRow, kunci: dKey, tanggal, sel: cells[dKey] ?? "", isTendik: !isRowDosen }) : undefined}
                                     >
                                       {rawVal}
                                     </td>
@@ -1202,6 +1440,7 @@ export default function PresensiCutiPage() {
                         )}
                       </tbody>
                     </table>
+                  </div>
                   </div>
                 )
               ) : (
@@ -1248,7 +1487,7 @@ export default function PresensiCutiPage() {
                             )}
                           </td>
                           <td className="px-3 py-3">
-                            <Badge variant="outline" className={isRowDosen ? "border-slate-200 bg-slate-100 text-slate-700 text-[10px] font-medium" : "border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px] font-medium"}>
+                            <Badge variant="outline" className={isRowDosen ? "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 text-[10px] font-medium" : "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-[10px] font-medium"}>
                               {isRowDosen ? "Dosen" : "Tendik"}
                             </Badge>
                             <p className="text-[10px] text-muted-foreground mt-0.5">{rawRow.status_kepegawaian || "PNS"}</p>
@@ -1257,7 +1496,7 @@ export default function PresensiCutiPage() {
                             {isRowDosen ? (
                               <span className="text-[11px] text-muted-foreground">Per Hari (Non-IN/OUT)</span>
                             ) : (
-                              <span className="text-[11px] font-medium text-emerald-800">
+                              <span className="text-[11px] font-medium text-emerald-800 dark:text-emerald-200">
                                 IN/OUT ({tlNonZero.length + pswNonZero.length > 0 ? "Ada TL/PSW" : "Tepat Waktu"})
                               </span>
                             )}
@@ -1272,7 +1511,7 @@ export default function PresensiCutiPage() {
                             ) : tlNonZero.length > 0 ? (
                               <div className="flex flex-wrap justify-center gap-1">
                                 {tlNonZero.map((txt) => (
-                                  <Badge key={txt} variant="outline" className="border-amber-200 bg-amber-50 text-amber-800 font-mono text-[10px] px-1.5">
+                                  <Badge key={txt} variant="outline" className="border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-mono text-[10px] px-1.5">
                                     {txt}
                                   </Badge>
                                 ))}
@@ -1287,7 +1526,7 @@ export default function PresensiCutiPage() {
                             ) : pswNonZero.length > 0 ? (
                               <div className="flex flex-wrap justify-center gap-1">
                                 {pswNonZero.map((txt) => (
-                                  <Badge key={txt} variant="outline" className="border-amber-200 bg-amber-50 text-amber-800 font-mono text-[10px] px-1.5">
+                                  <Badge key={txt} variant="outline" className="border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-mono text-[10px] px-1.5">
                                     {txt}
                                   </Badge>
                                 ))}
@@ -1339,10 +1578,10 @@ export default function PresensiCutiPage() {
                             variant="outline"
                             className={
                               c.status === "Disetujui PJ Unit"
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200"
                                 : c.status === "Ditolak PJ Unit"
-                                ? "border-rose-200 bg-rose-50 text-rose-800"
-                                : "border-slate-200 bg-slate-100 text-slate-700"
+                                ? "border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200"
+                                : "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200"
                             }
                           >
                             {c.status || "Draft"}
@@ -1376,7 +1615,7 @@ export default function PresensiCutiPage() {
                         <tr key={n} className="border-t text-center odd:bg-muted/20">
                           <td className="px-4 py-3 text-left font-medium">{i.periode}</td>
                           <td className="px-4 py-3">
-                            <Badge variant="outline" className={String(i.jenis).toLowerCase() === "tendik" ? "border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px]" : "border-slate-200 bg-slate-100 text-slate-700 text-[10px]"}>
+                            <Badge variant="outline" className={String(i.jenis).toLowerCase() === "tendik" ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-[10px]" : "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 text-[10px]"}>
                               {i.jenis || "Dosen"}
                             </Badge>
                           </td>
@@ -1384,16 +1623,16 @@ export default function PresensiCutiPage() {
                           <td className="px-4 py-3 tabular-nums">{i.pegawai}</td>
                           <td className="px-4 py-3">{i.oleh}</td>
                           <td className="px-4 py-3">
-                            <Badge variant="outline" className="border-emerald-200 bg-emerald-100 text-emerald-800">
+                            <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200">
                               {i.status || "Berhasil"}
                             </Badge>
                           </td>
                           <td className="px-4 py-3">
                             <Badge variant="outline" className={cn(
-                              stApp === "disetujui" ? "border-emerald-300 bg-emerald-100 text-emerald-800" :
-                                stApp === "ditolak" ? "border-red-300 bg-red-100 text-red-800" :
-                                  stApp === "menunggu_approval" ? "border-amber-300 bg-amber-100 text-amber-800" :
-                                    "border-slate-300 bg-slate-100 text-slate-800"
+                              stApp === "disetujui" ? "border-emerald-300 dark:border-emerald-700/70 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200" :
+                                stApp === "ditolak" ? "border-red-300 dark:border-red-700/70 bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200" :
+                                  stApp === "menunggu_approval" ? "border-amber-300 dark:border-amber-700/70 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200" :
+                                    "border-slate-300 dark:border-border bg-slate-100 dark:bg-muted text-slate-800 dark:text-slate-100"
                             )}>
                               {stApp === "disetujui" ? "Disetujui" :
                                 stApp === "ditolak" ? "Ditolak" :
@@ -1413,6 +1652,7 @@ export default function PresensiCutiPage() {
         </Panel>
       </div>
 
+      {editSel && <HarianDialog edit={editSel} onClose={() => setEditSel(null)} onSuccess={fetchPresensi} />}
       {koreksi && <KoreksiDialog baris={koreksi.baris} periode={periode} reportId={reportIdAktif} isBarisGagal={koreksi.isGagal} onClose={() => setKoreksi(null)} onSuccess={fetchPresensi} />}
       
       {impor && (
@@ -1437,7 +1677,7 @@ export default function PresensiCutiPage() {
           </DialogHeader>
           <div className="space-y-2 text-xs text-muted-foreground">
             <p>
-              Rekap absensi bulan sebelumnya (untuk pencairan P1 <strong className="text-foreground">{periode}</strong>) akan dikirim ke Penanggung Jawab Unit untuk diperiksa dan disahkan.
+              Rekap absensi <strong className="text-foreground">{periode}</strong> (pencairan P1 {labelPencairan(periode)}) akan dikirim ke Penanggung Jawab Unit untuk diperiksa dan disahkan.
             </p>
             <p>
               Setelah diajukan, data presensi dan import ulang akan <strong>dikunci sementara</strong> hingga disetujui PJ Unit atau Anda membatalkan pengajuan.
@@ -1463,7 +1703,7 @@ export default function PresensiCutiPage() {
           </DialogHeader>
           <div className="space-y-2 text-xs text-muted-foreground">
             <p>
-              Pengajuan rekap absensi untuk pencairan P1 <strong className="text-foreground">{periode}</strong> akan ditarik kembali dan statusnya dikembalikan menjadi <strong>Draft</strong>.
+              Pengajuan rekap absensi <strong className="text-foreground">{periode}</strong> akan ditarik kembali dan statusnya dikembalikan menjadi <strong>Draft</strong>.
             </p>
             <p>
               Setelah dibatalkan, Anda dapat melakukan koreksi atau import ulang berkas presensi sebelum mengajukannya kembali ke PJ Unit.

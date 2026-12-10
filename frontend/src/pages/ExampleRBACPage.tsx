@@ -68,7 +68,7 @@ export default function ExampleRBACPage() {
                 <div className="space-y-1">
                   {actions.map((action) => (
                     <div key={action} className="flex items-center gap-2 text-sm">
-                      <Check className="w-4 h-4 text-green-600" />
+                      <Check className="w-4 h-4 text-green-600 dark:text-green-400" />
                       <code className="text-xs bg-muted px-2 py-0.5 rounded">
                         {resource}:{action}
                       </code>
@@ -282,7 +282,7 @@ function WorkflowStep({
         <code className="text-xs text-muted-foreground">{ability}</code>
       </div>
       {canDo ? (
-        <Check className="w-4 h-4 text-green-600" />
+        <Check className="w-4 h-4 text-green-600 dark:text-green-400" />
       ) : (
         <X className="w-4 h-4 text-muted-foreground" />
       )}
@@ -306,7 +306,7 @@ function AccessLevel({
         <div className="text-xs text-muted-foreground">{abilities.join(" atau ")}</div>
       </div>
       {canDo ? (
-        <Check className="w-4 h-4 text-green-600" />
+        <Check className="w-4 h-4 text-green-600 dark:text-green-400" />
       ) : (
         <X className="w-4 h-4 text-muted-foreground" />
       )}

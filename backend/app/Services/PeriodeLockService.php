@@ -27,6 +27,23 @@ class PeriodeLockService
     ];
 
     /**
+     * Periode yang sedang diolah: bulan absensi terakhir yang sudah lengkap (bulan lalu).
+     * Periode P1 = bulan absensi yang direkap; pencairannya dilakukan bulan berikutnya.
+     */
+    public static function periodeBerjalan(): string
+    {
+        return Carbon::now()->startOfMonth()->subMonthNoOverflow()->format('Y-m');
+    }
+
+    /**
+     * Bulan pencairan P1 untuk sebuah periode (bulan absensi + 1).
+     */
+    public static function bulanPencairan(string $kodePeriode): Carbon
+    {
+        return Carbon::createFromFormat('Y-m-d', $kodePeriode.'-01')->startOfMonth()->addMonthNoOverflow();
+    }
+
+    /**
      * Ambil status kunci dan jadwal input untuk satu periode (format YYYY-MM)
      */
     public function getStatusPeriode(string $kodePeriode): array
@@ -36,13 +53,12 @@ class PeriodeLockService
         $namaBulan = self::NAMA_BULAN[$bulan] ?? 'Oktober';
         $label = "{$namaBulan} {$tahun}";
 
-        // Untuk periode P1 bulan M (mis. Desember 2026), absensi yang direkap adalah bulan M-1 (November 2026)
-        // dan diinput pada 1-5 bulan M (Desember 2026) untuk pencairan bulan M (Desember 2026).
+        // Periode P1 = bulan absensi yang direkap (mis. November 2026). Rekapnya diinput pada
+        // 1-5 bulan berikutnya (Desember 2026), sekaligus bulan pencairan P1-nya.
         $carbonPeriode = Carbon::createFromDate($tahun ?: (int) date('Y'), $bulan ?: (int) date('n'), 1);
-        $bulanAbsensi = (clone $carbonPeriode)->subMonth();
-        $namaBulanAbsensi = self::NAMA_BULAN[(int) $bulanAbsensi->format('n')] ?? 'November';
-        $tahunAbsensi = $bulanAbsensi->format('Y');
-        $jadwalInput = "Rekap absensi {$namaBulanAbsensi} {$tahunAbsensi} diinput pada 1–5 {$namaBulan} {$tahun} (pencairan {$namaBulan} {$tahun})";
+        $pencairan = (clone $carbonPeriode)->addMonthNoOverflow();
+        $labelPencairan = (self::NAMA_BULAN[(int) $pencairan->format('n')] ?? 'Desember').' '.$pencairan->format('Y');
+        $jadwalInput = "Rekap absensi {$label} diinput pada 1–5 {$labelPencairan} (pencairan {$labelPencairan})";
 
         $overrides = Cache::get(self::CACHE_KEY, []);
         $override = is_array($overrides) ? ($overrides[$kodePeriode] ?? null) : null;
@@ -56,10 +72,10 @@ class PeriodeLockService
             ->whereNotIn('status', ['disetujui', 'terbit', 'selesai'])
             ->exists();
 
-        $terkunciOtomatis = $adaAmprahTerbit && !$adaPengajuanBelumSelesai;
+        $terkunciOtomatis = $adaAmprahTerbit && ! $adaPengajuanBelumSelesai;
 
-        // Periode P1 aktif saat ini adalah bulan berjalan (mis. Desember 2026 = 2026-12)
-        $periodeBerjalan = Carbon::now()->format('Y-m');
+        // Periode yang diolah saat ini = bulan absensi terakhir yang lengkap (mis. Desember 2026 → 2026-11)
+        $periodeBerjalan = self::periodeBerjalan();
         $isLampau = $kodePeriode < $periodeBerjalan;
         $isBelumJadwal = $kodePeriode > $periodeBerjalan;
 
@@ -97,7 +113,8 @@ class PeriodeLockService
             'dibuka_upt' => $dibukaUpt,
             'alasan_kunci' => $alasanKunci,
             'jadwal_input' => $jadwalInput,
-            'bulan_pencairan' => "{$namaBulan} {$tahun}",
+            'bulan_absensi' => $label,
+            'bulan_pencairan' => $labelPencairan,
         ];
     }
 
@@ -107,7 +124,7 @@ class PeriodeLockService
     public function getDaftarPeriodeStatus(int $jumlahBulan = 6): array
     {
         $hasil = [];
-        $sekarang = Carbon::now()->startOfMonth();
+        $sekarang = Carbon::createFromFormat('Y-m-d', self::periodeBerjalan().'-01')->startOfMonth();
 
         for ($i = 0; $i < $jumlahBulan; $i++) {
             $kode = (clone $sekarang)->subMonths($i)->format('Y-m');
@@ -123,7 +140,7 @@ class PeriodeLockService
     public function setOverride(string $kodePeriode, string $aksi): array
     {
         $overrides = Cache::get(self::CACHE_KEY, []);
-        if (!is_array($overrides)) {
+        if (! is_array($overrides)) {
             $overrides = [];
         }
 

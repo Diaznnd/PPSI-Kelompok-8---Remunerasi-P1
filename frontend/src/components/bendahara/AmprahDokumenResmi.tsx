@@ -55,7 +55,7 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
 
       <div
         id="amprah-dokumen-resmi"
-        className="mx-auto min-w-[64rem] bg-white p-8 text-[11px] text-black shadow-sm print:min-w-0 print:p-0 print:shadow-none"
+        className="tema-kertas mx-auto min-w-[64rem] bg-white dark:bg-card p-8 text-[11px] text-black shadow-sm print:min-w-0 print:p-0 print:shadow-none"
       >
         {/* KOP SURAT */}
         <div className="flex items-start gap-4 border-b-2 border-black pb-3 font-serif">
@@ -81,7 +81,7 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
             DAFTAR AMPRAH REMUNERASI P1
           </h2>
           {amprah.nomor && (
-            <p className="mt-1 font-sans text-xs text-gray-600">Nomor: {amprah.nomor}</p>
+            <p className="mt-1 font-sans text-xs text-gray-600 dark:text-slate-300">Nomor: {amprah.nomor}</p>
           )}
         </div>
 
@@ -107,7 +107,7 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
 
         <p className="mt-5 mb-1 text-xs font-semibold">DETAIL PEMBAYARAN</p>
         <table className="w-full border border-black text-[10px]">
-          <thead className="bg-gray-100">
+          <thead className="bg-gray-100 dark:bg-muted">
             <tr>
               {[
                 "No",
@@ -159,29 +159,29 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
                   <td className="border border-black p-1.5 text-right">
                     {(item.remP1 || 0).toLocaleString("id-ID")}
                   </td>
-                  <td className="border border-black p-1.5 text-right text-rose-700">
+                  <td className="border border-black p-1.5 text-right text-rose-700 dark:text-rose-300">
                     {(item.pengurangan || 0).toLocaleString("id-ID")}
                   </td>
                   <td className="border border-black p-1.5 text-right font-medium">
                     {(item.bruto || 0).toLocaleString("id-ID")}
                   </td>
-                  <td className="border border-black p-1.5 text-center text-gray-500 italic">
+                  <td className="border border-black p-1.5 text-center text-gray-500 dark:text-slate-400 italic">
                     {i + 1}. ............
                   </td>
                 </tr>
               )
             })}
-            <tr className="bg-gray-100 font-bold">
+            <tr className="bg-gray-100 dark:bg-muted font-bold">
               <td className="border border-black p-1.5 text-right uppercase" colSpan={6}>
                 TOTAL ({ringkasan.pegawai} pegawai)
               </td>
               <td className="border border-black p-1.5 text-right">
                 {(ringkasan.remP1 || 0).toLocaleString("id-ID")}
               </td>
-              <td className="border border-black p-1.5 text-right text-rose-700">
+              <td className="border border-black p-1.5 text-right text-rose-700 dark:text-rose-300">
                 {(ringkasan.pengurangan || 0).toLocaleString("id-ID")}
               </td>
-              <td className="border border-black p-1.5 text-right text-emerald-800">
+              <td className="border border-black p-1.5 text-right text-emerald-800 dark:text-emerald-200">
                 {(ringkasan.bruto || 0).toLocaleString("id-ID")}
               </td>
               <td className="border border-black p-1.5" />
@@ -200,9 +200,9 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
           <p>Belanja Operasional Rutin, Remunerasi</p>
           <p className="mt-14 font-bold underline">{amprah.ppk_nama || "Pejabat Pembuat Komitmen (PPK)"}</p>
           <p>NIP {amprah.ppk_nip || "-"}</p>
-          <p className="mt-1 text-[9px] text-gray-500">Pejabat penandatangan diatur oleh UPT Remunerasi.</p>
+          <p className="mt-1 text-[9px] text-gray-500 dark:text-slate-400">Pejabat penandatangan diatur oleh UPT Remunerasi.</p>
         </div>
-        <p className="mt-6 border-t pt-2 text-[9px] text-gray-500">
+        <p className="mt-6 border-t pt-2 text-[9px] text-gray-500 dark:text-slate-400">
           Amprah menjadi dasar perhitungan pajak dan transfer. Sistem SIREMUN-P1 hanya mengelola data Bruto.
         </p>
       </div>

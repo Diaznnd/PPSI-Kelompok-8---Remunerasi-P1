@@ -12,6 +12,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\Response;
 
 class UsulanJabatanController extends Controller
 {
@@ -128,7 +130,7 @@ class UsulanJabatanController extends Controller
                 'nama_file' => $u->dokumen->nama_file ?? 'SK.pdf',
                 'file_path' => $u->dokumen->file_path,
                 'ukuran_kb' => $u->dokumen->ukuran_kb ?? 0,
-                'url' => url("/api/kepegawaian/dokumen/{$u->dokumen->id}"),
+                'url' => url("/api/pj-unit/usulan-jabatan/{$u->id}/dokumen/{$u->dokumen->id}"),
             ];
         }
 
@@ -140,7 +142,7 @@ class UsulanJabatanController extends Controller
                 'nama_file' => $u->dokumenSpmt->nama_file ?? 'SPMT.pdf',
                 'file_path' => $u->dokumenSpmt->file_path,
                 'ukuran_kb' => $u->dokumenSpmt->ukuran_kb ?? 0,
-                'url' => url("/api/kepegawaian/dokumen/{$u->dokumenSpmt->id}"),
+                'url' => url("/api/pj-unit/usulan-jabatan/{$u->id}/dokumen/{$u->dokumenSpmt->id}"),
             ];
         }
 
@@ -156,7 +158,7 @@ class UsulanJabatanController extends Controller
             'unit_baru_id' => $u->unit_baru_id,
             'effective_unit' => $effectiveUnitNama,
             'effective_unit_id' => $u->effective_unit_id,
-            'cutoff_mutasi' => $cutoffMutasi, // 'awal' (1-15) atau 'akhir' (16-31)
+            'cutoff_mutasi' => $cutoffMutasi, // 'awal' (1-15, unit baru) atau 'akhir' (16-31, unit lama)
             'statusKepegawaian' => $pegawai?->status_kepegawaian ?? 'PNS',
             'jenis' => $u->jenis_perubahan ?? '-',
             'jabatanLama' => $jabatanLama,
@@ -282,6 +284,52 @@ class UsulanJabatanController extends Controller
         return response()->json([
             'status' => 'success',
             'data' => $this->formatUsulan($usulan),
+        ]);
+    }
+
+    /**
+     * Pratinjau / unduh dokumen pendukung (SK / SPMT) usulan jabatan milik unit PJ.
+     * GET /api/pj-unit/usulan-jabatan/{id}/dokumen/{dokumenId}?download=1
+     */
+    public function dokumen(Request $request, string|int $id, int $dokumenId): Response
+    {
+        $roleUnit = $this->getPjUnitRole($request);
+
+        if (! $roleUnit) {
+            return response()->json([
+                'message' => 'Anda tidak memiliki akses sebagai PJ Unit.',
+            ], 403);
+        }
+
+        $usulan = $this->resolveUsulan($id, $roleUnit->unit_id);
+
+        $dokumen = collect([$usulan->dokumen, $usulan->dokumenSpmt])
+            ->filter()
+            ->firstWhere('id', $dokumenId);
+
+        if (! $dokumen) {
+            return response()->json([
+                'message' => 'Dokumen tidak termasuk dalam usulan ini.',
+            ], 404);
+        }
+
+        if (! $dokumen->file_path || ! Storage::disk('public')->exists($dokumen->file_path)) {
+            return response()->json([
+                'message' => 'Berkas PDF tidak ditemukan di server. Pastikan file sudah diunggah.',
+            ], 404);
+        }
+
+        $namaFile = $dokumen->nama_file ?: basename($dokumen->file_path);
+
+        if ($request->boolean('download')) {
+            return Storage::disk('public')->download($dokumen->file_path, $namaFile, [
+                'Content-Type' => 'application/pdf',
+            ]);
+        }
+
+        return response()->file(Storage::disk('public')->path($dokumen->file_path), [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$namaFile.'"',
         ]);
     }
 
