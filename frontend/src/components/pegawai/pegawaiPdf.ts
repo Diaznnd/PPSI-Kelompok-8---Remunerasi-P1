@@ -317,8 +317,8 @@ export async function downloadSlipP1Pdf(slip: any) {
 
   y = (doc as any).lastAutoTable.finalY + 4
 
-  // 4. RINCIAN PEMBAYARAN & PAJAK PENGHASILAN (PPH 21)
-  y = renderSectionHeader(doc, y, "4. RINCIAN PEMBAYARAN & PAJAK PENGHASILAN (PPH 21)")
+  // 4. RINCIAN PEMBAYARAN (BRUTO)
+  y = renderSectionHeader(doc, y, "4. RINCIAN PEMBAYARAN (BRUTO)")
 
   autoTable(doc, {
     startY: y,
@@ -355,7 +355,7 @@ export async function downloadSlipP1Pdf(slip: any) {
 
   y = (doc as any).lastAutoTable.finalY + 4
 
-  // KOTAK SOROTAN NETTO (formal netral slate)
+  // KOTAK SOROTAN TOTAL BRUTO (formal netral slate)
   doc.setFillColor(248, 250, 252) // slate-50
   doc.setDrawColor(51, 65, 85) // slate-700
   doc.setLineWidth(0.45)
@@ -406,7 +406,7 @@ export async function downloadSlipP1Pdf(slip: any) {
   leftY += note1Lines.length * 3.5 + 1
 
   const note2Lines = doc.splitTextToSize(
-    "2. Apabila terdapat ketidaksesuaian perhitungan, pegawai berhak mengajukan pengaduan resmi melalui Portal Pegawai SIREMUN-P1.",
+    "2. Apabila terdapat absensi yang tercatat tidak sesuai, pegawai dapat mengajukan pengaduan absensi melalui Portal Pegawai SIREMUN-P1 sebelum rekap disahkan PJ Unit.",
     leftMaxWidth
   )
   doc.text(note2Lines, 14, leftY)

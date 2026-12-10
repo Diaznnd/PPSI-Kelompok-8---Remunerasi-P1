@@ -119,7 +119,7 @@ export function FormPegawaiDialog({ pegawai, onClose, onSuccess }: { pegawai?: P
   )
 }
 
-const ALASAN = ["Mutasi keluar unit", "Pensiun", "Pemberhentian", "Tugas belajar", "Meninggal dunia"]
+const ALASAN = ["Pensiun", "Pemberhentian", "Meninggal dunia", "Mutasi keluar instansi"]
 
 export function NonaktifkanDialog({ pegawai, onClose, onSuccess }: { pegawai: PegawaiKep; onClose: () => void; onSuccess?: () => void }) {
   const [alasan, setAlasan] = useState(ALASAN[0])
@@ -130,14 +130,15 @@ export function NonaktifkanDialog({ pegawai, onClose, onSuccess }: { pegawai: Pe
     setSaving(true)
     try {
       await kepegawaianService.nonaktifkanPegawai(pegawai.nip, { alasan, keterangan: ket.trim() })
-    } catch {
-      // fallback lokal
-    } finally {
       nonaktifkanPegawai(pegawai.nip, alasan, ket.trim())
       toast.success(`${pegawai.nama} dinonaktifkan.`)
-      setSaving(false)
       onSuccess?.()
       onClose()
+    } catch (error) {
+      const pesan = (error as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error(pesan || "Gagal menonaktifkan pegawai.")
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -147,7 +148,7 @@ export function NonaktifkanDialog({ pegawai, onClose, onSuccess }: { pegawai: Pe
         <DialogHeader><DialogTitle>Nonaktifkan pegawai</DialogTitle></DialogHeader>
         <div className="space-y-4">
           <div className="flex items-center gap-3 rounded-lg bg-muted/60 p-3"><Avatar nama={pegawai.nama} /><div><p className="text-sm font-semibold">{pegawai.nama}</p><p className="text-[11px] text-muted-foreground">{pegawai.nip}</p></div></div>
-          <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <div className="flex gap-2 rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs text-amber-900 dark:text-amber-200">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             Pegawai nonaktif tidak ikut dihitung pada perhitungan P1 berikutnya. Data identitas dan riwayat tetap tersimpan dan dapat diaktifkan kembali.
           </div>
@@ -155,6 +156,9 @@ export function NonaktifkanDialog({ pegawai, onClose, onSuccess }: { pegawai: Pe
             <Select value={alasan} onValueChange={setAlasan}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>{ALASAN.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent></Select>
           </Bidang>
+          <p className="-mt-2 text-[11px] text-muted-foreground">
+            Pegawai yang menjalani tugas belajar tidak perlu dinonaktifkan. Gunakan menu Tugas Belajar agar statusnya tetap aktif.
+          </p>
           <Bidang label="Keterangan"><AreaTeks rows={3} value={ket} onChange={(e) => setKet(e.target.value)} placeholder="Contoh: SK Mutasi 0912/UN16.R/KP/2026, berlaku 1 November 2026" /></Bidang>
         </div>
         <DialogFooter>
@@ -230,7 +234,7 @@ export function TugasBelajarDialog({
             </div>
           </div>
 
-          <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+          <div className="rounded-lg border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 p-3 text-xs text-sky-900 dark:text-sky-200">
             <p className="font-semibold">Peraturan Rektor No. 2 Tahun 2026 (P1):</p>
             <p className="mt-0.5">
               Pegawai yang berstatus <strong>Tugas Belajar</strong> memperoleh insentif P1 sebesar <strong>60%</strong> dari nilai jabatan dan PIR.

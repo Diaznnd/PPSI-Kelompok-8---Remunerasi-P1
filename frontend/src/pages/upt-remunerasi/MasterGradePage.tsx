@@ -46,6 +46,7 @@ export default function MasterGradePage() {
 
   const [gradeData, setGradeData] = useState<(MasterGradeItem & { id?: number })[]>([])
   const [pirAktif, setPirAktif] = useState<number>(PIR_DEFAULT)
+  const [persenP1, setPersenP1] = useState<number>(PERSENTASE_P1_DEFAULT)
   const [searchGrade, setSearchGrade] = useState("")
   const [selectedGradeHistory, setSelectedGradeHistory] = useState<MasterGradeItem | null>(null)
 
@@ -85,10 +86,12 @@ export default function MasterGradePage() {
       const gradesRes = await uptRemunerasiService.getMasterGrades()
       const pir = Number(gradesRes?.pir || PIR_DEFAULT)
       setPirAktif(pir)
+      const persen = Number(gradesRes?.persen_p1 || PERSENTASE_P1_DEFAULT)
+      setPersenP1(persen)
 
       const mappedGrades: (MasterGradeItem & { id?: number })[] = (gradesRes.data || []).map((item: any) => {
         const nilaiRp = Number(item.nilai_rupiah ?? item.nilai ?? 0)
-        const p1Rp = Number(item.p1_gross ?? Math.round(nilaiRp * PERSENTASE_P1_DEFAULT))
+        const p1Rp = Number(item.p1_gross ?? Math.round((nilaiRp * persen) / 100))
         return {
           id: item.id,
           grade: Number(item.grade || 1),
@@ -139,7 +142,7 @@ export default function MasterGradePage() {
     setFormMinPoin(item.minPoin)
     setFormMaxPoin(item.maxPoin)
     setFormMeanPoin(item.meanPoin)
-    setFormNilaiBerlaku(Math.round(item.nilaiJabatan / PIR_DEFAULT))
+    setFormNilaiBerlaku(Math.round(item.nilaiJabatan / pirAktif))
     setFormBerlakuMulai(item.berlakuSejak)
     setFormDasarHukum(item.dasarHukum)
     setFormAlasan("")
@@ -148,7 +151,8 @@ export default function MasterGradePage() {
 
   const isNilaiOutOfRange =
     formNilaiBerlaku < formMinPoin || formNilaiBerlaku > formMaxPoin
-  const previewP1 = Math.round(formNilaiBerlaku * PIR_DEFAULT * PERSENTASE_P1_DEFAULT)
+  // Persentase P1 disimpan sebagai angka persen (mis. 40), sehingga dibagi 100
+  const previewP1 = Math.round((formNilaiBerlaku * pirAktif * persenP1) / 100)
 
   const handleSaveGrade = async () => {
     if (formNilaiBerlaku <= 0) {
@@ -176,16 +180,14 @@ export default function MasterGradePage() {
     }
   }
 
-  const handleToggleGradeStatus = async (item: MasterGradeItem) => {
+  const handleToggleGradeStatus = async (item: MasterGradeItem & { id?: number }) => {
     try {
-      // Assuming there's a toggle endpoint similar to units
-      toast.success(
-        `Grade ${item.grade} ${item.status === "aktif" ? "dinonaktifkan" : "diaktifkan"}.`
-      )
+      const res = await uptRemunerasiService.toggleGradeStatus(item.id ?? item.grade)
+      toast.success(res?.message || `Status grade ${item.grade} berhasil diubah.`)
       await loadData()
-    } catch (error: any) {
-      console.error("Error toggling grade status:", error)
-      toast.error("Gagal mengubah status grade")
+    } catch (error: unknown) {
+      const pesan = (error as { response?: { data?: { message?: string } } })?.response?.data?.message
+      toast.error(pesan || "Gagal mengubah status grade")
     }
   }
 
@@ -214,7 +216,7 @@ export default function MasterGradePage() {
       header: "Nilai Berlaku",
       cell: (item) => (
         <span className="font-bold text-xs">
-          {(item.nilaiJabatan / PIR_DEFAULT).toLocaleString("id-ID")} poin
+          {(item.nilaiJabatan / pirAktif).toLocaleString("id-ID")} poin
         </span>
       ),
       className: "w-28",
@@ -262,9 +264,10 @@ export default function MasterGradePage() {
           <Button
             variant="ghost"
             size="sm"
-            className={`h-8 text-xs ${item.status === "aktif" ? "text-rose-600 hover:text-rose-700" : "text-emerald-600"
+            className={`h-8 text-xs ${item.status === "aktif" ? "text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300" : "text-emerald-600 dark:text-emerald-400"
               }`}
             onClick={() => handleToggleGradeStatus(item)}
+            title={item.status === "aktif" ? "Nonaktifkan grade" : "Aktifkan grade"}
           >
             {item.status === "aktif" ? <Ban className="size-3.5" /> : <CheckCircle2 className="size-3.5" />}
           </Button>
@@ -427,7 +430,7 @@ export default function MasterGradePage() {
             <Button
               variant="ghost"
               size="sm"
-              className={`h-8 text-xs ${item.digunakan > 0 ? "text-muted-foreground/60 cursor-not-allowed" : "text-rose-600 hover:text-rose-700"
+              className={`h-8 text-xs ${item.digunakan > 0 ? "text-muted-foreground/60 cursor-not-allowed" : "text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300"
                 }`}
               onClick={() => handleAttemptDeactivateJabatan(item)}
               title={item.digunakan > 0 ? "Data sedang digunakan oleh pegawai" : "Nonaktifkan"}
@@ -438,7 +441,7 @@ export default function MasterGradePage() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 text-xs text-emerald-600"
+              className="h-8 text-xs text-emerald-600 dark:text-emerald-400"
               onClick={() => {
                 setJabatanData((prev) =>
                   prev.map((j) => (j.id === item.id ? { ...j, status: "aktif" as StatusEntitas } : j))
@@ -580,7 +583,7 @@ export default function MasterGradePage() {
           </div>
         }
       >
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="space-y-1">
             <Label className="text-xs">Nilai Terendah</Label>
             <Input
@@ -629,14 +632,14 @@ export default function MasterGradePage() {
         <div className="rounded-lg border bg-primary/5 p-3 text-xs space-y-1">
           <p className="text-muted-foreground">Pratinjau Otomatis Remunerasi:</p>
           <p className="font-semibold text-foreground">
-            Total Remunerasi Jabatan: {rupiah(formNilaiBerlaku * PIR_DEFAULT)}
+            Total Remunerasi Jabatan: {rupiah(formNilaiBerlaku * pirAktif)}
           </p>
           <p className="font-bold text-sm text-primary">
-            Estimasi P1 (40%) = {rupiah(previewP1)}
+            Estimasi P1 ({persenP1}%) = {rupiah(previewP1)}
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
             <Label className="text-xs">Berlaku Mulai *</Label>
             <Input
@@ -692,7 +695,7 @@ export default function MasterGradePage() {
             <DrawerSection title="Histori Perubahan Nilai">
               <DrawerTimeline
                 items={selectedGradeHistory.riwayat.map((hist, idx) => ({
-                  tahap: `${hist.versi} — ${hist.nilai.toLocaleString("id-ID")} poin (${rupiah(hist.nilai * PIR_DEFAULT)})`,
+                  tahap: `${hist.versi} — ${hist.nilai.toLocaleString("id-ID")} poin (${rupiah(hist.nilai * pirAktif)})`,
                   status: idx === 0 ? "berjalan" : "selesai",
                   tanggal: hist.tanggal,
                   pelaku: hist.dasarHukum,
@@ -735,7 +738,7 @@ export default function MasterGradePage() {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
             <Label className="text-xs">Kategori Jabatan *</Label>
             <Select
@@ -784,7 +787,7 @@ export default function MasterGradePage() {
                 {g ? rupiah(g.p1Gross) : "-"}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                Nilai jabatan {g ? (g.nilaiJabatan / PIR_DEFAULT).toLocaleString("id-ID") : 0} poin × PIR Rp 3.000 × 40%.
+                Nilai jabatan {g ? (g.nilaiJabatan / pirAktif).toLocaleString("id-ID") : 0} poin × PIR {rupiah(pirAktif)} × {persenP1}%.
               </p>
             </div>
           )

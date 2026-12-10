@@ -18,6 +18,12 @@ export function getActiveGetCount() {
   return activeGetCount
 }
 
+/** Halaman login dengan pesan bahwa sesi berakhir (token kedaluwarsa / tidak ada aktivitas). */
+export const URL_SESI_BERAKHIR = "/login?sesi=berakhir"
+
+/** Header untuk request latar (mis. polling) agar tidak dihitung sebagai aktivitas pengguna oleh server. */
+export const HEADER_LATAR = { "X-Aktivitas-Latar": "1", "X-Silent-Load": "1" } as const
+
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
   headers: { Accept: "application/json" },
@@ -52,7 +58,7 @@ api.interceptors.response.use(
     const url: string = err.config?.url ?? ""
     if (err.response?.status === 401 && !url.includes("/login")) {
       sessionStorage.removeItem("token")
-      window.location.href = "/login"
+      window.location.href = URL_SESI_BERAKHIR
     }
     return Promise.reject(err)
   }

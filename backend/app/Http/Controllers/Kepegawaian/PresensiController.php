@@ -13,6 +13,7 @@ use App\Models\UnitKerja;
 use App\Services\DailyAttendanceParser;
 use App\Services\NotifikasiService;
 use App\Services\PeriodeLockService;
+use App\Services\PresensiHarianService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -74,10 +75,10 @@ class PresensiController extends Controller
         ];
 
         if (! $input) {
-            $kodeSekarang = now()->format('Y-m');
-            $bulanSekarang = $kodeKeLabel[now()->format('m')] ?? 'Desember';
+            $kodeSekarang = PeriodeLockService::periodeBerjalan();
+            $bulanSekarang = $kodeKeLabel[substr($kodeSekarang, 5, 2)] ?? 'Desember';
 
-            return ['kode' => $kodeSekarang, 'label' => "{$bulanSekarang} ".now()->format('Y')];
+            return ['kode' => $kodeSekarang, 'label' => "{$bulanSekarang} ".substr($kodeSekarang, 0, 4)];
         }
 
         $trimmed = trim($input);
@@ -220,12 +221,8 @@ class PresensiController extends Controller
 
         $hariIni = now()->format('Y-m-d');
         $nipHukumanAktif = HukumanDisiplin::whereHas('pegawai', fn ($q) => $q->where('unit_id', $unitId))
-            ->where(function ($q) use ($hariIni) {
-                $q->whereNull('tanggal_mulai')->orWhere('tanggal_mulai', '<=', $hariIni);
-            })
-            ->where(function ($q) use ($hariIni) {
-                $q->whereNull('tanggal_berakhir')->orWhere('tanggal_berakhir', '>=', $hariIni);
-            })
+            ->disetujui()
+            ->berlakuPada($hariIni)
             ->pluck('NIP')
             ->toArray();
 
@@ -237,7 +234,10 @@ class PresensiController extends Controller
         }
 
         $presensiModels = $presensiQuery->get();
-        $presensiRows = $presensiModels->map(fn ($pr) => $this->formatBarisPresensi($pr, $nipHukumanAktif));
+        $penanda = app(PresensiHarianService::class)->penandaHarian($presensiModels);
+        $presensiRows = $presensiModels->map(fn ($pr) => $this->formatBarisPresensi($pr, $nipHukumanAktif) + [
+            'penanda_harian' => (object) ($penanda[$pr->id] ?? []),
+        ]);
 
         if ($request->filled('q')) {
             $q = strtolower($request->query('q'));
@@ -516,12 +516,43 @@ class PresensiController extends Controller
                 'menit_terlambat' => $summary['menit_terlambat'],
                 'menit_pulang_cepat' => $summary['menit_pulang_cepat'],
                 'daily_cells' => $summary['daily_cells'],
+                'tanpa_jam_pulang' => $summary['tanpa_jam_pulang'] ?? [],
                 '_is_complete' => $summary['is_complete'],
                 '_format' => 'daily_attendance',
             ];
         }
 
         return $convertedRows;
+    }
+
+    /**
+     * hari tersebut tidak dikenakan potongan PSW, hanya ditandai perlu tindakan Kepegawaian.
+     * hari tersebut dihitung PSW.6 sampai Kepegawaian mengoreksi jam pulangnya.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array{jumlah_pegawai: int, jumlah_hari: int, pesan: string|null, rincian: list<array{nip: string, nama: string, tanggal: list<string>}>}
+     */
+    protected function peringatanTanpaJamPulang(array $rows): array
+    {
+        $rincian = collect($rows)
+            ->filter(fn ($row) => ! empty($row['tanpa_jam_pulang']))
+            ->map(fn ($row) => [
+                'nip' => (string) ($row['nip'] ?? ''),
+                'nama' => (string) ($row['nama'] ?? '-'),
+                'tanggal' => array_values($row['tanpa_jam_pulang']),
+            ])
+            ->values();
+
+        $jumlahHari = (int) $rincian->sum(fn ($r) => count($r['tanggal']));
+
+        return [
+            'jumlah_pegawai' => $rincian->count(),
+            'jumlah_hari' => $jumlahHari,
+            'pesan' => $jumlahHari > 0
+                ? "{$jumlahHari} hari pada {$rincian->count()} pegawai tidak memiliki jam pulang (OUT). Tidak dikenakan potongan PSW, namun perlu tindakan Kepegawaian: lengkapi jam pulangnya melalui Edit Absensi Harian."
+                : null,
+            'rincian' => $rincian->all(),
+        ];
     }
 
     public function previewImport(Request $request, PeriodeLockService $periodeLock): JsonResponse
@@ -618,12 +649,12 @@ class PresensiController extends Controller
             if (! $detectedPeriode) {
                 return response()->json(['message' => 'Tidak dapat mendeteksi periode dari header Excel.'], 422);
             }
-            $expectedAbsensi = Carbon::createFromFormat('Y-m', $periodeKode)->subMonth();
+            $expectedAbsensi = Carbon::createFromFormat('Y-m-d', $periodeKode.'-01');
             $expectedAbsensiKode = $expectedAbsensi->format('Y-m');
             $expectedAbsensiLabel = $expectedAbsensi->locale('id')->translatedFormat('F Y');
             if ($detectedPeriode['kode'] !== $expectedAbsensiKode) {
                 return response()->json([
-                    'message' => "Berkas yang diunggah berisi absensi bulan {$detectedPeriode['label']}. Untuk periode pencairan {$periodeLabel}, silakan unggah rekap absensi bulan {$expectedAbsensiLabel}.",
+                    'message' => "Berkas yang diunggah berisi absensi bulan {$detectedPeriode['label']}. Untuk periode {$periodeLabel}, silakan unggah rekap absensi bulan {$expectedAbsensiLabel}.",
                     'detected_periode' => $detectedPeriode['label'],
                     'expected_periode' => $expectedAbsensiLabel,
                     'selected_periode' => $periodeLabel,
@@ -729,9 +760,18 @@ class PresensiController extends Controller
                 'tl' => $isDosenPreview ? [0, 0, 0, 0, 0, 0] : ($row['tl'] ?? [0, 0, 0, 0, 0, 0]),
                 'psw' => $isDosenPreview ? [0, 0, 0, 0, 0, 0] : ($row['psw'] ?? [0, 0, 0, 0, 0, 0]),
                 'daily_cells' => $row['daily_cells'] ?? null,
+                'tanpa_jam_pulang' => $isDosenPreview ? [] : ($row['tanpa_jam_pulang'] ?? []),
                 'status' => $status,
                 'errors' => $errors,
+                'peringatan' => ! $isDosenPreview && ! empty($row['tanpa_jam_pulang'])
+                    ? ['Jam pulang (OUT) belum ada pada '.count($row['tanpa_jam_pulang']).' hari — perlu dilengkapi.']
+                    : [],
             ];
+        }
+
+        $tanpaJamPulang = $this->peringatanTanpaJamPulang(array_filter($previewData, fn ($r) => $r['status'] === 'valid'));
+        if ($tanpaJamPulang['pesan']) {
+            $warnings[] = $tanpaJamPulang['pesan'];
         }
 
         // Cek pegawai aktif di unit yang belum ada di file Excel
@@ -781,6 +821,7 @@ class PresensiController extends Controller
             'can_proceed' => $invalidCount === 0 && ! in_array($existingReport?->status_approval, ['menunggu_approval', 'disetujui'], true),
             'data' => $previewData,
             'warnings' => $warnings,
+            'tanpa_jam_pulang' => $tanpaJamPulang,
             'duration_ms' => $duration,
             'message' => in_array($existingReport?->status_approval, ['menunggu_approval', 'disetujui'], true)
                 ? 'Rekap presensi periode ini sudah diajukan/disetujui PJ Unit dan tidak dapat ditimpa.'
@@ -817,12 +858,11 @@ class PresensiController extends Controller
             ], 423);
         }
 
-        $bulanBerjalan = now()->format('Y-m');
-        if ($periodeKode > $bulanBerjalan) {
+        if ($periodeKode > PeriodeLockService::periodeBerjalan()) {
             return response()->json([
-                'message' => "Periode impor presensi ({$periodeLabel}) tidak boleh melebihi bulan berjalan saat ini.",
+                'message' => "Absensi {$periodeLabel} belum lengkap. Rekap baru dapat diimpor setelah bulan tersebut berakhir.",
                 'errors' => [
-                    'periode' => ['Periode impor presensi dibatasi maksimal hingga bulan saat ini.'],
+                    'periode' => ['Periode impor presensi dibatasi hingga bulan absensi yang sudah selesai.'],
                 ],
             ], 422);
         }
@@ -964,12 +1004,12 @@ class PresensiController extends Controller
             }
 
             // Validasi periode absensi harus bulan M - 1 dari periode pencairan P1 (Pedoman Tabel 5.1)
-            $expectedAbsensi = Carbon::createFromFormat('Y-m', $periodeKode)->subMonth();
+            $expectedAbsensi = Carbon::createFromFormat('Y-m-d', $periodeKode.'-01');
             $expectedAbsensiKode = $expectedAbsensi->format('Y-m');
             $expectedAbsensiLabel = $expectedAbsensi->locale('id')->translatedFormat('F Y');
             if ($detectedPeriode['kode'] !== $expectedAbsensiKode) {
                 return response()->json([
-                    'message' => "Berkas yang diunggah berisi absensi bulan {$detectedPeriode['label']}. Untuk periode pencairan {$periodeLabel}, silakan unggah rekap absensi bulan {$expectedAbsensiLabel}.",
+                    'message' => "Berkas yang diunggah berisi absensi bulan {$detectedPeriode['label']}. Untuk periode {$periodeLabel}, silakan unggah rekap absensi bulan {$expectedAbsensiLabel}.",
                     'errors' => [
                         'periode' => ["Silakan unggah rekap absensi bulan {$expectedAbsensiLabel} (berkas saat ini: {$detectedPeriode['label']})."],
                     ],
@@ -1261,8 +1301,16 @@ class PresensiController extends Controller
                 ? "Impor selesai: {$validCount} baris valid disimpan sebagai Draft, ".count($barisGagal).' baris gagal dan perlu dikoreksi.'
                 : "Impor presensi berhasil: {$validCount} pegawai disimpan sebagai Draft. Silakan periksa data lalu ajukan ke Penanggung Jawab Unit.";
 
+            // Peringatan tidak absen pulang hanya untuk baris yang tersimpan (impor tetap berhasil)
+            $nipGagal = array_flip(array_column($barisGagal, 'nip'));
+            $tanpaJamPulang = $this->peringatanTanpaJamPulang(
+                array_filter($rawRows, fn ($r) => ! isset($nipGagal[ltrim(trim((string) ($r['nip'] ?? '')), "' ")]))
+            );
+
             return response()->json([
                 'message' => $message,
+                'peringatan' => $tanpaJamPulang['pesan'],
+                'tanpa_jam_pulang' => $tanpaJamPulang,
                 'report' => [
                     'id' => $report->id,
                     'periode' => $periodeLabel,
@@ -1329,7 +1377,7 @@ class PresensiController extends Controller
             $missingCount = $missingPegawai->count();
             $contoh = $missingPegawai->take(3)->map(fn ($p) => "{$p->nama} ({$p->jenis})")->implode(', ');
             if ($missingCount > 3) {
-                $contoh .= ', +' . ($missingCount - 3) . ' lainnya';
+                $contoh .= ', +'.($missingCount - 3).' lainnya';
             }
 
             return response()->json([
@@ -1362,17 +1410,18 @@ class PresensiController extends Controller
             'dicatat_at' => now(),
         ]);
 
-        $bulanAbsensiLabel = Carbon::createFromFormat('Y-m', $periodeKode)->subMonth()->locale('id')->translatedFormat('F Y');
+        $bulanAbsensiLabel = $periodeLabel;
+        $pencairanLabel = PeriodeLockService::bulanPencairan($periodeKode)->locale('id')->translatedFormat('F Y');
 
         NotifikasiService::kirimKeRole(
             'pj_unit',
             $unitId,
             'Rekap Presensi Menunggu Persetujuan',
-            "Rekap absensi {$bulanAbsensiLabel} untuk pencairan P1 {$periodeLabel} ({$jumlahBaris} pegawai) telah diajukan oleh Bidang Kepegawaian untuk divalidasi."
+            "Rekap absensi {$bulanAbsensiLabel} untuk pencairan P1 {$pencairanLabel} ({$jumlahBaris} pegawai) telah diajukan oleh Bidang Kepegawaian untuk divalidasi."
         );
 
         return response()->json([
-            'message' => "Rekap absensi {$bulanAbsensiLabel} (untuk P1 {$periodeLabel}) berhasil diajukan ke Penanggung Jawab Unit.",
+            'message' => "Rekap absensi {$bulanAbsensiLabel} (pencairan P1 {$pencairanLabel}) berhasil diajukan ke Penanggung Jawab Unit.",
             'status_approval' => 'menunggu_approval',
         ]);
     }
@@ -1390,7 +1439,8 @@ class PresensiController extends Controller
         $periodeInfo = $this->parsePeriodeWithLabel($request->input('periode'));
         $periodeKode = $periodeInfo['kode'];
         $periodeLabel = $periodeInfo['label'];
-        $bulanAbsensiLabel = Carbon::createFromFormat('Y-m', $periodeKode)->subMonth()->locale('id')->translatedFormat('F Y');
+        $bulanAbsensiLabel = $periodeLabel;
+        $pencairanLabel = PeriodeLockService::bulanPencairan($periodeKode)->locale('id')->translatedFormat('F Y');
 
         $lockErr = $periodeLock->guardMutation($periodeKode, 'membatalkan pengajuan rekap presensi');
         if ($lockErr) {
@@ -1399,7 +1449,7 @@ class PresensiController extends Controller
 
         $report = PresensiReport::where('unit_id', $unitId)->where('periode', $periodeKode)->first();
         if (! $report) {
-            return response()->json(['message' => "Rekap absensi untuk P1 {$periodeLabel} tidak ditemukan."], 404);
+            return response()->json(['message' => "Rekap absensi {$periodeLabel} tidak ditemukan."], 404);
         }
 
         if ($report->status_approval !== 'menunggu_approval') {
@@ -1432,11 +1482,11 @@ class PresensiController extends Controller
             'pj_unit',
             $unitId,
             'Pengajuan Rekap Presensi Dibatalkan',
-            "Pengajuan rekap absensi {$bulanAbsensiLabel} (untuk P1 {$periodeLabel}) ditarik kembali ke Draft oleh Bidang Kepegawaian."
+            "Pengajuan rekap absensi {$bulanAbsensiLabel} (pencairan P1 {$pencairanLabel}) ditarik kembali ke Draft oleh Bidang Kepegawaian."
         );
 
         return response()->json([
-            'message' => "Pengajuan rekap absensi {$bulanAbsensiLabel} (untuk P1 {$periodeLabel}) berhasil dibatalkan dan dikembalikan ke Draft.",
+            'message' => "Pengajuan rekap absensi {$bulanAbsensiLabel} (pencairan P1 {$pencairanLabel}) berhasil dibatalkan dan dikembalikan ke Draft.",
             'status_approval' => 'draft',
         ]);
     }
@@ -1766,6 +1816,50 @@ class PresensiController extends Controller
     }
 
     /**
+     * Koreksi manual absensi harian (per tanggal) oleh Kepegawaian; ringkasan rekap dihitung ulang otomatis.
+     */
+    public function koreksiHarian(Request $request, string $id, PresensiHarianService $harian): JsonResponse
+    {
+        $unitId = $this->getKepegawaianUnitId($request);
+        if (! $unitId) {
+            return response()->json(['message' => 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.'], 403);
+        }
+
+        $presensi = PresensiBulanan::with(['pegawai', 'presensiReport'])->findOrFail($id);
+        if ($presensi->pegawai?->unit_id !== $unitId && $presensi->presensiReport?->unit_id !== $unitId) {
+            return response()->json(['message' => 'Akses ditolak: Pegawai ini bukan berasal dari unit kerja Anda.'], 403);
+        }
+
+        $validated = $request->validate([
+            'tanggal' => ['required', 'date_format:Y-m-d'],
+            'status' => ['required', 'string', 'in:'.implode(',', array_keys(PresensiHarianService::STATUS))],
+            'jam_masuk' => ['nullable', 'date_format:H:i'],
+            'jam_pulang' => ['nullable', 'date_format:H:i'],
+            'alasan' => ['required', 'string', 'min:5', 'max:500'],
+        ], [
+            'alasan.required' => 'Alasan koreksi wajib diisi.',
+            'alasan.min' => 'Alasan koreksi minimal 5 karakter.',
+        ]);
+
+        $harian->ubahSel(
+            $presensi,
+            Carbon::createFromFormat('Y-m-d', $validated['tanggal'])->startOfDay(),
+            $validated['status'],
+            $validated['jam_masuk'] ?? null,
+            $validated['jam_pulang'] ?? null,
+            $validated['alasan'],
+            $request->user()?->NIP,
+        );
+
+        $presensi->refresh()->load('pegawai');
+
+        return response()->json([
+            'message' => "Absensi harian {$presensi->pegawai?->nama} berhasil dikoreksi dan ringkasan rekap diperbarui.",
+            'data' => $this->formatBarisPresensi($presensi, []),
+        ]);
+    }
+
+    /**
      * Ekspor CSV rekap presensi / template impor
      */
     public function exportCsv(Request $request): StreamedResponse
@@ -1846,7 +1940,7 @@ class PresensiController extends Controller
             default => 'Draft / Belum Diajukan',
         };
 
-        $bulanAbsensiPdf = Carbon::createFromFormat('Y-m', $rekap['periode_kode'])->subMonth();
+        $bulanAbsensiPdf = Carbon::createFromFormat('Y-m-d', $rekap['periode_kode'].'-01');
         $periodeAbsensiLabel = $bulanAbsensiPdf->copy()->locale('id')->translatedFormat('F Y');
         $periodeAbsensiKode = $bulanAbsensiPdf->format('Y-m');
 
@@ -1973,13 +2067,14 @@ class PresensiController extends Controller
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
         ]);
 
-        $bulanAbsensiExcel = Carbon::createFromFormat('Y-m', $rekap['periode_kode'])->subMonth();
+        $bulanAbsensiExcel = Carbon::createFromFormat('Y-m-d', $rekap['periode_kode'].'-01');
+        $pencairanLabelExcel = PeriodeLockService::bulanPencairan($rekap['periode_kode'])->locale('id')->translatedFormat('F Y');
         $periodeAbsensiLabelExcel = $bulanAbsensiExcel->copy()->locale('id')->translatedFormat('F Y');
         $periodeAbsensiKodeExcel = $bulanAbsensiExcel->format('Y-m');
 
         $metaRows = [
             8 => ['Unit Kerja', $unitKerja, 'Tanggal Ekspor', $tanggalCetak],
-            9 => ['Periode Absensi', "{$periodeAbsensiLabelExcel} (Dasar P1 {$rekap['periode_label']})", 'Jadwal Pencairan', $periodeStatus['jadwal_input'] ?? '-'],
+            9 => ['Periode Absensi', "{$periodeAbsensiLabelExcel} (Pencairan P1 {$pencairanLabelExcel})", 'Jadwal Pencairan', $periodeStatus['jadwal_input'] ?? '-'],
             10 => ['Dicetak Oleh', "{$namaPencetak} (NIP. {$nipPencetak})", 'Jumlah Data', $rows->count().' Pegawai'],
         ];
         foreach ($metaRows as $r => [$lbl1, $val1, $lbl2, $val2]) {
@@ -2167,11 +2262,11 @@ class PresensiController extends Controller
 
         $unitKerja = UnitKerja::find($unitId)?->nama ?? 'Unit';
 
-        // Gunakan periode absensi (M - 1) dari periode P1 yang dipilih sesuai Pedoman Tabel 5.1
+        // Periode = bulan absensi yang direkap
         $periodeInfo = $request->filled('periode')
             ? $this->parsePeriodeWithLabel($request->query('periode'))
-            : ['kode' => now()->format('Y-m')];
-        $bulanAbsensi = Carbon::createFromFormat('Y-m', $periodeInfo['kode'])->subMonth();
+            : ['kode' => PeriodeLockService::periodeBerjalan()];
+        $bulanAbsensi = Carbon::createFromFormat('Y-m-d', $periodeInfo['kode'].'-01');
         $year = (int) $bulanAbsensi->year;
         $month = (int) $bulanAbsensi->month;
         $monthName = $bulanAbsensi->copy()->locale('id')->translatedFormat('M');
@@ -2233,7 +2328,8 @@ class PresensiController extends Controller
             $sheet->setCellValue('C'.$row, $unitKerja);
             $sheet->setCellValue('D'.$row, $pegawai->status_kepegawaian ?? 'PNS');
 
-            // Variasi skenario realistis pada 5 pegawai pertama agar contoh kasus lengkap (TD, WFH H, C, I, S, A, TL, PSW)
+            // Variasi skenario realistis pada 5 pegawai pertama: TD (tidak datang), DL (dinas luar), WFH, C, I, S, A, TL, PSW,
+            // serta satu hari tanpa jam pulang (OUT) yang akan memunculkan peringatan "perlu tindakan" saat impor.
             $weekdayNo = 0;
             for ($day = 1; $day <= $daysInMonth; $day++) {
                 $col = Coordinate::stringFromColumnIndex(4 + $day);
@@ -2247,10 +2343,14 @@ class PresensiController extends Controller
                     if ($jenisPegawai === 'tendik') {
                         $cellVal = "H(4X)\nWFO\nIN 07:30\nOUT 16:00";
                         if ($pegawaiIndex === 0) {
-                            if (in_array($weekdayNo, [3, 4], true)) {
-                                $cellVal = "WFH H\nIN 07:30\nOUT 16:00";
-                            } elseif (in_array($weekdayNo, [10, 11], true)) {
-                                $cellVal = 'TD';
+                            if ($weekdayNo === 3) {
+                                $cellVal = "H(3X)\nWFH\nIN 07:30\nOUT 16:00";
+                            } elseif ($weekdayNo === 4) {
+                                $cellVal = "H(3X)\nWFH\nIN 07:25"; // Tidak absen pulang → peringatan perlu tindakan
+                            } elseif ($weekdayNo === 10) {
+                                $cellVal = 'TD'; // Tidak datang
+                            } elseif ($weekdayNo === 11) {
+                                $cellVal = 'DL'; // Dinas luar
                             }
                         } elseif ($pegawaiIndex === 1) {
                             if ($weekdayNo === 2) {
@@ -2278,7 +2378,7 @@ class PresensiController extends Controller
                             }
                         } elseif ($pegawaiIndex === 4) {
                             if (in_array($weekdayNo, [7, 8], true)) {
-                                $cellVal = 'TD';
+                                $cellVal = 'DL';
                             } elseif ($weekdayNo === 16) {
                                 $cellVal = "H(4X)\nWFO\nIN 07:30\nOUT 15:20"; // PSW.1 (40 menit)
                             }
@@ -2290,8 +2390,10 @@ class PresensiController extends Controller
                         if ($pegawaiIndex === 0) {
                             if (in_array($weekdayNo, [3, 4], true)) {
                                 $cellVal = 'WFH H';
-                            } elseif (in_array($weekdayNo, [10, 11], true)) {
-                                $cellVal = 'TD';
+                            } elseif ($weekdayNo === 10) {
+                                $cellVal = 'TD'; // Tidak datang
+                            } elseif ($weekdayNo === 11) {
+                                $cellVal = 'DL'; // Dinas luar
                             }
                         } elseif ($pegawaiIndex === 1) {
                             if (in_array($weekdayNo, [5, 6], true)) {
@@ -2309,7 +2411,7 @@ class PresensiController extends Controller
                             }
                         } elseif ($pegawaiIndex === 3) {
                             if (in_array($weekdayNo, [2, 3, 4], true)) {
-                                $cellVal = 'TD';
+                                $cellVal = 'DL';
                             } elseif (in_array($weekdayNo, [12, 13], true)) {
                                 $cellVal = 'WFH H';
                             }

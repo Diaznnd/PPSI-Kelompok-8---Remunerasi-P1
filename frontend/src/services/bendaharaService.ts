@@ -69,6 +69,12 @@ export const bendaharaService = {
     return res.data.data as Amprah[]
   },
 
+  /** Unduh Excel amprah (format sama untuk Bendahara, PJ Unit, dan UPT) */
+  async downloadAmprahExcel(id: string | number) {
+    const res = await api.get(`/bendahara/amprah/${id}/excel`, { responseType: "blob" })
+    return res.data as Blob
+  },
+
   /**
    * Mengambil detail dokumen amprah beserta daftar penerima
    */

@@ -18,6 +18,7 @@ import { buatDaftarPeriode, kodeKeLabelPeriode } from "@/lib/periode"
 import { Badge } from "@/components/ui/badge"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { toast } from "sonner"
+import { OPSI_STATUS_PENGAJUAN, cocokFilterStatus } from "@/lib/statusPengajuan"
 
 interface RekapUnitRow {
   id: string
@@ -28,8 +29,6 @@ interface RekapUnitRow {
   gross: number
   pengurangan: number
   bruto: number
-  pajak: number
-  netto: number
   status: string
   diajukanPada: string
 }
@@ -40,8 +39,6 @@ interface RekapKelompokRow {
   total_remunerasi: number
   total_pengurangan: number
   total_bruto: number
-  total_pajak: number
-  total_netto: number
 }
 
 interface TrenItem {
@@ -50,8 +47,6 @@ interface TrenItem {
   pegawai: number
   gross: number
   bruto: number
-  pajak: number
-  netto: number
 }
 
 export default function RekapitulasiUPTPage() {
@@ -91,8 +86,6 @@ export default function RekapitulasiUPTPage() {
         gross: Number(item.total_remunerasi ?? 0),
         pengurangan: Number(item.total_pengurangan ?? 0),
         bruto: Number(item.total_bruto ?? 0),
-        pajak: Number(item.total_pajak ?? 0),
-        netto: Number(item.total_netto ?? 0),
         status: item.status || "draft",
         diajukanPada: item.diajukan_pada || "-",
       }))
@@ -115,10 +108,7 @@ export default function RekapitulasiUPTPage() {
   const filteredUnits = useMemo(() => {
     return unitRows.filter((item) => {
       const matchUnit = unitFilter === "semua" || item.unit === unitFilter
-      const matchStatus =
-        statusFilter === "semua" ||
-        item.status === statusFilter ||
-        (statusFilter === "terverifikasi" && item.status === "diverifikasi")
+      const matchStatus = cocokFilterStatus(item.status, statusFilter)
       return matchUnit && matchStatus
     })
   }, [unitRows, unitFilter, statusFilter])
@@ -130,14 +120,12 @@ export default function RekapitulasiUPTPage() {
         totalGross: acc.totalGross + p.gross,
         totalPengurangan: acc.totalPengurangan + p.pengurangan,
         totalBruto: acc.totalBruto + p.bruto,
-        totalPajak: acc.totalPajak + p.pajak,
-        totalNetto: acc.totalNetto + p.netto,
       }),
-      { totalPegawai: 0, totalGross: 0, totalPengurangan: 0, totalBruto: 0, totalPajak: 0, totalNetto: 0 }
+      { totalPegawai: 0, totalGross: 0, totalPengurangan: 0, totalBruto: 0 }
     )
   }, [filteredUnits])
 
-  const maxTrenBruto = Math.max(1, ...trenBulanan.map((t) => (t as { bruto?: number; netto: number }).bruto ?? t.netto))
+  const maxTrenBruto = Math.max(1, ...trenBulanan.map((t) => t.bruto ?? 0))
   const todayFormatted = new Date().toLocaleDateString("id-ID", {
     day: "numeric",
     month: "long",
@@ -145,7 +133,7 @@ export default function RekapitulasiUPTPage() {
   })
 
   const printArea = (
-    <div className="space-y-5 text-xs text-slate-900">
+    <div className="space-y-5 text-xs text-slate-900 dark:text-slate-100">
       <div className="border-b-[3px] border-[#065f46] pb-3">
         <div className="flex items-center gap-4">
           <img
@@ -154,19 +142,19 @@ export default function RekapitulasiUPTPage() {
             className="size-16 shrink-0 object-contain"
           />
           <div className="flex-1 text-center">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-700">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
               KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI
             </p>
             <p className="text-lg font-extrabold tracking-wide text-[#065f46]">
               UNIVERSITAS ANDALAS
             </p>
-            <p className="text-xs font-bold uppercase text-slate-900">
+            <p className="text-xs font-bold uppercase text-slate-900 dark:text-slate-100">
               SISTEM REMUNERASI P1 (SIREMUN-P1) — UNIT PELAKSANA TEKNIS (UPT) REMUNERASI
             </p>
-            <p className="text-[10px] text-slate-500 mt-0.5">
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
               Gedung Rektorat, Limau Manis Padang Kode Pos 25163 • Telepon: 0751-71181, 71175, 71086
             </p>
-            <p className="text-[10px] text-slate-500">
+            <p className="text-[10px] text-slate-500 dark:text-slate-400">
               Website: www.unand.ac.id • e-mail: sekretariatrektor@unand.ac.id
             </p>
           </div>
@@ -177,10 +165,10 @@ export default function RekapitulasiUPTPage() {
         <p className="text-sm font-bold uppercase tracking-wide text-[#065f46]">
           REKAPITULASI REMUNERASI P1 PER UNIT KERJA
         </p>
-        <p className="text-xs text-slate-600">Periode: {selectedPeriode} • Dicetak pada {todayFormatted}</p>
+        <p className="text-xs text-slate-600 dark:text-slate-300">Periode: {selectedPeriode} • Dicetak pada {todayFormatted}</p>
       </div>
 
-      <table className="w-full border-collapse border border-slate-300 text-[11px]">
+      <table className="w-full border-collapse border border-slate-300 dark:border-border text-[11px]">
         <thead className="bg-[#065f46] text-white">
           <tr>
             <th className="border border-[#044e3b] p-2 text-left">Unit Kerja</th>
@@ -194,23 +182,23 @@ export default function RekapitulasiUPTPage() {
         <tbody>
           {filteredUnits.map((item) => (
             <tr key={item.id}>
-              <td className="border border-slate-300 p-2 font-medium">{item.unit}</td>
-              <td className="border border-slate-300 p-2 text-right">{item.pegawai}</td>
-              <td className="border border-slate-300 p-2 text-right">{rupiah(item.gross)}</td>
-              <td className="border border-slate-300 p-2 text-right">{rupiah(item.pengurangan)}</td>
-              <td className="border border-slate-300 p-2 text-right font-semibold">{rupiah(item.bruto)}</td>
-              <td className="border border-slate-300 p-2 text-center">{item.status}</td>
+              <td className="border border-slate-300 dark:border-border p-2 font-medium">{item.unit}</td>
+              <td className="border border-slate-300 dark:border-border p-2 text-right">{item.pegawai}</td>
+              <td className="border border-slate-300 dark:border-border p-2 text-right">{rupiah(item.gross)}</td>
+              <td className="border border-slate-300 dark:border-border p-2 text-right">{rupiah(item.pengurangan)}</td>
+              <td className="border border-slate-300 dark:border-border p-2 text-right font-semibold">{rupiah(item.bruto)}</td>
+              <td className="border border-slate-300 dark:border-border p-2 text-center">{item.status}</td>
             </tr>
           ))}
         </tbody>
-        <tfoot className="bg-slate-100 font-bold">
+        <tfoot className="bg-slate-100 dark:bg-muted font-bold">
           <tr>
-            <td className="border border-slate-300 p-2">TOTAL</td>
-            <td className="border border-slate-300 p-2 text-right">{summary.totalPegawai}</td>
-            <td className="border border-slate-300 p-2 text-right">{rupiah(summary.totalGross)}</td>
-            <td className="border border-slate-300 p-2 text-right">{rupiah(summary.totalPengurangan)}</td>
-            <td className="border border-slate-300 p-2 text-right">{rupiah(summary.totalBruto)}</td>
-            <td className="border border-slate-300 p-2" />
+            <td className="border border-slate-300 dark:border-border p-2">TOTAL</td>
+            <td className="border border-slate-300 dark:border-border p-2 text-right">{summary.totalPegawai}</td>
+            <td className="border border-slate-300 dark:border-border p-2 text-right">{rupiah(summary.totalGross)}</td>
+            <td className="border border-slate-300 dark:border-border p-2 text-right">{rupiah(summary.totalPengurangan)}</td>
+            <td className="border border-slate-300 dark:border-border p-2 text-right">{rupiah(summary.totalBruto)}</td>
+            <td className="border border-slate-300 dark:border-border p-2" />
           </tr>
         </tfoot>
       </table>
@@ -299,11 +287,9 @@ export default function RekapitulasiUPTPage() {
               className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs"
             >
               <option value="semua">Semua Status</option>
-              <option value="amprah_tersedia">Amprah Tersedia</option>
-              <option value="netto_ditetapkan">Netto Ditetapkan</option>
-              <option value="terverifikasi">Terverifikasi</option>
-              <option value="diajukan">Menunggu Verifikasi</option>
-              <option value="draft">Draft</option>
+              {OPSI_STATUS_PENGAJUAN.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
             </select>
           </div>
         </div>
@@ -355,11 +341,11 @@ export default function RekapitulasiUPTPage() {
         </div>
         <div className="rounded-xl border bg-card p-3.5">
           <p className="text-[11px] text-muted-foreground">Total Pengurangan</p>
-          <p className="mt-1 text-sm font-bold text-rose-700">{rupiah(summary.totalPengurangan)}</p>
+          <p className="mt-1 text-sm font-bold text-rose-700 dark:text-rose-300">{rupiah(summary.totalPengurangan)}</p>
         </div>
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
-          <p className="text-[11px] font-medium text-emerald-800">Total P1 Bruto</p>
-          <p className="mt-1 text-sm font-bold text-emerald-700">{rupiah(summary.totalBruto)}</p>
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/40 p-3.5">
+          <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-200">Total P1 Bruto</p>
+          <p className="mt-1 text-sm font-bold text-emerald-700 dark:text-emerald-300">{rupiah(summary.totalBruto)}</p>
         </div>
       </div>
 
@@ -370,7 +356,7 @@ export default function RekapitulasiUPTPage() {
       ) : activeTab === "unit" ? (
         <>
           <div className="overflow-x-auto rounded-xl border bg-card">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[44rem] text-sm">
               <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 font-medium">Unit Kerja</th>
@@ -402,7 +388,7 @@ export default function RekapitulasiUPTPage() {
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-semibold">{item.unit}</span>
                           {item.status === "draft" && (
-                            <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-800">
+                            <Badge variant="outline" className="border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 text-[10px] text-amber-800 dark:text-amber-200">
                               Draft
                             </Badge>
                           )}
@@ -410,8 +396,8 @@ export default function RekapitulasiUPTPage() {
                       </td>
                       <td className="px-4 py-3 text-right text-xs">{item.pegawai}</td>
                       <td className="px-4 py-3 text-right text-xs"><RupiahText value={item.gross} /></td>
-                      <td className="px-4 py-3 text-right text-xs text-rose-700"><RupiahText value={item.pengurangan} /></td>
-                      <td className="px-4 py-3 text-right text-xs font-bold text-emerald-700"><RupiahText value={item.bruto} /></td>
+                      <td className="px-4 py-3 text-right text-xs text-rose-700 dark:text-rose-300"><RupiahText value={item.pengurangan} /></td>
+                      <td className="px-4 py-3 text-right text-xs font-bold text-emerald-700 dark:text-emerald-300"><RupiahText value={item.bruto} /></td>
                       <td className="px-4 py-3"><StatusBadge status={item.status} /></td>
                     </tr>
                   ))
@@ -423,8 +409,8 @@ export default function RekapitulasiUPTPage() {
                     <td className="px-4 py-3">TOTAL KESELURUHAN</td>
                     <td className="px-4 py-3 text-right">{summary.totalPegawai}</td>
                     <td className="px-4 py-3 text-right">{rupiah(summary.totalGross)}</td>
-                    <td className="px-4 py-3 text-right text-rose-700">{rupiah(summary.totalPengurangan)}</td>
-                    <td className="px-4 py-3 text-right text-emerald-700">{rupiah(summary.totalBruto)}</td>
+                    <td className="px-4 py-3 text-right text-rose-700 dark:text-rose-300">{rupiah(summary.totalPengurangan)}</td>
+                    <td className="px-4 py-3 text-right text-emerald-700 dark:text-emerald-300">{rupiah(summary.totalBruto)}</td>
                     <td className="px-4 py-3" />
                   </tr>
                 </tfoot>
@@ -465,7 +451,7 @@ export default function RekapitulasiUPTPage() {
           <div className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
             <Users className="size-4 text-primary" /> Rekapitulasi Berdasarkan Kelompok Status Pegawai ({selectedPeriode})
           </div>
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[40rem] text-sm">
             <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">Kelompok Pegawai (Sesuai Amprah)</th>
@@ -481,8 +467,8 @@ export default function RekapitulasiUPTPage() {
                   <td className="px-4 py-3 text-sm font-semibold">{k.kelompok}</td>
                   <td className="px-4 py-3 text-right text-xs">{k.jumlah_pegawai}</td>
                   <td className="px-4 py-3 text-right text-xs"><RupiahText value={k.total_remunerasi} /></td>
-                  <td className="px-4 py-3 text-right text-xs text-rose-700"><RupiahText value={k.total_pengurangan} /></td>
-                  <td className="px-4 py-3 text-right text-xs font-bold text-emerald-700"><RupiahText value={k.total_bruto} /></td>
+                  <td className="px-4 py-3 text-right text-xs text-rose-700 dark:text-rose-300"><RupiahText value={k.total_pengurangan} /></td>
+                  <td className="px-4 py-3 text-right text-xs font-bold text-emerald-700 dark:text-emerald-300"><RupiahText value={k.total_bruto} /></td>
                 </tr>
               ))}
             </tbody>
@@ -495,7 +481,7 @@ export default function RekapitulasiUPTPage() {
           </div>
           <div className="flex h-64 items-end gap-2 border-b pb-2 sm:gap-4 overflow-x-auto">
             {trenBulanan.map((item) => {
-              const nilaiBruto = (item as { bruto?: number; netto: number }).bruto ?? item.netto
+              const nilaiBruto = item.bruto ?? 0
               const hPct = nilaiBruto > 0 ? Math.max(10, Math.round((nilaiBruto / maxTrenBruto) * 100)) : 4
               return (
                 <div key={item.kode} className="flex h-full min-w-[52px] flex-1 flex-col items-center justify-end gap-2">
@@ -549,11 +535,11 @@ export default function RekapitulasiUPTPage() {
                   <span className="text-muted-foreground">Total P1 Gross</span>
                   <span className="font-medium">{rupiah(selectedUnit.gross)}</span>
                 </div>
-                <div className="flex justify-between border-b py-1.5 text-rose-700">
+                <div className="flex justify-between border-b py-1.5 text-rose-700 dark:text-rose-300">
                   <span>Total Pengurangan (Kehadiran &amp; Hukdis)</span>
                   <span>- {rupiah(selectedUnit.pengurangan)}</span>
                 </div>
-                <div className="flex justify-between py-2 text-sm font-bold text-emerald-700">
+                <div className="flex justify-between py-2 text-sm font-bold text-emerald-700 dark:text-emerald-300">
                   <span>Total P1 Bruto</span>
                   <span>{rupiah(selectedUnit.bruto)}</span>
                 </div>

@@ -23,13 +23,11 @@ export type Slip = {
   status: "lunas" | "belum lunas" | "proses"
   bruto: number
   potongan: number
-  netto: number
   jabatan?: string
   grade?: string | number
   pangkat?: string
   nomorAmprah?: string
   rincianKehadiran?: RincianKehadiran[]
-  potonganPajak?: number
   keterangan?: string
 }
 
@@ -174,3 +172,33 @@ export const KATEGORI_PENGADUAN_SAYA: {
       bantuan: "Sebutkan bagian slip yang dipertanyakan.",
     },
   ]
+
+/**
+ * Item daftar slip P1 sebagaimana dikirim GET /pegawai/slip.
+ * Backend mengirim key PascalCase; sistem hanya menampilkan nilai bruto.
+ */
+export type SlipListItem = {
+  IDSlip: string | number
+  Periode: string
+  NomorSlip?: string
+  StatusSlip?: string
+  JumlahBruto?: number
+  TanggalTerbit?: string | null
+  created_at?: string | null
+  updated_at?: string | null
+  absensi?: { persen_kehadiran?: number } & Record<string, unknown>
+  [key: string]: unknown
+}
+
+/** Item daftar pengaduan sebagaimana dikirim GET /pegawai/pengaduan. */
+export type PengaduanListItem = {
+  IDPengaduan: string | number
+  NomorPengaduan?: string
+  TanggalPengaduan?: string | null
+  Judul?: string
+  Kategori?: string
+  Periode?: string
+  StatusPengaduan?: string
+  updated_at?: string | null
+  [key: string]: unknown
+}

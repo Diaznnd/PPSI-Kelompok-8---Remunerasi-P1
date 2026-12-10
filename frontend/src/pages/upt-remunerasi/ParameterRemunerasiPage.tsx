@@ -5,7 +5,6 @@ import {
   FileCheck2,
   Calendar,
   AlertTriangle,
-  Receipt,
   UserCheck,
   Clock,
   ShieldAlert,
@@ -33,15 +32,6 @@ import { Label } from "@/components/ui/label"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { toast } from "sonner"
 
-interface TarifPajakItem {
-  id: number
-  kategori: string
-  brutoMin: number
-  brutoMax: number
-  tarif: string
-  tarifDecimal: number
-}
-
 const KELOMPOK_LIST = [
   { id: "Umum", nama: "Umum (PIR & % P1)", icon: Percent },
   { id: "Status Kepegawaian & Pengali", nama: "Status Kepegawaian & Pengali", icon: UserCheck },
@@ -50,18 +40,17 @@ const KELOMPOK_LIST = [
   { id: "Hukuman Disiplin", nama: "Hukuman Disiplin", icon: ShieldAlert },
   { id: "Ambang & Syarat Bayar", nama: "Ambang & Syarat Bayar", icon: AlertTriangle },
   { id: "Aturan Perubahan Jabatan", nama: "Aturan Perubahan Jabatan", icon: FileCheck2 },
-  { id: "Pajak", nama: "Pajak Penghasilan (PPh)", icon: Receipt },
   { id: "Jadwal Bulanan", nama: "Jadwal Bulanan (Tabel 5.1)", icon: Calendar },
 ] as const
 
 type KelompokKey = (typeof KELOMPOK_LIST)[number]["id"]
 
+const KODE_CUTOFF = "CUTOFF_TANGGAL_JABATAN"
+
 export default function ParameterRemunerasiPage() {
   const [loading, setLoading] = useState(true)
   const [selectedKelompok, setSelectedKelompok] = useState<KelompokKey>("Umum")
   const [parameters, setParameters] = useState<ParameterItem[]>([])
-  const [tarifPajakList, setTarifPajakList] = useState<TarifPajakItem[]>([])
-  const [loadingTarifPajak, setLoadingTarifPajak] = useState(false)
 
   const [historyParam, setHistoryParam] = useState<ParameterItem | null>(null)
 
@@ -71,18 +60,13 @@ export default function ParameterRemunerasiPage() {
   const [formTanggal, setFormTanggal] = useState("")
   const [formDasarHukum, setFormDasarHukum] = useState("")
   const [formAlasan, setFormAlasan] = useState("")
+  const [formDihitungAmbang, setFormDihitungAmbang] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<{ nilai?: string; tanggal?: string; dasarHukum?: string }>({})
 
   useEffect(() => {
     loadParameters()
   }, [])
-  
-  useEffect(() => {
-    if (selectedKelompok === "Pajak") {
-      loadTarifPajak()
-    }
-  }, [selectedKelompok])
 
   const loadParameters = async () => {
     try {
@@ -102,7 +86,7 @@ export default function ParameterRemunerasiPage() {
         dasarHukum: item.dasar_hukum || "Peraturan Rektor",
         status: item.status || "Berlaku",
         catatanKhusus: item.catatan_khusus || null,
-        dihitungAmbang: item.dihitung_ambang || false,
+        dihitungAmbang: Boolean(item.dihitung_ambang),
         berhakP1: item.berhak_p1 !== false,
         pengaliPersen: item.pengali_persen || null,
         riwayat: item.riwayat || [],
@@ -118,19 +102,6 @@ export default function ParameterRemunerasiPage() {
     }
   }
 
-  const loadTarifPajak = async () => {
-    try {
-      setLoadingTarifPajak(true)
-      const res = await uptRemunerasiService.getTarifPajak()
-      setTarifPajakList(res.data || [])
-    } catch (error) {
-      console.error("Failed to load tarif pajak:", error)
-      toast.error("Gagal memuat data tarif pajak")
-    } finally {
-      setLoadingTarifPajak(false)
-    }
-  }
-
   const currentGroupParams = useMemo(() => {
     return parameters.filter((p) => p.kelompok === selectedKelompok)
   }, [parameters, selectedKelompok])
@@ -141,6 +112,7 @@ export default function ParameterRemunerasiPage() {
     setFormTanggal(new Date().toISOString().split("T")[0])
     setFormDasarHukum(param.dasarHukum)
     setFormAlasan("")
+    setFormDihitungAmbang(param.dihitungAmbang)
     setFieldErrors({})
     setEditDialogOpen(true)
   }
@@ -151,6 +123,11 @@ export default function ParameterRemunerasiPage() {
 
     if (!formNilai.trim()) {
       errors.nilai = "Nilai parameter tidak boleh kosong."
+    } else if (editingParam.kode === KODE_CUTOFF) {
+      const num = Number(formNilai)
+      if (!Number.isInteger(num) || num < 1 || num > 31) {
+        errors.nilai = "Tanggal batas cut-off harus bilangan bulat antara 1 dan 31."
+      }
     } else if (editingParam.satuan.includes("%") || editingParam.satuan === "Persen") {
       const num = parseFloat(formNilai)
       if (isNaN(num) || num < 0 || num > 100) {
@@ -184,7 +161,13 @@ export default function ParameterRemunerasiPage() {
     setSubmitting(true)
     try {
       const numericValue = parseFloat(formNilai)
-      await uptRemunerasiService.updateParameter(editingParam.id, numericValue)
+      await uptRemunerasiService.updateParameter(editingParam.id, {
+        nilai: numericValue,
+        berlaku_mulai: formTanggal,
+        dasar_hukum: formDasarHukum.trim(),
+        alasan: formAlasan.trim() || undefined,
+        ...(editingParam.kelompok === "Ketidakhadiran" ? { dihitung_ambang: formDihitungAmbang } : {}),
+      })
       
       toast.success(`Parameter "${editingParam.nama}" berhasil diperbarui sebagai versi baru.`)
       setEditDialogOpen(false)
@@ -218,7 +201,7 @@ export default function ParameterRemunerasiPage() {
             {item.kode === "PIR" ? rupiah(Number(item.nilai)) : `${item.nilai} ${item.satuan}`}
           </span>
           {item.catatanKhusus && (
-            <p className="text-[10px] text-amber-700 italic">{item.catatanKhusus}</p>
+            <p className="text-[10px] text-amber-700 dark:text-amber-300 italic">{item.catatanKhusus}</p>
           )}
         </div>
       ),
@@ -230,7 +213,7 @@ export default function ParameterRemunerasiPage() {
           header: "Dihitung ke Ambang 50%",
           cell: (item: ParameterItem) => (
             <span
-              className={`text-xs font-semibold ${item.dihitungAmbang ? "text-rose-600" : "text-emerald-600"
+              className={`text-xs font-semibold ${item.dihitungAmbang ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
                 }`}
             >
               {item.dihitungAmbang ? "Ya" : "Tidak"}
@@ -245,7 +228,7 @@ export default function ParameterRemunerasiPage() {
         {
           header: "Berhak P1",
           cell: (item: ParameterItem) => (
-            <span className="text-xs font-semibold text-emerald-600">
+            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
               {item.berhakP1 ? "Ya" : "Tidak"}
             </span>
           ),
@@ -270,9 +253,9 @@ export default function ParameterRemunerasiPage() {
       cell: (item) => (
         <span
           className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${item.status === "Berlaku"
-            ? "bg-emerald-100 text-emerald-800"
+            ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200"
             : item.status === "Terjadwal"
-              ? "bg-amber-100 text-amber-800"
+              ? "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200"
               : "bg-muted text-muted-foreground"
             }`}
         >
@@ -312,22 +295,6 @@ export default function ParameterRemunerasiPage() {
     },
   ]
 
-  const pajakColumns: ColumnDef<TarifPajakItem>[] = [
-    { header: "Kategori TER PPh 21", accessorKey: "kategori", className: "font-semibold text-xs" },
-    {
-      header: "Rentang Penghasilan Bruto",
-      cell: (item) => (
-        <span className="text-xs">
-          {rupiah(item.brutoMin)} s.d. {rupiah(item.brutoMax)}
-        </span>
-      ),
-    },
-    {
-      header: "Tarif Efektif",
-      cell: (item) => <span className="font-bold text-xs text-primary">{item.tarif}</span>,
-      className: "w-28",
-    },
-  ]
 
   if (loading) {
     return (
@@ -374,17 +341,9 @@ export default function ParameterRemunerasiPage() {
             </div>
           </div>
 
-          {selectedKelompok === "Pajak" && (
-            <WarningBanner variant="warning" title="Konfirmasi Kebijakan Pajak">
-              Aturan pajak menunggu konfirmasi UPT. Angka dan rentang tarif di bawah ini merupakan
-              skema acuan TER (Tarif Efektif Rata-Rata) simulasi mock sampai peraturan definitif
-              diterbitkan.
-            </WarningBanner>
-          )}
-
           {selectedKelompok === "Ketidakhadiran" && (
             <WarningBanner variant="info" title="Ketentuan Ambang Kehadiran 50%">
-              Ketidakhadiran yang dihitung ke ambang (Sakit, Bersalin, Alpa, Cuti Alasan Penting) jika
+              Ketidakhadiran yang ditandai "Ya" pada kolom Dihitung ke Ambang (standar: Sakit, Bersalin, Alasan Penting, Alfa, Cuti Besar) jika
               secara total melebihi 50% hari kerja dalam satu periode akan menyebabkan hak P1 periode
               tersebut menjadi <strong>Rp 0 (hangus)</strong>. Cuti tahunan dan tugas dinas resmi tidak
               mengurangi P1.
@@ -399,25 +358,6 @@ export default function ParameterRemunerasiPage() {
           )}
 
           <DataTable columns={columns} data={currentGroupParams} pageSize={10} />
-
-          {selectedKelompok === "Pajak" && (
-            <div className="mt-6 space-y-3">
-              <h4 className="font-semibold text-xs text-muted-foreground uppercase">
-                Simulasi Matriks Tarif Efektif Rata-Rata (TER 2024)
-              </h4>
-              {loadingTarifPajak ? (
-                <div className="flex justify-center py-8">
-                  <Loader2 className="size-6 animate-spin text-muted-foreground" />
-                </div>
-              ) : tarifPajakList.length > 0 ? (
-                <DataTable columns={pajakColumns} data={tarifPajakList} pageSize={10} />
-              ) : (
-                <div className="text-center py-8 text-muted-foreground text-sm">
-                  Data tarif pajak belum tersedia
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
 
@@ -450,21 +390,75 @@ export default function ParameterRemunerasiPage() {
               <Input disabled value={editingParam.kode} className="bg-muted font-mono" />
             </div>
 
-            <div className="space-y-1">
-              <Label className="text-xs font-semibold">
-                Nilai Baru ({editingParam.satuan}) *
-              </Label>
-              <Input
-                value={formNilai}
-                onChange={(e) => setFormNilai(e.target.value)}
-                placeholder={`Contoh: ${editingParam.nilai}`}
-              />
-              {fieldErrors.nilai && (
-                <p className="text-xs text-rose-600 font-medium">{fieldErrors.nilai}</p>
-              )}
-            </div>
+            {editingParam.kode === KODE_CUTOFF ? (
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Tanggal Batas Cut-off (1–31) *</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={31}
+                  step={1}
+                  value={formNilai}
+                  onChange={(e) => setFormNilai(e.target.value)}
+                  placeholder="Contoh: 15"
+                />
+                {fieldErrors.nilai && (
+                  <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">{fieldErrors.nilai}</p>
+                )}
+                <div className="rounded-md border bg-muted/40 p-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                  <p>
+                    SPMT/tanggal berlaku <strong>1 s.d. {Number(formNilai) || 15}</strong>: perubahan jabatan/mutasi
+                    berlaku efektif untuk P1 <strong>bulan berjalan</strong> (mutasi ikut unit baru).
+                  </p>
+                  <p>
+                    Tanggal <strong>{(Number(formNilai) || 15) + 1} s.d. 31</strong>: berlaku mulai P1{" "}
+                    <strong>bulan berikutnya</strong> (bulan berjalan tetap di unit/jabatan lama).
+                  </p>
+                  <p className="mt-1">Ketentuan Pasal 16 ayat (4): batas standar tanggal 15.</p>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">
+                  Nilai Baru ({editingParam.satuan}) *
+                </Label>
+                <Input
+                  value={formNilai}
+                  onChange={(e) => setFormNilai(e.target.value)}
+                  placeholder={`Contoh: ${editingParam.nilai}`}
+                />
+                {fieldErrors.nilai && (
+                  <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">{fieldErrors.nilai}</p>
+                )}
+              </div>
+            )}
 
-            <div className="grid grid-cols-2 gap-3">
+            {editingParam.kelompok === "Ketidakhadiran" && (
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Dihitung ke Ambang 50%</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { nilai: true, label: "Ya" },
+                    { nilai: false, label: "Tidak" },
+                  ].map((opsi) => (
+                    <Button
+                      key={opsi.label}
+                      type="button"
+                      size="sm"
+                      variant={formDihitungAmbang === opsi.nilai ? "default" : "outline"}
+                      onClick={() => setFormDihitungAmbang(opsi.nilai)}
+                    >
+                      {opsi.label}
+                    </Button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Jika "Ya", hari ketidakhadiran jenis ini ikut dijumlahkan untuk cek ambang 50% hari kerja (P1 menjadi Rp 0 bila terlampaui).
+                </p>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs font-semibold">Tanggal Mulai Berlaku *</Label>
                 <Input
@@ -473,7 +467,7 @@ export default function ParameterRemunerasiPage() {
                   onChange={(e) => setFormTanggal(e.target.value)}
                 />
                 {fieldErrors.tanggal && (
-                  <p className="text-xs text-rose-600 font-medium">{fieldErrors.tanggal}</p>
+                  <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">{fieldErrors.tanggal}</p>
                 )}
               </div>
 
@@ -485,7 +479,7 @@ export default function ParameterRemunerasiPage() {
                   placeholder="Contoh: SK/R/02/2026"
                 />
                 {fieldErrors.dasarHukum && (
-                  <p className="text-xs text-rose-600 font-medium">{fieldErrors.dasarHukum}</p>
+                  <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">{fieldErrors.dasarHukum}</p>
                 )}
               </div>
             </div>

@@ -180,7 +180,7 @@ export default function PegawaiKepegawaianPage() {
                     <td className="px-4 py-3">
                       <p>{p.status}</p>
                       {p.status_tugas_belajar === "tugas_belajar" ? (
-                        <span className="inline-block mt-0.5 rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">
+                        <span className="inline-block mt-0.5 rounded bg-sky-100 dark:bg-sky-900/40 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:text-sky-200">
                           Tugas Belajar (60%)
                         </span>
                       ) : (
@@ -189,7 +189,7 @@ export default function PegawaiKepegawaianPage() {
                     </td>
                     <td className="px-4 py-3">{p.golongan}</td>
                     <td className="px-4 py-3">{p.jabatan ? <><p>{p.jabatan}</p><p className="text-[10px] text-muted-foreground">Grade {p.grade}</p></> : <span className="text-muted-foreground">Belum ada</span>}</td>
-                    <td className="px-4 py-3">{p.aktif ? <Badge variant="outline" className="border-emerald-200 bg-emerald-100 text-emerald-800">Aktif</Badge> : <Badge variant="secondary">Nonaktif</Badge>}</td>
+                    <td className="px-4 py-3">{p.aktif ? <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200">Aktif</Badge> : <Badge variant="secondary">Nonaktif</Badge>}</td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <div className="flex items-center gap-1">
                         <Button
@@ -205,7 +205,7 @@ export default function PegawaiKepegawaianPage() {
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          className="text-sky-600 hover:bg-sky-100 hover:text-sky-700"
+                          className="text-sky-600 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-900/40 hover:text-sky-700 dark:hover:text-sky-300"
                           title="Status Tugas Belajar"
                           aria-label={`Status Tugas Belajar ${p.nama}`}
                           onClick={() => setTubel(p)}
@@ -227,7 +227,7 @@ export default function PegawaiKepegawaianPage() {
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            className="text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700"
+                            className="text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 hover:text-emerald-700 dark:hover:text-emerald-300"
                             title="Aktifkan Kembali Pegawai"
                             aria-label={`Aktifkan ${p.nama}`}
                             onClick={async () => {

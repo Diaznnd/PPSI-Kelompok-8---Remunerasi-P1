@@ -298,7 +298,7 @@ export default function PersiapanPerhitunganPage() {
                       <h4 className="font-semibold text-sm text-amber-900 dark:text-amber-200">
                         Perhitungan P1 Terkunci: Menunggu Persetujuan PJ Unit
                       </h4>
-                      <Badge variant="outline" className="border-amber-300 bg-amber-100 text-amber-800 font-semibold">
+                      <Badge variant="outline" className="border-amber-300 dark:border-amber-700/70 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-semibold">
                         Menunggu Approval
                       </Badge>
                     </div>
@@ -319,7 +319,7 @@ export default function PersiapanPerhitunganPage() {
                       <h4 className="font-semibold text-sm text-red-900 dark:text-red-200">
                         Perhitungan P1 Diblokir: Rekap Presensi Ditolak
                       </h4>
-                      <Badge variant="outline" className="border-red-300 bg-red-100 text-red-800 font-semibold">
+                      <Badge variant="outline" className="border-red-300 dark:border-red-700/70 bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200 font-semibold">
                         Ditolak PJ Unit
                       </Badge>
                     </div>
@@ -340,7 +340,7 @@ export default function PersiapanPerhitunganPage() {
                       <h4 className="font-semibold text-sm text-emerald-900 dark:text-emerald-200">
                         Rekap Presensi Telah Disetujui PJ Unit (Siap Hitung)
                       </h4>
-                      <Badge variant="outline" className="border-emerald-300 bg-emerald-100 text-emerald-800 font-semibold">
+                      <Badge variant="outline" className="border-emerald-300 dark:border-emerald-700/70 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 font-semibold">
                         Disetujui
                       </Badge>
                     </div>
@@ -355,13 +355,13 @@ export default function PersiapanPerhitunganPage() {
             {statusApproval === "belum_ada" && (
               <div className="rounded-xl border border-slate-300 bg-slate-50/80 p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/40">
                 <div className="flex items-start gap-3">
-                  <AlertTriangle className="mt-0.5 size-5 shrink-0 text-slate-500" />
+                  <AlertTriangle className="mt-0.5 size-5 shrink-0 text-slate-500 dark:text-slate-400" />
                   <div className="flex-1 space-y-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h4 className="font-semibold text-sm text-slate-800 dark:text-slate-200">
                         Presensi Belum Tersedia
                       </h4>
-                      <Badge variant="outline" className="border-slate-300 bg-slate-100 text-slate-800 font-semibold">
+                      <Badge variant="outline" className="border-slate-300 dark:border-border bg-slate-100 dark:bg-muted text-slate-800 dark:text-slate-100 font-semibold">
                         Belum Diunggah
                       </Badge>
                     </div>
@@ -405,7 +405,7 @@ export default function PersiapanPerhitunganPage() {
                     <li key={c.label} className="flex items-center justify-between gap-4 px-5 py-3.5">
                       <span className="flex items-center gap-2">
                         {c.siap ? (
-                          <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+                          <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         ) : (
                           <XCircle className="size-4 text-rose-500 shrink-0" />
                         )}
@@ -665,7 +665,7 @@ export default function PersiapanPerhitunganPage() {
                       • Data dikunci demi menjaga keutuhan hasil perhitungan.
                     </p>
                   </div>
-                  <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 gap-1">
+                  <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 gap-1">
                     <Lock className="size-3" /> Terkunci ({pengajuanInfo?.nomor_pengajuan || "-"})
                   </Badge>
                 </Panel>

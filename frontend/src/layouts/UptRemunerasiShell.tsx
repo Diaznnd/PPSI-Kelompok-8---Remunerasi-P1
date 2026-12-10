@@ -1,7 +1,6 @@
 import { useState } from "react"
 import {
   Activity,
-  Bell,
   Calendar,
   CheckCheck,
   ClipboardList,
@@ -45,7 +44,6 @@ export const NAV_UPT: { to: string; label: string; icon: LucideIcon; grup: strin
 
   { to: "/upt-remunerasi/akun", label: "Akun & Hak Akses", icon: ShieldCheck, grup: "SISTEM & KEAMANAN" },
   { to: "/upt-remunerasi/audit", label: "Jejak Audit", icon: ClipboardList, grup: "SISTEM & KEAMANAN" },
-  { to: "/upt-remunerasi/notifikasi", label: "Notifikasi Sistem", icon: Bell, grup: "SISTEM & KEAMANAN" },
 ]
 
 export default function UptRemunerasiShell() {

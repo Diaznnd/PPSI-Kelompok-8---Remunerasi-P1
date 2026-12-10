@@ -51,8 +51,6 @@ interface LembarVerifikasiPayload {
     total_gross: number
     total_potongan: number
     total_bruto: number
-    total_pajak: number
-    total_netto: number
     bendahara: string
     verifikator: string
     tanggal_diajukan: string
@@ -209,10 +207,10 @@ export default function LembarVerifikasiPage() {
       {/* Layout 2 Kolom: Kiri Preview Surat, Kanan Informasi Pengajuan */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] items-start">
         {/* KIRI: PREVIEW SURAT VERIFIKASI */}
-        <div className="rounded-xl border bg-slate-100/80 p-4 sm:p-6 overflow-x-auto print:border-0 print:bg-white print:p-0">
+        <div className="rounded-xl border bg-slate-100/80 dark:bg-muted p-4 sm:p-6 overflow-x-auto print:border-0 print:bg-white print:p-0">
           <div
             id="lembar-verifikasi-surat"
-            className="mx-auto w-full max-w-[210mm] min-h-[270mm] bg-white p-10 sm:p-14 text-black font-serif shadow-md border border-slate-200 leading-relaxed"
+            className="tema-kertas mx-auto w-full max-w-[210mm] min-h-[270mm] bg-white dark:bg-card p-10 sm:p-14 text-black font-serif shadow-md border border-slate-200 dark:border-border leading-relaxed"
           >
             {/* KOP SURAT */}
             <div className="flex items-start gap-4 border-b-2 border-black pb-3">
@@ -250,7 +248,7 @@ export default function LembarVerifikasiPage() {
                 {data.judul || "LEMBAR VERIFIKASI"}
               </h2>
               {data.pengajuan.nomor_pengajuan && (
-                <p className="text-xs font-sans text-gray-600 mt-1">
+                <p className="text-xs font-sans text-gray-600 dark:text-slate-300 mt-1">
                   Nomor: {data.pengajuan.nomor_pengajuan}
                 </p>
               )}
@@ -369,13 +367,13 @@ export default function LembarVerifikasiPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Total Potongan</span>
-                    <span className="font-medium tabular-nums text-rose-700">
+                    <span className="font-medium tabular-nums text-rose-700 dark:text-rose-300">
                       -{rupiah(data.ringkasan.total_potongan)}
                     </span>
                   </div>
                   <div className="flex justify-between border-t pt-2">
                     <span className="font-bold text-foreground">Total P1 Bruto</span>
-                    <span className="font-bold tabular-nums text-emerald-700">
+                    <span className="font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
                       {rupiah(data.ringkasan.total_bruto)}
                     </span>
                   </div>
@@ -403,7 +401,7 @@ export default function LembarVerifikasiPage() {
                     <p className="text-[11px] text-muted-foreground">NIP. {data.pejabat.nip}</p>
                   </div>
                   {data.ringkasan.tanggal_disahkan !== "-" && (
-                    <div className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800 border border-emerald-200">
+                    <div className="flex items-center gap-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/60">
                       <CheckCircle2 className="size-4 shrink-0" />
                       <span>Disahkan pada {data.ringkasan.tanggal_disahkan}</span>
                     </div>

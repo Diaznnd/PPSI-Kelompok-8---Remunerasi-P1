@@ -337,8 +337,8 @@ export default function BuatUsulanPage() {
       />
 
       {editId && catatanPenolakan && (
-        <div className="mb-5 flex gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900">
-          <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600" />
+        <div className="mb-5 flex gap-2.5 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 p-4 text-xs text-rose-900 dark:text-rose-200">
+          <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600 dark:text-rose-400" />
           <div>
             <p className="font-semibold">Catatan Perbaikan dari Penanggung Jawab Unit</p>
             <p className="mt-0.5">{catatanPenolakan}</p>
@@ -570,7 +570,7 @@ export default function BuatUsulanPage() {
                     value={selectedJabatan ? `${selectedJabatan.kode_grade}` : "Otomatis setelah pilih jabatan"}
                     className="pr-8 font-medium"
                   />
-                  <ShieldCheck className="pointer-events-none absolute right-2.5 size-4 text-emerald-600" />
+                  <ShieldCheck className="pointer-events-none absolute right-2.5 size-4 text-emerald-600 dark:text-emerald-400" />
                 </div>
               </Bidang>
             </div>
@@ -799,7 +799,7 @@ export default function BuatUsulanPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
-              <AlertCircle className="size-5 text-rose-600" />
+              <AlertCircle className="size-5 text-rose-600 dark:text-rose-400" />
               Lengkapi Data Usulan
             </DialogTitle>
           </DialogHeader>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowLeft, Calculator, Calendar, Download, Eye, FileText, Loader2, Search, ShieldCheck, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react"
+import { ArrowLeft, Calculator, Calendar, Download, Eye, FileText, Loader2, Search, TrendingDown, TrendingUp, Users, Wallet } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/context/AuthContext"
 import { Badge } from "@/components/ui/badge"
@@ -11,7 +11,7 @@ import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { bendaharaService } from "@/services/bendaharaService"
 import { pjUnitService } from "@/services/pjUnitService"
 import { rupiah } from "@/lib/format"
-import { buatDaftarPeriode, getPeriodeSekarang } from "@/lib/periode"
+import { buatDaftarPeriode, getPeriodeSekarang, labelKeKodePeriode } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 
 type TrenBrutoItem = {
@@ -140,9 +140,7 @@ export default function RekapitulasiPage() {
       toast.error("Tidak ada data rekapitulasi P1 untuk diekspor.")
       return
     }
-    const periodeKode =
-      periodeList.find((p) => p.label === periode)?.kode ||
-      (/^\d{4}-\d{2}$/.test(periode) ? periode : getPeriodeSekarang().kode)
+    const periodeKode = labelKeKodePeriode(periode)
 
     try {
       setDownloadingExcel(true)
@@ -200,7 +198,7 @@ export default function RekapitulasiPage() {
                 {downloadingExcel ? (
                   <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  <Download className="size-3.5 text-emerald-600" />
+                  <Download className="size-3.5 text-emerald-600 dark:text-emerald-400" />
                 )}
                 Ekspor Excel (.xlsx)
               </Button>
@@ -235,7 +233,7 @@ export default function RekapitulasiPage() {
                   ))}
                 </div>
 
-                <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700 text-[11px]">
+                <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 text-slate-700 dark:text-slate-200 text-[11px]">
                   Ringkasan Bruto P1
                 </Badge>
               </div>
@@ -272,7 +270,7 @@ export default function RekapitulasiPage() {
                       </SelectContent>
                     </Select>
                     {pengajuanInfo?.nomor && (
-                      <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700 text-[11px]">
+                      <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 text-slate-700 dark:text-slate-200 text-[11px]">
                         {pengajuanInfo.nomor}
                       </Badge>
                     )}
@@ -305,7 +303,7 @@ export default function RekapitulasiPage() {
                 <Panel className="p-5">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-[11px] font-medium text-muted-foreground">Total Pegawai P1</p>
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300">
                       <Users className="size-4" />
                     </span>
                   </div>
@@ -327,22 +325,22 @@ export default function RekapitulasiPage() {
                 <Panel className="p-5">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-[11px] font-medium text-muted-foreground">Total Pengurangan P1</p>
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400">
                       <TrendingDown className="size-4" />
                     </span>
                   </div>
-                  <p className="mt-2 text-lg font-bold tabular-nums text-rose-700">
+                  <p className="mt-2 text-lg font-bold tabular-nums text-rose-700 dark:text-rose-300">
                     -{rupiah(ringkasan.pengurangan || 0)}
                   </p>
                   <p className="mt-1 text-[11px] text-muted-foreground">TL, PSW, Cuti &amp; Alfa</p>
                 </Panel>
 
-                <Panel className="border-emerald-200 bg-emerald-50/40 p-5 dark:bg-emerald-950/20">
+                <Panel className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 p-5 dark:bg-emerald-950/20">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
                       Total Bruto P1
                     </p>
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
                       <Wallet className="size-4" />
                     </span>
                   </div>
@@ -356,17 +354,17 @@ export default function RekapitulasiPage() {
               </div>
             ) : tab === "tahunan" ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Panel className="border-emerald-200 bg-emerald-50/40 p-5">
+                <Panel className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/40 p-5">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-[11px] font-semibold text-emerald-800">Akumulasi Bruto P1 ({tahunAktif})</p>
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                    <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">Akumulasi Bruto P1 ({tahunAktif})</p>
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
                       <Wallet className="size-4" />
                     </span>
                   </div>
-                  <p className="mt-2 text-xl font-bold tabular-nums text-emerald-800">
+                  <p className="mt-2 text-xl font-bold tabular-nums text-emerald-800 dark:text-emerald-200">
                     {rupiah(ringkasanTahunan.totalTahun)}
                   </p>
-                  <p className="mt-1 text-[11px] text-emerald-700/80">Total realisasi P1 setahun</p>
+                  <p className="mt-1 text-[11px] text-emerald-700/80 dark:text-emerald-300">Total realisasi P1 setahun</p>
                 </Panel>
 
                 <Panel className="p-5">
@@ -387,7 +385,7 @@ export default function RekapitulasiPage() {
                 <Panel className="p-5">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-[11px] font-medium text-muted-foreground">Realisasi P1 Tertinggi</p>
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300">
                       <TrendingUp className="size-4" />
                     </span>
                   </div>
@@ -400,7 +398,7 @@ export default function RekapitulasiPage() {
                 <Panel className="p-5">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-[11px] font-medium text-muted-foreground">Cakupan Periode</p>
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300">
                       <Calendar className="size-4" />
                     </span>
                   </div>
@@ -443,7 +441,7 @@ export default function RekapitulasiPage() {
                           </Badge>
                         </td>
                         <td className="px-4 py-3.5 text-center tabular-nums">{p.jumlah_pegawai} org</td>
-                        <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-emerald-800">
+                        <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-emerald-800 dark:text-emerald-200">
                           {rupiah(p.total_bruto || 0)}
                         </td>
                         <td className="px-4 py-3.5 text-muted-foreground">{p.diajukan_pada}</td>
@@ -481,15 +479,13 @@ export default function RekapitulasiPage() {
                       <th className="px-4 py-3">Jabatan &amp; Grade</th>
                       <th className="px-4 py-3 text-right">Remunerasi P1 Awal</th>
                       <th className="px-4 py-3 text-right">Pengurangan Kehadiran</th>
-                      <th className="px-4 py-3 text-right">Jumlah Bruto P1</th>
-                      <th className="px-4 py-3 text-right">Pajak PPh 21</th>
-                      <th className="px-4 py-3 text-right font-bold text-emerald-800">Jumlah Netto P1</th>
+                      <th className="px-4 py-3 text-right font-bold text-emerald-800 dark:text-emerald-200">Jumlah Bruto P1</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
                     {filteredRows.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="py-10 text-center text-muted-foreground">
+                        <td colSpan={5} className="py-10 text-center text-muted-foreground">
                           Tidak ada data rekapitulasi P1 untuk periode {periode}.
                         </td>
                       </tr>
@@ -505,7 +501,7 @@ export default function RekapitulasiPage() {
                           <p className="text-[10px] text-muted-foreground">{item.grade}</p>
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums">{rupiah(item.remP1 || 0)}</td>
-                        <td className="px-4 py-3 text-right tabular-nums text-rose-600">
+                        <td className="px-4 py-3 text-right tabular-nums text-rose-600 dark:text-rose-400">
                           -{rupiah(item.pengurangan || 0)}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums font-medium">{rupiah(item.bruto || 0)}</td>
@@ -543,11 +539,11 @@ export default function RekapitulasiPage() {
                           </td>
                           <td className="px-5 py-3">
                             {nilai > 0 ? (
-                              <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700 text-[11px]">
+                              <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[11px]">
                                 Tercatat
                               </Badge>
                             ) : (
-                              <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-500 text-[11px]">
+                              <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 text-slate-500 dark:text-slate-400 text-[11px]">
                                 Belum ada data P1
                               </Badge>
                             )}
@@ -569,7 +565,7 @@ export default function RekapitulasiPage() {
                     <p className="text-xs text-muted-foreground">Tahun {tahunAktif} (dalam Juta Rupiah)</p>
                   </div>
                   {trenData.some((d) => Number(d[TREN_DATA_KEY] || 0) > 0) && (
-                    <span className="rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700">
+                    <span className="rounded-md bg-emerald-50 dark:bg-emerald-950/40 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                       Puncak: {ringkasanTahunan.puncak.bulan} ({ringkasanTahunan.puncak.total_bruto_juta.toLocaleString("id-ID", { maximumFractionDigits: 2 })} jt)
                     </span>
                   )}

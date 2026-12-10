@@ -514,7 +514,7 @@ export default function AkunHakAksesPage() {
               )}
             </div>
             {isPegawaiInactive && (
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 w-fit">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800/60 w-fit">
                 <AlertTriangle className="size-3 shrink-0" />
                 <span>Pegawai berstatus Nonaktif di kepegawaian</span>
               </div>
@@ -542,19 +542,19 @@ export default function AkunHakAksesPage() {
       header: "Peran Akses",
       cell: (item) => (
         <div className="flex flex-wrap gap-1.5">
-          <Badge variant="outline" className="border-slate-300 bg-slate-100 text-slate-700 text-[11px]">
+          <Badge variant="outline" className="border-slate-300 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 text-[11px]">
             Pegawai
           </Badge>
           {item.peranTambahan && (
             <Badge
               className={`text-[11px] ${
                 item.peranTambahan === "UPT Remunerasi"
-                  ? "bg-purple-100 text-purple-800 border border-purple-200"
+                  ? "bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-800/60"
                   : item.peranTambahan === "Verifikator"
-                  ? "bg-sky-100 text-sky-800 border border-sky-200"
+                  ? "bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-800/60"
                   : item.peranTambahan === "Bendahara Unit"
-                  ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                  : "bg-amber-100 text-amber-800 border border-amber-200"
+                  ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/60"
+                  : "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/60"
               }`}
             >
               {item.peranTambahan}
@@ -608,7 +608,7 @@ export default function AkunHakAksesPage() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 px-2 text-xs text-slate-600 hover:text-foreground"
+              className="h-8 px-2 text-xs text-slate-600 dark:text-slate-300 hover:text-foreground"
               onClick={() => {
                 setSelectedAkun(item)
                 setIsResetOpen(true)
@@ -625,8 +625,8 @@ export default function AkunHakAksesPage() {
                 item.status === "aktif"
                   ? isSelf
                     ? "text-muted-foreground/40 cursor-not-allowed"
-                    : "text-rose-600 hover:bg-rose-50"
-                  : "text-emerald-600 hover:bg-emerald-50"
+                    : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                  : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
               }`}
               disabled={isSelf && item.status === "aktif"}
               onClick={() => {
@@ -833,6 +833,7 @@ export default function AkunHakAksesPage() {
           setIsAddOpen(open)
           if (!open) resetAddForm()
         }}
+        size="xl"
         title="Tambah Akun Pengguna Baru"
         description="Lengkapi tahapan pendaftaran akun untuk pegawai universitas."
         footer={
@@ -874,8 +875,8 @@ export default function AkunHakAksesPage() {
             </div>
 
             {addErrors.pegawai && (
-              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs">
-                <AlertCircle className="size-4 shrink-0 text-rose-600" />
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 text-xs">
+                <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
                 <span>{addErrors.pegawai}</span>
               </div>
             )}
@@ -905,7 +906,7 @@ export default function AkunHakAksesPage() {
                     </div>
                     <div>
                       {hasAccount ? (
-                        <Badge variant="outline" className="text-[10px] bg-slate-100 text-slate-600">
+                        <Badge variant="outline" className="text-[10px] bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300">
                           Sudah ada akun
                         </Badge>
                       ) : isSelected ? (
@@ -939,7 +940,7 @@ export default function AkunHakAksesPage() {
                 className={`mt-1 h-9 text-xs font-mono ${addErrors.email ? "border-rose-500" : ""}`}
                 placeholder="nama.pegawai@unand.ac.id"
               />
-              {addErrors.email && <p className="mt-1 text-xs text-rose-600">{addErrors.email}</p>}
+              {addErrors.email && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{addErrors.email}</p>}
               <p className="mt-1 text-[11px] text-muted-foreground">
                 Email institusi digunakan sebagai ID login resmi dan penerima tautan aktivasi.
               </p>
@@ -951,7 +952,7 @@ export default function AkunHakAksesPage() {
                   type="checkbox"
                   checked={newKirimUndangan}
                   onChange={(e) => setNewKirimUndangan(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 text-primary focus:ring-primary size-4"
+                  className="mt-0.5 rounded border-slate-300 dark:border-border text-primary focus:ring-primary size-4"
                 />
                 <div>
                   <span className="text-xs font-semibold text-foreground">Kirim Undangan Aktivasi Langsung</span>
@@ -961,8 +962,8 @@ export default function AkunHakAksesPage() {
                 </div>
               </label>
 
-              <div className="border-t pt-3 flex items-start gap-2 text-xs text-amber-800 bg-amber-50/70 p-2.5 rounded border border-amber-200">
-                <AlertCircle className="size-4 shrink-0 text-amber-600 mt-0.5" />
+              <div className="border-t pt-3 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-200 bg-amber-50/70 dark:bg-amber-950/40 p-2.5 rounded border border-amber-200 dark:border-amber-800/60">
+                <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
                 <span>
                   <strong>Ketentuan Keamanan:</strong> Tidak ada pembuatan kata sandi manual oleh admin. Pengguna wajib
                   membuat kata sandi pribadi saat login pertama kali melalui tautan aktivasi.
@@ -1018,7 +1019,7 @@ export default function AkunHakAksesPage() {
                     </option>
                   ))}
                 </select>
-                {addErrors.unit && <p className="mt-1 text-xs text-rose-600">{addErrors.unit}</p>}
+                {addErrors.unit && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{addErrors.unit}</p>}
                 <p className="mt-1 text-[11px] text-muted-foreground">
                   Peran {newPeranTambahan} dibatasi hanya dapat mengakses data pada unit kerja ini.
                 </p>
@@ -1061,7 +1062,7 @@ export default function AkunHakAksesPage() {
                 )}
 
                 <span>Status Aktivasi:</span>
-                <span className="text-emerald-700 font-medium">
+                <span className="text-emerald-700 dark:text-emerald-300 font-medium">
                   {newKirimUndangan ? "Undangan Aktivasi akan dikirim" : "Aktivasi Manual"}
                 </span>
               </div>
@@ -1094,8 +1095,8 @@ export default function AkunHakAksesPage() {
         {selectedAkun && (
           <div className="space-y-4 text-xs">
             {editError && (
-              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-                <AlertCircle className="size-4 shrink-0 text-rose-600" />
+              <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 text-xs flex items-center gap-2">
+                <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
                 <span>{editError}</span>
               </div>
             )}
@@ -1148,8 +1149,8 @@ export default function AkunHakAksesPage() {
               </div>
             )}
 
-            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-amber-900 text-[11px] flex items-start gap-2">
-              <AlertTriangle className="size-4 shrink-0 text-amber-600 mt-0.5" />
+            <div className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/40 p-3 text-amber-900 dark:text-amber-200 text-[11px] flex items-start gap-2">
+              <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
               <span>
                 <strong>Dampak Perubahan:</strong> Menu sidebar dan wewenang pengguna akan berubah secara instan pada
                 sesi aktif berikutnya.
@@ -1185,6 +1186,7 @@ export default function AkunHakAksesPage() {
       <FormDialog
         open={isImportOpen}
         onOpenChange={setIsImportOpen}
+        size="xl"
         title="Impor Massal Akun Pengguna"
         description="Unggah berkas CSV atau XLSX untuk mendaftarkan akun pegawai dalam jumlah banyak."
         footer={
@@ -1220,8 +1222,8 @@ export default function AkunHakAksesPage() {
               <span className="text-[11px] text-muted-foreground">2 Valid • 2 Gagal</span>
             </div>
 
-            <div className="rounded-lg border overflow-hidden">
-              <table className="w-full text-left text-[11px]">
+            <div className="rounded-lg border overflow-x-auto">
+              <table className="w-full min-w-[36rem] text-left text-[11px]">
                 <thead className="bg-muted/50 text-muted-foreground font-medium">
                   <tr>
                     <th className="p-2 w-12 text-center">Baris</th>
@@ -1233,7 +1235,7 @@ export default function AkunHakAksesPage() {
                 </thead>
                 <tbody className="divide-y">
                   {mockImportPreview.map((row) => (
-                    <tr key={row.baris} className={row.status === "valid" ? "bg-emerald-50/30" : "bg-rose-50/30"}>
+                    <tr key={row.baris} className={row.status === "valid" ? "bg-emerald-50/30 dark:bg-emerald-950/40" : "bg-rose-50/30 dark:bg-rose-950/40"}>
                       <td className="p-2 text-center font-mono">{row.baris}</td>
                       <td className="p-2 font-medium">
                         {row.nama}
@@ -1243,11 +1245,11 @@ export default function AkunHakAksesPage() {
                       <td className="p-2">{row.peran}</td>
                       <td className="p-2">
                         {row.status === "valid" ? (
-                          <span className="flex items-center gap-1 text-emerald-700 font-semibold">
+                          <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold">
                             <CheckCircle2 className="size-3" /> Siap Impor
                           </span>
                         ) : (
-                          <span className="flex items-center gap-1 text-rose-700 font-semibold" title={row.keterangan}>
+                          <span className="flex items-center gap-1 text-rose-700 dark:text-rose-300 font-semibold" title={row.keterangan}>
                             <AlertCircle className="size-3" /> {row.keterangan}
                           </span>
                         )}

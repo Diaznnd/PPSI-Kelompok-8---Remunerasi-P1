@@ -291,7 +291,7 @@ export default function DataPegawaiPage() {
                   label: "Grade & Status",
                   value: (
                     <span className="inline-flex items-center gap-2">
-                      <span className="font-mono font-semibold text-emerald-700">
+                      <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">
                         {selectedPegawai.kodeGrade || `Grade ${selectedPegawai.grade}`}
                       </span>
                       <StatusBadge status={selectedPegawai.statusAktif} />
@@ -329,7 +329,7 @@ export default function DataPegawaiPage() {
                       },
                       {
                         label: "Peran Tambahan",
-                        value: <span className="text-emerald-700">{relatedAkun.peranTambahan || "Tidak ada"}</span>,
+                        value: <span className="text-emerald-700 dark:text-emerald-300">{relatedAkun.peranTambahan || "Tidak ada"}</span>,
                       },
                     ]}
                   />

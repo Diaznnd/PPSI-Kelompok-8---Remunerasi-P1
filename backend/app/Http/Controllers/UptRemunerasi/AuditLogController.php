@@ -4,6 +4,7 @@ namespace App\Http\Controllers\UptRemunerasi;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Services\AuditLogFormatter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -12,7 +13,7 @@ class AuditLogController extends Controller
     protected function authorizeUpt(Request $request): void
     {
         $user = $request->user();
-        if (!$user || !$user->hasRole('upt_remunerasi')) {
+        if (! $user || ! $user->hasRole('upt_remunerasi')) {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang sebagai UPT Remunerasi.');
         }
     }
@@ -20,14 +21,14 @@ class AuditLogController extends Controller
     /**
      * Menampilkan daftar jejak audit aktivitas sistem
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, AuditLogFormatter $formatter): JsonResponse
     {
         $this->authorizeUpt($request);
 
-        $query = AuditLog::with(['pegawai.unitKerja', 'unitKerja']);
+        $query = AuditLog::query();
 
         if ($request->filled('aksi')) {
-            $query->where('aksi', 'like', '%' . $request->query('aksi') . '%');
+            $query->where('aksi', 'like', '%'.$request->query('aksi').'%');
         }
 
         if ($request->filled('q')) {
@@ -40,20 +41,12 @@ class AuditLogController extends Controller
             });
         }
 
-        $logs = $query->latest('id')->paginate(20)->through(fn ($a) => [
-            'id' => $a->id,
-            'aktor' => $a->pegawai?->nama ?? ($a->NIP ?? 'Sistem'),
-            'nip' => $a->NIP,
-            'unit' => $a->unitKerja?->nama ?? '-',
-            'aksi' => $a->aksi,
-            'objek_type' => $a->objek_type,
-            'objek_id' => $a->objek_id,
-            'nilai_sebelum' => $a->nilai_sebelum,
-            'nilai_sesudah' => $a->nilai_sesudah,
-            'alasan' => $a->alasan,
-            'waktu' => $a->created_at?->translatedFormat('d F Y, H.i') ?? $a->dicatat_at?->translatedFormat('d F Y, H.i'),
-        ]);
+        $data = $formatter->format($query->orderByDesc('dicatat_at')->orderByDesc('id')->get());
 
-        return response()->json($logs);
+        return response()->json([
+            'status' => 'success',
+            'total' => $data->count(),
+            'data' => $data->all(),
+        ]);
     }
 }

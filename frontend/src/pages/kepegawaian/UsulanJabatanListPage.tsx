@@ -106,7 +106,6 @@ export default function UsulanJabatanListPage() {
     }
   }
 
-  const hitung = (s: StatusUsulan) => usulan.filter((u) => u.status === s).length
   const kembali = usulan.filter((u) => u.status === "Dikembalikan")
   const rows = useMemo(() => {
     let filtered = usulan
@@ -205,8 +204,8 @@ export default function UsulanJabatanListPage() {
         </Panel>
 
         {usulan.filter(u => u.status === "Ditolak PJ Unit" || u.status === "Dikembalikan").length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
-            <div className="flex gap-2 text-xs text-red-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 p-4">
+            <div className="flex gap-2 text-xs text-red-800 dark:text-red-200">
               <XCircle className="mt-0.5 size-4 shrink-0" />
               <div>
                 <p className="font-semibold">
@@ -220,7 +219,7 @@ export default function UsulanJabatanListPage() {
               </div>
             </div>
             {kembali.length > 0 && (
-              <Button asChild variant="outline" size="sm" className="border-red-300 text-red-700 hover:bg-red-100">
+              <Button asChild variant="outline" size="sm" className="border-red-300 dark:border-red-700/70 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40">
                 <Link to={`/kepegawaian/usulan/${kembali[0].rawId}`}>Perbaiki Sekarang</Link>
               </Button>
             )}
@@ -304,16 +303,16 @@ export default function UsulanJabatanListPage() {
                             SPMT
                           </span>
                         )}
-                        {!u.dokumen_sk && !u.dokumen_spmt && <span className="text-amber-600">Belum ada</span>}
+                        {!u.dokumen_sk && !u.dokumen_spmt && <span className="text-amber-600 dark:text-amber-400">Belum ada</span>}
                       </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline" className={cn("text-[10px] px-2 py-0.5", warnaUsulan[u.status] || "border-slate-200 bg-slate-100 text-slate-700")}>
+                        <Badge variant="outline" className={cn("text-[10px] px-2 py-0.5", warnaUsulan[u.status] || "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200")}>
                           {u.status}
                         </Badge>
                         {u.isMutasiMasuk && (
-                          <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px] px-1.5 py-0.5">
+                          <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-[10px] px-1.5 py-0.5">
                             Mutasi Masuk
                           </Badge>
                         )}
@@ -336,7 +335,7 @@ export default function UsulanJabatanListPage() {
                               variant="outline"
                               disabled={processingId === (u.rawId || u.id)}
                               onClick={() => handleTolakMutasi(u.rawId || u.id)}
-                              className="h-7 px-2 text-[11px] text-rose-700 border-rose-200 hover:bg-rose-50"
+                              className="h-7 px-2 text-[11px] text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                             >
                               Tolak
                             </Button>

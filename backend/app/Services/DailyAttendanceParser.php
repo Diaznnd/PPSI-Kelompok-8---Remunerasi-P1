@@ -31,6 +31,8 @@ class DailyAttendanceParser
                     'jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4,
                     'mei' => 5, 'jun' => 6, 'jul' => 7, 'agu' => 8,
                     'sep' => 9, 'okt' => 10, 'nov' => 11, 'des' => 12,
+                    // Singkatan bahasa Inggris dari ekspor mesin absensi
+                    'may' => 5, 'aug' => 8, 'oct' => 10, 'dec' => 12,
                 ];
 
                 $monthLower = strtolower($matches[1]);
@@ -79,6 +81,7 @@ class DailyAttendanceParser
         $totalMenitTerlambat = 0;
         $totalMenitPulangCepat = 0;
         $dailyCells = [];
+        $tanpaJamPulang = [];
 
         // Hitung hari kerja aktual (Senin-Jumat)
         $hariKerja = 0;
@@ -113,6 +116,11 @@ class DailyAttendanceParser
                     $hadir++;
                     break;
                 case 'TD':
+                    // TD pada berkas mesin absensi = Tidak Datang (tanpa keterangan) → dihitung alpa.
+                    // Bila sebenarnya dinas luar, dikoreksi menjadi DL melalui pengaduan/koreksi harian.
+                    $alfa++;
+                    break;
+                case 'DL':
                     $hadir++;
                     $tugasDinas++;
                     break;
@@ -171,6 +179,12 @@ class DailyAttendanceParser
                     }
                 }
 
+                // Tidak absen pulang: sel berformat "IN hh:mm" tanpa "OUT hh:mm" → hanya ditandai perlu tindakan (tanpa potongan PSW).
+                // Sel jam tunggal (format Rekap Presensi V2, mis. "06:43") memang tidak memuat jam pulang, jadi tidak ditandai.
+                if ($outTime === null && self::tanpaJamPulang($rawValue)) {
+                    $tanpaJamPulang[] = Carbon::create($year, $month, $day)->format('Y-m-d');
+                }
+
                 if ($outTime !== null) {
                     $earlyMin = (16 * 60) - $outTime; // Standar pulang 16:00
                     if ($earlyMin > 0) {
@@ -214,8 +228,18 @@ class DailyAttendanceParser
             'jam_masuk' => null,
             'jam_pulang' => null,
             'daily_cells' => $dailyCells,
+            'tanpa_jam_pulang' => $tanpaJamPulang,
             'is_complete' => ($hadir + $tidakHadir + $totalCuti + $off) >= $hariKerja,
         ];
+    }
+
+    /**
+     * Sel tendik yang mencatat jam masuk ("IN hh:mm") tetapi tidak mencatat jam pulang ("OUT hh:mm").
+     */
+    public static function tanpaJamPulang(string $value): bool
+    {
+        return preg_match('/\bIN\s+\d{1,2}:\d{2}/i', $value) === 1
+            && preg_match('/\bOUT\s+\d{1,2}:\d{2}/i', $value) !== 1;
     }
 
     /**
@@ -248,9 +272,10 @@ class DailyAttendanceParser
     }
 
     /**
-     * Parse status sel harian (Dosen: H, WFH H, TD, A, C, I, S, OFF; Tendik: H(4X)\nWFO\nIN...\nOUT..., HH:MM, TL, TD)
+     * Parse status sel harian (Dosen: H, WFH H, TD, A, C, I, S, OFF; Tendik: H(4X)\nWFO\nIN...\nOUT..., HH:MM, TL, TD).
+     * TD = Tidak Datang (berkas mesin absensi), DL = Dinas Luar / Tugas Dinas (hasil koreksi).
      */
-    private static function parseAttendanceStatus(string $value): string
+    public static function parseAttendanceStatus(string $value): string
     {
         $value = trim($value);
         if ($value === '' || $value === '-') {
@@ -274,11 +299,16 @@ class DailyAttendanceParser
         if ($upper === 'WFH H' || str_starts_with($upper, 'WFH H') || str_starts_with($upper, 'WFO H')) {
             return 'H';
         }
-        if ($upper === 'TD' || $upper === 'TL') {
+        if (in_array($upper, ['TD', 'TL', 'DL'], true)) {
             return $upper;
         }
         if (in_array($upper, ['H', 'A', 'C', 'I', 'S', 'OFF', 'LIBUR'], true)) {
             return $upper;
+        }
+
+        // Sel hasil koreksi harian Kepegawaian: "H\nIN 07:30\nOUT 16:00" / "TL\nIN 08:10\nOUT 16:00"
+        if (preg_match('/^(H|TL|TD|DL|A|C|I|S)\s+(IN|OUT)\b/i', $value, $matches)) {
+            return strtoupper($matches[1]);
         }
 
         return '';

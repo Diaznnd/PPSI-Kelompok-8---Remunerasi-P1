@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
-import { ArrowLeft, ExternalLink, Info, Loader2, Paperclip, Send } from "lucide-react"
+import { ArrowLeft, ArrowRight, ExternalLink, Info, Loader2, Paperclip, Send } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -10,6 +10,10 @@ import { Field, PageHeading, Panel } from "@/components/pegawai/shared"
 import { warnaAduan } from "@/components/kepegawaian/warna"
 import { kepegawaianService } from "@/services/kepegawaianService"
 import { api } from "@/lib/api"
+import { STATUS_HARIAN, labelStatusHarian } from "@/lib/absensiHarian"
+import { Input } from "@/components/ui/input"
+
+type RiwayatAduan = { id: number; tipe: string; dari: string; waktu?: string | null; isi: string; lampiran_url?: string | null }
 
 const Sub = ({ t }: { t: string }) => <span className="text-[10px] text-muted-foreground">{t}</span>
 
@@ -22,6 +26,10 @@ export default function TanggapiPengaduanPage() {
   const [tanggapan, setTanggapan] = useState("")
   const [saving, setSaving] = useState(false)
   const [openingFile, setOpeningFile] = useState(false)
+  const [terapkan, setTerapkan] = useState(true)
+  const [statusKoreksi, setStatusKoreksi] = useState("")
+  const [jamMasuk, setJamMasuk] = useState("")
+  const [jamPulang, setJamPulang] = useState("")
 
   useEffect(() => {
     if (!id) {
@@ -33,6 +41,9 @@ export default function TanggapiPengaduanPage() {
       .getPengaduanDetail(id)
       .then((res) => {
         setA(res?.data ?? null)
+        setStatusKoreksi(res?.data?.status_diajukan ?? "")
+        setJamMasuk(res?.data?.jam_masuk_diajukan ?? "")
+        setJamPulang(res?.data?.jam_pulang_diajukan ?? "")
       })
       .catch(() => {
         setA(null)
@@ -80,6 +91,10 @@ export default function TanggapiPengaduanPage() {
   const isDosen = String(presensi?.jenis || "").toLowerCase() === "dosen"
   const terbuka = a.status === "Diajukan"
   const done = a.status === "Diajukan" ? 1 : 3
+  const adaKoreksi = !!a.tanggal_absensi
+  const rekapTerkunci = ["menunggu_approval", "diajukan", "disetujui"].includes(String(presensi?.status_approval ?? ""))
+  const akanTerapkan = adaKoreksi && terapkan && !rekapTerkunci
+  const statusSaatIni = presensi?.status_harian_saat_ini
 
   async function kirim() {
     if (tanggapan.trim().length < 10) return toast.error("Tanggapan minimal 10 karakter.")
@@ -88,11 +103,24 @@ export default function TanggapiPengaduanPage() {
       await kepegawaianService.tanggapiPengaduan(a.raw_id || a.id, {
         tindakan: "selesai",
         tanggapan: tanggapan.trim(),
+        ...(akanTerapkan
+          ? {
+              terapkan_koreksi: true,
+              status_koreksi: statusKoreksi,
+              ...(!isDosen && jamMasuk ? { jam_masuk: jamMasuk } : {}),
+              ...(!isDosen && jamPulang ? { jam_pulang: jamPulang } : {}),
+            }
+          : {}),
       })
-      toast.success("Tanggapan terkirim dan pengaduan diselesaikan.")
-      navigate("/kepegawaian/pengaduan")
+      toast.success(
+        akanTerapkan
+          ? "Absensi harian dikoreksi, ringkasan rekap diperbarui, dan pengaduan diselesaikan."
+          : "Tanggapan terkirim dan pengaduan diselesaikan."
+      )
+      navigate("/kepegawaian/pengaduan?tab=selesai")
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Gagal mengirim tanggapan.")
+      const errs = err?.response?.data?.errors
+      toast.error((errs && (Object.values(errs)[0] as string[])?.[0]) || err?.response?.data?.message || "Gagal mengirim tanggapan.")
     } finally {
       setSaving(false)
     }
@@ -152,7 +180,7 @@ export default function TanggapiPengaduanPage() {
                 disabled={openingFile}
                 className="inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-primary hover:bg-muted/40 transition-colors"
               >
-                <Paperclip className="size-3.5 text-slate-500" />
+                <Paperclip className="size-3.5 text-slate-500 dark:text-slate-400" />
                 <span>{a.lampiran_nama || "Lihat Lampiran Bukti"}</span>
                 <ExternalLink className="size-3" />
               </button>
@@ -202,9 +230,9 @@ export default function TanggapiPengaduanPage() {
                 const text = String(val || "-").trim()
                 const upper = text.toUpperCase()
                 const isOff = upper.startsWith("OFF") || text === "-"
-                const isAbsent = upper === "A"
+                const isAbsent = upper === "A" || upper === "TD"
                 const isLeave = ["C", "I", "S"].includes(upper)
-                const isTd = upper === "TD"
+                const isDl = upper === "DL"
                 return (
                   <div
                     key={tgl}
@@ -212,11 +240,11 @@ export default function TanggapiPengaduanPage() {
                       isOff
                         ? "border-border/60 bg-muted/30 text-muted-foreground"
                         : isAbsent
-                        ? "border-rose-200 bg-rose-50/60 text-rose-800"
+                        ? "border-rose-200 dark:border-rose-800/60 bg-rose-50/60 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200"
                         : isLeave
-                        ? "border-amber-200 bg-amber-50/50 text-amber-900"
-                        : isTd
-                        ? "border-emerald-200 bg-emerald-50/50 text-emerald-900"
+                        ? "border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200"
+                        : isDl
+                        ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200"
                         : "border-border bg-card text-foreground"
                     }`}
                   >
@@ -247,14 +275,117 @@ export default function TanggapiPengaduanPage() {
           )}
         </Panel>
 
+        {adaKoreksi && (
+          <Panel className="space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-semibold">Koreksi Absensi yang Diajukan</h2>
+                <p className="text-xs text-muted-foreground">{a.tanggal_absensi_label}</p>
+              </div>
+              {a.koreksi_diterapkan && (
+                <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+                  Koreksi sudah diterapkan
+                </Badge>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <div className="rounded-lg border bg-muted/40 px-3 py-2">
+                <p className="text-[10px] text-muted-foreground">Tercatat saat ini</p>
+                <p className="font-bold">
+                  {statusSaatIni?.kode || "-"} · {statusSaatIni?.label ?? labelStatusHarian(a.status_tercatat)}
+                </p>
+                {statusSaatIni?.sel && statusSaatIni.sel !== statusSaatIni.kode && (
+                  <p className="whitespace-pre-line text-[10px] text-muted-foreground">{statusSaatIni.sel}</p>
+                )}
+              </div>
+              <ArrowRight className="size-4 text-muted-foreground" />
+              <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
+                <p className="text-[10px] text-muted-foreground">Diajukan pegawai</p>
+                <p className="font-bold text-primary">
+                  {a.status_diajukan} · {a.status_diajukan_label}
+                </p>
+                {a.jam_masuk_diajukan && (
+                  <p className="font-mono text-[10px] text-muted-foreground">
+                    IN {a.jam_masuk_diajukan} · OUT {a.jam_pulang_diajukan ?? "—"}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {terbuka && ["H", "TL"].includes(a.status_diajukan) && (
+              <div className="flex gap-2 rounded-lg border bg-muted/30 p-3 text-[11px] text-muted-foreground">
+                <Info className="mt-0.5 size-4 shrink-0" />
+                <p>
+                  {isDosen
+                    ? "Dosen cukup satu kali presensi untuk dihitung hadir. Pastikan lampiran (foto kegiatan, daftar hadir kuliah, atau bukti lain) menunjukkan kehadiran pada tanggal tersebut."
+                    : "Cocokkan jam yang diklaim pegawai dengan lampiran bukti (tangkapan layar/log mesin presensi, daftar hadir, atau keterangan atasan langsung). Jam yang diterapkan menentukan potongan Terlambat/Pulang Cepat, jadi ubah bila bukti menunjukkan jam berbeda."}
+                </p>
+              </div>
+            )}
+
+            {terbuka && (
+              rekapTerkunci ? (
+                <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+                  <Info className="mt-0.5 size-4 shrink-0" />
+                  <p>
+                    Rekap absensi sedang diajukan ke / sudah disetujui PJ Unit sehingga absensi harian tidak dapat dikoreksi. Batalkan pengajuan rekap di menu <strong>Presensi &amp; Cuti/Izin</strong> bila koreksi masih diperlukan.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3 rounded-lg border p-3">
+                  <label className="flex items-center gap-2 text-xs font-semibold">
+                    <input type="checkbox" checked={terapkan} onChange={(e) => setTerapkan(e.target.checked)} className="size-4 accent-primary" />
+                    Terapkan koreksi ke absensi harian (ringkasan rekap dihitung ulang otomatis)
+                  </label>
+                  {terapkan && (
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="space-y-1">
+                        <p className="text-[11px] text-muted-foreground">Status ditetapkan</p>
+                        <select
+                          value={statusKoreksi}
+                          onChange={(e) => setStatusKoreksi(e.target.value)}
+                          className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
+                        >
+                          {STATUS_HARIAN.map((s) => (
+                            <option key={s.kode} value={s.kode}>
+                              {s.kode} — {s.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {!isDosen && ["H", "TL"].includes(statusKoreksi) && (
+                        <>
+                          <div className="space-y-1">
+                            <p className="text-[11px] text-muted-foreground">Jam masuk{a.jam_masuk_diajukan ? " (diisi dari klaim pegawai)" : " (opsional)"}</p>
+                            <Input type="time" value={jamMasuk} onChange={(e) => setJamMasuk(e.target.value)} className="h-9 text-xs" />
+                          </div>
+                          <div className="space-y-1">
+                            <p className="text-[11px] text-muted-foreground">Jam pulang{a.jam_pulang_diajukan ? " (diisi dari klaim pegawai)" : " (opsional)"}</p>
+                            <Input type="time" value={jamPulang} onChange={(e) => setJamPulang(e.target.value)} className="h-9 text-xs" />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  {!terapkan && (
+                    <p className="text-[11px] text-muted-foreground">Pengaduan akan diselesaikan tanpa mengubah absensi (mis. bukti tidak sah).</p>
+                  )}
+                </div>
+              )
+            )}
+          </Panel>
+        )}
+
         <Panel className="space-y-4">
           <h2 className="font-semibold">Tanggapan & Penyelesaian</h2>
           {terbuka ? (
             <>
-              <div className="flex gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+              <div className="flex gap-2 rounded-lg border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 p-3 text-xs text-sky-900 dark:text-sky-200">
                 <Info className="mt-0.5 size-4 shrink-0" />
                 <p>
-                  Bila terdapat ketidaksesuaian pada rekap kehadiran, perbaiki data di menu <strong>Presensi &amp; Cuti/Izin</strong> terlebih dahulu sebelum rekap disahkan oleh PJ Unit, lalu kirim tanggapan penyelesaian kepada pegawai.
+                  {adaKoreksi
+                    ? "Periksa lampiran bukti dari pegawai. Bila sah, centang \"Terapkan koreksi\" agar absensi tanggal tersebut langsung diperbaiki; bila tidak, hapus centang dan jelaskan alasannya di tanggapan."
+                    : <>Bila terdapat ketidaksesuaian pada rekap kehadiran, perbaiki data di menu <strong>Presensi &amp; Cuti/Izin</strong> terlebih dahulu sebelum rekap disahkan oleh PJ Unit, lalu kirim tanggapan penyelesaian kepada pegawai.</>}
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -269,11 +400,36 @@ export default function TanggapiPengaduanPage() {
               </div>
             </>
           ) : (
-            <div className="space-y-2 text-xs">
+            <div className="space-y-3 text-xs">
               <p>
                 <b>Penanganan:</b> {a.penanganan}
+                {a.diselesaikan && <span className="text-muted-foreground"> · {a.diselesaikan} WIB</span>}
               </p>
-              {a.tanggapan && <p className="rounded-lg bg-muted/60 p-3 text-muted-foreground">Tanggapan ke pegawai: {a.tanggapan}</p>}
+              {Array.isArray(a.riwayat) && a.riwayat.length > 0 ? (
+                <ol className="space-y-2 border-l-2 border-muted pl-4">
+                  {a.riwayat.map((r: RiwayatAduan) => (
+                    <li key={r.id} className="relative">
+                      <span
+                        className={`absolute top-1.5 -left-[21px] size-2.5 rounded-full ${r.tipe === "jawaban" ? "bg-emerald-500" : "bg-primary"}`}
+                      />
+                      <div className={`rounded-lg p-3 ${r.tipe === "jawaban" ? "bg-emerald-50 dark:bg-emerald-950/30" : "bg-muted/60"}`}>
+                        <p className="flex flex-wrap justify-between gap-2 text-[11px] text-muted-foreground">
+                          <span className="font-semibold text-foreground">{r.dari}</span>
+                          {r.waktu && <span>{r.waktu} WIB</span>}
+                        </p>
+                        <p className="mt-1 whitespace-pre-line">{r.isi}</p>
+                        {r.lampiran_url && (
+                          <button type="button" onClick={bukaLampiran} className="mt-1 inline-flex items-center gap-1 text-primary hover:underline">
+                            <Paperclip className="size-3" /> Lihat lampiran
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                a.tanggapan && <p className="rounded-lg bg-muted/60 p-3 text-muted-foreground">Tanggapan ke pegawai: {a.tanggapan}</p>
+              )}
             </div>
           )}
         </Panel>
@@ -282,7 +438,7 @@ export default function TanggapiPengaduanPage() {
       {terbuka && (
         <div className="flex justify-end pt-4">
           <Button onClick={kirim} disabled={tanggapan.trim().length < 10 || saving}>
-            <Send className="mr-1.5 size-4" /> {saving ? "Mengirim..." : "Kirim Tanggapan & Selesaikan"}
+            <Send className="mr-1.5 size-4" /> {saving ? "Mengirim..." : akanTerapkan ? "Terapkan Koreksi & Selesaikan" : "Kirim Tanggapan & Selesaikan"}
           </Button>
         </div>
       )}

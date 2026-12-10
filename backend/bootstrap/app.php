@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CatatAktivitasSesi;
 use App\Http\Middleware\CekPeran;
 use App\Http\Middleware\CheckAbility;
 use App\Http\Middleware\CheckPresensiLock;
@@ -21,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'ability' => CheckAbility::class,
             'presensi.lock' => CheckPresensiLock::class,
         ]);
+
+        // Catat aktivitas pengguna per sesi untuk batas sesi tanpa aktivitas (config sanctum.idle_timeout)
+        $middleware->api(append: [CatatAktivitasSesi::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

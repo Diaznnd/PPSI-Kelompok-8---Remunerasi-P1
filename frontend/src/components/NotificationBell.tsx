@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Bell, CheckCheck, ChevronRight } from "lucide-react"
-import { api } from "@/lib/api"
+import { api, HEADER_LATAR } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -31,7 +31,7 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
 
   const fetchNotif = async () => {
     try {
-      const res = await api.get("/notifikasi", { headers: { "X-Silent-Load": "1" } })
+      const res = await api.get("/notifikasi", { headers: HEADER_LATAR })
       const data = Array.isArray(res.data?.data) ? res.data.data : []
       setItems(data)
       setUnread(Number(res.data?.belum_dibaca ?? data.filter((n: NotifItem) => !n.dibaca).length))
@@ -103,7 +103,7 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
             <button
               type="button"
               onClick={handleMarkAllRead}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 hover:text-emerald-800"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 dark:hover:text-emerald-200"
             >
               <CheckCheck className="size-3.5" /> Tandai dibaca
             </button>
@@ -123,7 +123,7 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
                 onClick={() => handleMarkRead(item)}
                 className={cn(
                   "flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/60",
-                  !item.dibaca && "bg-emerald-50/40"
+                  !item.dibaca && "bg-emerald-50/40 dark:bg-emerald-950/40"
                 )}
               >
                 <span

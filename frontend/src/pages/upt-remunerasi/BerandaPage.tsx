@@ -26,6 +26,7 @@ import { useAuth } from "@/context/AuthContext"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { useToast } from "@/hooks/use-toast"
 import { rupiah } from "@/lib/format"
+import { BannerTunggakanPeriode } from "@/components/BannerTunggakanPeriode"
 
 function MiniStepper({ status }: { status: string }) {
   const step =
@@ -87,8 +88,8 @@ export default function BerandaUptRemunerasiPage() {
     }
   }
 
-  const waitingHitungCount = useMemo(
-    () => dashboard?.statistik?.menunggu_hitung_pajak || 0,
+  const waitingPengesahanCount = useMemo(
+    () => dashboard?.statistik?.menunggu_pengesahan || 0,
     [dashboard]
   )
   const readyAmprahCount = useMemo(
@@ -99,7 +100,7 @@ export default function BerandaUptRemunerasiPage() {
     [dashboard]
   )
   const totalBrutoUniv = useMemo(
-    () => dashboard?.statistik?.total_bruto ?? dashboard?.statistik?.total_netto ?? 0,
+    () => dashboard?.statistik?.total_bruto ?? 0,
     [dashboard]
   )
   const unitMengajukanCount = useMemo(
@@ -114,7 +115,7 @@ export default function BerandaUptRemunerasiPage() {
   const statCards = [
     {
       label: "Menunggu Pengesahan Bruto",
-      value: waitingHitungCount,
+      value: waitingPengesahanCount,
       sub: "Pengajuan Terverifikasi",
       icon: Settings2,
       to: "/upt-remunerasi/hitung",
@@ -164,11 +165,11 @@ export default function BerandaUptRemunerasiPage() {
     }
   }
 
-  const topNettoUnits = useMemo(() => {
+  const topBrutoUnits = useMemo(() => {
     const all = [...(dashboard?.pengajuan_unit || [])]
     all.sort((a: any, b: any) => {
-      const diffNetto = (b.netto || 0) - (a.netto || 0)
-      if (diffNetto !== 0) return diffNetto
+      const diffBruto = (b.total || 0) - (a.total || 0)
+      if (diffBruto !== 0) return diffBruto
       const diffRank = statusRank(b.status) - statusRank(a.status)
       if (diffRank !== 0) return diffRank
       return String(a.unit || "").localeCompare(String(b.unit || ""))
@@ -189,8 +190,8 @@ export default function BerandaUptRemunerasiPage() {
       .sort((a: any, b: any) => {
         const diffRank = statusRank(b.status) - statusRank(a.status)
         if (diffRank !== 0) return diffRank
-        const diffNetto = (b.netto || 0) - (a.netto || 0)
-        if (diffNetto !== 0) return diffNetto
+        const diffBruto = (b.total || 0) - (a.total || 0)
+        if (diffBruto !== 0) return diffBruto
         return String(a.unit || "").localeCompare(String(b.unit || ""))
       })
   }, [statusFilter, dashboard])
@@ -233,14 +234,14 @@ export default function BerandaUptRemunerasiPage() {
 
   if (!dashboard) {
     return (
-      <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-10 text-center space-y-3">
-        <AlertCircle className="mx-auto size-10 text-rose-600" />
-        <h3 className="text-base font-semibold text-rose-900">Gagal Memuat Ringkasan Beranda</h3>
-        <p className="text-xs text-rose-700">Terjadi gangguan koneksi sementara saat mengambil data periode.</p>
+      <div className="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/50 dark:bg-rose-950/40 p-10 text-center space-y-3">
+        <AlertCircle className="mx-auto size-10 text-rose-600 dark:text-rose-400" />
+        <h3 className="text-base font-semibold text-rose-900 dark:text-rose-200">Gagal Memuat Ringkasan Beranda</h3>
+        <p className="text-xs text-rose-700 dark:text-rose-300">Terjadi gangguan koneksi sementara saat mengambil data periode.</p>
         <Button
           variant="outline"
           size="sm"
-          className="gap-2 border-rose-300"
+          className="gap-2 border-rose-300 dark:border-rose-700/70"
           onClick={loadDashboard}
         >
           <RefreshCw className="size-4" /> Muat Ulang
@@ -255,6 +256,8 @@ export default function BerandaUptRemunerasiPage() {
         title={`Selamat datang, ${akun?.nama || "Admin UPT Remunerasi"}`}
         subtitle={`Ringkasan operasional dan tugas UPT Remunerasi untuk periode ${periode}.`}
       />
+
+      <BannerTunggakanPeriode tunggakan={dashboard?.tunggakan_periode} peran="upt_remunerasi" tampilkanUnit />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {statCards.map((card) => {
@@ -299,16 +302,16 @@ export default function BerandaUptRemunerasiPage() {
               </Link>
             </div>
 
-            {topNettoUnits.length === 0 ? (
+            {topBrutoUnits.length === 0 ? (
               <p className="text-xs text-muted-foreground py-12 text-center">
                 Belum ada data unit pada periode ini.
               </p>
             ) : (
               <div className="space-y-3.5">
                 {(() => {
-                  const maxVal = Math.max(1, ...topNettoUnits.map((u: any) => u.netto || 0))
-                  return topNettoUnits.map((unit: any) => {
-                    const value = unit.netto || 0
+                  const maxVal = Math.max(1, ...topBrutoUnits.map((u: any) => u.total || 0))
+                  return topBrutoUnits.map((unit: any) => {
+                    const value = unit.total || 0
                     const widthPct = value > 0 ? Math.max(6, Math.round((value / maxVal) * 100)) : 0
                     return (
                       <div key={unit.unit_id} className="space-y-1.5">
@@ -396,7 +399,7 @@ export default function BerandaUptRemunerasiPage() {
             </div>
 
             <div className="max-h-[340px] overflow-y-auto overflow-x-auto rounded-lg border">
-              <table className="w-full text-xs">
+              <table className="w-full min-w-[32rem] text-xs">
                 <thead className="sticky top-0 z-10 bg-muted/95 text-muted-foreground backdrop-blur-xs">
                   <tr>
                     <th className="p-2.5 text-left font-medium">Unit Kerja</th>
@@ -419,7 +422,7 @@ export default function BerandaUptRemunerasiPage() {
                           <div className="flex items-center gap-2">
                             <span>{u.unit}</span>
                             {u.status === "draft" && (
-                              <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 text-[10px]">
+                              <Badge variant="outline" className="border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-[10px]">
                                 Belum Mengajukan
                               </Badge>
                             )}
@@ -438,15 +441,15 @@ export default function BerandaUptRemunerasiPage() {
         </Card>
 
         <div className="space-y-6">
-          <Card className="border-amber-200 bg-amber-50/30">
+          <Card className="border-amber-200 dark:border-amber-800/60 bg-amber-50/30 dark:bg-amber-950/40">
             <CardContent className="p-5 space-y-3">
-              <h3 className="font-semibold text-sm text-amber-950 flex items-center gap-2">
-                <ShieldAlert className="size-4 text-amber-600" /> Peringatan & Alert
+              <h3 className="font-semibold text-sm text-amber-950 dark:text-amber-100 flex items-center gap-2">
+                <ShieldAlert className="size-4 text-amber-600 dark:text-amber-400" /> Peringatan & Alert
               </h3>
               {alerts && alerts.total_alerts > 0 ? (
-                <ul className="space-y-2 text-xs text-amber-900">
+                <ul className="space-y-2 text-xs text-amber-900 dark:text-amber-200">
                   {alerts.alerts.slice(0, 4).map((alert: any, idx: number) => (
-                    <li key={idx} className="flex items-center justify-between rounded-lg border border-amber-200/80 bg-white/80 p-2.5">
+                    <li key={idx} className="flex items-center justify-between rounded-lg border border-amber-200/80 dark:border-amber-800/60 bg-white/80 dark:bg-card/80 p-2.5">
                       <div className="flex-1 pr-2">
                         <p className="font-semibold">{alert.judul}</p>
                         <p className="text-[11px] text-muted-foreground">{alert.pesan}</p>
@@ -458,7 +461,7 @@ export default function BerandaUptRemunerasiPage() {
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-amber-900 italic py-4 text-center">
+                <p className="text-xs text-amber-900 dark:text-amber-200 italic py-4 text-center">
                   Tidak ada alert saat ini
                 </p>
               )}

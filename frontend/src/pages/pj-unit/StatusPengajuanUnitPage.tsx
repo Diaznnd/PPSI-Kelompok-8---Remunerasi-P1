@@ -12,10 +12,10 @@ import { getPeriodeSekarang } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 
 const warna = (s: string) => {
-  if (s === "Disetujui") return "border-emerald-200 bg-emerald-100 text-emerald-800"
-  if (s === "Dikembalikan") return "border-red-200 bg-red-100 text-red-800"
-  if (s === "Diajukan") return "border-blue-200 bg-blue-100 text-blue-800"
-  return "border-purple-200 bg-purple-100 text-purple-800"
+  if (s === "Disetujui") return "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200"
+  if (s === "Dikembalikan") return "border-red-200 dark:border-red-800/60 bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200"
+  if (s === "Diajukan") return "border-blue-200 dark:border-blue-800/60 bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200"
+  return "border-purple-200 dark:border-purple-800/60 bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200"
 }
 
 export default function StatusPengajuanUnitPage() {
@@ -97,16 +97,16 @@ export default function StatusPengajuanUnitPage() {
                   : "Progres pengajuan sedang berjalan sesuai alur verifikasi"}
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="border-slate-200 bg-muted/50 text-foreground">
+                <Badge variant="outline" className="border-slate-200 dark:border-border bg-muted/50 text-foreground">
                   Tahap {doneStep} dari 4
                 </Badge>
                 {r.kembali > 0 && (
-                  <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800">
+                  <Badge variant="outline" className="border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200">
                     {r.kembali} Kali Dikembalikan
                   </Badge>
                 )}
                 {r.diajukan && r.diajukan !== "-" && (
-                  <Badge variant="outline" className="border-slate-200 bg-muted/50 text-muted-foreground">
+                  <Badge variant="outline" className="border-slate-200 dark:border-border bg-muted/50 text-muted-foreground">
                     Diajukan: {r.diajukan}
                   </Badge>
                 )}
@@ -114,15 +114,15 @@ export default function StatusPengajuanUnitPage() {
             </div>
             <div className="hidden sm:flex">
               {r.status === "Dikembalikan" ? (
-                <div className="flex size-14 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-700">
+                <div className="flex size-14 items-center justify-center rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">
                   <TriangleAlert className="size-7" />
                 </div>
               ) : r.status === "Disetujui" || r.status === "Amprah Bruto Terbit" ? (
-                <div className="flex size-14 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700">
+                <div className="flex size-14 items-center justify-center rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">
                   <CheckCircle2 className="size-7" />
                 </div>
               ) : (
-                <div className="flex size-14 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
+                <div className="flex size-14 items-center justify-center rounded-xl border border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 text-slate-600 dark:text-slate-300">
                   <Clock className="size-7" />
                 </div>
               )}
@@ -164,7 +164,7 @@ export default function StatusPengajuanUnitPage() {
           <Panel className="border-l-4 border-l-sky-500">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Tanggal Pengajuan</span>
-              <Calendar className="size-4 text-sky-600" />
+              <Calendar className="size-4 text-sky-600 dark:text-sky-400" />
             </div>
             <p className="mt-2 text-base font-bold">{r.diajukan || "-"}</p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">Keputusan: {r.keputusan || "-"}</p>
@@ -174,9 +174,9 @@ export default function StatusPengajuanUnitPage() {
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Frekuensi Pengembalian</span>
               {r.kembali > 0 ? (
-                <TriangleAlert className="size-4 text-amber-600" />
+                <TriangleAlert className="size-4 text-amber-600 dark:text-amber-400" />
               ) : (
-                <RotateCcw className="size-4 text-emerald-600" />
+                <RotateCcw className="size-4 text-emerald-600 dark:text-emerald-400" />
               )}
             </div>
             <p className="mt-2 text-base font-bold">{r.kembali === 0 ? "0 Kali" : `${r.kembali} Kali`}</p>

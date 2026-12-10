@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Models\ParameterRemunerasi;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -15,7 +16,9 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 class RekapitulasiPenguranganExport
 {
     protected Collection $data;
+
     protected string $unitNama;
+
     protected string $periode;
 
     /**
@@ -42,11 +45,31 @@ class RekapitulasiPenguranganExport
     }
 
     /**
+     * Persentase potongan status pegawai (desimal) sesuai Peraturan Rektor:
+     * CPNS & CPT-PTNBH dibayar 80%, Tugas Belajar 60%, PTT bukan penerima P1.
+     *
+     * @return array{cpns: float, cpt: float, tubel: float, ptt: float}
+     */
+    private function potonganStatus(): array
+    {
+        $param = ParameterRemunerasi::whereIn('kode', ['PERSEN_STATUS_CPNS', 'PERSEN_STATUS_CPT_PTNBH', 'PERSEN_STATUS_TUBEL'])
+            ->pluck('nilai', 'kode');
+        $potong = fn (string $kode, float $bawaan): float => max(0.0, 100.0 - (float) ($param[$kode] ?? $bawaan)) / 100;
+
+        return [
+            'cpns' => $potong('PERSEN_STATUS_CPNS', 80),
+            'cpt' => $potong('PERSEN_STATUS_CPT_PTNBH', 80),
+            'tubel' => $potong('PERSEN_STATUS_TUBEL', 60),
+            'ptt' => 1.0,
+        ];
+    }
+
+    /**
      * Bangun objek Spreadsheet lengkap sesuai format resmi FORM.xlsx
      */
     public function buildSpreadsheet(): Spreadsheet
     {
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $spreadsheet->getProperties()
             ->setCreator('SIREMUN-P1')
             ->setTitle('Rekapitulasi Pengurangan Remunerasi P1');
@@ -142,10 +165,8 @@ class RekapitulasiPenguranganExport
             'G' => 'Grade Jabatan',
             'H' => 'Unit/Fakultas',
             'I' => 'Remunerasi Per Grade Jabatan',
-            'AZ' => 'Total Pengurangan',
-            'BA' => 'Jumlah',
-            'BB' => 'Pungutan PPh 21',
-            'BC' => 'Jumlah Diterima',
+            'BB' => 'Total Pengurangan',
+            'BC' => 'Jumlah Bruto',
         ];
 
         foreach ($verticalCols as $col => $label) {
@@ -162,15 +183,20 @@ class RekapitulasiPenguranganExport
         $sheet->setCellValue('K2', 'P1/Bulan (Rp.)');
         $sheet->mergeCells('K2:K3');
 
-        $sheet->setCellValue('AX2', 'CPNS');
-        $sheet->mergeCells('AX2:AX3');
-        $sheet->setCellValue('AX4', 0.2);
-        $sheet->getStyle('AX4')->getNumberFormat()->setFormatCode('0%');
-
-        $sheet->setCellValue('AY2', 'Tugas Belajar');
-        $sheet->mergeCells('AY2:AY3');
-        $sheet->setCellValue('AY4', 0.25);
-        $sheet->getStyle('AY4')->getNumberFormat()->setFormatCode('0%');
+        // AX..BA: Potongan status pegawai (Peraturan Rektor: CPNS/CPT-PTNBH 80%, Tugas Belajar 60%, PTT non-penerima P1)
+        $potonganStatus = $this->potonganStatus();
+        $sheet->setCellValue('AX2', 'Status Pegawai');
+        $sheet->mergeCells('AX2:BA2');
+        foreach ([
+            'AX' => ['CPNS', $potonganStatus['cpns']],
+            'AY' => ['CPT-PTNBH', $potonganStatus['cpt']],
+            'AZ' => ['Tugas Belajar', $potonganStatus['tubel']],
+            'BA' => ['PTT (Non-Penerima P1)', $potonganStatus['ptt']],
+        ] as $col => [$label, $tarif]) {
+            $sheet->setCellValue("{$col}3", $label);
+            $sheet->setCellValue("{$col}4", $tarif);
+            $sheet->getStyle("{$col}4")->getNumberFormat()->setFormatCode('0%');
+        }
 
         // Group Headers Row 2
         $sheet->setCellValue('L2', 'Pengurangan Karena Keterlambatan');
@@ -343,38 +369,39 @@ class RekapitulasiPenguranganExport
             // AW: Jumlah Pengurangan Ketidakhadiran
             $sheet->setCellValue("AW{$row}", "=K{$row}*AV{$row}");
 
-            // AX: CPNS
-            $isCpns = (bool) ($rinc['is_cpns'] ?? false);
-            $sheet->setCellValue("AX{$row}", $isCpns ? "=K{$row}*\$AX\$4" : 0);
-
-            // AY: Tugas Belajar
-            $isTubel = (bool) ($rinc['is_tubel'] ?? false);
-            $sheet->setCellValue("AY{$row}", $isTubel ? "=K{$row}*\$AY\$4" : 0);
-
-            // AZ: Total Pengurangan
-            $extraPotongan = (float) ($rinc['skp_pengurangan_rp'] ?? 0) + (float) ($rinc['potong_disiplin_rp'] ?? 0);
-            if ($extraPotongan > 0) {
-                $sheet->setCellValue("AZ{$row}", "=AW{$row}+AX{$row}+AY{$row}+{$extraPotongan}");
-            } else {
-                $sheet->setCellValue("AZ{$row}", "=AW{$row}+AX{$row}+AY{$row}");
+            // AX..BA: status pegawai (satu pegawai hanya masuk satu kolom status)
+            $isPtt = (bool) ($rinc['is_ptt'] ?? false);
+            $statusKolom = [
+                'AX' => ! $isPtt && (bool) ($rinc['is_cpns'] ?? false),
+                'AY' => ! $isPtt && (bool) ($rinc['is_cpt'] ?? false),
+                'AZ' => ! $isPtt && (bool) ($rinc['is_tubel'] ?? false),
+                'BA' => $isPtt,
+            ];
+            foreach ($statusKolom as $col => $kena) {
+                $sheet->setCellValue("{$col}{$row}", $kena ? "=K{$row}*\${$col}\$4" : 0);
             }
 
-            // BA: Jumlah Bruto (hasil akhir SIREMUN-P1)
-            $sheet->setCellValue("BA{$row}", "=K{$row}-AZ{$row}");
+            // BB: Total Pengurangan (P1 tidak dibayar → seluruh P1 menjadi pengurangan)
+            $extraPotongan = (float) ($rinc['skp_pengurangan_rp'] ?? 0) + (float) ($rinc['potong_disiplin_rp'] ?? 0);
+            $jumlah = "AW{$row}+AX{$row}+AY{$row}+AZ{$row}+BA{$row}".($extraPotongan > 0 ? "+{$extraPotongan}" : '');
+            $sheet->setCellValue("BB{$row}", $h->alasan_nol !== null ? "=K{$row}" : "=MIN(K{$row},{$jumlah})");
+
+            // BC: Jumlah Bruto (hasil akhir SIREMUN-P1)
+            $sheet->setCellValue("BC{$row}", "=K{$row}-BB{$row}");
 
             // Row fills matching FORM.xlsx
             $sheet->getStyle("K{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFBFBFBF');
-            $sheet->getStyle("AX{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFB3A2C7');
-            $sheet->getStyle("AZ{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFFCD5B5');
-            $sheet->getStyle("BA{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFB3A2C7');
+            $sheet->getStyle("AX{$row}:BA{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFB3A2C7');
+            $sheet->getStyle("BB{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFFCD5B5');
+            $sheet->getStyle("BC{$row}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFB3A2C7');
 
             // Number formats for currency columns
-            foreach (['I', 'J', 'K', 'AW', 'AX', 'AY', 'AZ', 'BA'] as $currCol) {
+            foreach (['I', 'J', 'K', 'AW', 'AX', 'AY', 'AZ', 'BA', 'BB', 'BC'] as $currCol) {
                 $sheet->getStyle("{$currCol}{$row}")->getNumberFormat()->setFormatCode('#,##0');
             }
 
             // Borders & Alignment
-            $sheet->getStyle("B{$row}:BA{$row}")->applyFromArray([
+            $sheet->getStyle("B{$row}:BC{$row}")->applyFromArray([
                 'font' => ['size' => 9],
                 'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
                 'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
@@ -391,11 +418,11 @@ class RekapitulasiPenguranganExport
             // Total Row
             $sheet->setCellValue("B{$row}", 'TOTAL');
             $sheet->mergeCells("B{$row}:H{$row}");
-            foreach (['I', 'J', 'K', 'AW', 'AX', 'AY', 'AZ', 'BA'] as $sumCol) {
+            foreach (['I', 'J', 'K', 'AW', 'AX', 'AY', 'AZ', 'BA', 'BB', 'BC'] as $sumCol) {
                 $sheet->setCellValue("{$sumCol}{$row}", "=SUM({$sumCol}7:{$sumCol}{$lastDataRow})");
                 $sheet->getStyle("{$sumCol}{$row}")->getNumberFormat()->setFormatCode('#,##0');
             }
-            $sheet->getStyle("B{$row}:BA{$row}")->applyFromArray([
+            $sheet->getStyle("B{$row}:BC{$row}")->applyFromArray([
                 'font' => ['bold' => true, 'size' => 9],
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['argb' => 'FFD9E1F2']],
                 'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
@@ -409,13 +436,14 @@ class RekapitulasiPenguranganExport
         // Catatan Footer (tanpa referensi pajak karena pajak dihitung di SAKU)
         $sheet->setCellValue("B{$row}", 'Catatan:');
         $sheet->getStyle("B{$row}")->getFont()->setBold(true)->setSize(9);
-        $sheet->setCellValue("C" . ($row + 1), '1. Kolom berwarna kuning diisi jumlah hari keterlambatan / pulang cepat / ketidakhadiran.');
-        $sheet->setCellValue("C" . ($row + 2), '2. Nilai Bruto P1 = Remunerasi P1 dikurangi potongan kehadiran & hukuman disiplin.');
-        $sheet->setCellValue("C" . ($row + 3), '3. Perhitungan pajak PPh21 dan pencairan Netto dilakukan di sistem SAKU.');
+        $sheet->setCellValue('C'.($row + 1), '1. Kolom berwarna kuning diisi jumlah hari keterlambatan / pulang cepat / ketidakhadiran.');
+        $sheet->setCellValue('C'.($row + 2), '2. Nilai Bruto P1 = Remunerasi P1 dikurangi potongan kehadiran & hukuman disiplin.');
+        $sheet->setCellValue('C'.($row + 3), '3. Perhitungan pajak PPh21 dan pencairan Netto dilakukan di sistem SAKU.');
+        $sheet->setCellValue('C'.($row + 4), '4. Status pegawai (Peraturan Rektor): PNS & Pegawai Tetap (PT) 100%, CPNS & CPT-PTNBH dibayar 80%, Tugas Belajar meninggalkan tugas 60%, PTT bukan penerima P1.');
 
         // AutoFilter & Freeze Pane
         $filterEnd = max(11, $lastDataRow);
-        $sheet->setAutoFilter("B2:BA{$filterEnd}");
+        $sheet->setAutoFilter("B2:BC{$filterEnd}");
         $sheet->freezePane('E7');
 
         // Row Heights
@@ -430,7 +458,7 @@ class RekapitulasiPenguranganExport
             'A' => 3, 'B' => 6, 'C' => 28, 'D' => 20, 'E' => 13,
             'F' => 28, 'G' => 10, 'H' => 24, 'I' => 16, 'J' => 15, 'K' => 15,
             'AV' => 14, 'AW' => 16, 'AX' => 14, 'AY' => 14,
-            'AZ' => 16, 'BA' => 16, 'BB' => 15, 'BC' => 16,
+            'AZ' => 14, 'BA' => 16, 'BB' => 16, 'BC' => 16,
         ];
         foreach ($widths as $col => $w) {
             $sheet->getColumnDimension($col)->setWidth($w);

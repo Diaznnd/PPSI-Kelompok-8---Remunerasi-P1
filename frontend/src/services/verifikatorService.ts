@@ -25,6 +25,12 @@ export const verifikatorService = {
     return res.data.data
   },
 
+  /** Berkas SK hukuman disiplin sebagai bukti verifikasi potongan hukdis. */
+  async unduhSkHukumanDisiplin(id: number) {
+    const res = await api.get(`/verifikator/hukuman-disiplin/${id}/sk`, { responseType: "blob" })
+    return res.data as Blob
+  },
+
   /**
    * FR-23: Menyetujui pengajuan P1 dan meneruskannya ke UPT Remunerasi
    */
@@ -58,27 +64,24 @@ export const verifikatorService = {
   },
 
   /**
-   * FR-24: Menyetujui usulan perubahan jabatan dan meneruskannya ke UPT Remunerasi
-   */
-  async setujuiUsulan(id: string | number, payload?: { catatan?: string }) {
-    const res = await api.post(`/verifikator/jabatan/${id}/setujui`, payload ?? {})
-    return res.data
-  },
-
-  /**
-   * FR-24: Mengembalikan usulan perubahan jabatan kepada Kepegawaian dengan catatan alasan wajib
-   */
-  async kembalikanUsulan(id: string | number, payload: { alasan: string }) {
-    const res = await api.post(`/verifikator/jabatan/${id}/kembalikan`, payload)
-    return res.data
-  },
-
-  /**
    * Mengambil data pemantauan status dan linimasa pengajuan
    */
   async getPantauStatus() {
-    const res = await api.get("/verifikator/pantau-status")
+    const res = await api.get("/verifikator/status")
     return res.data
+  },
+
+  /**
+   * Dokumen Amprah P1 (Bruto) — read-only, format sama dengan Bendahara/UPT
+   */
+  async getAmprahDetail(id: string | number) {
+    const res = await api.get(`/verifikator/amprah/${id}`)
+    return res.data
+  },
+
+  async downloadAmprahExcel(id: string | number) {
+    const res = await api.get(`/verifikator/amprah/${id}/excel`, { responseType: "blob" })
+    return res.data as Blob
   },
 
   /**

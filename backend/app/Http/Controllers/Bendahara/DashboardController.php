@@ -12,6 +12,8 @@ use App\Models\RiwayatStatus;
 use App\Models\RoleUnit;
 use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
+use App\Services\PeriodeLockService;
+use App\Services\TunggakanPeriodeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -27,7 +29,7 @@ class DashboardController extends Controller
             ->where('aktif', true)
             ->first();
 
-        if (!$roleUnit || !$roleUnit->unit_id) {
+        if (! $roleUnit || ! $roleUnit->unit_id) {
             return null;
         }
 
@@ -42,13 +44,13 @@ class DashboardController extends Controller
         $user = $request->user();
         $unit = $this->getBendaharaUnit($user);
 
-        if (!$unit) {
+        if (! $unit) {
             return response()->json([
                 'message' => 'Akses ditolak: Anda tidak memiliki penugasan Bendahara pada unit kerja aktif.',
             ], 403);
         }
 
-        $periodeAktif = $request->query('periode', now()->format('Y-m'));
+        $periodeAktif = $request->query('periode', PeriodeLockService::periodeBerjalan());
 
         // Ambil presensi report terlebih dahulu untuk pengecekan step
         $presensiReport = PresensiReport::where('unit_id', $unit->id)
@@ -111,13 +113,12 @@ class DashboardController extends Controller
 
         // Hukuman disiplin aktif
         $hukdisCount = HukumanDisiplin::whereIn('NIP', $nipList)
-            ->where(function ($q) {
-                $q->whereNull('tanggal_berakhir')
-                    ->orWhere('tanggal_berakhir', '>=', now());
-            })
+            ->disetujui()
+            ->berlakuPada(now())
             ->count();
 
         return response()->json([
+            'tunggakan_periode' => app(TunggakanPeriodeService::class)->daftar($unit->id),
             'unit' => [
                 'id' => $unit->id,
                 'nama' => $unit->nama,

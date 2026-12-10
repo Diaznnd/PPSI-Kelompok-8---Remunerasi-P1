@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\HasilPerhitungan;
 use App\Models\PengajuanP1;
 use App\Models\UnitKerja;
-use App\Models\UsulanJabatan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Response;
@@ -40,21 +39,19 @@ class EksporController extends Controller
             ->get();
 
         // Header CSV
-        $csv = "Unit Kerja,Jenis Unit,Jumlah Pegawai,Total Remunerasi,Total Pengurangan,Total Bruto,Total Pajak,Total Netto,Status\n";
+        $csv = "Unit Kerja,Jenis Unit,Jumlah Pegawai,Total Remunerasi,Total Pengurangan,Total Bruto,Status\n";
 
         // Data rows
         foreach ($pengajuanList as $pengajuan) {
             $hasilList = HasilPerhitungan::where('pengajuan_id', $pengajuan->id)->get();
 
             $csv .= sprintf(
-                "%s,%s,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%s\n",
+                "%s,%s,%d,%.2f,%.2f,%.2f,%s\n",
                 $pengajuan->unitKerja->nama,
                 $pengajuan->unitKerja->jenis,
                 $hasilList->count(),
                 $pengajuan->total_remunerasi,
                 $pengajuan->total_pengurangan,
-                $pengajuan->total_bruto,
-                0,
                 $pengajuan->total_bruto,
                 $pengajuan->status
             );
@@ -248,52 +245,6 @@ class EksporController extends Controller
                 'total_penghasilan' => $data->sum('total_penghasilan'),
                 'total_bruto' => $data->sum('p1_bruto'),
             ],
-        ]);
-    }
-
-    /**
-     * Ekspor daftar usulan jabatan ke CSV
-     */
-    public function eksporUsulanJabatanCSV(Request $request): mixed
-    {
-        $this->authorizeUpt($request);
-
-        $validated = $request->validate([
-            'status' => 'nullable|string',
-        ]);
-
-        $query = UsulanJabatan::with(['pegawai.unitKerja', 'jabatan.grade']);
-
-        if ($request->filled('status') && $validated['status'] !== 'semua') {
-            $query->where('status', $validated['status']);
-        }
-
-        $usulanList = $query->get();
-
-        // Header CSV
-        $csv = "NIP,Nama Pegawai,Unit Kerja,Jenis Perubahan,Jabatan Baru,Grade,Nilai Grade,Tanggal Berlaku,Status\n";
-
-        // Data rows
-        foreach ($usulanList as $usulan) {
-            $csv .= sprintf(
-                "%s,%s,%s,%s,%s,%s,%.2f,%s,%s\n",
-                $usulan->NIP,
-                $usulan->pegawai?->nama ?? $usulan->NIP,
-                $usulan->pegawai?->unitKerja?->nama ?? '-',
-                $usulan->jenis_perubahan ?? 'Kenaikan Jabatan',
-                $usulan->jabatan?->nama_jabatan ?? '-',
-                $usulan->jabatan?->grade?->kode_grade ?? '-',
-                $usulan->jabatan?->grade?->nilai ?? 0,
-                $usulan->tanggal_berlaku?->format('Y-m-d') ?? '-',
-                $usulan->status
-            );
-        }
-
-        $filename = 'usulan_jabatan_'.now()->format('Y-m-d').'.csv';
-
-        return Response::make($csv, 200, [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
         ]);
     }
 }

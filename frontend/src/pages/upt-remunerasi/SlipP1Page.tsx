@@ -16,7 +16,7 @@ import { buatDaftarPeriode, kodeKeLabelPeriode } from "@/lib/periode"
 type SlipBatchStatus = "terbit" | "gagal_sebagian" | "belum_terbit"
 
 function deriveSlipRow(item: any): {
-  nettoSiap: boolean
+  brutoDisahkan: boolean
   terbit: number
   gagal: number
   total: number
@@ -24,12 +24,12 @@ function deriveSlipRow(item: any): {
 } {
   const total = Number(item.pegawai ?? item.total_pegawai ?? 0)
   const terbit = Number(item.slip_terbit_count ?? item.slip_terbit ?? 0)
-  const nettoSiap =
+  const brutoDisahkan =
     Boolean(item.siap_terbit) ||
     ["netto_ditetapkan", "amprah_tersedia", "disahkan", "disetujui", "selesai"].includes(item.status)
-  if (!nettoSiap) {
+  if (!brutoDisahkan) {
     return {
-      nettoSiap: false,
+      brutoDisahkan: false,
       terbit: 0,
       gagal: 0,
       total,
@@ -39,7 +39,7 @@ function deriveSlipRow(item: any): {
   const gagal = Math.max(0, total - terbit)
 
   return {
-    nettoSiap: true,
+    brutoDisahkan: true,
     terbit,
     gagal,
     total,
@@ -170,7 +170,7 @@ export default function SlipP1Page() {
       </div>
 
       <div className="overflow-x-auto rounded-xl border bg-card">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[44rem] text-sm">
           <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
             <tr>
               <th className="px-4 py-3 font-medium">Unit Kerja</th>
@@ -190,19 +190,19 @@ export default function SlipP1Page() {
                 </td>
               </tr>
             ) : (
-              rows.map(({ item, nettoSiap, terbit, gagal, total, slipStatus }) => {
+              rows.map(({ item, brutoDisahkan, terbit, gagal, total, slipStatus }) => {
                 const pct = total > 0 ? Math.round((terbit / total) * 100) : 0
                 return (
                   <tr
                     key={item.id}
                     className={`transition-colors ${
-                      !nettoSiap
+                      !brutoDisahkan
                         ? "bg-muted/30 text-muted-foreground opacity-70"
                         : "hover:bg-muted/20"
                     }`}
                   >
                     <td className="px-4 py-3">
-                      <p className={`text-sm font-semibold ${!nettoSiap ? "text-muted-foreground" : "text-foreground"}`}>
+                      <p className={`text-sm font-semibold ${!brutoDisahkan ? "text-muted-foreground" : "text-foreground"}`}>
                         {item.unit}
                       </p>
                       <p className="text-[11px] font-mono text-muted-foreground">{item.id}</p>
@@ -211,7 +211,7 @@ export default function SlipP1Page() {
                     <td className="px-4 py-3">
                       <div className="space-y-1">
                         <StatusBadge status={item.status} />
-                        {!nettoSiap && (
+                        {!brutoDisahkan && (
                           <p className="text-[10px] text-muted-foreground italic">
                             P1 Bruto belum disahkan
                           </p>
@@ -235,7 +235,7 @@ export default function SlipP1Page() {
                           />
                         </div>
                         {gagal > 0 && (
-                          <p className="flex items-center gap-1 text-[10px] font-medium text-rose-600">
+                          <p className="flex items-center gap-1 text-[10px] font-medium text-rose-600 dark:text-rose-400">
                             <AlertTriangle className="size-3" /> {gagal} slip gagal terbit
                           </p>
                         )}
@@ -243,21 +243,21 @@ export default function SlipP1Page() {
                     </td>
                     <td className="px-4 py-3">
                       {slipStatus === "terbit" ? (
-                        <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[11px]">
+                        <Badge className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/60 text-[11px]">
                           Terbit
                         </Badge>
                       ) : slipStatus === "gagal_sebagian" ? (
-                        <Badge className="bg-rose-100 text-rose-800 border-rose-200 text-[11px]">
+                        <Badge className="bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800/60 text-[11px]">
                           Gagal Sebagian
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="bg-slate-100 text-slate-600 border-slate-200 text-[11px]">
+                        <Badge variant="outline" className="bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300 border-slate-200 dark:border-border text-[11px]">
                           Belum Terbit
                         </Badge>
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Button asChild variant={nettoSiap ? "outline" : "ghost"} size="sm" className="h-8 text-xs">
+                      <Button asChild variant={brutoDisahkan ? "outline" : "ghost"} size="sm" className="h-8 text-xs">
                         <Link to={`/upt-remunerasi/slip/${encodeURIComponent(item.id)}`}>Buka</Link>
                       </Button>
                     </td>

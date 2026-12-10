@@ -15,12 +15,13 @@ import {
 import { useAuth } from "@/context/AuthContext"
 import { labelPeran, prefixPeran } from "@/lib/peran"
 import { getActiveGetCount, subscribeApiLoading } from "@/lib/api"
-import { getPeriodeSekarang } from "@/lib/periode"
+import { getPeriodeSekarang, labelPencairan } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { ThemeToggle } from "@/components/ThemeToggle"
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; grup?: string; group?: string }
 
@@ -147,11 +148,11 @@ export default function PortalShell({
   }
 
   return (
-    <div className="flex min-h-screen bg-muted/30">
+    <div className="flex min-h-screen overflow-x-clip bg-muted/30">
       {/* Sidebar Desktop */}
       <aside
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 flex-col overflow-x-hidden border-r bg-card transition-[width] duration-200 ease-in-out md:flex",
+          "sticky top-0 hidden h-screen shrink-0 flex-col overflow-x-hidden border-r bg-card transition-[width] duration-200 ease-in-out lg:flex",
           collapsed ? "w-[72px]" : "w-[272px]"
         )}
       >
@@ -208,11 +209,9 @@ export default function PortalShell({
         {/* Info periode */}
         {!collapsed && (
           <div className="m-3 shrink-0 rounded-lg bg-primary/5 p-3">
-            <p className="text-[11px] text-muted-foreground">Periode aktif</p>
+            <p className="text-[11px] text-muted-foreground">Periode diolah (bulan absensi)</p>
             <p className="text-sm font-bold">{getPeriodeSekarang().label}</p>
-            <p className="text-[11px] text-muted-foreground">
-              {new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate()} hari kalender
-            </p>
+            <p className="text-[11px] text-muted-foreground">Pencairan {labelPencairan(getPeriodeSekarang().kode)}</p>
           </div>
         )}
       </aside>
@@ -220,16 +219,16 @@ export default function PortalShell({
       {/* Konten Utama */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header */}
-        <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-3 border-b bg-card px-4 md:px-8">
+        <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-2 border-b bg-card px-3 sm:gap-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             {/* Mobile menu */}
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild>
-                <Button variant="outline" size="icon" className="md:hidden" aria-label="Buka menu navigasi">
+                <Button variant="outline" size="icon" className="shrink-0 lg:hidden" aria-label="Buka menu navigasi">
                   <Menu className="size-4" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-72 p-0">
+              <SheetContent side="left" className="w-[85vw] max-w-72 p-0">
                 <SheetHeader className="border-b px-5 py-5 text-left">
                   <SheetTitle className="flex items-center gap-3">
                     <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
@@ -264,29 +263,30 @@ export default function PortalShell({
               onClick={toggleSidebar}
               aria-label={collapsed ? "Buka sidebar" : "Tutup sidebar"}
               title={collapsed ? "Buka sidebar" : "Tutup sidebar"}
-              className="hidden size-9 shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground md:inline-flex"
+              className="hidden size-9 shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground lg:inline-flex"
             >
               {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
             </Button>
 
-            <div className="min-w-0 truncate">{headerLeft}</div>
+            <div className="min-w-0 flex-1 truncate">{headerLeft}</div>
           </div>
 
           {/* Kanan header */}
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             {canSwitchPortal && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => navigate(switchTargetUrl)}
-                className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium"
+                className="hidden xl:inline-flex items-center gap-1.5 text-xs font-medium"
                 title={`Beralih ke ${switchTargetLabel}`}
               >
                 <ArrowRightLeft className="size-3.5 text-muted-foreground" />
                 <span>{switchTargetLabel}</span>
               </Button>
             )}
+            <ThemeToggle />
             {notificationSlot ?? (
               <Button variant="outline" size="icon" aria-label="Notifikasi">
                 <Bell className="size-4" />
@@ -294,17 +294,17 @@ export default function PortalShell({
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 rounded-md px-1 py-1 outline-none hover:bg-muted">
+                <button className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1 outline-none hover:bg-muted">
                   <span className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
                     {user.inisial}
                   </span>
-                  <span className="hidden text-left leading-tight sm:block">
-                    <span className="block text-sm font-semibold">{user.nama}</span>
-                    <span className="block text-[11px] text-muted-foreground">
+                  <span className="hidden min-w-0 max-w-44 text-left leading-tight md:block xl:max-w-60">
+                    <span className="block truncate text-sm font-semibold">{user.nama}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
                       {user.peran}{user.unit ? ` • ${user.unit}` : ""}
                     </span>
                   </span>
-                  <ChevronDown className="size-4 text-muted-foreground" />
+                  <ChevronDown className="hidden size-4 text-muted-foreground sm:block" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -333,12 +333,12 @@ export default function PortalShell({
         </header>
 
         {isFetching && (
-          <div className="sticky top-16 z-20 h-0.5 w-full overflow-hidden bg-emerald-100">
+          <div className="sticky top-16 z-20 h-0.5 w-full overflow-hidden bg-emerald-100 dark:bg-emerald-900/40">
             <div className="h-full w-full animate-pulse bg-emerald-600/80" />
           </div>
         )}
 
-        <main className={cn("mx-auto w-full flex-1 p-4 md:p-8", lebar)}>
+        <main className={cn("mx-auto w-full min-w-0 flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8", lebar)}>
           <Outlet context={outletContext} />
         </main>
       </div>

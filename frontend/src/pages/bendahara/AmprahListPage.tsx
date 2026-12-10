@@ -149,7 +149,7 @@ export default function AmprahListPage() {
               <Panel className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                    <Calendar className="size-3.5 text-slate-500" />
+                    <Calendar className="size-3.5 text-slate-500 dark:text-slate-400" />
                     Periode:
                   </span>
                   <Select value={periodeFilter} onValueChange={setPeriodeFilter}>
@@ -178,7 +178,7 @@ export default function AmprahListPage() {
                     {printingId ? (
                       <Loader2 className="size-3.5 animate-spin" />
                     ) : (
-                      <Printer className="size-3.5 text-slate-600" />
+                      <Printer className="size-3.5 text-slate-600 dark:text-slate-300" />
                     )}
                     Cetak
                   </Button>
@@ -188,7 +188,7 @@ export default function AmprahListPage() {
                     onClick={exportDaftarExcel}
                     className="h-9 gap-1.5 text-xs"
                   >
-                    <FileSpreadsheet className="size-3.5 text-emerald-600" />
+                    <FileSpreadsheet className="size-3.5 text-emerald-600 dark:text-emerald-400" />
                     Ekspor Excel
                   </Button>
                   <Button
@@ -250,7 +250,7 @@ export default function AmprahListPage() {
                         <td className="px-4 py-4 font-mono text-[11px] text-foreground">{a.nomor}</td>
                         <td className="px-4 py-4 text-muted-foreground">{a.kelompok}</td>
                         <td className="px-4 py-4 tabular-nums">{a.tersedia ? `${a.jumlah} org` : "—"}</td>
-                        <td className="px-4 py-4 font-semibold tabular-nums text-emerald-800">
+                        <td className="px-4 py-4 font-semibold tabular-nums text-emerald-800 dark:text-emerald-200">
                           {a.tersedia ? rupiah(a.bruto ?? 0) : "—"}
                         </td>
                         <td className="px-4 py-4 text-muted-foreground">{a.terbit}</td>
@@ -258,14 +258,14 @@ export default function AmprahListPage() {
                           {a.tersedia ? (
                             <Badge
                               variant="outline"
-                              className="border-emerald-200 bg-emerald-50 text-emerald-700 text-[11px]"
+                              className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[11px]"
                             >
                               Amprah Tersedia
                             </Badge>
                           ) : (
                             <Badge
                               variant="outline"
-                              className="border-slate-200 bg-slate-100 text-slate-600 text-[11px]"
+                              className="border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300 text-[11px]"
                             >
                               Belum Tersedia
                             </Badge>
@@ -284,7 +284,7 @@ export default function AmprahListPage() {
                                 size="sm"
                                 disabled={printingId === a.id}
                                 onClick={() => handleCetakAmprah(a)}
-                                className="h-7 gap-1 px-2 text-[11px] text-slate-700 hover:bg-slate-100"
+                                className="h-7 gap-1 px-2 text-[11px] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-muted"
                               >
                                 {printingId === a.id ? (
                                   <Loader2 className="size-3 animate-spin" />
@@ -298,7 +298,7 @@ export default function AmprahListPage() {
                                 size="sm"
                                 disabled={downloadingId === a.id}
                                 onClick={() => handleUnduhAmprahPdf(a)}
-                                className="h-7 gap-1 px-2 text-[11px] text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+                                className="h-7 gap-1 px-2 text-[11px] text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-emerald-800 dark:hover:text-emerald-200"
                               >
                                 {downloadingId === a.id ? (
                                   <Loader2 className="size-3 animate-spin" />

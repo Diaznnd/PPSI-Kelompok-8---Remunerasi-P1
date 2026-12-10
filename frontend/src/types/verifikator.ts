@@ -23,6 +23,7 @@ export type PotonganRincian = { label: string; nominal: number }
 export type PegawaiPengajuan = {
   nip: string
   nama: string
+  gol?: string
   jabatan: string
   grade: number | string
   status: string
@@ -57,6 +58,17 @@ export type PegawaiPengajuan = {
   }
   riwayatJabatan?: { judul: string; ket: string }
   catatanBendahara?: string
+  /** Hukuman disiplin yang dipakai dalam perhitungan P1 pegawai ini. */
+  hukdis_info?: {
+    id: number
+    tingkat: string
+    jenis: string
+    nomor_sk: string
+    mulai?: string | null
+    berakhir?: string | null
+    ada_sk: boolean
+    keterangan?: string | null
+  } | null
 }
 
 export type RiwayatKejadian = {
@@ -87,6 +99,8 @@ export type PengajuanP1 = {
   pegawai?: PegawaiPengajuan[]
   sudah_diverifikasi?: boolean
   bisa_memutuskan?: boolean
+  /** ID dokumen amprah bila P1 sudah disahkan UPT */
+  amprah_id?: number | null
 }
 
 export type UsulanJabatan = {
@@ -120,6 +134,14 @@ export type UsulanJabatan = {
   mulai?: string
 }
 
+export type AuditPerubahan = {
+  field: string
+  label: string
+  sebelum: string
+  sesudah: string
+  berubah: boolean
+}
+
 export type Audit = {
   id: string
   tanggal?: string
@@ -131,8 +153,12 @@ export type Audit = {
   tindakan?: string
   objek: string
   judul?: string
-  sebelum?: { judul: string; ket: string }
-  sesudah?: { judul: string; ket: string }
+  sebelum?: { judul: string; ket: string } | null
+  sesudah?: { judul: string; ket: string } | null
+  /** Rincian nilai_sebelum → nilai_sesudah asli dari jejak audit */
+  perubahan?: AuditPerubahan[]
+  peran_kode?: string
+  nip_pelaku?: string | null
   alasan?: string
   detail?: string
   status?: "Berhasil" | "Peringatan" | "Gagal"

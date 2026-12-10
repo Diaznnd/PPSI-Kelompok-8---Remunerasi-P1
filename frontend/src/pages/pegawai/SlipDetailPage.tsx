@@ -213,7 +213,7 @@ export default function SlipDetailPage() {
         </div>
 
         <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <div>
             <p className="font-semibold">Notice: Perhitungan Masih Berupa Nilai Bruto</p>
             <p className="mt-0.5">
@@ -394,7 +394,7 @@ export default function SlipDetailPage() {
                       {r.label}
                     </td>
                     <td className="px-3 py-3">{r.persen}%</td>
-                    <td className="px-3 py-3 text-right tabular-nums text-rose-700">- {rupiah(r.nominal || 0)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums text-rose-700 dark:text-rose-300">- {rupiah(r.nominal || 0)}</td>
                   </tr>
                 ))}
               </tbody>

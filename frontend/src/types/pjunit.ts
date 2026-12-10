@@ -10,7 +10,6 @@ export type PegawaiUnit = {
   aktif?: boolean
   gajiPokok?: number
   potongan?: number
-  netto?: number
 }
 
 export type RiwayatUnit = {
@@ -28,7 +27,6 @@ export type StatusPengajuanUnit = {
   status: "Draft" | "Diajukan" | "Diverifikasi" | "Disetujui" | "Dikembalikan"
   totalPegawai: number
   totalBruto: number
-  totalNetto: number
   tanggalPengajuan?: string
   catatan?: string
 }

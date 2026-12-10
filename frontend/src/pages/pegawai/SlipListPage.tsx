@@ -67,7 +67,7 @@ export default function SlipListPage() {
       />
 
       <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-        <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+        <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
         <div>
           <p className="font-semibold">Informasi Perhitungan Bruto</p>
           <p className="mt-0.5">
@@ -83,7 +83,7 @@ export default function SlipListPage() {
         <Panel className="border-l-4 border-l-emerald-500">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>P1 Bruto Terbaru</span>
-            <Wallet className="size-4 text-emerald-600" />
+            <Wallet className="size-4 text-emerald-600 dark:text-emerald-400" />
           </div>
           <p className="mt-2 text-xl font-bold text-foreground">
             {ringkasan.terbaru ? rupiah(ringkasan.terbaru.JumlahBruto) : "Rp 0"}
@@ -105,7 +105,7 @@ export default function SlipListPage() {
         <Panel className="border-l-4 border-l-sky-500">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Rata-rata Bruto per Periode</span>
-            <FileText className="size-4 text-sky-600" />
+            <FileText className="size-4 text-sky-600 dark:text-sky-400" />
           </div>
           <p className="mt-2 text-xl font-bold text-foreground">{rupiah(ringkasan.rataBruto)}</p>
           <p className="mt-1 text-[11px] text-muted-foreground">Nilai Bruto sebelum potongan pajak</p>
@@ -114,7 +114,7 @@ export default function SlipListPage() {
         <Panel className="border-l-4 border-l-amber-500">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Rata-rata Kehadiran</span>
-            <CalendarCheck className="size-4 text-amber-600" />
+            <CalendarCheck className="size-4 text-amber-600 dark:text-amber-400" />
           </div>
           <p className="mt-2 text-xl font-bold text-foreground">{ringkasan.avgKehadiran}%</p>
           <p className="mt-1 text-[11px] text-muted-foreground">Dasar indeks kinerja P1</p>
@@ -167,7 +167,7 @@ export default function SlipListPage() {
                     <span className="text-muted-foreground">({s.absensi?.persen_kehadiran ?? 100}%)</span>
                   </TableCell>
                   <TableCell className="text-xs">{rupiah(s.RemunerasiP1 ?? s.JumlahBruto)}</TableCell>
-                  <TableCell className="text-xs text-rose-600">
+                  <TableCell className="text-xs text-rose-600 dark:text-rose-400">
                     - {rupiah(Number(s.PenguranganKehadiran || 0))}
                   </TableCell>
                   <TableCell className="font-bold text-primary">{rupiah(s.JumlahBruto)}</TableCell>

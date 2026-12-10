@@ -13,8 +13,11 @@ class Pegawai extends Model
     use HasFactory;
 
     protected $table = 'pegawai';
+
     protected $primaryKey = 'NIP';
+
     public $incrementing = false;
+
     protected $keyType = 'string';
 
     protected $fillable = [
@@ -83,6 +86,21 @@ class Pegawai extends Model
     public function usulanJabatan(): HasMany
     {
         return $this->hasMany(UsulanJabatan::class, 'NIP', 'NIP');
+    }
+
+    /**
+     * Jabatan dengan grade tertinggi yang dipakai sebagai dasar P1 (jabatan, struktural, fungsional, usulan terakhir).
+     */
+    public function jabatanP1Tertinggi(): ?Jabatan
+    {
+        $this->loadMissing(['jabatan.grade', 'jabatanStruktural.grade', 'jabatanFungsional.grade', 'usulanJabatanTerakhir.jabatan.grade']);
+
+        return collect([
+            $this->jabatan,
+            $this->jabatanStruktural,
+            $this->jabatanFungsional,
+            $this->usulanJabatanTerakhir?->jabatan,
+        ])->filter()->sortByDesc(fn (Jabatan $j) => (float) ($j->grade?->nilai ?? 0))->first();
     }
 
     public function usulanJabatanTerakhir(): HasOne

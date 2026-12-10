@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { usePeriodeKepeg } from "@/layouts/KepegawaianShell"
 import { kepegawaianService } from "@/services/kepegawaianService"
+import { BannerTunggakanPeriode, type TunggakanPeriode } from "@/components/BannerTunggakanPeriode"
 
 export default function BerandaKepegawaianPage() {
   const { periode } = usePeriodeKepeg()
@@ -12,6 +13,7 @@ export default function BerandaKepegawaianPage() {
   const [stats, setStats] = useState<any>(null)
   const [presensi, setPresensi] = useState<any>(null)
   const [unitKerja, setUnitKerja] = useState<string>("")
+  const [tunggakan, setTunggakan] = useState<TunggakanPeriode[]>([])
 
   useEffect(() => {
     const fetchDashboard = async () => {
@@ -21,6 +23,7 @@ export default function BerandaKepegawaianPage() {
         setStats(res.statistik)
         setPresensi(res.presensi)
         setUnitKerja(res.unit_kerja)
+        setTunggakan(res.tunggakan_periode ?? [])
       } catch (error) {
         console.error("Error fetching dashboard:", error)
         toast.error("Gagal memuat dashboard dari database.")
@@ -53,6 +56,7 @@ export default function BerandaKepegawaianPage() {
   const dikembalikan = stats?.usulan_dikembalikan || 0
   const aduan = stats?.pengaduan_menunggu || 0
   const hukuman = stats?.hukuman_aktif || 0
+  const hukumanTinjau = stats?.hukuman_perlu_tinjau_jabatan || 0
 
   const kartu: [string, number, string, LucideIcon][] = [
     ["Pegawai aktif", aktif, "Ikut perhitungan P1", Users],
@@ -69,6 +73,7 @@ export default function BerandaKepegawaianPage() {
     ...(presensiMenunggu ? [{ t: `Rekap absensi ${presensi?.periode || periode} sedang menunggu approval PJ Unit`, to: "/kepegawaian/presensi", aksi: "Lihat Status" }] : []),
     ...(dikembalikan > 0 ? [{ t: `${dikembalikan} usulan dikembalikan Verifikator`, to: "/kepegawaian/usulan", aksi: "Lihat Usulan" }] : []),
     ...(aduan > 0 ? [{ t: `${aduan} pengaduan pegawai menunggu diagnosis`, to: "/kepegawaian/pengaduan", aksi: "Tanggapi" }] : []),
+    ...(hukumanTinjau > 0 ? [{ t: `${hukumanTinjau} pegawai selesai menjalani hukuman penurunan/pembebasan jabatan — tinjau jabatannya`, to: "/kepegawaian/hukuman", aksi: "Tinjau" }] : []),
   ]
   
   const pintasan: [string, string, LucideIcon][] = [
@@ -83,6 +88,7 @@ export default function BerandaKepegawaianPage() {
         desc={`Ringkasan pengelolaan data sumber P1 ${unitKerja} periode ${periode}.`}
       />
       <div className="space-y-6">
+        <BannerTunggakanPeriode tunggakan={tunggakan} peran="kepegawaian" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {kartu.map(([l, v, s2, Icon]) => (
             <Panel key={l} className="p-5">
@@ -97,7 +103,7 @@ export default function BerandaKepegawaianPage() {
         </div>
 
         <Panel className="p-0">
-          <div className="flex items-center gap-2 border-b p-5 text-sm font-semibold"><TriangleAlert className="size-4 text-orange-600" /> Perlu tindakan</div>
+          <div className="flex items-center gap-2 border-b p-5 text-sm font-semibold"><TriangleAlert className="size-4 text-orange-600 dark:text-orange-400" /> Perlu tindakan</div>
           {tindakan.length === 0 ? (
             <p className="p-5 text-xs text-muted-foreground">Tidak ada yang perlu ditindaklanjuti saat ini.</p>
           ) : tindakan.map((t) => (

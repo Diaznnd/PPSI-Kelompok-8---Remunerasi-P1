@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // Schedule cleanup expired tokens setiap hari jam 2 pagi
 Schedule::command('tokens:cleanup')->daily()->at('02:00');
+
+// Pengingat peninjauan jabatan setelah masa hukdis penurunan/pembebasan jabatan berakhir
+Schedule::command('hukdis:ingatkan-pemulihan')->dailyAt('07:00');

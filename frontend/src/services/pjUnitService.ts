@@ -72,6 +72,11 @@ export const pjUnitService = {
     return res.data.data
   },
 
+  async downloadAmprahExcel(id: string | number) {
+    const res = await api.get(`/pj-unit/amprah/${id}/excel`, { responseType: "blob" })
+    return res.data as Blob
+  },
+
   async getAmprahDetail(id: string) {
     const res = await api.get(`/pj-unit/amprah/${id}`)
     return res.data
@@ -110,5 +115,33 @@ export const pjUnitService = {
   async rejectUsulanJabatan(id: number | string, data: { alasan: string }) {
     const res = await api.post(`/pj-unit/usulan-jabatan/${id}/tolak`, data)
     return res.data
+  },
+
+  // ==========================================
+  // PERSETUJUAN HUKUMAN DISIPLIN
+  // ==========================================
+  async getHukumanDisiplinList() {
+    const res = await api.get("/pj-unit/hukuman-disiplin")
+    return res.data
+  },
+
+  async getHukumanDisiplinDetail(id: number) {
+    const res = await api.get(`/pj-unit/hukuman-disiplin/${id}`)
+    return res.data
+  },
+
+  async setujuiHukumanDisiplin(id: number, data: { catatan?: string }) {
+    const res = await api.post(`/pj-unit/hukuman-disiplin/${id}/setujui`, data)
+    return res.data
+  },
+
+  async tolakHukumanDisiplin(id: number, data: { alasan: string }) {
+    const res = await api.post(`/pj-unit/hukuman-disiplin/${id}/tolak`, data)
+    return res.data
+  },
+
+  async unduhSkHukumanDisiplin(id: number) {
+    const res = await api.get(`/pj-unit/hukuman-disiplin/${id}/sk`, { responseType: "blob" })
+    return res.data as Blob
   },
 }

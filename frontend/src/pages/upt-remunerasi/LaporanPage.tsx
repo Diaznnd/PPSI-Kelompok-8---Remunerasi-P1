@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
-import { buatDaftarPeriode, labelKeKodePeriode } from "@/lib/periode"
+import { buatDaftarPeriode, getPeriodeSekarang, labelKeKodePeriode } from "@/lib/periode"
 import { Download, FileText, TrendingUp, PieChart, Clock, Loader2, AlertCircle } from "lucide-react"
 import { toast } from "sonner"
 
@@ -22,9 +22,9 @@ const formatDate = (date: Date, format: string) => {
 }
 
 export default function LaporanPage() {
-  const [periode, setPeriode] = useState(formatDate(new Date(), "yyyy-MM"))
+  const [periode, setPeriode] = useState(getPeriodeSekarang().kode)
   const [periodeAwal, setPeriodeAwal] = useState("2026-01")
-  const [periodeAkhir, setPeriodeAkhir] = useState(formatDate(new Date(), "yyyy-MM"))
+  const [periodeAkhir, setPeriodeAkhir] = useState(getPeriodeSekarang().kode)
   const [batasTanggal, setBatasTanggal] = useState(formatDate(new Date(), "yyyy-MM") + "-05")
   const [loading, setLoading] = useState<Record<string, boolean>>({})
   const [reportData, setReportData] = useState<any>(null)
@@ -38,8 +38,6 @@ export default function LaporanPage() {
 
       if (type === "rekapitulasi") {
         blob = await uptRemunerasiService.eksporRekapitulasiCSV(periode)
-      } else if (type === "usulan-jabatan") {
-        blob = await uptRemunerasiService.eksporUsulanJabatanCSV()
       } else {
         throw new Error("Unknown export type")
       }
@@ -78,9 +76,6 @@ export default function LaporanPage() {
           break
         case "tren":
           data = await uptRemunerasiService.getLaporanTren(periodeAwal, periodeAkhir)
-          break
-        case "pajak":
-          data = await uptRemunerasiService.getLaporanPajak(periode)
           break
         case "keterlambatan":
           data = await uptRemunerasiService.getLaporanKeterlambatan(periode, batasTanggal)
@@ -121,15 +116,15 @@ export default function LaporanPage() {
   }
 
   return (
-    <div className="p-8 space-y-6">
+    <div className="space-y-6 lg:p-8">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold">Laporan & Rekapitulasi</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">Laporan & Rekapitulasi</h1>
         <p className="text-muted-foreground mt-1">Generate berbagai jenis laporan dan rekapitulasi remunerasi</p>
       </div>
 
       <Tabs defaultValue="rekapitulasi" className="space-y-6">
-        <TabsList>
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="rekapitulasi">
             <FileText className="h-4 w-4 mr-2" />
             Rekapitulasi
@@ -156,7 +151,7 @@ export default function LaporanPage() {
               <CardDescription>Ringkasan total remunerasi se-universitas dengan breakdown per unit kerja</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Periode</Label>
                   <Select value={periode} onValueChange={setPeriode}>
@@ -223,7 +218,7 @@ export default function LaporanPage() {
               <CardDescription>Analisis perbandingan remunerasi antar periode</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Periode Awal</Label>
                   <Input type="month" value={periodeAwal} onChange={(e) => setPeriodeAwal(e.target.value)} />
@@ -253,7 +248,7 @@ export default function LaporanPage() {
               <CardDescription>Tracking unit yang tepat waktu vs terlambat dalam mengajukan</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Periode</Label>
                   <Select value={periode} onValueChange={setPeriode}>
@@ -303,15 +298,6 @@ export default function LaporanPage() {
               {loading["download-rekapitulasi"] && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {!loading["download-rekapitulasi"] && <Download className="h-4 w-4 mr-2" />}
               Rekapitulasi CSV
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => handleDownloadCSV("usulan-jabatan")}
-              disabled={loading["download-usulan-jabatan"]}
-            >
-              {loading["download-usulan-jabatan"] && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {!loading["download-usulan-jabatan"] && <Download className="h-4 w-4 mr-2" />}
-              Usulan Jabatan CSV
             </Button>
           </div>
         </CardContent>

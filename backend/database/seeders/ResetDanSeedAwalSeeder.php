@@ -41,7 +41,6 @@ class ResetDanSeedAwalSeeder extends Seeder
             'grade',
             'unit_kerja',
             'parameter_remunerasi',
-            'tarif_pajaks',
         ];
 
         foreach ($tables as $table) {
@@ -52,10 +51,9 @@ class ResetDanSeedAwalSeeder extends Seeder
 
         DB::statement('SET FOREIGN_KEY_CHECKS=1');
 
-        // 2. Seed Parameter Remunerasi, Tarif Pajak, Master Unit Kerja, & Master Grade/Jabatan Resmi
+        // 2. Seed Parameter Remunerasi, Master Unit Kerja, & Master Grade/Jabatan Resmi
         $this->call([
             ParameterRemunerasiSeeder::class,
-            TarifPajakSeeder::class,
             MasterUnitKerjaSeeder::class,
             MasterGradeJabatanSeeder::class,
         ]);
@@ -116,7 +114,7 @@ class ResetDanSeedAwalSeeder extends Seeder
         ];
 
         $fixtureDir = storage_path('fixtures');
-        if (!is_dir($fixtureDir)) {
+        if (! is_dir($fixtureDir)) {
             mkdir($fixtureDir, 0755, true);
         }
 
@@ -130,8 +128,8 @@ class ResetDanSeedAwalSeeder extends Seeder
             $csvLines[] = 'nip,nama,hari_kerja,hadir,tidak_hadir,cuti_tahunan,cuti_sakit,izin,s1,s2,s3,s4,s5,s6,pw1,pw2,pw3,pw4,pw5,pw6';
 
             for ($i = 0; $i < 50; $i++) {
-                $nip = $prefix . sprintf('%02d', 1 + ($i % 12)) . '201501' . sprintf('%04d', 1001 + $i);
-                $nama = $namaDepanPool[$i] . ' ' . $namaBelakangPool[($i + $uIdx * 3) % count($namaBelakangPool)];
+                $nip = $prefix.sprintf('%02d', 1 + ($i % 12)).'201501'.sprintf('%04d', 1001 + $i);
+                $nama = $namaDepanPool[$i].' '.$namaBelakangPool[($i + $uIdx * 3) % count($namaBelakangPool)];
 
                 // Tentukan peran berdasarkan slot:
                 // 0 => penanggung_jawab, 1..2 => bendahara, 3..4 => kepegawaian, 5..49 => pegawai
@@ -140,7 +138,7 @@ class ResetDanSeedAwalSeeder extends Seeder
                 if ($i === 0) {
                     $peran = 'penanggung_jawab';
                     $username = "pj.{$slug}";
-                    $nama = "Prof. Dr. {$nama} (PJ " . strtoupper($slug) . ")";
+                    $nama = "Prof. Dr. {$nama} (PJ ".strtoupper($slug).')';
                 } elseif ($i === 1 || $i === 2) {
                     $peran = 'bendahara';
                     $username = "bendahara{$i}.{$slug}";
@@ -167,15 +165,15 @@ class ResetDanSeedAwalSeeder extends Seeder
                     'jabatan_fungsional_id' => $jabInfo['model']->id,
                     'grade_id' => $jabInfo['model']->kode_id,
                     'nama' => $nama,
-                    'email' => strtolower(str_replace([' ', '.', '(', ')'], ['', '', '', ''], $username)) . '@unand.ac.id',
+                    'email' => strtolower(str_replace([' ', '.', '(', ')'], ['', '', '', ''], $username)).'@unand.ac.id',
                     'jenis' => $jabInfo['jenis'],
                     'status_kepegawaian' => $statusPegawai,
                     'status_tugas_belajar' => $statusTubel,
                     'pangkat_golongan' => $pangkatList[$i % count($pangkatList)],
                     'tmt' => '2024-01-01',
-                    'npwp' => '08.' . sprintf('%03d', $i + 100 + $uIdx * 50) . '.' . sprintf('%03d', 500 + $i) . '.1-201.000',
+                    'npwp' => '08.'.sprintf('%03d', $i + 100 + $uIdx * 50).'.'.sprintf('%03d', 500 + $i).'.1-201.000',
                     'status_skp' => 92 + ($i % 9),
-                    'no_rekening' => '01000' . sprintf('%08d', 12000000 + $uIdx * 1000 + $i),
+                    'no_rekening' => '01000'.sprintf('%08d', 12000000 + $uIdx * 1000 + $i),
                     'aktif' => true,
                 ]);
 
@@ -232,7 +230,7 @@ class ResetDanSeedAwalSeeder extends Seeder
                 );
             }
 
-            file_put_contents($fixtureDir . "/presensi_50_pegawai_{$slug}.csv", implode("\n", $csvLines));
+            file_put_contents($fixtureDir."/presensi_50_pegawai_{$slug}.csv", implode("\n", $csvLines));
         }
 
         // 6. Akun Verifikator Universitas & UPT Remunerasi Pusat

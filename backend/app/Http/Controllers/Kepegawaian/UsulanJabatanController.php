@@ -16,6 +16,7 @@ use App\Models\RoleUnit;
 use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
 use App\Services\NotifikasiService;
+use App\Services\TunggakanPeriodeService;
 use App\Services\UsulanJabatanService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -270,13 +271,11 @@ class UsulanJabatanController extends Controller
         if ($unitId) {
             $hukumanQuery->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unitId));
         }
+        $hukumanMenunggu = (clone $hukumanQuery)->where('status', HukumanDisiplin::STATUS_MENUNGGU)->count();
+        $hukumanPerluTinjau = (clone $hukumanQuery)->perluTinjauPemulihan()->count();
         $hukumanAktif = $hukumanQuery
-            ->where(function ($q) use ($hariIni) {
-                $q->whereNull('tanggal_mulai')->orWhere('tanggal_mulai', '<=', $hariIni);
-            })
-            ->where(function ($q) use ($hariIni) {
-                $q->whereNull('tanggal_berakhir')->orWhere('tanggal_berakhir', '>=', $hariIni);
-            })
+            ->disetujui()
+            ->berlakuPada($hariIni)
             ->count();
 
         // Rekap presensi terkini & status approval
@@ -285,6 +284,7 @@ class UsulanJabatanController extends Controller
             ->first();
 
         return response()->json([
+            'tunggakan_periode' => app(TunggakanPeriodeService::class)->daftar($unitId ? (int) $unitId : null),
             'unit_kerja' => $unitNama,
             'statistik' => [
                 'pegawai_total' => $totalPegawai,
@@ -295,6 +295,8 @@ class UsulanJabatanController extends Controller
                 'usulan_ditetapkan' => $usulanDitetapkan,
                 'pengaduan_menunggu' => $pengaduanMenunggu,
                 'hukuman_aktif' => $hukumanAktif,
+                'hukuman_menunggu' => $hukumanMenunggu,
+                'hukuman_perlu_tinjau_jabatan' => $hukumanPerluTinjau,
             ],
             'presensi' => [
                 'exists' => $presensiTerkini !== null,
@@ -863,8 +865,12 @@ class UsulanJabatanController extends Controller
                 $usulan->tanggal_berlaku = $validated['tanggal_berlaku'];
             }
             if ($usulan->unit_baru_id && $usulan->tanggal_berlaku) {
-                $tgl = (int) \Illuminate\Support\Carbon::parse($usulan->tanggal_berlaku)->day;
-                $usulan->effective_unit_id = $tgl <= 15 ? $usulan->unit_id : $usulan->unit_baru_id;
+                // Pasal 16 ayat (4): tanggal 1-15 -> P1 bulan berjalan di unit baru; 16-31 -> masih unit lama
+                $usulan->effective_unit_id = $this->usulanService->tentukanEffectiveUnit(
+                    $usulan->unit_id,
+                    $usulan->unit_baru_id,
+                    Carbon::parse($usulan->tanggal_berlaku)
+                );
             } elseif (! $usulan->unit_baru_id) {
                 $usulan->effective_unit_id = $usulan->unit_id;
             }

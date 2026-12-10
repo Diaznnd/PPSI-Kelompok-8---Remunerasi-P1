@@ -7,12 +7,13 @@ import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Field, PageHeading, Panel } from "@/components/pegawai/shared"
 import { FilterSelect, TH } from "@/components/verifikator/shared"
+import { cn } from "@/lib/utils"
 import type { Audit } from "@/types/verifikator"
 import { useAuditState } from "@/data/store-verifikator"
 
 const unik = (a: string[]) => [...new Set(a)]
 const Permanen = () => (
-  <Badge variant="outline" className="gap-1 border-emerald-200 bg-emerald-50 text-emerald-800">
+  <Badge variant="outline" className="gap-1 border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200">
     <ShieldCheck className="size-3.5" /> Catatan permanen &amp; diawasi UPT
   </Badge>
 )
@@ -75,7 +76,7 @@ export default function JejakAuditPage() {
         <Panel className="border-l-4 border-l-amber-500 bg-amber-50/50 dark:bg-amber-950/20">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-3">
-              <Lock className="mt-0.5 size-4 shrink-0 text-amber-600" />
+              <Lock className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <div className="text-xs">
                 <p className="font-semibold text-amber-900 dark:text-amber-200">
                   Tata Kelola Akses Log Aktivitas (Persetujuan UPT Remunerasi)
@@ -152,7 +153,7 @@ export default function JejakAuditPage() {
                       <TH>Pelaku</TH>
                       <TH>Aksi</TH>
                       <TH>Objek</TH>
-                      <TH>Persetujuan UPT</TH>
+                      <TH>Kewenangan</TH>
                       <TH>Detail</TH>
                     </tr>
                   </thead>
@@ -171,11 +172,11 @@ export default function JejakAuditPage() {
                             variant="outline"
                             className={
                               a.perlu_persetujuan_upt
-                                ? "border-amber-200 bg-amber-50 text-amber-800"
-                                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                ? "border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200"
+                                : "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200"
                             }
                           >
-                            {a.status_persetujuan_upt || (a.perlu_persetujuan_upt ? "Perlu Izin UPT" : "Akses Standar")}
+                            {a.status_persetujuan_upt || (a.perlu_persetujuan_upt ? "Wewenang UPT" : "Akses Standar")}
                           </Badge>
                         </td>
                         <td className="px-4 py-3.5">
@@ -206,28 +207,46 @@ export default function JejakAuditPage() {
               </SheetHeader>
               <div className="space-y-5 px-4">
                 <Permanen />
-                <div className="grid grid-cols-3 gap-3 border-b pb-4">
-                  <Field label="Pelaku" value={pilih.pelaku} />
+                <div className="grid grid-cols-1 gap-3 border-b pb-4 sm:grid-cols-3">
+                  <Field label="Pelaku" value={pilih.nip_pelaku ? `${pilih.pelaku} (${pilih.nip_pelaku})` : pilih.pelaku} />
                   <Field label="Peran" value={pilih.peran} />
                   <Field label="Objek" value={pilih.objek} />
                 </div>
-                {pilih.sebelum && pilih.sesudah && (
-                  <div className="flex items-center gap-2 text-xs">
-                    <div className="flex-1 rounded-lg border bg-muted/30 p-3">
-                      <p className="text-[10px] text-muted-foreground">Nilai Sebelum</p>
-                      <p className="font-bold">{pilih.sebelum.judul}</p>
-                      <p className="text-[10px] text-muted-foreground">{pilih.sebelum.ket}</p>
-                    </div>
-                    <ArrowRight className="size-4 shrink-0" />
-                    <div className="flex-1 rounded-lg border bg-primary/5 p-3">
-                      <p className="text-[10px] text-muted-foreground">Nilai Sesudah</p>
-                      <p className="font-bold">{pilih.sesudah.judul}</p>
-                      <p className="text-[10px] text-muted-foreground">{pilih.sesudah.ket}</p>
+                {pilih.perubahan && pilih.perubahan.length > 0 ? (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold">Rincian data tercatat</p>
+                    <div className="overflow-x-auto rounded-lg border">
+                      <table className="w-full text-xs">
+                        <thead className="bg-muted/30 text-left text-[10px] text-muted-foreground">
+                          <tr>
+                            <th className="px-3 py-2 font-semibold">Data</th>
+                            <th className="px-3 py-2 font-semibold">Sebelum</th>
+                            <th className="w-4 px-0 py-2" />
+                            <th className="px-3 py-2 font-semibold">Sesudah</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pilih.perubahan.map((p) => (
+                            <tr key={p.field} className={cn("border-t align-top", p.berubah && "bg-primary/5")}>
+                              <td className="px-3 py-2 text-muted-foreground">{p.label}</td>
+                              <td className="break-words px-3 py-2">{p.sebelum}</td>
+                              <td className="px-0 py-2">
+                                <ArrowRight className={cn("size-3", p.berubah ? "text-primary" : "text-muted-foreground/40")} />
+                              </td>
+                              <td className={cn("break-words px-3 py-2", p.berubah && "font-bold")}>{p.sesudah}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
+                ) : (
+                  <p className="rounded-lg border border-dashed p-3 text-center text-xs text-muted-foreground">
+                    Aktivitas ini tidak mencatat perubahan nilai data.
+                  </p>
                 )}
                 <div className="rounded-lg border-l-4 border-primary bg-primary/5 p-3 text-xs">
-                  <p className="font-semibold">Alasan perubahan</p>
+                  <p className="font-semibold">Keterangan / alasan</p>
                   <p className="text-muted-foreground">{pilih.alasan}</p>
                 </div>
               </div>

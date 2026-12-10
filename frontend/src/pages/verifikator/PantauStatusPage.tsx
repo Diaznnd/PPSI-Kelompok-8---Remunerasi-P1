@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
-import { Check, Loader2, RotateCcw, X } from "lucide-react"
+import { Link } from "react-router-dom"
+import { Check, FileText, Loader2, RotateCcw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { PageHeading, Panel } from "@/components/pegawai/shared"
@@ -8,7 +9,7 @@ import type { RiwayatKejadian, StatusVerif } from "@/types/verifikator"
 import { usePengajuanState } from "@/data/store-verifikator"
 import { cn } from "@/lib/utils"
 
-type Baris = { id: string; unit: string; periode: string; status: StatusVerif; diperbarui: string; tertahan?: number; riwayat: RiwayatKejadian[]; sub: string }
+type Baris = { id: string; unit: string; periode: string; status: StatusVerif; diperbarui: string; tertahan?: number; riwayat: RiwayatKejadian[]; sub: string; amprahId?: number | null }
 const unik = (a: string[]) => [...new Set(a)]
 
 export default function PantauStatusPage() {
@@ -29,6 +30,7 @@ export default function PantauStatusPage() {
         tertahan: p.tertahanHari,
         riwayat: p.riwayat ?? [],
         sub: p.ke > 1 ? `Pengajuan Ulang ke-${p.ke}` : "Pengajuan ke-1",
+        amprahId: p.amprah_id,
       })),
     [pengajuan]
   )
@@ -66,7 +68,16 @@ export default function PantauStatusPage() {
                   <td className="px-4 py-4">{r.periode}</td>
                   <td className="px-4 py-4"><StatusVerifBadge status={r.status} /></td>
                   <td className="px-4 py-4">{r.diperbarui}</td>
-                  <td className="px-4 py-4"><button onClick={() => setPilih(r)} className="font-semibold text-primary hover:underline">Lihat Riwayat</button></td>
+                  <td className="px-4 py-4">
+                    <div className="flex flex-col items-start gap-1.5">
+                      <button onClick={() => setPilih(r)} className="font-semibold text-primary hover:underline">Lihat Riwayat</button>
+                      {r.amprahId && (
+                        <Link to={`/verifikator/amprah/${r.amprahId}`} className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline dark:text-emerald-400">
+                          <FileText className="size-3.5" /> Amprah
+                        </Link>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

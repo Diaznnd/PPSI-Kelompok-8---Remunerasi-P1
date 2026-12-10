@@ -34,6 +34,26 @@ export interface HukumanDisiplinPayload {
   tanggal_berakhir?: string
   berakhir?: string
   uraian?: string
+  /** Berkas SK hukuman (PDF/JPG/PNG, maks. 5 MB); wajib saat mencatat baru. */
+  berkas_sk?: File | null
+  /** Jabatan selama masa hukuman (hukdis berat penurunan/pembebasan jabatan). */
+  jabatan_tujuan_id?: number | string | null
+}
+
+/** Ubah payload hukuman menjadi FormData (berkas SK ikut terkirim). */
+function formHukuman(payload: Partial<HukumanDisiplinPayload>, method?: "PUT") {
+  const fd = new FormData()
+  Object.entries(payload).forEach(([k, v]) => {
+    if (k === "berkas_sk") {
+      if (v instanceof File) fd.append("sk", v)
+    } else if (k === "sk") {
+      if (v != null) fd.append("nomor_sk", String(v))
+    } else if (v != null) {
+      fd.append(k, String(v))
+    }
+  })
+  if (method) fd.append("_method", method)
+  return fd
 }
 
 export interface UsulanJabatanPayload {
@@ -138,7 +158,9 @@ export const kepegawaianService = {
    * L2 (FR-06): Mencatat hukuman disiplin baru (dengan validasi rentang tanggal)
    */
   async createHukuman(payload: HukumanDisiplinPayload) {
-    const res = await api.post("/kepegawaian/hukuman", payload)
+    const res = await api.post("/kepegawaian/hukuman", formHukuman(payload), {
+      headers: { "Content-Type": "multipart/form-data" },
+    })
     return res.data
   },
 
@@ -146,8 +168,45 @@ export const kepegawaianService = {
    * L2 (FR-06): Mengubah catatan hukuman disiplin (dengan validasi rentang tanggal)
    */
   async updateHukuman(id: string | number, payload: Partial<HukumanDisiplinPayload>) {
-    const res = await api.put(`/kepegawaian/hukuman/${id}`, payload)
+    // PHP tidak membaca multipart pada PUT, jadi kirim POST + _method=PUT
+    const res = await api.post(`/kepegawaian/hukuman/${id}`, formHukuman(payload, "PUT"), {
+      headers: { "Content-Type": "multipart/form-data" },
+    })
     return res.data
+  },
+
+  /** Batalkan hukuman (salah input / dicabut) dengan alasan; riwayat tetap tersimpan. */
+  async batalkanHukuman(id: string | number, alasan: string) {
+    const res = await api.post(`/kepegawaian/hukuman/${id}/batalkan`, { alasan })
+    return res.data
+  },
+
+  /** Tandai jabatan pegawai sudah ditinjau setelah masa hukuman penurunan/pembebasan jabatan berakhir. */
+  async tinjauPemulihanHukuman(id: string | number, catatan?: string) {
+    const res = await api.post(`/kepegawaian/hukuman/${id}/tinjau-pemulihan`, catatan ? { catatan } : {})
+    return res.data
+  },
+
+  /** KHUSUS LOKAL: buat 5 skenario data uji hukuman disiplin di unit ini. */
+  async generateHukumanUji() {
+    const res = await api.post("/kepegawaian/hukuman-uji/generate")
+    return res.data as {
+      message: string
+      dibuat: { id: number; pegawai: string; skenario: string }[]
+      dilewati: string[]
+    }
+  },
+
+  /** KHUSUS LOKAL: hapus seluruh data uji hukuman disiplin (SK berawalan UJI-HUKDIS-). */
+  async hapusHukumanUji() {
+    const res = await api.delete("/kepegawaian/hukuman-uji")
+    return res.data as { message: string }
+  },
+
+  /** Unduh berkas SK hukuman sebagai blob (lewat API ber-otorisasi). */
+  async unduhSkHukuman(id: string | number) {
+    const res = await api.get(`/kepegawaian/hukuman/${id}/sk`, { responseType: "blob" })
+    return res.data as Blob
   },
 
   /**
@@ -455,8 +514,27 @@ export const kepegawaianService = {
   /**
    * FR-08: Menanggapi pengaduan (selesaikan di unit atau teruskan ke UPT Remunerasi)
    */
-  async tanggapiPengaduan(id: string | number, payload: { tindakan: "selesai" | "teruskan"; tanggapan: string }) {
+  async tanggapiPengaduan(
+    id: string | number,
+    payload: {
+      tindakan: "selesai" | "teruskan"
+      tanggapan: string
+      terapkan_koreksi?: boolean
+      status_koreksi?: string
+      jam_masuk?: string
+      jam_pulang?: string
+    }
+  ) {
     const res = await api.post(`/kepegawaian/pengaduan/${id}/tanggapi`, payload)
+    return res.data
+  },
+
+  /** Koreksi manual satu tanggal absensi harian; ringkasan rekap dihitung ulang oleh server */
+  async koreksiHarian(
+    presensiBulananId: number | string,
+    payload: { tanggal: string; status: string; jam_masuk?: string; jam_pulang?: string; alasan: string }
+  ) {
+    const res = await api.put(`/kepegawaian/presensi-bulanan/${presensiBulananId}/harian`, payload)
     return res.data
   },
 }

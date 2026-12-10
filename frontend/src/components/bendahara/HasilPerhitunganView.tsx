@@ -18,6 +18,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Panel } from "@/components/pegawai/shared"
 import {
   PERSEN_P1,
+  POTONGAN_STATUS,
   hitung,
   persenStr,
   type PegawaiP1,
@@ -102,17 +103,13 @@ export function HasilPerhitunganView({
   periodeLabel,
   unitNama = "Unit Kerja",
   locked = false,
-  onSaveKoreksi,
 }: Props) {
   const [downloading, setDownloading] = useState(false)
-  const [savingKoreksi, setSavingKoreksi] = useState(false)
   const [q, setQ] = useState("")
   const [tampil, setTampil] = useState("semua")
   const [urut, setUrut] = useState("az")
   const [lengkap, setLengkap] = useState(false)
   const [rincian, setRincian] = useState<string | null>(null)
-  const [koreksi, setKoreksi] = useState<string | null>(null)
-  const [draft, setDraft] = useState<Presensi | null>(null)
 
   const rows = useMemo(() => {
     const r = data
@@ -138,29 +135,6 @@ export function HasilPerhitunganView({
 
   const pRincian = data.find((p) => p.nip === rincian)
   const hRincian = pRincian ? hitung(pRincian) : null
-  const pKoreksi = data.find((p) => p.nip === koreksi)
-
-  function bukaKoreksi(p: PegawaiP1) {
-    if (locked) return
-    setKoreksi(p.nip)
-    setDraft(structuredClone(p.presensi))
-  }
-
-  async function simpanKoreksi() {
-    if (!draft || !koreksi || !onSaveKoreksi || locked) return
-    try {
-      setSavingKoreksi(true)
-      await onSaveKoreksi(koreksi, draft)
-      setKoreksi(null)
-    } finally {
-      setSavingKoreksi(false)
-    }
-  }
-
-  const ubahCuti = (k: keyof Presensi, v: string) =>
-    setDraft((d) => (d ? { ...d, [k]: Math.max(0, Number(v) || 0) } : d))
-  const ubahArr = (k: "tl" | "psw", i: number, v: string) =>
-    setDraft((d) => (d ? { ...d, [k]: d[k].map((x, j) => (j === i ? Math.max(0, Number(v) || 0) : x)) } : d))
 
   async function handleEksporExcel() {
     try {
@@ -227,8 +201,12 @@ export function HasilPerhitunganView({
             "Pengurangan Kehadiran (Rp)",
             "CPNS (%)",
             "Pengurangan CPNS (Rp)",
+            "CPT-PTNBH (%)",
+            "Pengurangan CPT-PTNBH (Rp)",
             "Tugas Belajar (%)",
             "Pengurangan Tugas Belajar (Rp)",
+            "PTT / Non-Penerima P1 (%)",
+            "Pengurangan PTT (Rp)",
             "SKP Capaian (%)",
             "Pengurangan SKP (Rp)",
             "Hukuman Disiplin (%)",
@@ -291,8 +269,12 @@ export function HasilPerhitunganView({
             String(h.penguranganHadirRp),
             h.cpnsPersen + "%",
             String(h.cpnsRp),
+            h.cptPersen + "%",
+            String(h.cptRp),
             h.tubelPersen + "%",
             String(h.tubelRp),
+            (h.isPtt ? POTONGAN_STATUS.ptt : 0) + "%",
+            String(h.pttRp),
             h.skpCapaian + "%",
             String(h.skpPenguranganRp),
             p.hukdis + "%",
@@ -351,7 +333,7 @@ export function HasilPerhitunganView({
               key={l}
               className={cn(
                 "min-w-0 p-4 transition-shadow hover:shadow-xs",
-                idx === 3 && "border-emerald-200 bg-emerald-50/40 dark:bg-emerald-950/20"
+                idx === 3 && "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20"
               )}
             >
               <p className="truncate text-[11px] font-medium text-muted-foreground" title={String(l)}>
@@ -373,9 +355,9 @@ export function HasilPerhitunganView({
         {/* Peringatan Kepatuhan */}
         <div className="grid gap-3 sm:grid-cols-3">
           {[
-            [AlertTriangle, ringkasanApi.fisik50 || rows.filter((r) => r.h.remNol).length, "Ketidakhadiran fisik > 50% hari kerja (P1 Rp 0)", "text-amber-600"],
-            [ShieldAlert, ringkasanApi.disiplinCount || rows.filter((r) => r.p.hukdis > 0).length, "Hukuman disiplin aktif (Potongan 25% / 100%)", "text-orange-600"],
-            [XCircle, rows.filter((r) => r.h.remNol).length, "Tidak memenuhi syarat bayar (Remunerasi Rp 0)", "text-rose-600"],
+            [AlertTriangle, ringkasanApi.fisik50 || rows.filter((r) => r.h.remNol).length, "Ketidakhadiran fisik > 50% hari kerja (P1 Rp 0)", "text-amber-600 dark:text-amber-400"],
+            [ShieldAlert, ringkasanApi.disiplinCount || rows.filter((r) => r.p.hukdis > 0).length, "Hukuman disiplin aktif (Potongan 25% / 100%)", "text-orange-600 dark:text-orange-400"],
+            [XCircle, rows.filter((r) => r.h.remNol).length, "Tidak memenuhi syarat bayar (Remunerasi Rp 0)", "text-rose-600 dark:text-rose-400"],
           ].map(([Ic, n, l, clr]) => {
             const Icon = Ic as typeof AlertTriangle
             return (
@@ -408,7 +390,7 @@ export function HasilPerhitunganView({
               >
                 <span
                   className={cn(
-                    "absolute top-0.5 size-4 rounded-full bg-white transition-all shadow-sm",
+                    "absolute top-0.5 size-4 rounded-full bg-white dark:bg-card transition-all shadow-sm",
                     lengkap ? "left-[18px]" : "left-0.5"
                   )}
                 />
@@ -421,7 +403,7 @@ export function HasilPerhitunganView({
 
             <div className="flex flex-wrap items-center gap-2">
               {locked && (
-                <Badge variant="outline" className="border-slate-200 bg-slate-100 text-slate-700 gap-1 text-xs">
+                <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 gap-1 text-xs">
                   <Lock className="size-3" /> Data Terkunci (Hanya Baca)
                 </Badge>
               )}
@@ -435,7 +417,7 @@ export function HasilPerhitunganView({
                 {downloading ? (
                   <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  <FileSpreadsheet className="size-3.5 text-emerald-600" />
+                  <FileSpreadsheet className="size-3.5 text-emerald-600 dark:text-emerald-400" />
                 )}
                 Ekspor Rekap Format Excel (.xlsx)
               </Button>
@@ -539,7 +521,7 @@ export function HasilPerhitunganView({
                             className={cn(
                               "inline-flex items-center rounded px-2 py-0.5 text-[11px] font-semibold",
                               isKasubbag
-                                ? "border border-amber-300 bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                ? "border border-amber-300 dark:border-amber-700/70 bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
                                 : "bg-primary/10 text-primary"
                             )}
                           >
@@ -556,22 +538,32 @@ export function HasilPerhitunganView({
                         </td>
                         <td className="px-3 py-3">
                           {h.cpnsRp > 0 && (
-                            <span className="mr-1 inline-block rounded bg-sky-50 px-1 py-0.5 text-[10px] text-sky-700">
-                              CPNS 20%
+                            <span className="mr-1 inline-block rounded bg-sky-50 dark:bg-sky-950/40 px-1 py-0.5 text-[10px] text-sky-700 dark:text-sky-300">
+                              CPNS {h.cpnsPersen}%
+                            </span>
+                          )}
+                          {h.cptRp > 0 && (
+                            <span className="mr-1 inline-block rounded bg-cyan-50 dark:bg-cyan-950/40 px-1 py-0.5 text-[10px] text-cyan-700 dark:text-cyan-300">
+                              CPT-PTNBH {h.cptPersen}%
                             </span>
                           )}
                           {h.tubelRp > 0 && (
-                            <span className="mr-1 inline-block rounded bg-purple-50 px-1 py-0.5 text-[10px] text-purple-700">
-                              Tubel 25%
+                            <span className="mr-1 inline-block rounded bg-purple-50 dark:bg-purple-950/40 px-1 py-0.5 text-[10px] text-purple-700 dark:text-purple-300">
+                              Tubel {h.tubelPersen}%
+                            </span>
+                          )}
+                          {h.isPtt && (
+                            <span className="mr-1 inline-block rounded bg-slate-100 dark:bg-slate-800 px-1 py-0.5 text-[10px] text-slate-700 dark:text-slate-300">
+                              PTT · Non-penerima P1
                             </span>
                           )}
                           {h.potongDisiplin > 0 && (
-                            <span className="mr-1 inline-block rounded bg-orange-50 px-1 py-0.5 text-[10px] text-orange-700">
+                            <span className="mr-1 inline-block rounded bg-orange-50 dark:bg-orange-950/40 px-1 py-0.5 text-[10px] text-orange-700 dark:text-orange-300">
                               Hukdis {p.hukdis}%
                             </span>
                           )}
                           {h.skpPenguranganRp > 0 && (
-                            <span className="inline-block rounded bg-rose-50 px-1 py-0.5 text-[10px] text-rose-700">
+                            <span className="inline-block rounded bg-rose-50 dark:bg-rose-950/40 px-1 py-0.5 text-[10px] text-rose-700 dark:text-rose-300">
                               SKP {h.skpCapaian}%
                             </span>
                           )}
@@ -648,8 +640,10 @@ export function HasilPerhitunganView({
                     </th>
                     <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">Jml % Hadir</th>
                     <th rowSpan={2} className="border-r px-2 py-2 font-medium">Pot. Hadir (Rp)</th>
-                    <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">CPNS (20%)</th>
-                    <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">Tubel (25%)</th>
+                    <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">CPNS ({POTONGAN_STATUS.cpns}%)</th>
+                    <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">CPT-PTNBH ({POTONGAN_STATUS.cpt}%)</th>
+                    <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">Tubel ({POTONGAN_STATUS.tubel}%)</th>
+                    <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">PTT ({POTONGAN_STATUS.ptt}%)</th>
                     <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">SKP Capaian</th>
                     <th rowSpan={2} className="border-r px-2 py-2 font-medium">Total Pengurangan</th>
                     <th rowSpan={2} className="px-2 py-2 font-bold text-emerald-800 dark:text-emerald-300">Jumlah Bruto</th>
@@ -669,7 +663,7 @@ export function HasilPerhitunganView({
                 <tbody>
                   {rows.length === 0 && (
                     <tr>
-                      <td colSpan={32} className="py-10 text-center text-muted-foreground">
+                      <td colSpan={34} className="py-10 text-center text-muted-foreground">
                         Tidak ada data pegawai yang cocok dengan filter atau kata kunci pencarian.
                       </td>
                     </tr>
@@ -692,7 +686,7 @@ export function HasilPerhitunganView({
                           key={`tl-${j}`}
                           className={cn(
                             "border-r px-1.5 py-2 text-center",
-                            n > 0 && "bg-amber-100 font-bold text-amber-800 dark:bg-amber-950/40"
+                            n > 0 && "bg-amber-100 font-bold text-amber-800 dark:text-amber-200 dark:bg-amber-950/40"
                           )}
                         >
                           {n}
@@ -703,7 +697,7 @@ export function HasilPerhitunganView({
                           key={`psw-${j}`}
                           className={cn(
                             "border-r px-1.5 py-2 text-center",
-                            n > 0 && "bg-blue-100 font-bold text-blue-800 dark:bg-blue-950/40"
+                            n > 0 && "bg-blue-100 font-bold text-blue-800 dark:text-blue-200 dark:bg-blue-950/40"
                           )}
                         >
                           {n}
@@ -722,7 +716,7 @@ export function HasilPerhitunganView({
                           key={`cuti-${j}`}
                           className={cn(
                             "border-r px-1.5 py-2 text-center",
-                            n > 0 && "bg-rose-100 font-bold text-rose-800 dark:bg-rose-950/40"
+                            n > 0 && "bg-rose-100 font-bold text-rose-800 dark:text-rose-200 dark:bg-rose-950/40"
                           )}
                         >
                           {n}
@@ -731,7 +725,9 @@ export function HasilPerhitunganView({
                       <td className="border-r px-2 py-2 text-center font-medium">{persenStr(h.persenPotongHadir)}</td>
                       <td className="border-r px-2 py-2 tabular-nums">{rupiah(h.penguranganHadirRp)}</td>
                       <td className="border-r px-2 py-2 text-center tabular-nums">{h.cpnsRp > 0 ? rupiah(h.cpnsRp) : "-"}</td>
+                      <td className="border-r px-2 py-2 text-center tabular-nums">{h.cptRp > 0 ? rupiah(h.cptRp) : "-"}</td>
                       <td className="border-r px-2 py-2 text-center tabular-nums">{h.tubelRp > 0 ? rupiah(h.tubelRp) : "-"}</td>
+                      <td className="border-r px-2 py-2 text-center tabular-nums">{h.pttRp > 0 ? rupiah(h.pttRp) : "-"}</td>
                       <td className="border-r px-2 py-2 text-center">{h.skpCapaian}%</td>
                       <td className="border-r px-2 py-2 font-medium tabular-nums text-amber-700 dark:text-amber-400">
                         {rupiah(h.pengurangan)}
@@ -812,26 +808,32 @@ export function HasilPerhitunganView({
                     </div>
                     {hRincian.cpnsRp > 0 && (
                       <div className="flex justify-between bg-sky-50/50 px-3 py-2 dark:bg-sky-950/20">
-                        <dt className="text-sky-700">Faktor CPNS ({hRincian.cpnsPersen}%)</dt>
-                        <dd className="font-semibold text-sky-700">-{rupiah(hRincian.cpnsRp)}</dd>
+                        <dt className="text-sky-700 dark:text-sky-300">Faktor CPNS ({hRincian.cpnsPersen}%)</dt>
+                        <dd className="font-semibold text-sky-700 dark:text-sky-300">-{rupiah(hRincian.cpnsRp)}</dd>
+                      </div>
+                    )}
+                    {hRincian.cptRp > 0 && (
+                      <div className="flex justify-between bg-cyan-50/50 px-3 py-2 dark:bg-cyan-950/20">
+                        <dt className="text-cyan-700 dark:text-cyan-300">Faktor CPT-PTNBH ({hRincian.cptPersen}%)</dt>
+                        <dd className="font-semibold text-cyan-700 dark:text-cyan-300">-{rupiah(hRincian.cptRp)}</dd>
                       </div>
                     )}
                     {hRincian.tubelRp > 0 && (
                       <div className="flex justify-between bg-purple-50/50 px-3 py-2 dark:bg-purple-950/20">
-                        <dt className="text-purple-700">Tugas Belajar ({hRincian.tubelPersen}%)</dt>
-                        <dd className="font-semibold text-purple-700">-{rupiah(hRincian.tubelRp)}</dd>
+                        <dt className="text-purple-700 dark:text-purple-300">Tugas Belajar ({hRincian.tubelPersen}%)</dt>
+                        <dd className="font-semibold text-purple-700 dark:text-purple-300">-{rupiah(hRincian.tubelRp)}</dd>
                       </div>
                     )}
                     {hRincian.skpPenguranganRp > 0 && (
                       <div className="flex justify-between bg-rose-50/50 px-3 py-2 dark:bg-rose-950/20">
-                        <dt className="text-rose-700">Penyetaraan SKP ({hRincian.skpCapaian}%)</dt>
-                        <dd className="font-semibold text-rose-700">-{rupiah(hRincian.skpPenguranganRp)}</dd>
+                        <dt className="text-rose-700 dark:text-rose-300">Penyetaraan SKP ({hRincian.skpCapaian}%)</dt>
+                        <dd className="font-semibold text-rose-700 dark:text-rose-300">-{rupiah(hRincian.skpPenguranganRp)}</dd>
                       </div>
                     )}
                     {hRincian.potongDisiplin > 0 && (
                       <div className="flex justify-between bg-orange-50/50 px-3 py-2 dark:bg-orange-950/20">
-                        <dt className="text-orange-700">Hukuman Disiplin ({pRincian.hukdis}%)</dt>
-                        <dd className="font-semibold text-orange-700">-{rupiah(hRincian.potongDisiplin)}</dd>
+                        <dt className="text-orange-700 dark:text-orange-300">Hukuman Disiplin ({pRincian.hukdis}%)</dt>
+                        <dd className="font-semibold text-orange-700 dark:text-orange-300">-{rupiah(hRincian.potongDisiplin)}</dd>
                       </div>
                     )}
                     <div className="flex justify-between bg-muted/30 px-3 py-2 font-medium">
@@ -855,13 +857,13 @@ export function HasilPerhitunganView({
                     {pRincian.presensi.tl.map((n, i) => (
                       <div key={`tl-${i}`} className="flex justify-between px-3 py-1.5">
                         <dt className="text-muted-foreground">{TARIF_LABEL[i]}</dt>
-                        <dd className={cn("font-semibold", n > 0 && "text-amber-700")}>{n} hari</dd>
+                        <dd className={cn("font-semibold", n > 0 && "text-amber-700 dark:text-amber-300")}>{n} hari</dd>
                       </div>
                     ))}
                     {pRincian.presensi.psw.map((n, i) => (
                       <div key={`psw-${i}`} className="flex justify-between px-3 py-1.5">
                         <dt className="text-muted-foreground">{PSW_LABEL[i]}</dt>
-                        <dd className={cn("font-semibold", n > 0 && "text-blue-700")}>{n} hari</dd>
+                        <dd className={cn("font-semibold", n > 0 && "text-blue-700 dark:text-blue-300")}>{n} hari</dd>
                       </div>
                     ))}
                     {CUTI.map(([k, l, t]) => (
@@ -869,7 +871,7 @@ export function HasilPerhitunganView({
                         <dt className="text-muted-foreground">
                           {l} ({t})
                         </dt>
-                        <dd className={cn("font-semibold", Number(pRincian.presensi[k]) > 0 && "text-rose-700")}>
+                        <dd className={cn("font-semibold", Number(pRincian.presensi[k]) > 0 && "text-rose-700 dark:text-rose-300")}>
                           {Number(pRincian.presensi[k])} hari
                         </dd>
                       </div>

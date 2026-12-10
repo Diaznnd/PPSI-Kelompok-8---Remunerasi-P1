@@ -111,11 +111,11 @@ export default function HasilPratinjauPage() {
             action={
               <div className="flex flex-wrap items-center gap-2">
                 {isTerkunci ? (
-                  <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 gap-1">
+                  <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 gap-1">
                     <Lock className="size-3" /> Terkunci{nomorPengajuan ? ` (${nomorPengajuan})` : ""}
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800">
+                  <Badge variant="outline" className="border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200">
                     Status: Draft
                   </Badge>
                 )}

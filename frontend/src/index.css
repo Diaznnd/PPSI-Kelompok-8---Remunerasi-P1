@@ -3,7 +3,8 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
 
-@custom-variant dark (&:is(.dark *));
+/* Varian dark: aktif di bawah .dark, kecuali di dalam pratinjau dokumen resmi (.tema-kertas) */
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.tema-kertas, .tema-kertas *)));
 
 @theme inline {
     --font-heading: var(--font-sans);
@@ -115,6 +116,38 @@
     --sidebar-accent-foreground: oklch(0.94 0.02 140);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.5 0.14 155);
+}
+
+.dark {
+    color-scheme: dark;
+}
+
+/* Pratinjau dokumen resmi (amprah, lembar verifikasi) selalu tampil seperti kertas putih */
+.tema-kertas {
+    --background: oklch(0.985 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.36 0.08 155);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.95 0.02 155);
+    --accent-foreground: oklch(0.3 0.1 155);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.36 0.08 155);
+    --chart-1: oklch(0.42 0.12 155);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    color-scheme: light;
 }
 
 @layer base {

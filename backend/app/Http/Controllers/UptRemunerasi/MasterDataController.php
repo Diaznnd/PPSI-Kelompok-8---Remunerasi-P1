@@ -163,7 +163,7 @@ class MasterDataController extends Controller
                     'p1_gross' => $p1Gross,
                     'berlaku_sejak' => '2026-01-01',
                     'dasar_hukum' => 'Peraturan Rektor No. 2/2026',
-                    'aktif' => true,
+                    'aktif' => (bool) ($g->aktif ?? true),
                     'daftar_jabatan' => $g->jabatan->pluck('nama_jabatan'),
                 ];
             })
@@ -246,6 +246,54 @@ class MasterDataController extends Controller
         return response()->json(['message' => 'Nilai grade berhasil diperbarui.', 'data' => $grade]);
     }
 
+    /**
+     * Aktifkan / nonaktifkan grade. Penonaktifan ditolak bila grade masih dipakai
+     * pegawai aktif atau masih menjadi grade dari jabatan.
+     * PATCH /api/upt-remunerasi/master/grade/{id}/toggle
+     */
+    public function toggleGradeStatus(Request $request, string $id): JsonResponse
+    {
+        $this->authorizeUpt($request);
+
+        $grade = Grade::findOrFail($id);
+
+        if ($grade->aktif) {
+            $jabatanIds = Jabatan::where('kode_id', $grade->id)->pluck('id');
+            $jumlahJabatan = $jabatanIds->count();
+            $jumlahPegawai = Pegawai::where('aktif', true)
+                ->where(function ($q) use ($grade, $jabatanIds) {
+                    $q->where('grade_id', $grade->id)->orWhereIn('jabatan_id', $jabatanIds);
+                })
+                ->count();
+
+            if ($jumlahPegawai > 0 || $jumlahJabatan > 0) {
+                return response()->json([
+                    'message' => "Grade {$grade->kode_grade} tidak dapat dinonaktifkan karena masih dipakai oleh {$jumlahPegawai} pegawai aktif dan {$jumlahJabatan} jabatan.",
+                ], 422);
+            }
+        }
+
+        $statusLama = (bool) $grade->aktif;
+        $grade->aktif = ! $statusLama;
+        $grade->save();
+
+        AuditLog::create([
+            'NIP' => $request->user()->NIP,
+            'aksi' => 'Perubahan Status Grade',
+            'objek_type' => 'Grade',
+            'objek_id' => $grade->id,
+            'nilai_sebelum' => ['aktif' => $statusLama],
+            'nilai_sesudah' => ['aktif' => $grade->aktif],
+            'alasan' => $grade->aktif ? 'Grade diaktifkan kembali oleh UPT' : 'Grade dinonaktifkan oleh UPT',
+            'dicatat_at' => Carbon::now(),
+        ]);
+
+        return response()->json([
+            'message' => "Grade {$grade->kode_grade} berhasil ".($grade->aktif ? 'diaktifkan' : 'dinonaktifkan').'.',
+            'aktif' => $grade->aktif,
+        ]);
+    }
+
     // ==========================================
     // 3. PARAMETER REMUNERASI
     // ==========================================
@@ -253,20 +301,68 @@ class MasterDataController extends Controller
     {
         $this->authorizeUpt($request);
 
-        $params = ParameterRemunerasi::orderBy('id')->get()->map(fn ($p) => [
-            'id' => $p->id,
-            'kode' => $p->kode,
-            'nama' => $p->nama ?? $p->kode,
-            'kelompok' => $p->kategori ?? 'Umum',
-            'kategori' => $p->kategori ?? 'Umum',
-            'nilai' => (float) $p->nilai,
-            'satuan' => $p->satuan ?? '%',
-            'keterangan' => $p->keterangan ?? '',
-            'berlaku_mulai' => $p->berlaku_mulai?->format('Y-m-d') ?? '2026-01-01',
-            'berlaku_sejak' => $p->berlaku_mulai?->format('Y-m-d') ?? '2026-01-01',
-            'dasar_hukum' => $p->dasar_hukum ?? 'Peraturan Rektor UNAND No. 2 Tahun 2026',
-            'status' => 'Berlaku',
-        ]);
+        $parameters = ParameterRemunerasi::orderBy('id')->get();
+
+        $riwayatPerParameter = AuditLog::where('objek_type', 'ParameterRemunerasi')
+            ->whereIn('objek_id', $parameters->pluck('id'))
+            ->orderByDesc('dicatat_at')
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('objek_id');
+
+        $params = $parameters->map(function (ParameterRemunerasi $p) use ($riwayatPerParameter) {
+            $berlakuMulai = $p->berlaku_mulai?->format('Y-m-d') ?? '2026-01-01';
+            $dasarHukum = $p->dasar_hukum ?? 'Peraturan Rektor UNAND No. 2 Tahun 2026';
+            $logs = $riwayatPerParameter->get($p->id, collect())->values();
+            $jumlahRevisi = $logs->count();
+
+            $riwayat = $logs->map(function (AuditLog $log, int $idx) use ($jumlahRevisi, $p) {
+                $sesudah = (array) ($log->nilai_sesudah ?? []);
+                $sebelum = (array) ($log->nilai_sebelum ?? []);
+
+                return [
+                    'versi' => 'Versi '.($jumlahRevisi - $idx + 1),
+                    'tanggal' => $sesudah['berlaku_mulai'] ?? $log->dicatat_at?->format('Y-m-d'),
+                    'dicatat_at' => $log->dicatat_at?->format('Y-m-d H:i'),
+                    'nilai' => (string) (float) ($sesudah['nilai'] ?? $p->nilai),
+                    'nilai_sebelum' => isset($sebelum['nilai']) ? (string) (float) $sebelum['nilai'] : null,
+                    'dasarHukum' => $sesudah['dasar_hukum'] ?? '-',
+                    'alasan' => $log->alasan ?? '',
+                    'pelaku' => $log->NIP,
+                ];
+            });
+
+            // Versi awal: nilai sebelum revisi pertama (atau nilai berlaku bila belum pernah diubah)
+            $revisiPertama = $logs->last();
+            $nilaiAwal = $revisiPertama ? (($revisiPertama->nilai_sebelum['nilai'] ?? null) ?? $p->nilai) : $p->nilai;
+            $riwayat->push([
+                'versi' => 'Versi 1 (awal)',
+                'tanggal' => $revisiPertama ? '2026-01-01' : $berlakuMulai,
+                'dicatat_at' => null,
+                'nilai' => (string) (float) $nilaiAwal,
+                'nilai_sebelum' => null,
+                'dasarHukum' => $revisiPertama ? 'Peraturan Rektor UNAND No. 2 Tahun 2026' : $dasarHukum,
+                'alasan' => 'Nilai awal sesuai ketentuan yang berlaku.',
+                'pelaku' => null,
+            ]);
+
+            return [
+                'id' => $p->id,
+                'kode' => $p->kode,
+                'nama' => $p->nama ?? $p->kode,
+                'kelompok' => $p->kategori ?? 'Umum',
+                'kategori' => $p->kategori ?? 'Umum',
+                'nilai' => (float) $p->nilai,
+                'satuan' => $p->satuan ?? '%',
+                'keterangan' => $p->keterangan ?? '',
+                'dihitung_ambang' => (bool) $p->dihitung_ambang,
+                'berlaku_mulai' => $berlakuMulai,
+                'berlaku_sejak' => $berlakuMulai,
+                'dasar_hukum' => $dasarHukum,
+                'status' => 'Berlaku',
+                'riwayat' => $riwayat->values(),
+            ];
+        });
 
         return response()->json(['data' => $params]);
     }
@@ -276,14 +372,29 @@ class MasterDataController extends Controller
         $this->authorizeUpt($request);
 
         $param = ParameterRemunerasi::findOrFail($id);
+        $aturanNilai = $param->kode === 'CUTOFF_TANGGAL_JABATAN'
+            ? ['required', 'integer', 'between:1,31']
+            : ['required', 'numeric', 'min:0'];
+
         $validated = $request->validate([
-            'nilai' => 'required|numeric|min:0',
+            'nilai' => $aturanNilai,
             'berlaku_mulai' => 'nullable|date',
             'dasar_hukum' => 'nullable|string|max:150',
             'alasan' => 'nullable|string|max:500',
+            'dihitung_ambang' => 'nullable|boolean',
+        ], [
+            'nilai.between' => 'Tanggal batas cut-off harus berupa tanggal 1 sampai 31.',
+            'nilai.integer' => 'Tanggal batas cut-off harus berupa bilangan bulat.',
         ]);
 
-        $nilaiLama = $param->nilai;
+        $sebelum = [
+            'kode' => $param->kode,
+            'nilai' => (float) $param->nilai,
+            'berlaku_mulai' => $param->berlaku_mulai?->format('Y-m-d'),
+            'dasar_hukum' => $param->dasar_hukum,
+            'dihitung_ambang' => (bool) $param->dihitung_ambang,
+        ];
+
         $param->nilai = $validated['nilai'];
         if (! empty($validated['berlaku_mulai'])) {
             $param->berlaku_mulai = $validated['berlaku_mulai'];
@@ -291,32 +402,29 @@ class MasterDataController extends Controller
         if (! empty($validated['dasar_hukum'])) {
             $param->dasar_hukum = $validated['dasar_hukum'];
         }
+        if (array_key_exists('dihitung_ambang', $validated) && $validated['dihitung_ambang'] !== null && $param->kategori === 'Ketidakhadiran') {
+            $param->dihitung_ambang = (bool) $validated['dihitung_ambang'];
+        }
         $param->save();
 
-        // Audit log
         AuditLog::create([
             'NIP' => $request->user()->NIP,
             'aksi' => 'Perubahan Parameter Remunerasi',
             'objek_type' => 'ParameterRemunerasi',
             'objek_id' => $param->id,
-            'nilai_sebelum' => ['kode' => $param->kode, 'nilai' => $nilaiLama],
-            'nilai_sesudah' => ['kode' => $param->kode, 'nilai' => $param->nilai],
+            'nilai_sebelum' => $sebelum,
+            'nilai_sesudah' => [
+                'kode' => $param->kode,
+                'nilai' => (float) $param->nilai,
+                'berlaku_mulai' => $param->berlaku_mulai?->format('Y-m-d'),
+                'dasar_hukum' => $param->dasar_hukum,
+                'dihitung_ambang' => (bool) $param->dihitung_ambang,
+            ],
             'alasan' => $validated['alasan'] ?? 'Pembaruan konstanta remunerasi resmi universitas',
             'dicatat_at' => Carbon::now(),
         ]);
 
         return response()->json(['message' => 'Parameter remunerasi berhasil diperbarui.', 'data' => $param]);
-    }
-
-    // ==========================================
-    // 4. TARIF PAJAK (TER - Tarif Efektif Rata-rata)
-    // ==========================================
-    public function listTarifPajak(Request $request): JsonResponse
-    {
-        $this->authorizeUpt($request);
-
-        // Tabel tarif_pajak telah dihapus; perhitungan pajak dilakukan di sistem SAKU.
-        return response()->json(['data' => []]);
     }
 
     // ==========================================

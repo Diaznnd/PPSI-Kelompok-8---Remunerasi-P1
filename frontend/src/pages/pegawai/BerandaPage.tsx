@@ -119,10 +119,10 @@ export default function BerandaPage() {
                 variant="outline"
                 className={
                   rekapAbsensi.status_approval === "disetujui"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
                     : rekapAbsensi.status_approval === "menunggu_approval"
-                    ? "border-amber-200 bg-amber-50 text-amber-800"
-                    : "border-sky-200 bg-sky-50 text-sky-800"
+                    ? "border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200"
+                    : "border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-200"
                 }
               >
                 {rekapAbsensi.status_approval === "disetujui"
@@ -175,9 +175,9 @@ export default function BerandaPage() {
                   const text = String(val || "-").trim()
                   const upper = text.toUpperCase()
                   const isOff = upper.startsWith("OFF") || text === "-"
-                  const isAbsent = upper === "A"
+                  const isAbsent = upper === "A" || upper === "TD"
                   const isLeave = ["C", "I", "S"].includes(upper)
-                  const isTd = upper === "TD"
+                  const isDl = upper === "DL"
                   return (
                     <div
                       key={tgl}
@@ -185,11 +185,11 @@ export default function BerandaPage() {
                         isOff
                           ? "border-border/60 bg-muted/30 text-muted-foreground"
                           : isAbsent
-                          ? "border-rose-200 bg-rose-50/60 text-rose-800"
+                          ? "border-rose-200 dark:border-rose-800/60 bg-rose-50/60 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200"
                           : isLeave
-                          ? "border-amber-200 bg-amber-50/50 text-amber-900"
-                          : isTd
-                          ? "border-emerald-200 bg-emerald-50/50 text-emerald-900"
+                          ? "border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200"
+                          : isDl
+                          ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200"
                           : "border-border bg-card text-foreground"
                       }`}
                     >
@@ -231,7 +231,7 @@ export default function BerandaPage() {
                   </Button>
                 </>
               ) : (
-                <div className="flex items-center gap-2 text-emerald-800">
+                <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-200">
                   <Lock className="size-4 shrink-0" />
                   <span>
                     Rekap absensi periode ini telah <strong>Disetujui (ACC) oleh Penanggung Jawab Unit</strong> sehingga sudah final dan tidak dapat diubah lagi.
@@ -280,29 +280,27 @@ export default function BerandaPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Wallet className="size-4 text-slate-500" />
+                    <Wallet className="size-4 text-slate-500 dark:text-slate-400" />
                     <span>
                       {pegawai.NamaBank ? `${pegawai.NamaBank} • ${pegawai.NoRekening || "-"}` : pegawai.NoRekening || "-"}
                     </span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 text-xs">
+                <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
                   <div className="rounded-lg border p-3">
-                    <p className="text-[11px] text-muted-foreground">Bruto P1</p>
-                    <p className="mt-1 font-semibold tabular-nums">{rupiah(slip.JumlahBruto || 0)}</p>
+                    <p className="text-[11px] text-muted-foreground">Remunerasi P1</p>
+                    <p className="mt-1 font-semibold tabular-nums">{rupiah(slip.RemunerasiP1 || 0)}</p>
                   </div>
                   <div className="rounded-lg border p-3">
                     <p className="text-[11px] text-muted-foreground">Potongan Kehadiran</p>
-                    <p className="mt-1 font-semibold tabular-nums text-rose-600">
+                    <p className="mt-1 font-semibold tabular-nums text-rose-600 dark:text-rose-400">
                       -{rupiah(slip.PenguranganKehadiran || 0)}
                     </p>
                   </div>
                   <div className="rounded-lg border p-3">
-                    <p className="text-[11px] text-muted-foreground">Pajak PPh 21</p>
-                    <p className="mt-1 font-semibold tabular-nums text-amber-700">
-                      -{rupiah(slip.PajakPPh21 || 0)}
-                    </p>
+                    <p className="text-[11px] text-muted-foreground">Bruto P1</p>
+                    <p className="mt-1 font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">{rupiah(slip.JumlahBruto || 0)}</p>
                   </div>
                 </div>
               </div>
@@ -336,7 +334,7 @@ export default function BerandaPage() {
             <PanelTitle
               icon={MessageSquare}
               title="Pengaduan Saya"
-              desc="Tiket pengaduan remunerasi P1 yang sedang diproses."
+              desc="Pengaduan absensi Anda yang sedang diproses."
               right={
                 <Badge
                   variant="outline"
@@ -354,7 +352,7 @@ export default function BerandaPage() {
                 <span className="text-xs text-muted-foreground">tiket dalam proses pemeriksaan</span>
               </div>
               <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                Apabila terdapat ketidaksesuaian data jabatan, kehadiran, atau nominal P1, Anda dapat mengajukan tiket pengaduan resmi beserta dokumen pendukung.
+                Apabila absensi harian Anda tercatat tidak sesuai (mis. dinas luar tercatat Alpa), ajukan pengaduan absensi beserta bukti seperti surat tugas.
               </p>
             </div>
           </div>

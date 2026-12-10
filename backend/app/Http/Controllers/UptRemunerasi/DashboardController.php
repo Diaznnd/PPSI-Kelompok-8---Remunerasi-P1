@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\HasilPerhitungan;
 use App\Models\PengajuanP1;
 use App\Models\UnitKerja;
+use App\Services\TunggakanPeriodeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -39,8 +40,8 @@ class DashboardController extends Controller
             ->where('periode', $periode)
             ->get();
 
-        $menungguHitungPajak = $pengajuanList->filter(fn ($p) => in_array($p->status, ['diverifikasi', 'terverifikasi']))->count();
-        $selesaiHitungPajak = $pengajuanList->filter(fn ($p) => in_array($p->status, ['disetujui', 'selesai', 'netto_ditetapkan', 'disahkan', 'amprah_tersedia']))->count();
+        $menungguPengesahan = $pengajuanList->filter(fn ($p) => in_array($p->status, ['diverifikasi', 'terverifikasi']))->count();
+        $selesaiPengesahan = $pengajuanList->filter(fn ($p) => in_array($p->status, ['disetujui', 'selesai', 'netto_ditetapkan', 'disahkan', 'amprah_tersedia']))->count();
 
         // Usulan jabatan ditangani langsung di tingkat unit (Kepegawaian <-> PJ Unit)
         $menungguPenetapanJabatan = 0;
@@ -49,10 +50,6 @@ class DashboardController extends Controller
         $totalRemunerasi = (float) $pengajuanList->sum('total_remunerasi');
         $totalPengurangan = (float) $pengajuanList->sum('total_pengurangan');
         $totalBruto = (float) $pengajuanList->sum('total_bruto');
-
-        // SIREMUN-P1 hanya mengelola perhitungan Bruto P1 (pajak & netto dikelola di SAKU)
-        $totalNetto = $totalBruto;
-        $totalPajak = 0.0;
 
         // Format daftar status pengajuan per unit
         $daftarUnitKerja = UnitKerja::where('aktif', true)->get()->map(function ($unit) use ($pengajuanList, $periode) {
@@ -79,7 +76,6 @@ class DashboardController extends Controller
                 'bendahara' => $p?->bendahara_nama ?? 'Belum Ditugaskan',
                 'pegawai' => $p ? HasilPerhitungan::where('pengajuan_id', $p->id)->count() : 0,
                 'total' => (float) ($p?->total_bruto ?? 0),
-                'netto' => (float) ($p?->total_bruto ?? 0),
                 'status' => $status,
                 'step' => $step,
                 'diajukan_pada' => $p?->diajukan_at?->translatedFormat('d F Y, H.i'),
@@ -101,12 +97,13 @@ class DashboardController extends Controller
             ]);
 
         return response()->json([
+            'tunggakan_periode' => app(TunggakanPeriodeService::class)->daftar(),
             'periode' => $periode,
             'statistik' => [
                 'total_unit' => $totalUnit,
                 'unit_mengajukan' => $pengajuanList->count(),
-                'menunggu_hitung_pajak' => $menungguHitungPajak,
-                'selesai_hitung_pajak' => $selesaiHitungPajak,
+                'menunggu_pengesahan' => $menungguPengesahan,
+                'selesai_pengesahan' => $selesaiPengesahan,
                 'menunggu_penetapan_jabatan' => $menungguPenetapanJabatan,
                 'total_remunerasi' => $totalRemunerasi,
                 'total_pengurangan' => $totalPengurangan,

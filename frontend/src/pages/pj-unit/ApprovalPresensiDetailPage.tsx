@@ -28,6 +28,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { pjUnitService } from "@/services/pjUnitService"
+import { KalenderAbsensi } from "@/components/absensi/KalenderAbsensi"
+import { gayaStatus, GAYA_PENANDA, jenisPenandaBulan, penandaDariServer, type HariKalender, type PenandaServer } from "@/components/absensi/kalender"
+import { jamTercatat, labelBulanAbsensi, labelStatusHarian, labelTanggalPanjang } from "@/lib/absensiHarian"
 
 interface DetailBaris {
   nip: string
@@ -46,6 +49,7 @@ interface DetailBaris {
   daily_cells?: Record<string, string> | null
   dikoreksi?: boolean
   alasan_koreksi?: string | null
+  penanda_harian?: Record<string, PenandaServer>
 }
 
 interface PresensiReportDetail {
@@ -74,7 +78,9 @@ export default function ApprovalPresensiDetailPage() {
   const [loading, setLoading] = useState(true)
   const [report, setReport] = useState<PresensiReportDetail | null>(null)
   const [cari, setCari] = useState("")
-  const [viewMode, setViewMode] = useState<"ringkasan" | "harian">("ringkasan")
+  const [viewMode, setViewMode] = useState<"ringkasan" | "harian" | "kalender">("ringkasan")
+  const [nipKalender, setNipKalender] = useState("")
+  const [hariDipilih, setHariDipilih] = useState<HariKalender | null>(null)
   const [approveOpen, setApproveOpen] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
   const [catatan, setCatatan] = useState("")
@@ -121,6 +127,12 @@ export default function ApprovalPresensiDetailPage() {
     return keys
   }, [report])
 
+  /** Periode P1 (YYYY-MM) = bulan absensi yang direkap. */
+  const bulanAbsensi = useMemo(() => (/^\d{4}-\d{2}$/.test(String(report?.periode || "")) ? String(report?.periode) : ""), [report?.periode])
+
+  const barisKalender = filteredDetail.find((r) => r.nip === nipKalender) ?? filteredDetail[0]
+  const isTendikKalender = String(barisKalender?.jenis || "Dosen").toLowerCase() !== "dosen"
+
   const handleApprove = async () => {
     if (!report) return
     try {
@@ -159,22 +171,22 @@ export default function ApprovalPresensiDetailPage() {
     const map: Record<string, { label: string; className: string; icon: any }> = {
       menunggu_approval: {
         label: "Menunggu Approval",
-        className: "border-amber-300 bg-amber-100 text-amber-800",
+        className: "border-amber-300 dark:border-amber-700/70 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200",
         icon: Clock,
       },
       disetujui: {
         label: "Disetujui",
-        className: "border-emerald-300 bg-emerald-100 text-emerald-800",
+        className: "border-emerald-300 dark:border-emerald-700/70 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200",
         icon: CheckCircle2,
       },
       ditolak: {
         label: "Ditolak",
-        className: "border-red-300 bg-red-100 text-red-800",
+        className: "border-red-300 dark:border-red-700/70 bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200",
         icon: XCircle,
       },
       draft: {
         label: "Draft",
-        className: "border-slate-300 bg-slate-100 text-slate-800",
+        className: "border-slate-300 dark:border-border bg-slate-100 dark:bg-muted text-slate-800 dark:text-slate-100",
         icon: AlertTriangle,
       },
     }
@@ -291,26 +303,26 @@ export default function ApprovalPresensiDetailPage() {
             </div>
 
             <div className="flex items-start gap-2.5">
-              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <div className="text-xs">
                 <p className="text-muted-foreground">Kelengkapan Baris</p>
                 <p className="font-semibold">
-                  <span className="text-emerald-600">{report.jumlah_valid} Valid</span> •{" "}
-                  <span className="text-rose-600">{report.jumlah_gagal} Gagal</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">{report.jumlah_valid} Valid</span> •{" "}
+                  <span className="text-rose-600 dark:text-rose-400">{report.jumlah_gagal} Gagal</span>
                 </p>
               </div>
             </div>
           </div>
 
           {report.catatan_approval && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-900">
+            <div className="rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/40 p-3 text-xs text-emerald-900 dark:text-emerald-200">
               <span className="font-semibold">Catatan Persetujuan: </span>
               {report.catatan_approval}
             </div>
           )}
 
           {report.alasan_penolakan && (
-            <div className="rounded-lg border border-red-200 bg-red-50/70 p-3 text-xs text-red-900">
+            <div className="rounded-lg border border-red-200 dark:border-red-800/60 bg-red-50/70 dark:bg-red-950/40 p-3 text-xs text-red-900 dark:text-red-200">
               <span className="font-semibold">Alasan Penolakan: </span>
               {report.alasan_penolakan}
             </div>
@@ -349,6 +361,15 @@ export default function ApprovalPresensiDetailPage() {
                   >
                     Rincian Harian (Sebulan)
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("kalender")}
+                    className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                      viewMode === "kalender" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Kalender per Pegawai
+                  </button>
                 </div>
               )}
               <div className="relative w-full sm:w-64">
@@ -364,7 +385,115 @@ export default function ApprovalPresensiDetailPage() {
           </div>
 
           <div className="overflow-x-auto">
-            {viewMode === "harian" && dailyHeaders.length > 0 ? (
+            {viewMode === "kalender" && dailyHeaders.length > 0 ? (
+              filteredDetail.length === 0 ? (
+                <p className="py-10 text-center text-xs text-muted-foreground">Tidak ada baris presensi yang cocok.</p>
+              ) : (
+                <div className="grid gap-4 p-5 lg:grid-cols-[17rem_1fr]">
+                  <div className="max-h-[34rem] space-y-1 overflow-y-auto rounded-lg border p-1.5">
+                    {filteredDetail.map((row) => (
+                      <button
+                        key={row.nip}
+                        type="button"
+                        onClick={() => {
+                          setNipKalender(row.nip)
+                          setHariDipilih(null)
+                        }}
+                        className={`w-full rounded-md px-2.5 py-2 text-left text-xs transition-colors ${
+                          barisKalender?.nip === row.nip ? "bg-primary/10 text-primary" : "hover:bg-muted"
+                        }`}
+                      >
+                        <p className="flex items-center justify-between gap-2">
+                          <span className="truncate font-semibold">{row.nama}</span>
+                          <span className="flex shrink-0 gap-0.5">
+                            {jenisPenandaBulan(row.penanda_harian).map((p) => (
+                              <span key={p.jenis} title={p.label} className={`size-2 rounded-full ${GAYA_PENANDA[p.jenis].titik}`} />
+                            ))}
+                          </span>
+                        </p>
+                        <p className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
+                          <span>{row.nip}</span>
+                          <span>{row.jenis || "Dosen"}</span>
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+
+                  {barisKalender && (
+                    <div className="space-y-4 rounded-lg border p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="font-semibold">{barisKalender.nama}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {barisKalender.nip} · Absensi {bulanAbsensi ? labelBulanAbsensi(bulanAbsensi) : report.periode}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 text-[11px]">
+                          {[
+                            ["Hadir", barisKalender.hadir],
+                            ["Dinas luar", barisKalender.dinas_luar],
+                            ["Sakit", barisKalender.sakit],
+                            ["Izin", barisKalender.izin],
+                            ["Cuti", barisKalender.cuti],
+                            ["Alpa", barisKalender.alfa],
+                          ].map(([label, nilai]) => (
+                            <span key={String(label)} className="rounded-md border bg-muted/30 px-2 py-0.5">
+                              {label}: <strong>{nilai ?? 0}</strong>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      {barisKalender.dikoreksi && barisKalender.alasan_koreksi && (
+                        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+                          Dikoreksi Kepegawaian: {barisKalender.alasan_koreksi}
+                        </p>
+                      )}
+
+                      {barisKalender.daily_cells && Object.keys(barisKalender.daily_cells).length > 0 && bulanAbsensi ? (
+                        <KalenderAbsensi
+                          bulanAbsensi={bulanAbsensi}
+                          cells={barisKalender.daily_cells}
+                          tampilkanJam={isTendikKalender}
+                          tanggalDipilih={hariDipilih?.tanggal}
+                          onPilih={setHariDipilih}
+                          penanda={(t) => penandaDariServer(barisKalender.penanda_harian?.[t])}
+                        />
+                      ) : (
+                        <p className="rounded-lg border border-dashed py-10 text-center text-xs text-muted-foreground">
+                          Rincian harian pegawai ini belum tersedia.
+                        </p>
+                      )}
+
+                      {hariDipilih && (
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-muted/20 px-3 py-2.5 text-xs">
+                          <span className="font-semibold">{labelTanggalPanjang(hariDipilih.tanggal)}</span>
+                          <span className="flex items-center gap-1.5">
+                            <span className={`rounded px-1.5 py-px text-[10px] font-bold ${gayaStatus(hariDipilih.kode).chip}`}>
+                              {hariDipilih.kode || "—"}
+                            </span>
+                            {labelStatusHarian(hariDipilih.kode)}
+                          </span>
+                          {isTendikKalender && hariDipilih.kode !== "OFF" && (
+                            <span className="font-mono text-muted-foreground">
+                              IN {jamTercatat(hariDipilih.raw).masuk || "—"} · OUT {jamTercatat(hariDipilih.raw).pulang || "—"}
+                            </span>
+                          )}
+                          {penandaDariServer(barisKalender.penanda_harian?.[hariDipilih.tanggal]).map((p) => (
+                            <span key={p.jenis} className="flex items-center gap-1.5 text-muted-foreground">
+                              <span className={`size-2 rounded-full ${GAYA_PENANDA[p.jenis].titik}`} /> {p.label}
+                            </span>
+                          ))}
+                          {hariDipilih.raw && (
+                            <span className="w-full whitespace-pre-line font-mono text-[10px] text-muted-foreground">{hariDipilih.raw}</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
+            ) : viewMode === "harian" && dailyHeaders.length > 0 ? (
               <table className="w-full min-w-max text-xs">
                 <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
                   <tr>
@@ -400,9 +529,9 @@ export default function ApprovalPresensiDetailPage() {
                           const val = String(row.daily_cells?.[tgl] ?? "-").trim()
                           const upper = val.toUpperCase()
                           const isOff = upper.startsWith("OFF") || val === "-"
-                          const isAbsent = upper === "A"
+                          const isAbsent = upper === "A" || upper === "TD"
                           const isLeave = ["C", "I", "S"].includes(upper)
-                          const isTd = upper === "TD"
+                          const isDl = upper === "DL"
                           return (
                             <td
                               key={`${row.nip}-${tgl}`}
@@ -410,11 +539,11 @@ export default function ApprovalPresensiDetailPage() {
                                 isOff
                                   ? "text-muted-foreground bg-muted/20"
                                   : isAbsent
-                                  ? "text-rose-700 bg-rose-50/60 font-semibold"
+                                  ? "text-rose-700 dark:text-rose-300 bg-rose-50/60 dark:bg-rose-950/40 font-semibold"
                                   : isLeave
-                                  ? "text-amber-800 bg-amber-50/50 font-semibold"
-                                  : isTd
-                                  ? "text-emerald-800 bg-emerald-50/50 font-semibold"
+                                  ? "text-amber-800 dark:text-amber-200 bg-amber-50/50 dark:bg-amber-950/40 font-semibold"
+                                  : isDl
+                                  ? "text-emerald-800 dark:text-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/40 font-semibold"
                                   : "text-foreground"
                               }`}
                             >
@@ -477,11 +606,11 @@ export default function ApprovalPresensiDetailPage() {
                             </p>
                           )}
                         </td>
-                        <td className="px-3 py-3 text-center font-semibold text-emerald-700">{row.hadir}</td>
+                        <td className="px-3 py-3 text-center font-semibold text-emerald-700 dark:text-emerald-300">{row.hadir}</td>
                         <td className="px-3 py-3 text-center">{row.sakit}</td>
                         <td className="px-3 py-3 text-center">{row.izin}</td>
                         <td className="px-3 py-3 text-center">{row.cuti}</td>
-                        <td className="px-3 py-3 text-center font-medium text-rose-600">{row.alfa}</td>
+                        <td className="px-3 py-3 text-center font-medium text-rose-600 dark:text-rose-400">{row.alfa}</td>
                         {[0, 1, 2, 3, 4, 5].map((i) => (
                           <td key={`tl-${i}`} className="px-2 py-3 text-center tabular-nums">{tlArr[i] ?? 0}</td>
                         ))}
@@ -503,7 +632,7 @@ export default function ApprovalPresensiDetailPage() {
       <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader className="items-center text-center">
-            <div className="mb-1 flex size-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <div className="mb-1 flex size-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="size-6" />
             </div>
             <DialogTitle>Setujui Rekap Absensi</DialogTitle>
@@ -522,7 +651,7 @@ export default function ApprovalPresensiDetailPage() {
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Data Pegawai Valid</span>
-              <span className="font-semibold text-emerald-700">{report.jumlah_valid} Pegawai</span>
+              <span className="font-semibold text-emerald-700 dark:text-emerald-300">{report.jumlah_valid} Pegawai</span>
             </div>
           </div>
           <div className="space-y-2">
@@ -551,7 +680,7 @@ export default function ApprovalPresensiDetailPage() {
       <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader className="items-center text-center">
-            <div className="mb-1 flex size-12 items-center justify-center rounded-full bg-rose-100 text-rose-700">
+            <div className="mb-1 flex size-12 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300">
               <XCircle className="size-6" />
             </div>
             <DialogTitle>Tolak Rekap Absensi</DialogTitle>

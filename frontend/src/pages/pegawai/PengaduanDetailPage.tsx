@@ -194,6 +194,30 @@ export default function PengaduanDetailPage() {
               </div>
             </div>
 
+            {p.tanggal_absensi && (
+              <div className="rounded-lg border bg-muted/40 p-4">
+                <p className="text-xs text-muted-foreground">Koreksi absensi yang diajukan</p>
+                <p className="mt-1 text-sm font-semibold text-foreground">{p.tanggal_absensi_label}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="rounded-md border bg-card px-2 py-1 font-semibold">{p.status_tercatat_label || p.status_tercatat}</span>
+                  <span className="text-muted-foreground">→</span>
+                  <span className="rounded-md border border-primary/30 bg-primary/10 px-2 py-1 font-semibold text-primary">
+                    {p.status_diajukan_label || p.status_diajukan}
+                  </span>
+                  {p.jam_masuk_diajukan && (
+                    <span className="rounded-md border bg-card px-2 py-1 font-mono text-[11px] text-muted-foreground">
+                      IN {p.jam_masuk_diajukan} · OUT {p.jam_pulang_diajukan ?? "—"}
+                    </span>
+                  )}
+                  {p.koreksi_diterapkan && (
+                    <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 font-semibold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+                      Sudah dikoreksi oleh Kepegawaian
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
             {p.Judul && (
               <div className="border-t pt-4">
                 <p className="text-xs text-muted-foreground">Judul Pengaduan</p>
@@ -215,7 +239,7 @@ export default function PengaduanDetailPage() {
                   disabled={openingFile}
                   className="inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-primary hover:bg-muted/40 transition-colors"
                 >
-                  <Paperclip className="size-3.5 text-slate-500" />
+                  <Paperclip className="size-3.5 text-slate-500 dark:text-slate-400" />
                   <span>{p.FileLampiran}</span>
                   <ExternalLink className="size-3" />
                 </button>
@@ -263,7 +287,7 @@ export default function PengaduanDetailPage() {
                     {m.lampiran && (
                       <div className="mt-3">
                         <span className="inline-flex items-center gap-2 rounded-md border bg-card px-2.5 py-1.5 text-[11px] font-medium text-foreground">
-                          <Paperclip className="size-3 text-slate-500" />
+                          <Paperclip className="size-3 text-slate-500 dark:text-slate-400" />
                           {m.lampiran}
                           <ExternalLink className="size-3 text-muted-foreground" />
                         </span>
