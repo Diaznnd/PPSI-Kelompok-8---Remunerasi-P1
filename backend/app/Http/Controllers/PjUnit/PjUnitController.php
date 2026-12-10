@@ -480,8 +480,22 @@ class PjUnitController extends Controller
             ];
         }
 
-        $totalPotHadir = (float) $hasilList->sum('potongan_hadir');
-        $totalPotHukdis = (float) $hasilList->sum('potongan_hukdis');
+        $totalPotHadir = (float) $hasilList->sum(function ($h) {
+            $rinc = is_array($h->rincian_potongan) ? $h->rincian_potongan : [];
+            if (isset($rinc['pengurangan_hadir_rp'])) {
+                return (float) $rinc['pengurangan_hadir_rp'];
+            }
+
+            return round(((float) ($h->p1_gross ?? 0) * (float) ($h->persen_potongan_hadir ?? 0)) / 100);
+        });
+        $totalPotHukdis = (float) $hasilList->sum(function ($h) {
+            $rinc = is_array($h->rincian_potongan) ? $h->rincian_potongan : [];
+            if (isset($rinc['potong_disiplin_rp'])) {
+                return (float) $rinc['potong_disiplin_rp'];
+            }
+
+            return round(((float) ($h->p1_gross ?? 0) * (float) ($h->persen_hukdis ?? 0)) / 100);
+        });
         $totalPotStatus = max(0, $totalPengurangan - $totalPotHadir - $totalPotHukdis);
         $sumPotKomp = $totalPotHadir + $totalPotHukdis + $totalPotStatus;
 

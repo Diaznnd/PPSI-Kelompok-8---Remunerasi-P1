@@ -28,6 +28,8 @@ class AuditLogFormatter
      * @var array<string, string>
      */
     private const PERAN_PER_AKSI = [
+        // Bendahara
+        'Ajukan Pengajuan P1' => 'bendahara',
         // Verifikator
         'Verifikasi Pengajuan P1 (Bruto)' => 'verifikator',
         'Mengembalikan pengajuan' => 'verifikator',

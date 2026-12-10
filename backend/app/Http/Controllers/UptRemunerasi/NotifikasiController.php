@@ -175,10 +175,17 @@ class NotifikasiController extends Controller
             $targetAkunIds = \App\Models\Akun::where('aktif', true)->pluck('id')->toArray();
         }
 
+        $peranTujuan = match ($validated['target']) {
+            'bendahara' => 'bendahara',
+            'pegawai' => 'pegawai',
+            default => null,
+        };
+
         $now = now();
         foreach ($targetAkunIds as $akunId) {
             Notifikasi::create([
                 'akun_id' => $akunId,
+                'peran_tujuan' => $peranTujuan,
                 'judul' => $validated['judul'],
                 'pesan' => $validated['isi'],
                 'dibaca' => false,

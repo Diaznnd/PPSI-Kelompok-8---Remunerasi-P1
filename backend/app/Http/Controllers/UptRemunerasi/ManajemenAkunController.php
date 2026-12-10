@@ -54,12 +54,19 @@ class ManajemenAkunController extends Controller
             });
         }
 
-        $list = $query->orderBy('username')->get()->map(function ($acc) {
+        $lastLogins = DB::table('personal_access_tokens')
+            ->where('tokenable_type', Akun::class)
+            ->selectRaw('tokenable_id, MAX(COALESCE(last_used_at, created_at)) as last_login')
+            ->groupBy('tokenable_id')
+            ->pluck('last_login', 'tokenable_id');
+
+        $list = $query->orderBy('username')->get()->map(function ($acc) use ($lastLogins) {
             // Pegawai info jika ada
             $pegawai = Pegawai::with('unitKerja')->where('NIP', $acc->NIP)->first();
 
             $peranUtama = is_object($acc->peran) ? $acc->peran->value : (string) $acc->peran;
             $firstRoleUnit = $acc->roleUnits->first();
+            $lastLoginRaw = $lastLogins->get($acc->id);
 
             return [
                 'id' => $acc->id,
@@ -78,6 +85,9 @@ class ManajemenAkunController extends Controller
                 ],
                 'pegawai' => $pegawai ? ['NIP' => $pegawai->NIP, 'nama' => $pegawai->nama, 'aktif' => $pegawai->aktif] : null,
                 'aktif' => $acc->aktif,
+                'last_login' => $lastLoginRaw
+                    ? Carbon::parse($lastLoginRaw)->locale('id')->translatedFormat('d M Y, H.i').' WIB'
+                    : null,
                 'daftar_peran' => $acc->daftar_peran,
                 'created_at' => $acc->created_at?->toIso8601String(),
                 'role_units' => $acc->roleUnits->map(fn ($ru) => [

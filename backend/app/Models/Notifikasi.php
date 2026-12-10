@@ -14,6 +14,7 @@ class Notifikasi extends Model
 
     protected $fillable = [
         'akun_id',
+        'peran_tujuan',
         'judul',
         'pesan',
         'dibaca',

@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\HasilPerhitungan;
 use App\Models\PengajuanP1;
 use App\Models\RiwayatStatus;
+use App\Services\NotifikasiService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -332,6 +333,35 @@ class PengesahanP1Controller extends Controller
                 'alasan' => $validated['catatan'] ?? 'Approval bertingkat UPT Remunerasi',
                 'dicatat_at' => $now,
             ]);
+
+            // Kirim notifikasi ke Bendahara, PJ Unit, dan seluruh Pegawai terkait
+            $periode = $pengajuan->periode;
+            $nomor = $pengajuan->nomor_pengajuan ?: "#{$pengajuan->id}";
+            $unitNama = $pengajuan->unitKerja?->nama ?? 'Unit Kerja';
+
+            NotifikasiService::kirimKeRole(
+                'bendahara',
+                (int) $pengajuan->unit_id,
+                'Pengajuan P1 Disahkan & Amprah Tersedia',
+                "Pengajuan P1 {$nomor} ({$unitNama}) periode {$periode} telah disahkan UPT Remunerasi. Dokumen Amprah {$amprah->nomor_amprah} siap diunduh."
+            );
+            NotifikasiService::kirimKeRole(
+                'pj_unit',
+                (int) $pengajuan->unit_id,
+                'Pengajuan P1 Unit Telah Disahkan UPT',
+                "Pengajuan P1 {$nomor} periode {$periode} telah disahkan oleh UPT Remunerasi. Amprah dan Slip P1 pegawai resmi diterbitkan."
+            );
+            $nips = HasilPerhitungan::where('pengajuan_id', $pengajuan->id)
+                ->pluck('NIP')
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+            NotifikasiService::kirimKeBanyakPegawai(
+                $nips,
+                "Slip Remunerasi P1 Periode {$periode} Telah Terbit",
+                "Slip Remunerasi P1 periode {$periode} telah disahkan dan diterbitkan oleh UPT Remunerasi. Anda dapat melihat dan mengunduh slip di menu Slip P1."
+            );
 
             return response()->json([
                 'success' => true,

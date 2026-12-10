@@ -6,12 +6,11 @@ import { useAuth } from "@/context/AuthContext"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { bendaharaService } from "@/services/bendaharaService"
 import { pjUnitService } from "@/services/pjUnitService"
 import { rupiah } from "@/lib/format"
-import { buatDaftarPeriode, getPeriodeSekarang, labelKeKodePeriode } from "@/lib/periode"
+import { getPeriodeSekarang, labelKeKodePeriode } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 
 type TrenBrutoItem = {
@@ -27,7 +26,6 @@ export default function RekapitulasiPage() {
   const { akun } = useAuth()
   const [loading, setLoading] = useState(true)
   const [periode, setPeriode] = useState(getPeriodeSekarang().label)
-  const [periodeList] = useState(() => buatDaftarPeriode(6))
   const [tab, setTab] = useState<"periode" | "tahunan">("periode")
   const [cari, setCari] = useState("")
   const [hoveredTrenIdx, setHoveredTrenIdx] = useState<number | null>(null)
@@ -257,18 +255,6 @@ export default function RekapitulasiPage() {
                     >
                       <ArrowLeft className="size-3.5" /> Kembali ke Daftar Pengajuan
                     </Button>
-                    <Select value={periode} onValueChange={(val) => { setSelectedPengajuanId(null); setPeriode(val) }}>
-                      <SelectTrigger className="h-9 w-48 text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {periodeList.map((p) => (
-                          <SelectItem key={p} value={p}>
-                            {p}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
                     {pengajuanInfo?.nomor && (
                       <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 text-slate-700 dark:text-slate-200 text-[11px]">
                         {pengajuanInfo.nomor}

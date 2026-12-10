@@ -106,8 +106,12 @@ class DashboardController extends Controller
             ->when($presensiReport, fn ($q) => $q->where('presensi_report_id', $presensiReport->id))
             ->count();
 
-        // Usulan jabatan baru / perubahan tahun ini
+        // Usulan jabatan baru / perubahan tahun ini (abaikan Penetapan Awal dari seeder)
         $perubahanJabatanCount = UsulanJabatan::where('unit_id', $unit->id)
+            ->where(function ($q) {
+                $q->whereNull('jenis_perubahan')
+                    ->orWhere('jenis_perubahan', '!=', 'Penetapan Awal');
+            })
             ->whereYear('created_at', now()->year)
             ->count();
 

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\UptRemunerasi;
 
 use App\Http\Controllers\Controller;
-use App\Models\AuditLog;
 use App\Models\HasilPerhitungan;
 use App\Models\PengajuanP1;
 use App\Models\UnitKerja;
@@ -119,18 +118,6 @@ class LaporanController extends Controller
                 'bruto' => (float) ($row->bruto ?? 0),
             ];
         })->values();
-
-        // Catat audit
-        AuditLog::create([
-            'NIP' => $request->user()->NIP,
-            'aksi' => 'Generate Laporan Rekapitulasi',
-            'objek_type' => 'Laporan',
-            'objek_id' => null,
-            'nilai_sebelum' => null,
-            'nilai_sesudah' => ['periode' => $periode, 'format' => $validated['format'] ?? 'json'],
-            'alasan' => 'Laporan rekapitulasi remunerasi universitas',
-            'dicatat_at' => now(),
-        ]);
 
         return response()->json([
             'periode' => $periode,

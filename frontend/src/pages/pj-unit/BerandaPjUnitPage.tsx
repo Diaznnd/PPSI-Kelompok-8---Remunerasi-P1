@@ -6,6 +6,7 @@ import { PageHeading, Panel, PanelTitle } from "@/components/pegawai/shared"
 import { Stepper } from "@/components/bendahara/Stepper"
 import { useAuth } from "@/context/AuthContext"
 import { rupiah } from "@/lib/format"
+import { getPeriodeSekarang } from "@/lib/periode"
 import { pjUnitService } from "@/services/pjUnitService"
 import { cn } from "@/lib/utils"
 import { BannerTunggakanPeriode } from "@/components/BannerTunggakanPeriode"
@@ -25,10 +26,18 @@ export default function BerandaPjUnitPage() {
     pjUnitService.getDashboard().then((res) => setDash(res)).catch(() => {})
   }, [])
 
+  const periodeAktif = getPeriodeSekarang()
   const unitNama = dash?.unit || akun?.unit_nama || "Unit Kerja"
-  const periodeTerkini = dash?.pengajuan_terkini?.periode || "Oktober 2026"
-  const statusTerkini = dash?.pengajuan_terkini?.status || "Diverifikasi"
-  const waktuTerkini = dash?.pengajuan_terkini?.diajukan_at || "8 Oktober 2026, 14.20 WIB"
+  const periodeTerkini = dash?.pengajuan_terkini?.periode || periodeAktif.label
+  const bulanNama = periodeTerkini.split(" ")[0] || periodeAktif.label.split(" ")[0] || "Bulan Ini"
+  const statusTerkini = dash?.pengajuan_terkini?.status || "Belum Diajukan"
+  const waktuTerkini = dash?.pengajuan_terkini?.diajukan_at || "-"
+  const statusLower = String(statusTerkini).toLowerCase()
+  const tahapSelesai = ["disetujui", "selesai", "amprah_tersedia", "ditetapkan"].some((s) => statusLower.includes(s))
+    ? 2
+    : ["diajukan", "diverifikasi", "dikembalikan"].some((s) => statusLower.includes(s))
+      ? 1
+      : 0
   const menungguCount = Number(dash?.approval_presensi?.menunggu_count ?? dash?.statistik?.presensi_menunggu_approval ?? 0)
   const hukdisMenunggu = Number(dash?.statistik?.hukuman_menunggu ?? 0)
 
@@ -118,16 +127,48 @@ export default function BerandaPjUnitPage() {
 
         <Panel className="p-0">
           <div className="flex items-center justify-between p-5">
-            <PanelTitle icon={CalendarDays} title="Jadwal Tahapan Bulan Ini" desc="Tahapan pembayaran P1 Oktober 2026" />
+            <PanelTitle icon={CalendarDays} title="Jadwal Tahapan Bulan Ini" desc={`Tahapan pembayaran P1 ${periodeTerkini}`} />
           </div>
           <div className="border-t px-6 py-8">
             <Stepper
-              steps={["1–5 Oktober", "6–8 Oktober", "9–13 Oktober"]}
-              done={1}
+              steps={[`1–5 ${bulanNama}`, `6–8 ${bulanNama}`, `9–13 ${bulanNama}`]}
+              done={tahapSelesai}
               notes={{
-                0: <Tahap desk="Rekap Absensi" status="Selesai" warna="border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200" />,
-                1: <Tahap desk="Penyusunan SK Penetapan Pembayaran P1" status="Berjalan" warna="border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200" />,
-                2: <Tahap desk="Pencairan" status="Akan datang" warna="bg-muted text-muted-foreground" />,
+                0: (
+                  <Tahap
+                    desk="Rekap Absensi"
+                    status={tahapSelesai >= 1 ? "Selesai" : "Berjalan"}
+                    warna={
+                      tahapSelesai >= 1
+                        ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200"
+                        : "border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200"
+                    }
+                  />
+                ),
+                1: (
+                  <Tahap
+                    desk="Penyusunan SK Penetapan Pembayaran P1"
+                    status={tahapSelesai >= 2 ? "Selesai" : tahapSelesai === 1 ? "Berjalan" : "Akan datang"}
+                    warna={
+                      tahapSelesai >= 2
+                        ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200"
+                        : tahapSelesai === 1
+                          ? "border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200"
+                          : "bg-muted text-muted-foreground"
+                    }
+                  />
+                ),
+                2: (
+                  <Tahap
+                    desk="Pencairan"
+                    status={tahapSelesai >= 2 ? "Selesai" : "Akan datang"}
+                    warna={
+                      tahapSelesai >= 2
+                        ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200"
+                        : "bg-muted text-muted-foreground"
+                    }
+                  />
+                ),
               }}
             />
           </div>
