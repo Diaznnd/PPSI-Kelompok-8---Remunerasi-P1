@@ -72,6 +72,9 @@ import AkunSayaPage from "@/pages/shared/AkunSayaPage"
 import LaporanPage from "@/pages/upt-remunerasi/LaporanPage"
 import EksporDataPage from "@/pages/upt-remunerasi/EksporDataPage"
 import SharedNotifikasiPage from "@/pages/shared/NotifikasiPage"
+import PeraturanPage from "@/pages/shared/PeraturanPage"
+import KenaikanGradePage from "@/pages/pegawai/KenaikanGradePage"
+import PengajuanGradePegawaiPage from "@/pages/kepegawaian/PengajuanGradePegawaiPage"
 import ApprovalPresensiPage from "@/pages/pj-unit/ApprovalPresensiPage"
 import ApprovalPresensiDetailPage from "@/pages/pj-unit/ApprovalPresensiDetailPage"
 import UsulanJabatanPjPage from "@/pages/pj-unit/UsulanJabatanPjPage"
@@ -119,6 +122,8 @@ export const router = createBrowserRouter([
       { path: "pegawai/pengaduan/baru", element: <PengaduanBaruPage /> },
       { path: "pegawai/pengaduan/:id", element: <PengaduanDetailPage /> },
       { path: "pegawai/notifikasi", element: <SharedNotifikasiPage /> },
+      { path: "pegawai/peraturan", element: <PeraturanPage /> },
+      { path: "pegawai/kenaikan-grade", element: <KenaikanGradePage /> },
       { path: "pegawai/akun-saya", element: <AkunSayaPage /> },
     ],
   }),
@@ -135,6 +140,8 @@ export const router = createBrowserRouter([
       { path: "kepegawaian/pengaduan", element: <PengaduanKepegawaianPage /> },
       { path: "kepegawaian/pengaduan/:id", element: <TanggapiPengaduanPage /> },
       { path: "kepegawaian/notifikasi", element: <SharedNotifikasiPage /> },
+      { path: "kepegawaian/peraturan", element: <PeraturanPage /> },
+      { path: "kepegawaian/pengajuan-grade", element: <PengajuanGradePegawaiPage /> },
       { path: "kepegawaian/akun-saya", element: <AkunSayaPage /> },
     ],
   }),
@@ -152,6 +159,7 @@ export const router = createBrowserRouter([
       { path: "bendahara/amprah/:id", element: <AmprahDetailPage /> },
       { path: "bendahara/rekapitulasi", element: <RekapitulasiPage /> },
       { path: "bendahara/notifikasi", element: <SharedNotifikasiPage /> },
+      { path: "bendahara/peraturan", element: <PeraturanPage /> },
       { path: "bendahara/akun-saya", element: <AkunSayaPage /> },
     ],
   }),
@@ -165,6 +173,7 @@ export const router = createBrowserRouter([
       { path: "verifikator/amprah/:id", element: <AmprahVerifikatorPage /> },
       { path: "verifikator/audit", element: <JejakAuditPage /> },
       { path: "verifikator/notifikasi", element: <SharedNotifikasiPage /> },
+      { path: "verifikator/peraturan", element: <PeraturanPage /> },
       { path: "verifikator/akun-saya", element: <AkunSayaPage /> },
     ],
   }),
@@ -184,6 +193,7 @@ export const router = createBrowserRouter([
       { path: "pj-unit/amprah/:id", element: <AmprahDetailPage /> },
       { path: "pj-unit/rekapitulasi", element: <RekapitulasiPage /> },
       { path: "pj-unit/notifikasi", element: <SharedNotifikasiPage /> },
+      { path: "pj-unit/peraturan", element: <PeraturanPage /> },
       { path: "pj-unit/akun-saya", element: <AkunSayaPage /> },
     ],
   }),
@@ -214,6 +224,7 @@ export const router = createBrowserRouter([
       { path: "upt-remunerasi/hak-akses", element: <Navigate to="/upt-remunerasi/akun" replace /> },
       { path: "upt-remunerasi/audit", element: <JejakAuditUPTPage /> },
       { path: "upt-remunerasi/notifikasi", element: <SharedNotifikasiPage /> },
+      { path: "upt-remunerasi/peraturan", element: <PeraturanPage /> },
       { path: "upt-remunerasi/akun-saya", element: <AkunSayaPage /> },
     ],
   }),

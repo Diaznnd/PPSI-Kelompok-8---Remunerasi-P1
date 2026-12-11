@@ -51,4 +51,47 @@ class DailyAttendanceParserTest extends TestCase
 
         $this->assertSame(12, $periode['month']);
     }
+
+    public function test_lembur_tendik_dihitung_setelah_jam_16_maksimal_4_jam_per_hari(): void
+    {
+        // 2–5 Nov 2026 = Senin–Kamis, 7 Nov = Sabtu
+        $summary = DailyAttendanceParser::calculateSummary([
+            '02 Nov' => "H(4X)\nWFO\nIN 07:02\nOUT 18:34",
+            '03 Nov' => "H(4X)\nWFO\nIN 07:18\nOUT 21:01",
+            '04 Nov' => "H(4X)\nWFO\nIN 07:30\nOUT 15:45",
+            '05 Nov' => "H(3X)\nWFO\nIN 07:27",
+            '07 Nov' => "OFF(2X)\nWFO\nIN 09:00\nOUT 17:00",
+        ], $this->november2026, true);
+
+        $this->assertSame(154 + 240, $summary['menit_lembur_normal']);
+        // Sabtu 09:00–17:00 = 8 jam lembur hari libur
+        $this->assertSame(480, $summary['menit_lembur_libur']);
+    }
+
+    public function test_lembur_hari_libur_maksimal_8_jam(): void
+    {
+        // 8 Nov 2026 = Minggu, 06:30–19:00 = 12,5 jam → tetap 8 jam
+        $summary = DailyAttendanceParser::calculateSummary([
+            '08 Nov' => "OFF(2X)\nWFO\nIN 06:30\nOUT 19:00",
+        ], $this->november2026, true);
+
+        $this->assertSame(480, $summary['menit_lembur_libur']);
+        $this->assertSame(0, $summary['menit_lembur_normal']);
+    }
+
+    public function test_dosen_tidak_dihitung_lembur(): void
+    {
+        $summary = DailyAttendanceParser::calculateSummary([
+            '02 Nov' => "H\nIN 07:30\nOUT 19:00",
+        ], $this->november2026);
+
+        $this->assertSame(0, $summary['menit_lembur_normal']);
+    }
+
+    public function test_konversi_jam_lembur_rekap_myunand(): void
+    {
+        $this->assertSame(612, DailyAttendanceParser::jamKeMenit('10:12'));
+        $this->assertSame(0, DailyAttendanceParser::jamKeMenit('-'));
+        $this->assertSame('10:12', DailyAttendanceParser::formatJam(612));
+    }
 }

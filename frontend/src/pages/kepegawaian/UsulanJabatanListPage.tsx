@@ -10,6 +10,7 @@ import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { warnaUsulan } from "@/components/kepegawaian/warna"
 import type { StatusUsulan } from "@/types/kepegawaian"
 import { cn } from "@/lib/utils"
+import { olehPelaku, terakhirOleh } from "@/lib/pelaku"
 import { kepegawaianService } from "@/services/kepegawaianService"
 
 // Mapping status backend ke frontend - Updated untuk alur baru
@@ -59,6 +60,8 @@ export default function UsulanJabatanListPage() {
         isMutasiMasuk: Boolean(u.is_mutasi_masuk),
         bisaTerimaMutasi: Boolean(u.bisa_terima_mutasi),
         unitBaruNama: u.unit_baru_nama || "",
+        diputuskanOleh: u.diputuskan_oleh || "",
+        diputuskanAt: u.diputuskan_at || "",
       }))
 
       setUsulan(mappedData)
@@ -173,7 +176,7 @@ export default function UsulanJabatanListPage() {
 
             <div className="rounded-xl border bg-card p-5">
               <div className="flex items-start justify-between">
-                <p className="text-xs font-medium text-muted-foreground">Ditetapkan</p>
+                <p className="text-xs font-medium text-muted-foreground">Ditetapkan (Disetujui PJ Unit)</p>
                 <span className="rounded-lg bg-primary/10 p-2 text-primary">
                   <CheckCircle2 className="size-4" />
                 </span>
@@ -181,12 +184,17 @@ export default function UsulanJabatanListPage() {
               <p className="mt-3 text-2xl font-bold text-foreground">
                 {usulan.filter(u => u.status === "Ditetapkan" || u.status === "ditetapkan").length}
               </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">Dipakai perhitungan P1</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {terakhirOleh(
+                  usulan.filter((u) => u.status === "Ditetapkan" || u.status === "ditetapkan"),
+                  (u) => ({ nama: u.diputuskanOleh, waktu: u.diputuskanAt }),
+                ).replace("Terakhir oleh", "Terakhir disetujui PJ Unit:") || "Disetujui PJ Unit, dipakai perhitungan P1"}
+              </p>
             </div>
 
             <div className="rounded-xl border bg-card p-5">
               <div className="flex items-start justify-between">
-                <p className="text-xs font-medium text-muted-foreground">Ditolak / Revisi</p>
+                <p className="text-xs font-medium text-muted-foreground">Ditolak PJ Unit / Unit Tujuan</p>
                 <span className="rounded-lg bg-primary/10 p-2 text-primary">
                   <XCircle className="size-4" />
                 </span>
@@ -194,7 +202,12 @@ export default function UsulanJabatanListPage() {
               <p className="mt-3 text-2xl font-bold text-foreground">
                 {usulan.filter(u => u.status === "Ditolak PJ Unit" || u.status === "Ditolak Unit Tujuan" || u.status === "Dikembalikan").length}
               </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">Perlu perbaikan berkas/data</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {terakhirOleh(
+                  usulan.filter((u) => u.status === "Ditolak PJ Unit" || u.status === "Ditolak Unit Tujuan" || u.status === "Dikembalikan"),
+                  (u) => ({ nama: u.diputuskanOleh, waktu: u.diputuskanAt }),
+                ).replace("Terakhir oleh", "Terakhir ditolak:") || "Perlu perbaikan berkas/data"}
+              </p>
             </div>
           </div>
           <p className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -311,6 +324,9 @@ export default function UsulanJabatanListPage() {
                         <Badge variant="outline" className={cn("text-[10px] px-2 py-0.5", warnaUsulan[u.status] || "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200")}>
                           {u.status}
                         </Badge>
+                        {u.diputuskanOleh && (
+                          <span className="w-full text-[10px] text-muted-foreground">{olehPelaku(u.diputuskanOleh, u.diputuskanAt)}</span>
+                        )}
                         {u.isMutasiMasuk && (
                           <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-[10px] px-1.5 py-0.5">
                             Mutasi Masuk

@@ -187,13 +187,13 @@ export default function PengesahanP1Page() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <StatCard
-          title="Menunggu Pengesahan (Terverifikasi)"
+          title="Menunggu Pengesahan UPT"
           value={`${stats.menunggu} Unit`}
-          subtitle="Siap disahkan bruto & diterbitkan amprah"
+          subtitle="Sudah diverifikasi Verifikator, siap disahkan"
           icon={Clock}
         />
         <StatCard
-          title="Disahkan & Amprah Tersedia"
+          title="Disahkan UPT & Amprah Tersedia"
           value={`${stats.disahkanCount} Unit`}
           subtitle="Sudah disahkan UPT & amprah terbit"
           icon={CheckCircle2}

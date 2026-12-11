@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Notifikasi;
 use App\Models\ParameterRemunerasi;
 use App\Models\Pegawai;
+use App\Models\PegawaiJabatanPengelola;
 use App\Models\UsulanJabatan;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -67,14 +68,10 @@ class UsulanJabatanService
             $pegawai = Pegawai::where('NIP', $usulan->NIP)->firstOrFail();
             $usulan->loadMissing(['jabatan', 'unitKerja', 'effectiveUnit']);
 
-            $updateData = [
-                'jabatan_id' => $usulan->jabatan_id,
-                'grade_id' => $usulan->jabatan?->kode_id ?? $usulan->jabatan?->grade_id ?? $pegawai->grade_id,
-            ];
+            $updateData = [];
 
             // Jika mutasi / pindah unit (unit_baru_id berbeda dari unit_id), hitung cut-off Pasal 16 ayat 4 (1-15 unit baru, 16-31 unit lama)
             $effectiveUnitId = null;
-            $jenisLower = strtolower($usulan->jenis_perubahan ?? '');
             $isMutasi = $usulan->unit_baru_id && (int) $usulan->unit_baru_id !== (int) $usulan->unit_id;
 
             if ($isMutasi && $usulan->tanggal_berlaku) {
@@ -94,18 +91,8 @@ class UsulanJabatanService
                 $updateData['unit_id'] = $usulan->unit_baru_id;
             }
 
-            // Penanganan 4 jenis perubahan jabatan sesuai Peraturan Rektor
-            if (str_contains($jenisLower, 'selesai')) {
-                // Selesai Tugas Tambahan: hapus jabatan struktural dan kembalikan ke jabatan fungsional tujuan
-                $updateData['jabatan_struktural_id'] = null;
-                $updateData['jabatan_fungsional_id'] = $usulan->jabatan_id;
-            } elseif (str_contains($jenisLower, 'promosi') || str_contains($jenisLower, 'tugas tambahan')) {
-                // Promosi / Tugas Tambahan: simpan jabatan struktural baru, pertahankan jabatan fungsional lama
-                $updateData['jabatan_struktural_id'] = $usulan->jabatan_id;
-            } elseif (str_contains($jenisLower, 'fungsional')) {
-                // Kenaikan Jabatan Fungsional
-                $updateData['jabatan_fungsional_id'] = $usulan->jabatan_id;
-            }
+            // Jabatan fungsional & jabatan pengelola (struktural/tugas tambahan, boleh rangkap) sesuai Peraturan Rektor
+            $updateData += $this->terapkanPerubahanJabatan($usulan, $pegawai);
 
             $nilaiSebelum = [
                 'unit_id' => $pegawai->unit_id,
@@ -113,7 +100,11 @@ class UsulanJabatanService
                 'grade_id' => $pegawai->grade_id,
             ];
 
-            $pegawai->update($updateData);
+            $pegawai->fill($updateData)->save();
+            JabatanP1Service::sinkronkanMaster($pegawai);
+            $updateData['jabatan_id'] = $pegawai->jabatan_id;
+            $updateData['grade_id'] = $pegawai->grade_id;
+            $updateData['jabatan_struktural_id'] = $pegawai->jabatan_struktural_id;
 
             // 2. Update status usulan jadi ditetapkan
             $usulan->update([
@@ -163,6 +154,54 @@ class UsulanJabatanService
             // 5. Notifikasi ke Kepegawaian unit
             $this->kirimNotifikasiPenetapan($usulan);
         });
+    }
+
+    /**
+     * Terapkan usulan ke jabatan fungsional / riwayat jabatan pengelola. Mengembalikan kolom master yang berubah.
+     *
+     * @return array<string, mixed>
+     */
+    protected function terapkanPerubahanJabatan(UsulanJabatan $usulan, Pegawai $pegawai): array
+    {
+        $jenis = strtolower((string) $usulan->jenis_perubahan);
+        $tanggal = $usulan->tanggal_berlaku ?? now();
+
+        // Berakhirnya jabatan pengelola: tutup sesuai TMT berakhir.
+        if ($jenis === 'berakhir_pengelola' || str_contains($jenis, 'selesai')) {
+            PegawaiJabatanPengelola::where('NIP', $pegawai->NIP)
+                ->whereNull('tmt_selesai')
+                ->when($usulan->pengelola_berakhir_id, fn ($q) => $q->whereKey($usulan->pengelola_berakhir_id))
+                ->update(['tmt_selesai' => $tanggal->format('Y-m-d'), 'usulan_berakhir_id' => $usulan->id]);
+
+            // Usulan lama "Selesai Tugas Tambahan" sekaligus menunjuk jabatan fungsional tujuan.
+            if ($jenis !== 'berakhir_pengelola' && $usulan->jabatan && ! JabatanP1Service::isPengelola($usulan->jabatan)) {
+                return ['jabatan_fungsional_id' => $usulan->jabatan_id];
+            }
+
+            return [];
+        }
+
+        // Pengangkatan jabatan pengelola: ditambahkan ke riwayat (rangkap jabatan tetap tersimpan semua).
+        if (JabatanP1Service::isPengelola($usulan->jabatan)) {
+            $sudahDijabat = PegawaiJabatanPengelola::where('NIP', $pegawai->NIP)
+                ->where('jabatan_id', $usulan->jabatan_id)
+                ->whereNull('tmt_selesai')
+                ->exists();
+            if (! $sudahDijabat) {
+                PegawaiJabatanPengelola::create([
+                    'NIP' => $pegawai->NIP,
+                    'jabatan_id' => $usulan->jabatan_id,
+                    'usulan_jabatan_id' => $usulan->id,
+                    'nomor_sk' => $usulan->nomor_sk,
+                    'tmt_mulai' => $tanggal->format('Y-m-d'),
+                ]);
+            }
+
+            return [];
+        }
+
+        // Kenaikan/penyesuaian jabatan fungsional.
+        return $usulan->jabatan_id ? ['jabatan_fungsional_id' => $usulan->jabatan_id] : [];
     }
 
     /**
@@ -233,5 +272,12 @@ class UsulanJabatanService
             'Usulan Perubahan Jabatan Ditolak PJ Unit',
             "Usulan perubahan jabatan {$usulan->jenis_perubahan} untuk {$pegawai?->nama} ({$usulan->NIP}) ditolak oleh PJ Unit. Alasan: {$alasan}"
         );
+        if ($usulan->sumber === 'pegawai') {
+            NotifikasiService::kirimKePegawai(
+                $usulan->NIP,
+                'Pengajuan Kenaikan Grade Ditolak PJ Unit',
+                "Pengajuan kenaikan grade Anda ditolak oleh PJ Unit. Alasan: {$alasan}"
+            );
+        }
     }
 }

@@ -8,6 +8,7 @@ use App\Models\HasilPerhitungan;
 use App\Models\PengajuanP1;
 use App\Models\RoleUnit;
 use App\Models\UnitKerja;
+use App\Services\RincianHasilPerhitungan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -100,7 +101,7 @@ class RekapitulasiController extends Controller
                 ];
             })->values();
 
-        $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade'])
+        $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade', 'presensiBulanan'])
             ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id)->where('aktif', true))
             ->when($pengajuanIdParam && $pengajuan, fn ($q) => $q->where('pengajuan_id', $pengajuan->id), fn ($q) => $q->where('periode', $periodeId))
             ->get();
@@ -218,6 +219,8 @@ class RekapitulasiController extends Controller
             'komposisi_potongan' => $komposisi,
             'daftar_pengajuan' => $daftarPengajuan,
             'data' => $rows,
+            // Rincian lengkap (format Hasil Perhitungan P1) hanya saat membuka detail satu pengajuan.
+            'data_lengkap' => $pengajuanIdParam ? $hasilList->map(fn (HasilPerhitungan $h) => RincianHasilPerhitungan::baris($h))->values() : [],
         ]);
     }
 }

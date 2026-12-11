@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\HasilPerhitungan;
 use App\Models\PengajuanP1;
 use App\Models\UnitKerja;
+use App\Services\StatusKepegawaianService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -76,8 +77,8 @@ class LaporanController extends Controller
             ->get();
 
         $kelompokMap = [
-            'Pejabat Pengelola & PNS (100%)' => fn ($h) => (int) round((float) ($h->persen_status ?? 100)) === 100 && ! str_contains(strtoupper((string) ($h->pegawai?->status_kepegawaian ?? '')), 'CPNS'),
-            'CPNS & CPT-PTNBH (80%)' => fn ($h) => (int) round((float) ($h->persen_status ?? 100)) === 80 || in_array(strtoupper((string) ($h->pegawai?->status_kepegawaian ?? '')), ['CPNS', 'CPT-PTNBH'], true),
+            'Pejabat Pengelola & PNS (100%)' => fn ($h) => (int) round((float) ($h->persen_status ?? 100)) === 100 && ! ($h->pegawai && StatusKepegawaianService::calon($h->pegawai)),
+            'CPNS & CPT-PTNBH (80%)' => fn ($h) => (int) round((float) ($h->persen_status ?? 100)) === 80 || ($h->pegawai && StatusKepegawaianService::calon($h->pegawai)),
             'Tugas Belajar' => fn ($h) => (int) round((float) ($h->persen_status ?? 100)) <= 75 || ($h->pegawai?->status_tugas_belajar === 'tugas_belajar'),
         ];
 

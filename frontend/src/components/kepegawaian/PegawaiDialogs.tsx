@@ -23,6 +23,8 @@ export function FormPegawaiDialog({ pegawai, onClose, onSuccess }: { pegawai?: P
   const [status, setStatus] = useState<StatusPegawai>(pegawai?.status ?? "PNS")
   const [golongan, setGolongan] = useState(() => normalisasiGolongan(pegawai?.golongan))
   const [tmt, setTmt] = useState(pegawai?.tmt ?? "")
+  const [tmtStatus, setTmtStatus] = useState("")
+  const statusBerubah = ubah && status !== (pegawai?.status ?? "PNS")
   const [galat, setGalat] = useState("")
   const [saving, setSaving] = useState(false)
 
@@ -30,6 +32,7 @@ export function FormPegawaiDialog({ pegawai, onClose, onSuccess }: { pegawai?: P
     if (!ubah && !/^\d{18}$/.test(nip)) return setGalat("NIP harus 18 digit angka.")
     if (!nama.trim()) return setGalat("Nama lengkap wajib diisi.")
     if (!/^\S+@\S+\.\S+$/.test(email)) return setGalat("Email institusi tidak valid.")
+    if (statusBerubah && !tmtStatus) return setGalat("TMT perubahan status kepegawaian wajib diisi (sesuai SK).")
     setSaving(true)
     setGalat("")
     try {
@@ -39,6 +42,7 @@ export function FormPegawaiDialog({ pegawai, onClose, onSuccess }: { pegawai?: P
           email,
           jenis,
           status_kepegawaian: status,
+          tmt_status: statusBerubah ? tmtStatus : undefined,
           pangkat_golongan: golongan,
           tmt: tmt || undefined,
         })
@@ -105,6 +109,12 @@ export function FormPegawaiDialog({ pegawai, onClose, onSuccess }: { pegawai?: P
               <Select value={status} onValueChange={(v) => setStatus(v as StatusPegawai)}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>{STATUS_PEGAWAI.map(([k, p]) => <SelectItem key={k} value={k}>{k} - pengali {p}%</SelectItem>)}</SelectContent></Select>
             </Bidang>
+            {statusBerubah && (
+              <Bidang label="TMT perubahan status (sesuai SK)">
+                <Input type="date" value={tmtStatus} onChange={(e) => setTmtStatus(e.target.value)} />
+                <p className="mt-1 text-[10px] text-muted-foreground">TMT tanggal 1–15 berlaku untuk P1 bulan itu; setelah tanggal 15 mulai bulan berikutnya.</p>
+              </Bidang>
+            )}
             <Bidang label="Golongan/ruang">
               <Select value={golongan} onValueChange={setGolongan}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>{GOLONGAN.map((g) => <SelectItem key={g} value={g}>{PANGKAT_BY_GOLONGAN[g]} ({g})</SelectItem>)}</SelectContent></Select>

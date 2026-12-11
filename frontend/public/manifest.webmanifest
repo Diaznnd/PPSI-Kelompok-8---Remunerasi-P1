@@ -1,0 +1,11 @@
+{
+  "name": "SIREMUN-P1 Universitas Andalas",
+  "short_name": "SIREMUN-P1",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#047857",
+  "icons": [
+    { "src": "/logo_unand.png", "sizes": "206x245", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -16,6 +16,7 @@ use App\Models\RoleUnit;
 use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
 use App\Services\NotifikasiService;
+use App\Services\PengajuanGradeService;
 use App\Services\TunggakanPeriodeService;
 use App\Services\UsulanJabatanService;
 use Illuminate\Http\JsonResponse;
@@ -50,7 +51,7 @@ class UsulanJabatanController extends Controller
     protected function resolveUsulan(string|int $id): UsulanJabatan
     {
         if (is_numeric($id)) {
-            $found = UsulanJabatan::with(['pegawai.unitKerja', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt'])->find((int) $id);
+            $found = UsulanJabatan::with(['pegawai.unitKerja', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt', 'approvedByPj.pegawai', 'rejectedByPj.pegawai'])->find((int) $id);
             if ($found) {
                 return $found;
             }
@@ -58,7 +59,7 @@ class UsulanJabatanController extends Controller
 
         if (preg_match('/^USL-(\d{4})-0*(\d+)$/i', (string) $id, $m)) {
             $nomor = (int) $m[2];
-            $found = UsulanJabatan::with(['pegawai.unitKerja', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt'])
+            $found = UsulanJabatan::with(['pegawai.unitKerja', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt', 'approvedByPj.pegawai', 'rejectedByPj.pegawai'])
                 ->where('nomor_urutan', $nomor)
                 ->orWhere('id', $nomor)
                 ->first();
@@ -67,7 +68,7 @@ class UsulanJabatanController extends Controller
             }
         }
 
-        return UsulanJabatan::with(['pegawai.unitKerja', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt'])
+        return UsulanJabatan::with(['pegawai.unitKerja', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt', 'approvedByPj.pegawai', 'rejectedByPj.pegawai'])
             ->findOrFail($id);
     }
 
@@ -118,7 +119,7 @@ class UsulanJabatanController extends Controller
             'mutasi' => 'Mutasi jabatan',
             'penyesuaian' => 'Penyesuaian',
         ];
-        $jenisLabel = $jenisMap[strtolower($u->jenis_perubahan ?? '')] ?? ($u->jenis_perubahan ?: 'Promosi');
+        $jenisLabel = $jenisMap[strtolower($u->jenis_perubahan ?? '')] ?? PengajuanGradeService::LABEL_JENIS[$u->jenis_perubahan] ?? ($u->jenis_perubahan ?: 'Promosi');
 
         $skNama = $u->dokumen?->nama_file ?? ($u->dokumen?->file_path ? basename($u->dokumen->file_path) : 'SK_'.str_replace(' ', '_', $pegawai?->nama ?? $u->NIP).'.pdf');
         $spmtNama = $u->dokumenSpmt?->nama_file ?? ($u->dokumenSpmt?->file_path ? basename($u->dokumenSpmt->file_path) : 'SPMT_'.str_replace(' ', '_', $pegawai?->nama ?? $u->NIP).'.pdf');
@@ -206,6 +207,9 @@ class UsulanJabatanController extends Controller
             'catatan_verifikator' => $u->catatan_pj ?? $u->catatan_verifikator,
             'catatanKembali' => $u->catatan_pj ?? $u->catatan_verifikator,
             'diajukan_at' => $u->diajukan_at?->format('Y-m-d H:i:s'),
+            // Pelaku keputusan PJ Unit (setuju/tolak) untuk keterangan status "oleh siapa & kapan".
+            'diputuskan_oleh' => $u->approvedByPj?->pegawai?->nama ?? $u->rejectedByPj?->pegawai?->nama,
+            'diputuskan_at' => ($u->approved_by_pj_at ?? $u->rejected_by_pj_at)?->format('Y-m-d H:i:s'),
             'sk' => $skNama,
             'spmt' => $spmtNama,
             'jejak' => $jejak,
@@ -317,7 +321,9 @@ class UsulanJabatanController extends Controller
         $roleUnit = $this->getKepegawaianRoleUnit($request);
         $unitId = $roleUnit?->unit_id ?? $request->user()?->pegawai?->unit_id;
 
-        $query = UsulanJabatan::with(['pegawai', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'unitBaru', 'dokumen', 'dokumenSpmt'])
+        $query = UsulanJabatan::with(['pegawai', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'unitBaru', 'dokumen', 'dokumenSpmt', 'approvedByPj.pegawai', 'rejectedByPj.pegawai'])
+            // Pengajuan pegawai yang belum diteruskan punya antrean sendiri (Pengajuan Kenaikan Grade).
+            ->whereNotIn('status', UsulanJabatan::STATUS_TAHAP_KEPEGAWAIAN)
             ->where(function ($q) {
                 $q->whereNull('jenis_perubahan')
                     ->orWhere('jenis_perubahan', '!=', 'Penetapan Awal');
@@ -571,7 +577,7 @@ class UsulanJabatanController extends Controller
 
         // Cek apakah pegawai masih memiliki usulan yang sedang berjalan (belum ditetapkan)
         $usulanMenggantung = UsulanJabatan::where('NIP', $pegawai->NIP)
-            ->whereIn('status', ['diajukan', 'menunggu_pj', 'disetujui_pj', 'menunggu_kepegawaian_tujuan'])
+            ->whereIn('status', ['diajukan', 'diajukan_pegawai', 'menunggu_pj', 'disetujui_pj', 'menunggu_kepegawaian_tujuan'])
             ->exists();
         if ($usulanMenggantung) {
             return response()->json([
@@ -726,7 +732,7 @@ class UsulanJabatanController extends Controller
                 'diajukan_at' => now(),
             ]);
 
-            $usulan->load(['pegawai', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt']);
+            $usulan->load(['pegawai', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt', 'approvedByPj.pegawai', 'rejectedByPj.pegawai']);
 
             AuditLog::create([
                 'NIP' => $user?->NIP,
@@ -927,7 +933,7 @@ class UsulanJabatanController extends Controller
                 $this->usulanService->kirimNotifikasiKepadaPj($usulan);
             }
 
-            $usulan->load(['pegawai', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt']);
+            $usulan->load(['pegawai', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'dokumen', 'dokumenSpmt', 'approvedByPj.pegawai', 'rejectedByPj.pegawai']);
 
             return response()->json([
                 'message' => 'Usulan jabatan berhasil diperbarui dan diajukan ke Penanggung Jawab Unit.',

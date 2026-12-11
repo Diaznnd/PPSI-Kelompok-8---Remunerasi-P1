@@ -128,3 +128,80 @@ export function labelBulanAbsensi(bulanAbsensi: string): string {
   if (!th || !bl) return bulanAbsensi
   return new Date(th, bl - 1, 1).toLocaleDateString("id-ID", { month: "long", year: "numeric" })
 }
+
+/** Kolom rekap harian yang ditampilkan ke PJ. TD (Tidak Datang) digabung ke A. */
+export const KOLOM_REKAP_HARIAN = ["H", "DL", "TL", "C", "I", "S", "A", "Libur"] as const
+export type KolomRekapHarian = (typeof KOLOM_REKAP_HARIAN)[number]
+export type RekapHarian = Record<KolomRekapHarian, number>
+
+const menit = (jam: string) => {
+  const [h, m] = jam.split(":").map(Number)
+  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null
+}
+
+/**
+ * Terlambat (TL) menurut aturan yang sama dengan DailyAttendanceParser (Tendik):
+ * masuk setelah 07:30 dan tidak diganti pada hari yang sama (≤ 60 menit dengan pulang ≥ 16:00 + keterlambatan).
+ */
+function terlambatTendik(raw: string): boolean {
+  const { masuk, pulang } = jamTercatat(raw)
+  const mIn = masuk ? menit(masuk) : null
+  if (mIn === null) return false
+  const telat = mIn - (7 * 60 + 30)
+  if (telat <= 0) return false
+  const mOut = pulang ? menit(pulang) : null
+  return !(telat <= 60 && mOut !== null && mOut >= 16 * 60 + telat)
+}
+
+/**
+ * Rekap harian satu pegawai dari sel absensi sebulan (kunci "08 nov").
+ * Sabtu/Minggu dan sel OFF/Libur dihitung Libur; TD dan A dihitung A.
+ */
+export function hitungRekapHarian(
+  cells: Record<string, string> | null | undefined,
+  bulanAbsensi: string,
+  isTendik: boolean,
+): RekapHarian {
+  const rekap: RekapHarian = { H: 0, DL: 0, TL: 0, C: 0, I: 0, S: 0, A: 0, Libur: 0 }
+  const [th, bl] = bulanAbsensi.split("-").map(Number)
+  for (const [kunci, raw] of Object.entries(cells ?? {})) {
+    const tgl = Number(kunci.slice(0, 2))
+    const kode = parseStatusSel(raw)
+    const akhirPekan = th && bl && tgl ? [0, 6].includes(new Date(th, bl - 1, tgl).getDay()) : false
+    if (kode === "OFF" || (akhirPekan && !["H", "TL", "DL"].includes(kode))) {
+      rekap.Libur++
+      continue
+    }
+    if (akhirPekan) continue
+    switch (kode) {
+      case "H":
+        if (isTendik && terlambatTendik(raw)) rekap.TL++
+        else rekap.H++
+        break
+      case "TL":
+      case "DL":
+      case "C":
+      case "I":
+      case "S":
+      case "A":
+        rekap[kode]++
+        break
+      case "TD":
+        rekap.A++
+        break
+    }
+  }
+  return rekap
+}
+
+/**
+ * Simbol satu sel harian tanpa jam IN/OUT maupun keterangan WFO/WFH:
+ * H, DL, TL, C, I, S, A (TD dihitung A), Libur, atau "-" bila tidak tercatat.
+ */
+export function simbolSel(raw: string | null | undefined, isTendik: boolean): string {
+  const kode = parseStatusSel(raw)
+  if (kode === "OFF") return "Libur"
+  if (kode === "TD") return "A"
+  if (kode === "H" && isTendik && terlambatTendik(String(raw ?? ""))) return "TL"
+  return kode || "-"
+}

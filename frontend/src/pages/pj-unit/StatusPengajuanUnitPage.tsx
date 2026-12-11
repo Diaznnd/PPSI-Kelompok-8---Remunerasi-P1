@@ -157,7 +157,7 @@ export default function StatusPengajuanUnitPage() {
               <span>Status Terkini</span>
               <Clock className="size-4 text-primary" />
             </div>
-            <p className="mt-2 text-base font-bold">{r.status}</p>
+            <p className="mt-2 text-base font-bold">{r.status_pelaku || r.status}</p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">{r.terkini || `Tahap ${doneStep} dari 4`}</p>
           </Panel>
 
@@ -194,7 +194,7 @@ export default function StatusPengajuanUnitPage() {
             </div>
             <Badge variant="outline" className={warna(r.status)}>
               {r.status === "Disetujui" && <CheckCircle2 className="mr-1 size-3" />}
-              {r.status}
+              {r.status_pelaku || r.status}
             </Badge>
           </div>
           <div className="px-6 py-8">
@@ -241,7 +241,7 @@ export default function StatusPengajuanUnitPage() {
                     <td className="px-5 py-4 font-bold">{x.periode}</td>
                     <td className="px-5 py-4">
                       <Badge variant="outline" className={warna(x.status)}>
-                        {x.status}
+                        {x.status_pelaku || x.status}
                       </Badge>
                     </td>
                     <td className="px-5 py-4">{x.diajukan}</td>

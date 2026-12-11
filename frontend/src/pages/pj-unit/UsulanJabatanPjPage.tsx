@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { pjUnitService } from "@/services/pjUnitService"
 import { cn } from "@/lib/utils"
+import { olehPelaku, waktuPelaku } from "@/lib/pelaku"
 
 interface UsulanJabatan {
   id: string
@@ -29,6 +30,20 @@ interface UsulanJabatan {
   diajukan: string
   status: string
   bisa_memutuskan: boolean
+  diputuskan_oleh?: string | null
+  diputuskan_at?: string | null
+  sumber?: "kepegawaian" | "pegawai"
+}
+
+type Pelaku = { nama?: string | null; waktu?: string | null } | null
+
+type StatsUsulan = {
+  menunggu: number
+  disetujui: number
+  ditolak: number
+  terakhir_disetujui?: Pelaku
+  terakhir_ditolak?: Pelaku
+  terakhir_diajukan?: string | null
 }
 
 export default function UsulanJabatanPjPage() {
@@ -37,7 +52,7 @@ export default function UsulanJabatanPjPage() {
   const [statusFilter, setStatusFilter] = useState<string>("menunggu")
   const [jenisFilter, setJenisFilter] = useState<string>("semua")
   const [searchQuery, setSearchQuery] = useState("")
-  const [stats, setStats] = useState<{ menunggu: number; disetujui: number; ditolak: number }>({
+  const [stats, setStats] = useState<StatsUsulan>({
     menunggu: 0,
     disetujui: 0,
     ditolak: 0,
@@ -71,21 +86,21 @@ export default function UsulanJabatanPjPage() {
     if (s.includes("menunggu")) {
       return (
         <Badge variant="outline" className="border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[10px]">
-          Menunggu Persetujuan
+          Menunggu Persetujuan PJ Unit
         </Badge>
       )
     }
     if (s.includes("disetujui") || s.includes("ditetapkan")) {
       return (
         <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px]">
-          Disetujui
+          {s.includes("ditetapkan") ? "Disetujui PJ Unit & Ditetapkan" : "Disetujui PJ Unit"}
         </Badge>
       )
     }
     if (s.includes("ditolak")) {
       return (
         <Badge variant="outline" className="border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[10px]">
-          Ditolak
+          Ditolak PJ Unit
         </Badge>
       )
     }
@@ -114,13 +129,17 @@ export default function UsulanJabatanPjPage() {
           )}
         >
           <div className="flex items-start justify-between">
-            <p className="text-xs font-medium text-muted-foreground">Menunggu Persetujuan</p>
+            <p className="text-xs font-medium text-muted-foreground">Menunggu Persetujuan PJ Unit</p>
             <span className="rounded-lg bg-amber-50 dark:bg-amber-950/40 p-1.5 text-amber-700 dark:text-amber-300">
               <Clock className="size-4" />
             </span>
           </div>
           <p className="mt-2 text-2xl font-bold tracking-tight">{stats.menunggu}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Perlu ditinjau segera</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {stats.terakhir_diajukan
+              ? `Diajukan Kepegawaian · terakhir ${waktuPelaku(stats.terakhir_diajukan)}`
+              : "Diajukan Kepegawaian, perlu ditinjau"}
+          </p>
         </button>
 
         <button
@@ -132,13 +151,17 @@ export default function UsulanJabatanPjPage() {
           )}
         >
           <div className="flex items-start justify-between">
-            <p className="text-xs font-medium text-muted-foreground">Disetujui</p>
+            <p className="text-xs font-medium text-muted-foreground">Disetujui PJ Unit</p>
             <span className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 p-1.5 text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="size-4" />
             </span>
           </div>
           <p className="mt-2 text-2xl font-bold tracking-tight">{stats.disetujui}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Usulan ditetapkan</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {stats.terakhir_disetujui
+              ? `Terakhir ${olehPelaku(stats.terakhir_disetujui.nama, stats.terakhir_disetujui.waktu)}`
+              : "Usulan ditetapkan"}
+          </p>
         </button>
 
         <button
@@ -150,13 +173,17 @@ export default function UsulanJabatanPjPage() {
           )}
         >
           <div className="flex items-start justify-between">
-            <p className="text-xs font-medium text-muted-foreground">Ditolak</p>
+            <p className="text-xs font-medium text-muted-foreground">Ditolak PJ Unit</p>
             <span className="rounded-lg bg-rose-50 dark:bg-rose-950/40 p-1.5 text-rose-700 dark:text-rose-300">
               <XCircle className="size-4" />
             </span>
           </div>
           <p className="mt-2 text-2xl font-bold tracking-tight">{stats.ditolak}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Dikembalikan ke Kepegawaian</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {stats.terakhir_ditolak
+              ? `Terakhir ${olehPelaku(stats.terakhir_ditolak.nama, stats.terakhir_ditolak.waktu)}`
+              : "Dikembalikan ke Kepegawaian"}
+          </p>
         </button>
       </div>
 
@@ -254,9 +281,21 @@ export default function UsulanJabatanPjPage() {
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">{item.jenis}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {item.jenis}
+                      {item.sumber === "pegawai" && (
+                        <Badge variant="outline" className="ml-1.5 border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 text-[10px]">
+                          Diajukan Pegawai
+                        </Badge>
+                      )}
+                    </td>
                     <td className="px-4 py-3 whitespace-nowrap">{item.mulai}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{getStatusBadge(item.status)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {getStatusBadge(item.status)}
+                      {item.diputuskan_oleh && (
+                        <p className="mt-1 text-[10px] text-muted-foreground">{olehPelaku(item.diputuskan_oleh, item.diputuskan_at)}</p>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <Button asChild size="sm" variant={item.bisa_memutuskan ? "default" : "outline"} className="h-7 px-2.5 text-[11px]">
                         <Link to={`/pj-unit/usulan-jabatan/${item.raw_id}`}>

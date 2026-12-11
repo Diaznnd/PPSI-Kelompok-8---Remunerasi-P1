@@ -224,6 +224,8 @@ export type Hukuman = {
   ada_sk?: boolean
   sk_nama?: string | null
   diputuskan_at?: string | null
+  /** Nama PJ Unit yang menyetujui/menolak. */
+  diputuskan_oleh_nama?: string | null
   catatan_keputusan?: string | null
   dibatalkan_at?: string | null
   alasan_pembatalan?: string | null

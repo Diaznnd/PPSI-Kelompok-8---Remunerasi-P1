@@ -29,8 +29,37 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { pjUnitService } from "@/services/pjUnitService"
 import { KalenderAbsensi } from "@/components/absensi/KalenderAbsensi"
+import { olehPelaku } from "@/lib/pelaku"
 import { gayaStatus, GAYA_PENANDA, jenisPenandaBulan, penandaDariServer, type HariKalender, type PenandaServer } from "@/components/absensi/kalender"
-import { jamTercatat, labelBulanAbsensi, labelStatusHarian, labelTanggalPanjang } from "@/lib/absensiHarian"
+import {
+  hitungRekapHarian,
+  simbolSel,
+  KOLOM_REKAP_HARIAN,
+  labelBulanAbsensi,
+  labelStatusHarian,
+  labelTanggalPanjang,
+  type KolomRekapHarian,
+  type RekapHarian,
+} from "@/lib/absensiHarian"
+
+const JUDUL_KOLOM_REKAP: Record<KolomRekapHarian, string> = {
+  H: "Hadir",
+  DL: "Dinas Luar / Tugas Dinas",
+  TL: "Terlambat",
+  C: "Cuti",
+  I: "Izin",
+  S: "Sakit",
+  A: "Alpa / Tidak Datang (TD)",
+  Libur: "Libur (Sabtu, Minggu, OFF)",
+}
+
+const WARNA_KOLOM_REKAP: Partial<Record<KolomRekapHarian, string>> = {
+  H: "font-semibold text-emerald-700 dark:text-emerald-300",
+  DL: "text-sky-700 dark:text-sky-300",
+  TL: "text-amber-700 dark:text-amber-300",
+  A: "font-medium text-rose-600 dark:text-rose-400",
+  Libur: "text-muted-foreground",
+}
 
 interface DetailBaris {
   nip: string
@@ -45,6 +74,10 @@ interface DetailBaris {
   pulang_cepat: number
   tl_detail?: number[]
   psw_detail?: number[]
+  /** Jam lembur (HH:MM): hari kerja setelah 16:00 maks. 4 jam; hari libur maks. 8 jam. */
+  lembur_normal?: string
+  lembur_libur?: string
+  lembur_total?: string
   jenis?: string
   daily_cells?: Record<string, string> | null
   dikoreksi?: boolean
@@ -131,7 +164,24 @@ export default function ApprovalPresensiDetailPage() {
   const bulanAbsensi = useMemo(() => (/^\d{4}-\d{2}$/.test(String(report?.periode || "")) ? String(report?.periode) : ""), [report?.periode])
 
   const barisKalender = filteredDetail.find((r) => r.nip === nipKalender) ?? filteredDetail[0]
-  const isTendikKalender = String(barisKalender?.jenis || "Dosen").toLowerCase() !== "dosen"
+
+  /** Rekap harian (H, DL, TL, C, I, S, A, Libur) untuk Dosen maupun Tendik; berkas tanpa sel harian memakai ringkasan. */
+  const rekapBaris = (row: DetailBaris): RekapHarian => {
+    const isTendik = String(row.jenis || "Dosen").toLowerCase() !== "dosen"
+    if (row.daily_cells && Object.keys(row.daily_cells).length > 0 && bulanAbsensi) {
+      return hitungRekapHarian(row.daily_cells, bulanAbsensi, isTendik)
+    }
+    return {
+      H: Math.max(0, row.hadir - row.dinas_luar - row.terlambat),
+      DL: row.dinas_luar,
+      TL: row.terlambat,
+      C: row.cuti,
+      I: row.izin,
+      S: row.sakit,
+      A: row.alfa,
+      Libur: Number.NaN,
+    }
+  }
 
   const handleApprove = async () => {
     if (!report) return
@@ -170,17 +220,17 @@ export default function ApprovalPresensiDetailPage() {
   const getStatusBadge = (status: string) => {
     const map: Record<string, { label: string; className: string; icon: any }> = {
       menunggu_approval: {
-        label: "Menunggu Approval",
+        label: "Menunggu Persetujuan PJ Unit",
         className: "border-amber-300 dark:border-amber-700/70 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200",
         icon: Clock,
       },
       disetujui: {
-        label: "Disetujui",
+        label: "Disetujui PJ Unit",
         className: "border-emerald-300 dark:border-emerald-700/70 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200",
         icon: CheckCircle2,
       },
       ditolak: {
-        label: "Ditolak",
+        label: "Ditolak PJ Unit",
         className: "border-red-300 dark:border-red-700/70 bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200",
         icon: XCircle,
       },
@@ -243,6 +293,12 @@ export default function ApprovalPresensiDetailPage() {
               </div>
               <p className="text-xs text-muted-foreground">
                 {report.unit?.nama} • Kode Periode: <span className="font-mono font-medium">{report.periode}</span>
+                {(report.status_approval === "disetujui" || report.status_approval === "ditolak") && report.approved_by && (
+                  <> • {report.status_approval === "disetujui" ? "Disetujui" : "Ditolak"} {olehPelaku(report.approved_by.nama, report.approved_at)}</>
+                )}
+                {report.status_approval === "menunggu_approval" && (
+                  <> • Diajukan Kepegawaian {olehPelaku(report.uploader?.nama, report.diajukan_at || report.dimpor_at)}</>
+                )}
               </p>
             </div>
 
@@ -350,7 +406,7 @@ export default function ApprovalPresensiDetailPage() {
                       viewMode === "ringkasan" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    Ringkasan
+                    Rekap Harian
                   </button>
                   <button
                     type="button"
@@ -454,7 +510,7 @@ export default function ApprovalPresensiDetailPage() {
                         <KalenderAbsensi
                           bulanAbsensi={bulanAbsensi}
                           cells={barisKalender.daily_cells}
-                          tampilkanJam={isTendikKalender}
+                          tampilkanJam={false}
                           tanggalDipilih={hariDipilih?.tanggal}
                           onPilih={setHariDipilih}
                           penanda={(t) => penandaDariServer(barisKalender.penanda_harian?.[t])}
@@ -474,19 +530,11 @@ export default function ApprovalPresensiDetailPage() {
                             </span>
                             {labelStatusHarian(hariDipilih.kode)}
                           </span>
-                          {isTendikKalender && hariDipilih.kode !== "OFF" && (
-                            <span className="font-mono text-muted-foreground">
-                              IN {jamTercatat(hariDipilih.raw).masuk || "—"} · OUT {jamTercatat(hariDipilih.raw).pulang || "—"}
-                            </span>
-                          )}
                           {penandaDariServer(barisKalender.penanda_harian?.[hariDipilih.tanggal]).map((p) => (
                             <span key={p.jenis} className="flex items-center gap-1.5 text-muted-foreground">
                               <span className={`size-2 rounded-full ${GAYA_PENANDA[p.jenis].titik}`} /> {p.label}
                             </span>
                           ))}
-                          {hariDipilih.raw && (
-                            <span className="w-full whitespace-pre-line font-mono text-[10px] text-muted-foreground">{hariDipilih.raw}</span>
-                          )}
                         </div>
                       )}
                     </div>
@@ -526,12 +574,13 @@ export default function ApprovalPresensiDetailPage() {
                         </td>
                         <td className="px-3 py-2.5 whitespace-nowrap">{row.jenis || "Dosen"}</td>
                         {dailyHeaders.map((tgl) => {
-                          const val = String(row.daily_cells?.[tgl] ?? "-").trim()
-                          const upper = val.toUpperCase()
-                          const isOff = upper.startsWith("OFF") || val === "-"
-                          const isAbsent = upper === "A" || upper === "TD"
-                          const isLeave = ["C", "I", "S"].includes(upper)
-                          const isDl = upper === "DL"
+                          const asli = String(row.daily_cells?.[tgl] ?? "").trim()
+                          const val = simbolSel(asli, String(row.jenis || "Dosen").toLowerCase() !== "dosen")
+                          const isOff = val === "Libur" || val === "-"
+                          const isAbsent = val === "A"
+                          const isLeave = ["C", "I", "S"].includes(val)
+                          const isDl = val === "DL"
+                          const isTl = val === "TL"
                           return (
                             <td
                               key={`${row.nip}-${tgl}`}
@@ -544,8 +593,11 @@ export default function ApprovalPresensiDetailPage() {
                                   ? "text-amber-800 dark:text-amber-200 bg-amber-50/50 dark:bg-amber-950/40 font-semibold"
                                   : isDl
                                   ? "text-emerald-800 dark:text-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/40 font-semibold"
+                                  : isTl
+                                  ? "text-orange-700 dark:text-orange-300 font-semibold"
                                   : "text-foreground"
                               }`}
+                              title={labelStatusHarian(val === "Libur" ? "OFF" : val === "-" ? "" : val)}
                             >
                               {val}
                             </td>
@@ -557,41 +609,32 @@ export default function ApprovalPresensiDetailPage() {
                 </tbody>
               </table>
             ) : (
-            <table className="w-full min-w-[76rem] text-xs">
+            <table className="w-full min-w-[52rem] text-xs">
               <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
                 <tr>
                   <th className="px-3 py-3 text-center font-semibold">No</th>
                   <th className="px-4 py-3 font-semibold">NIP / Nama Pegawai</th>
-                  <th className="px-3 py-3 text-center font-semibold">Hadir</th>
-                  <th className="px-3 py-3 text-center font-semibold">Sakit</th>
-                  <th className="px-3 py-3 text-center font-semibold">Izin</th>
-                  <th className="px-3 py-3 text-center font-semibold">Cuti</th>
-                  <th className="px-3 py-3 text-center font-semibold">Alfa</th>
-                  <th className="px-2 py-3 text-center font-semibold">TL.1</th>
-                  <th className="px-2 py-3 text-center font-semibold">TL.2</th>
-                  <th className="px-2 py-3 text-center font-semibold">TL.3</th>
-                  <th className="px-2 py-3 text-center font-semibold">TL.4</th>
-                  <th className="px-2 py-3 text-center font-semibold">TL.5</th>
-                  <th className="px-2 py-3 text-center font-semibold">TL.6</th>
-                  <th className="px-2 py-3 text-center font-semibold">PSW.1</th>
-                  <th className="px-2 py-3 text-center font-semibold">PSW.2</th>
-                  <th className="px-2 py-3 text-center font-semibold">PSW.3</th>
-                  <th className="px-2 py-3 text-center font-semibold">PSW.4</th>
-                  <th className="px-2 py-3 text-center font-semibold">PSW.5</th>
-                  <th className="px-2 py-3 text-center font-semibold">PSW.6</th>
+                  <th className="px-3 py-3 font-semibold">Jenis</th>
+                  {KOLOM_REKAP_HARIAN.map((k) => (
+                    <th key={k} className="px-3 py-3 text-center font-semibold" title={JUDUL_KOLOM_REKAP[k]}>
+                      {k}
+                    </th>
+                  ))}
+                  <th className="px-3 py-3 text-center font-semibold" title="Jam lembur: hari kerja setelah 16:00 maks. 4 jam/hari; hari libur maks. 8 jam/hari">
+                    Lembur
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {filteredDetail.length === 0 ? (
                   <tr>
-                    <td colSpan={19} className="py-10 text-center text-muted-foreground">
+                    <td colSpan={KOLOM_REKAP_HARIAN.length + 4} className="py-10 text-center text-muted-foreground">
                       Tidak ada baris presensi yang cocok.
                     </td>
                   </tr>
                 ) : (
                   filteredDetail.map((row, idx) => {
-                    const tlArr = Array.isArray(row.tl_detail) ? row.tl_detail : [0, 0, 0, 0, 0, 0]
-                    const pswArr = Array.isArray(row.psw_detail) ? row.psw_detail : [0, 0, 0, 0, 0, 0]
+                    const rekap = rekapBaris(row)
                     return (
                       <tr key={row.nip} className="hover:bg-muted/30">
                         <td className="px-3 py-3 text-center font-mono text-[11px] text-muted-foreground">
@@ -606,17 +649,15 @@ export default function ApprovalPresensiDetailPage() {
                             </p>
                           )}
                         </td>
-                        <td className="px-3 py-3 text-center font-semibold text-emerald-700 dark:text-emerald-300">{row.hadir}</td>
-                        <td className="px-3 py-3 text-center">{row.sakit}</td>
-                        <td className="px-3 py-3 text-center">{row.izin}</td>
-                        <td className="px-3 py-3 text-center">{row.cuti}</td>
-                        <td className="px-3 py-3 text-center font-medium text-rose-600 dark:text-rose-400">{row.alfa}</td>
-                        {[0, 1, 2, 3, 4, 5].map((i) => (
-                          <td key={`tl-${i}`} className="px-2 py-3 text-center tabular-nums">{tlArr[i] ?? 0}</td>
+                        <td className="px-3 py-3 text-muted-foreground">{row.jenis || "Dosen"}</td>
+                        {KOLOM_REKAP_HARIAN.map((k) => (
+                          <td key={k} className={`px-3 py-3 text-center tabular-nums ${WARNA_KOLOM_REKAP[k] ?? ""}`}>
+                            {Number.isNaN(rekap[k]) ? "-" : rekap[k]}
+                          </td>
                         ))}
-                        {[0, 1, 2, 3, 4, 5].map((i) => (
-                          <td key={`psw-${i}`} className="px-2 py-3 text-center tabular-nums">{pswArr[i] ?? 0}</td>
-                        ))}
+                        <td className="px-3 py-3 text-center tabular-nums" title={`Hari normal ${row.lembur_normal ?? "00:00"} · Hari libur ${row.lembur_libur ?? "00:00"}`}>
+                          {row.lembur_total && row.lembur_total !== "00:00" ? row.lembur_total : "-"}
+                        </td>
                       </tr>
                     )
                   })

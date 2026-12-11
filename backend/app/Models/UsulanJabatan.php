@@ -38,7 +38,21 @@ class UsulanJabatan extends Model
         'rejected_by_pj_at',
         'ditetapkan_at',
         'minggu_mutasi',
+        'sumber',
+        'nomor_sk',
+        'diteruskan_kepegawaian_id',
+        'diteruskan_kepegawaian_at',
+        'ditolak_kepegawaian_id',
+        'ditolak_kepegawaian_at',
+        'catatan_kepegawaian',
+        'pengelola_berakhir_id',
+        'nomor_pak',
+        'dokumen_pak_id',
+        'dicocokkan_sumber',
     ];
+
+    /** Status pengajuan pegawai yang masih di meja Kepegawaian Unit (belum terlihat PJ Unit). */
+    public const STATUS_TAHAP_KEPEGAWAIAN = ['diajukan_pegawai', 'ditolak_kepegawaian'];
 
     protected function casts(): array
     {
@@ -48,6 +62,8 @@ class UsulanJabatan extends Model
             'approved_by_pj_at' => 'datetime',
             'rejected_by_pj_at' => 'datetime',
             'ditetapkan_at' => 'datetime',
+            'diteruskan_kepegawaian_at' => 'datetime',
+            'ditolak_kepegawaian_at' => 'datetime',
             'jejak' => 'array',
         ];
     }
@@ -60,6 +76,16 @@ class UsulanJabatan extends Model
     public function dokumenSpmt(): BelongsTo
     {
         return $this->belongsTo(DokumenPendukung::class, 'dokumen_spmt_id');
+    }
+
+    public function dokumenPak(): BelongsTo
+    {
+        return $this->belongsTo(DokumenPendukung::class, 'dokumen_pak_id');
+    }
+
+    public function pengelolaBerakhir(): BelongsTo
+    {
+        return $this->belongsTo(PegawaiJabatanPengelola::class, 'pengelola_berakhir_id');
     }
 
     public function jabatanLama(): BelongsTo
@@ -105,5 +131,15 @@ class UsulanJabatan extends Model
     public function rejectedByPj(): BelongsTo
     {
         return $this->belongsTo(Akun::class, 'rejected_by_pj_id');
+    }
+
+    public function diteruskanKepegawaian(): BelongsTo
+    {
+        return $this->belongsTo(Akun::class, 'diteruskan_kepegawaian_id');
+    }
+
+    public function ditolakKepegawaian(): BelongsTo
+    {
+        return $this->belongsTo(Akun::class, 'ditolak_kepegawaian_id');
     }
 }

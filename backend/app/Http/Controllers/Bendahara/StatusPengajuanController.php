@@ -44,7 +44,7 @@ class StatusPengajuanController extends Controller
         }
 
         $daftarPengajuan = PengajuanP1::where('unit_id', $unit->id)
-            ->with(['riwayatStatus' => fn ($q) => $q->latest('id')])
+            ->with(['riwayatStatus' => fn ($q) => $q->latest('id'), 'riwayatStatus.pegawai'])
             ->orderByDesc('periode')
             ->get();
 
@@ -78,6 +78,14 @@ class StatusPengajuanController extends Controller
                     'keputusan' => $keputusan,
                     'tglKeputusan' => $r->dicatat_at?->translatedFormat('d F Y, H.i') ?? '-',
                     'catatan' => $r->catatan_alasan ?? 'Data telah diverifikasi sesuai ketentuan.',
+                    // Siapa yang mengambil keputusan: peran + nama + waktu ISO.
+                    'pelaku_peran' => match (true) {
+                        in_array($r->ke_status, ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia'], true) => 'UPT Remunerasi',
+                        in_array($r->ke_status, ['dikembalikan', 'diverifikasi', 'terverifikasi'], true) => 'Verifikator',
+                        default => 'Bendahara Unit',
+                    },
+                    'oleh' => $r->pegawai?->nama,
+                    'waktu_keputusan' => $r->dicatat_at?->format('Y-m-d H:i:s'),
                 ];
             });
 

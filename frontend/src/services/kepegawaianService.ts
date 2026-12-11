@@ -18,6 +18,8 @@ export interface PegawaiCreateUpdatePayload {
   pangkat_golongan?: string
   golongan?: string
   tmt?: string
+  /** TMT perubahan status kepegawaian (mis. CPNS → PNS); dipakai perhitungan P1 per periode. */
+  tmt_status?: string
   npwp?: string
   no_rekening?: string
 }

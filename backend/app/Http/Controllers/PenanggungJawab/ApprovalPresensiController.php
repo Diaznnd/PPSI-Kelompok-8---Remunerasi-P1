@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Pegawai;
 use App\Models\PresensiReport;
 use App\Models\RoleUnit;
+use App\Services\DailyAttendanceParser;
 use App\Services\NotifikasiService;
 use App\Services\PresensiHarianService;
 use Illuminate\Http\JsonResponse;
@@ -188,7 +189,10 @@ class ApprovalPresensiController extends Controller
                         (float) ($p->pw5 ?? 0),
                         (float) ($p->pw6 ?? 0),
                     ],
-                    'lembur' => 0,
+                    'lembur' => (int) $p->menit_lembur_normal + (int) $p->menit_lembur_libur,
+                    'lembur_normal' => DailyAttendanceParser::formatJam((int) $p->menit_lembur_normal),
+                    'lembur_libur' => DailyAttendanceParser::formatJam((int) $p->menit_lembur_libur),
+                    'lembur_total' => DailyAttendanceParser::formatJam((int) $p->menit_lembur_normal + (int) $p->menit_lembur_libur),
                     'jenis' => $p->pegawai?->jenis ?? 'Dosen',
                     'daily_cells' => $p->daily_cells ?? null,
                     'dikoreksi' => (bool) ($p->dikoreksi ?? false),

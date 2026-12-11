@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PageHeading, Panel } from "@/components/pegawai/shared"
+import { HasilPerhitunganView } from "@/components/bendahara/HasilPerhitunganView"
+import type { PegawaiP1 } from "@/types/bendahara"
 import { bendaharaService } from "@/services/bendaharaService"
 import { pjUnitService } from "@/services/pjUnitService"
 import { rupiah } from "@/lib/format"
@@ -37,6 +39,8 @@ export default function RekapitulasiPage() {
   })
   const [trenData, setTrenData] = useState<TrenBrutoItem[]>([])
   const [rows, setRows] = useState<any[]>([])
+  // Rincian lengkap per pegawai (format Hasil Perhitungan P1) untuk detail satu pengajuan
+  const [rowsLengkap, setRowsLengkap] = useState<PegawaiP1[]>([])
   const [daftarPengajuan, setDaftarPengajuan] = useState<any[]>([])
   const [selectedPengajuanId, setSelectedPengajuanId] = useState<string | number | null>(null)
   const [komposisi, setKomposisi] = useState<{ label: string; persen: number; warna: string }[]>([])
@@ -90,6 +94,7 @@ export default function RekapitulasiPage() {
         }
         if (res?.komposisi_potongan) setKomposisi(res.komposisi_potongan)
         if (res?.data) setRows(res.data)
+        setRowsLengkap(Array.isArray(res?.data_lengkap) ? res.data_lengkap : [])
         if (res?.pengajuan_id) {
           setPengajuanInfo({
             id: res.pengajuan_id,
@@ -166,6 +171,7 @@ export default function RekapitulasiPage() {
   const nilaiTren = trenData.map((item) => Number(item[TREN_DATA_KEY] || 0))
   const maksBruto = Math.max(...nilaiTren, 1)
   const unitNama = akun?.unit_nama || "Unit Kerja"
+  const tampilFormatPerhitungan = tab === "periode" && !!selectedPengajuanId && rowsLengkap.length > 0
 
   return (
     <>
@@ -270,6 +276,7 @@ export default function RekapitulasiPage() {
                       </Button>
                     )}
                   </div>
+                  {!tampilFormatPerhitungan && (
                   <div className="relative w-full sm:w-64">
                     <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
                     <Input
@@ -279,12 +286,13 @@ export default function RekapitulasiPage() {
                       className="h-9 pl-8 text-xs"
                     />
                   </div>
+                  )}
                 </div>
               )}
             </Panel>
 
             {/* Kartu Statistik Bruto P1 (hanya saat melihat detail pengajuan) */}
-            {tab === "periode" && selectedPengajuanId ? (
+            {tab === "periode" && selectedPengajuanId && !tampilFormatPerhitungan ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Panel className="p-5">
                   <div className="flex items-start justify-between gap-2">
@@ -394,7 +402,23 @@ export default function RekapitulasiPage() {
               </div>
             ) : null}
 
-            {/* Tabel Utama: Riwayat Pengajuan P1 atau Detail Rekapitulasi */}
+            {/* Detail pengajuan memakai format yang sama dengan halaman Perhitungan P1 */}
+            {tampilFormatPerhitungan ? (
+              <HasilPerhitunganView
+                data={rowsLengkap}
+                ringkasanApi={ringkasan}
+                periodeKode={labelKeKodePeriode(periode)}
+                periodeLabel={periode}
+                unitNama={unitNama}
+                locked={true}
+                unduhRekapExcel={
+                  akun?.peran === "penanggung_jawab"
+                    ? (kode: string) => pjUnitService.downloadRekapExcel(kode)
+                    : (kode: string) => bendaharaService.downloadRekapExcel(kode)
+                }
+              />
+            ) : (
+            /* Tabel Utama: Riwayat Pengajuan P1 atau Detail Rekapitulasi */
             <Panel className="overflow-x-auto p-0">
               {tab === "periode" && !selectedPengajuanId ? (
                 <table className="w-full min-w-[56rem] text-xs">
@@ -541,6 +565,7 @@ export default function RekapitulasiPage() {
                 </table>
               )}
             </Panel>
+            )}
 
             {/* Grafik Tren & Komposisi */}
             <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">

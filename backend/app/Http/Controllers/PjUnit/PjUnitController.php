@@ -19,6 +19,8 @@ use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
 use App\Services\AmprahDokumenService;
 use App\Services\PeriodeLockService;
+use App\Services\RincianHasilPerhitungan;
+use App\Services\StatusKepegawaianService;
 use App\Services\TunggakanPeriodeService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
@@ -293,7 +295,7 @@ class PjUnitController extends Controller
             return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
         }
 
-        $pengajuanList = PengajuanP1::with('riwayatStatus')
+        $pengajuanList = PengajuanP1::with('riwayatStatus.pegawai')
             ->where('unit_id', $unit->id)
             ->orderByDesc('periode')
             ->get()
@@ -309,6 +311,17 @@ class PjUnitController extends Controller
                     'amprah_tersedia', 'disetujui', 'selesai', 'disahkan', 'netto_ditetapkan' => 'Amprah Bruto Terbit',
                     default => 'Amprah Bruto Terbit',
                 };
+
+                // Status yang menyebut pelakunya, mis. "Dikembalikan Verifikator", "Disahkan UPT Remunerasi".
+                $statusPelaku = match ($statusLabel) {
+                    'Draft' => 'Draft Bendahara Unit',
+                    'Diajukan' => 'Menunggu Verifikator',
+                    'Dikembalikan' => 'Dikembalikan Verifikator',
+                    'Diverifikasi' => 'Diverifikasi Verifikator · Menunggu Pengesahan UPT',
+                    default => 'Disahkan UPT Remunerasi',
+                };
+                $keputusanTerakhir = $p->riwayatStatus->sortByDesc('dicatat_at')->first();
+                $namaPelaku = $keputusanTerakhir?->pegawai?->nama;
 
                 $doneStep = match ($statusLabel) {
                     'Draft' => 1,
@@ -343,7 +356,9 @@ class PjUnitController extends Controller
                     'keputusan' => $tglKeputusan,
                     'kembali' => $jmlKembali,
                     'catatan' => $catatanTerakhir,
-                    'terkini' => "{$statusLabel} • {$tglKeputusan}, {$jamKeputusan} WIB",
+                    'status_pelaku' => $statusPelaku,
+                    'pelaku' => $namaPelaku,
+                    'terkini' => $statusPelaku.($namaPelaku ? " oleh {$namaPelaku}" : '')." • {$tglKeputusan}, {$jamKeputusan} WIB",
                     'total_remunerasi' => (float) $p->total_remunerasi,
                     'total_pengurangan' => (float) $p->total_pengurangan,
                     'total_bruto' => (float) $p->total_bruto,
@@ -351,6 +366,7 @@ class PjUnitController extends Controller
                         'dari' => $r->dari_status,
                         'ke' => $r->ke_status,
                         'catatan' => $r->catatan_alasan,
+                        'oleh' => $r->pegawai?->nama,
                         'waktu' => $r->dicatat_at ? Carbon::parse($r->dicatat_at)->translatedFormat('j F Y, H.i') : '-',
                     ]),
                 ];
@@ -419,7 +435,7 @@ class PjUnitController extends Controller
                 ];
             })->values();
 
-        $hasilList = HasilPerhitungan::with(['pegawai', 'usulanJabatan.jabatan.grade'])
+        $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'usulanJabatan.jabatan.grade', 'presensiBulanan'])
             ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id)->where('aktif', true))
             ->when($pengajuanIdParam && $pengajuan, fn ($q) => $q->where('pengajuan_id', $pengajuan->id), fn ($q) => $q->where('periode', $periodeKode))
             ->get();
@@ -538,6 +554,8 @@ class PjUnitController extends Controller
             'komposisi_potongan' => $komposisi,
             'daftar_pengajuan' => $daftarPengajuan,
             'data' => $rows,
+            // Rincian lengkap (format Hasil Perhitungan P1) hanya saat membuka detail satu pengajuan.
+            'data_lengkap' => $pengajuanIdParam ? $hasilList->map(fn (HasilPerhitungan $h) => RincianHasilPerhitungan::baris($h))->values() : [],
         ]);
     }
 
@@ -643,15 +661,8 @@ class PjUnitController extends Controller
             $nilaiJabatan = (float) ($usulan?->jabatan?->grade?->nilai ?? 5232000);
             $p1Gross = round(($nilaiJabatan * $persenP1) / 100);
 
-            $persenStatus = 100.0;
-            $deskripsiStatus = 'PNS (100%)';
-            if ($p->status_tugas_belajar === 'tugas_belajar') {
-                $persenStatus = 60.0;
-                $deskripsiStatus = 'Tugas Belajar (60%)';
-            } elseif (in_array($p->status_kepegawaian, ['CPNS', 'CPT-PTNBH'], true)) {
-                $persenStatus = 80.0;
-                $deskripsiStatus = $p->status_kepegawaian.' (80%)';
-            }
+            $persenStatus = (float) StatusKepegawaianService::persenP1($p);
+            $deskripsiStatus = StatusKepegawaianService::label($p);
 
             $p1Base = round(($p1Gross * $persenStatus) / 100);
 

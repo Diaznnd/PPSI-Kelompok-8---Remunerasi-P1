@@ -11,8 +11,10 @@ use App\Models\Pegawai;
 use App\Models\PengajuanP1;
 use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
+use App\Services\AmprahDokumenService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Laravel\Sanctum\Sanctum;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Tests\TestCase;
 
 class VerifikatorApiTest extends TestCase
@@ -357,5 +359,10 @@ class VerifikatorApiTest extends TestCase
         $this->get("/api/verifikator/amprah/{$amprah->id}/excel")
             ->assertOk()
             ->assertDownload('Amprah_AMP-UJI-'.$pengajuan->id.'_2026-09.xlsx');
+
+        $spreadsheet = app(AmprahDokumenService::class)->bangunSpreadsheet($amprah, [], '2026-09');
+        $this->assertSame(0, $spreadsheet->getActiveSheetIndex());
+        $this->assertSame('PNS-PENGURANGAN', $spreadsheet->getSheet(1)->getTitle());
+        $this->assertSame(Worksheet::SHEETSTATE_HIDDEN, $spreadsheet->getSheetByName('Tukin Per Bulan')?->getSheetState());
     }
 }

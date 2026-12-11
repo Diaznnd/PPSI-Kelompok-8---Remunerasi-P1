@@ -149,6 +149,20 @@ class NotifikasiController extends Controller
         ]);
     }
 
+    /**
+     * Ringkasan ringan untuk polling lonceng: jumlah belum dibaca dan id notifikasi terbaru.
+     * Frontend memuat daftar lengkap hanya bila terbaru_id berubah.
+     */
+    public function ringkas(Request $request): JsonResponse
+    {
+        $akunId = $request->user()->id;
+
+        return response()->json([
+            'belum_dibaca' => Notifikasi::where('akun_id', $akunId)->where('dibaca', false)->count(),
+            'terbaru_id' => (int) Notifikasi::where('akun_id', $akunId)->max('id'),
+        ]);
+    }
+
     public function markAsRead(Request $request, string $id): JsonResponse
     {
         $user = $request->user();

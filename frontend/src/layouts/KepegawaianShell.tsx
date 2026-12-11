@@ -1,5 +1,5 @@
 import { useOutletContext } from "react-router-dom"
-import { Building2, CalendarCheck, Gavel, House, MessageSquare, Users } from "lucide-react"
+import { BookOpen, Building2, CalendarCheck, Gavel, House, MessageSquare, TrendingUp, Users } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import PortalShell, { type NavItem } from "@/layouts/PortalShell"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
@@ -11,7 +11,6 @@ const PERIODE_AKTIF = getPeriodeSekarang().label
 const NAV: NavItem[] = [
   { to: "/kepegawaian/dashboard", label: "Beranda", icon: House },
   { to: "/kepegawaian/pegawai", label: "Data Pegawai", icon: Users },
-  { to: "/kepegawaian/usulan", label: "Usulan Jabatan/Grade", icon: Building2 },
   { 
     to: "/kepegawaian/presensi", 
     label: "Presensi & Cuti/Izin", 
@@ -20,6 +19,10 @@ const NAV: NavItem[] = [
   },
   { to: "/kepegawaian/hukuman", label: "Hukuman Disiplin", icon: Gavel, grup: "SUMBER DATA P1" },
   { to: "/kepegawaian/pengaduan", label: "Pengaduan Pegawai", icon: MessageSquare, grup: "LAYANAN PEGAWAI" },
+  { to: "/kepegawaian/pengajuan-grade", label: "Pengajuan Jabatan Pegawai", icon: TrendingUp, grup: "LAYANAN PEGAWAI" },
+  // Usulan jabatan langsung oleh Kepegawaian bukan tupoksi utama: disediakan sebagai fitur tambahan.
+  { to: "/kepegawaian/usulan", label: "Usulan Jabatan/Grade", icon: Building2, grup: "FITUR TAMBAHAN" },
+  { to: "/kepegawaian/peraturan", label: "Peraturan P1", icon: BookOpen, grup: "REFERENSI" },
 ]
 
 // eslint-disable-next-line react-refresh/only-export-components

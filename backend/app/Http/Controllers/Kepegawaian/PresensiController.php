@@ -174,6 +174,9 @@ class PresensiController extends Controller
             'jam_pulang' => $isDosen ? null : ($pr->jam_pulang ? substr((string) $pr->jam_pulang, 0, 5) : null),
             'menit_terlambat' => $isDosen ? 0 : (int) ($pr->menit_terlambat ?? 0),
             'menit_pulang_cepat' => $isDosen ? 0 : (int) ($pr->menit_pulang_cepat ?? 0),
+            'lembur_normal' => DailyAttendanceParser::formatJam((int) $pr->menit_lembur_normal),
+            'lembur_libur' => DailyAttendanceParser::formatJam((int) $pr->menit_lembur_libur),
+            'lembur_total' => DailyAttendanceParser::formatJam((int) $pr->menit_lembur_normal + (int) $pr->menit_lembur_libur),
             'tugas_kedinasan' => (int) round((float) ($pr->tugas_kedinasan ?? 0)),
             'hariKerja' => (int) round($hariKerja),
             'hari_kerja' => (int) round($hariKerja),
@@ -484,6 +487,12 @@ class PresensiController extends Controller
 
             $summary = DailyAttendanceParser::calculateSummary($row, $detectedPeriode, $isTendik);
 
+            // Rekap Presensi V2 MyUnand sudah memuat kolom jam lembur (sel hariannya tanpa jam OUT).
+            if (array_key_exists('jam lembur hari normal', $row) || array_key_exists('jam lembur hari libur', $row)) {
+                $summary['menit_lembur_normal'] = DailyAttendanceParser::jamKeMenit($row['jam lembur hari normal'] ?? null);
+                $summary['menit_lembur_libur'] = DailyAttendanceParser::jamKeMenit($row['jam lembur hari libur'] ?? null);
+            }
+
             if (! $summary['is_complete']) {
                 $sisaHari = $summary['hari_kerja'] - ($summary['hadir'] + $summary['tidak_hadir'] + $summary['cuti'] + $summary['izin'] + $summary['sakit'] + $summary['off']);
                 if ($sisaHari > 0) {
@@ -515,6 +524,8 @@ class PresensiController extends Controller
                 'jam_pulang' => $summary['jam_pulang'],
                 'menit_terlambat' => $summary['menit_terlambat'],
                 'menit_pulang_cepat' => $summary['menit_pulang_cepat'],
+                'menit_lembur_normal' => $summary['menit_lembur_normal'],
+                'menit_lembur_libur' => $summary['menit_lembur_libur'],
                 'daily_cells' => $summary['daily_cells'],
                 'tanpa_jam_pulang' => $summary['tanpa_jam_pulang'] ?? [],
                 '_is_complete' => $summary['is_complete'],
@@ -851,7 +862,8 @@ class PresensiController extends Controller
         $statusPeriode = $periodeLock->getStatusPeriode($periodeKode);
         if ($statusPeriode['terkunci']) {
             return response()->json([
-                'message' => "Periode {$periodeLabel} sudah terkunci karena pengajuan P1 dan amprah telah selesai. Hubungi UPT Remunerasi untuk membuka kunci periode ini.",
+                // Alasan sebenarnya: belum masuk jadwal rekap, atau pengajuan P1 & amprah periode itu sudah selesai
+                'message' => "Periode {$periodeLabel} tidak dapat diimpor: ".($statusPeriode['alasan_kunci'] ?? 'periode sudah terkunci.'),
                 'errors' => [
                     'periode' => [$statusPeriode['alasan_kunci'] ?? 'Periode terkunci.'],
                 ],
@@ -1224,6 +1236,8 @@ class PresensiController extends Controller
                         'jam_pulang' => $isDosenRow ? null : ($row['jam_pulang'] ?? null),
                         'menit_terlambat' => $isDosenRow ? 0 : (int) ($row['menit_terlambat'] ?? 0),
                         'menit_pulang_cepat' => $isDosenRow ? 0 : (int) ($row['menit_pulang_cepat'] ?? 0),
+                        'menit_lembur_normal' => (int) ($row['menit_lembur_normal'] ?? 0),
+                        'menit_lembur_libur' => (int) ($row['menit_lembur_libur'] ?? 0),
                         'hari_kerja' => $hariKerja,
                         'hadir' => $hadir,
                         'tidak_hadir' => $tidakHadir,
