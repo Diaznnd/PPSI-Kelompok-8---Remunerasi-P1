@@ -192,7 +192,7 @@ export default function BerandaBendaharaPage() {
             </div>
             {alur.dikembalikan ? (
               <Badge variant="outline" className="border-orange-200 dark:border-orange-800/60 bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-200">
-                Dikembalikan
+                Dikembalikan Verifikator
               </Badge>
             ) : alur.status === "belum_mulai" || alur.done_step === 0 ? (
               <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 uppercase">

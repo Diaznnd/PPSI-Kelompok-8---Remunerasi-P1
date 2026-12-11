@@ -93,35 +93,35 @@ export function VerifikasiPengajuanListPage() {
 
         <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Menunggu Verifikasi</span>
+            <span className="text-xs font-medium text-muted-foreground">Menunggu Verifikator</span>
             <span className="rounded-lg bg-amber-50 dark:bg-amber-950/40 p-1.5 text-amber-700 dark:text-amber-300">
               <Clock className="h-4 w-4" />
             </span>
           </div>
           <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{stats.menunggu}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Perlu segera diperiksa</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Diajukan Bendahara Unit, perlu diperiksa</p>
         </div>
 
         <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Dikembalikan</span>
+            <span className="text-xs font-medium text-muted-foreground">Dikembalikan Verifikator</span>
             <span className="rounded-lg bg-rose-50 dark:bg-rose-950/40 p-1.5 text-rose-700 dark:text-rose-300">
               <RotateCcw className="h-4 w-4" />
             </span>
           </div>
           <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{stats.dikembalikan}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Menunggu perbaikan unit</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Menunggu perbaikan Bendahara Unit</p>
         </div>
 
         <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Diverifikasi</span>
+            <span className="text-xs font-medium text-muted-foreground">Diverifikasi Verifikator</span>
             <span className="rounded-lg bg-emerald-50 dark:bg-emerald-950/40 p-1.5 text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="h-4 w-4" />
             </span>
           </div>
           <p className="mt-2 text-2xl font-bold tabular-nums text-foreground">{stats.diverifikasi}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Selesai divalidasi</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Diteruskan ke UPT untuk pengesahan</p>
         </div>
       </div>
 

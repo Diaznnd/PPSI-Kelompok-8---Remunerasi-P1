@@ -213,7 +213,7 @@ function FormHukuman({ hukuman, daftarPegawai, masterJabatan, onClose, onSuccess
         <div className="space-y-4">
           {hukuman?.status_persetujuan === "ditolak" && hukuman.catatan_keputusan && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200">
-              <p className="font-semibold">Ditolak PJ Unit{hukuman.diputuskan_at ? ` · ${hukuman.diputuskan_at}` : ""}</p>
+              <p className="font-semibold">Ditolak PJ Unit{hukuman.diputuskan_oleh_nama ? ` oleh ${hukuman.diputuskan_oleh_nama}` : ""}{hukuman.diputuskan_at ? ` · ${hukuman.diputuskan_at}` : ""}</p>
               <p className="mt-0.5">{hukuman.catatan_keputusan}</p>
             </div>
           )}
@@ -634,6 +634,9 @@ export default function HukumanDisiplinPage() {
                       <td className="px-4 py-3"><p>{tglID(h.mulai)} – {h.berakhir ? tglID(h.berakhir) : (h.tingkat === "Berat" ? "Permanen" : "Tidak ada masa potongan")}</p><div className="mt-1.5 h-1 w-40 rounded-full bg-muted"><div className={cn("h-1 rounded-full", st === "Aktif" ? "bg-red-500" : "bg-slate-400")} style={{ width: `${Math.round(progresHukuman(h) * 100)}%` }} /></div></td>
                       <td className="max-w-56 px-4 py-3">
                         <Badge variant={warnaStatus[st] ? "outline" : "secondary"} className={warnaStatus[st]}>{st}</Badge>
+                        {h.diputuskan_oleh_nama && st !== "Menunggu persetujuan" && st !== "Dibatalkan" && (
+                          <p className="mt-1 text-[10px] text-muted-foreground">{st === "Ditolak" ? "Ditolak" : "Disetujui"} PJ Unit oleh {h.diputuskan_oleh_nama}{h.diputuskan_at ? ` · ${h.diputuskan_at}` : ""}</p>
+                        )}
                         {st === "Ditolak" && h.catatan_keputusan && <p className="mt-1 text-[10px] text-rose-700 dark:text-rose-300">{h.catatan_keputusan}</p>}
                         {st === "Dibatalkan" && h.alasan_pembatalan && <p className="mt-1 text-[10px] text-muted-foreground">{h.alasan_pembatalan}</p>}
                         {h.perlu_tinjau_pemulihan && <Badge variant="outline" className="mt-1 border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">Tinjau jabatan</Badge>}

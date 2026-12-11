@@ -92,6 +92,7 @@ class HukumanDisiplinController extends Controller
             'ada_sk' => (bool) $h->sk_path,
             'diputuskan_oleh' => $h->diputuskan_oleh_nip,
             'diputuskan_at' => $h->diputuskan_at?->locale('id')->translatedFormat('j F Y, H.i'),
+            'diputuskan_oleh_nama' => $h->pemutus?->nama,
             'catatan_keputusan' => $h->catatan_keputusan,
             'dibatalkan_at' => $h->dibatalkan_at?->locale('id')->translatedFormat('j F Y, H.i'),
             'alasan_pembatalan' => $h->alasan_pembatalan,
@@ -148,7 +149,7 @@ class HukumanDisiplinController extends Controller
      */
     public function tinjauPemulihan(Request $request, string $id): JsonResponse
     {
-        $hukuman = HukumanDisiplin::with(['pegawai', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->findOrFail($this->idNumerik($id));
+        $hukuman = HukumanDisiplin::with(['pegawai', 'pemutus', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->findOrFail($this->idNumerik($id));
         $unitId = $this->getKepegawaianUnitId($request);
         if ($unitId && $hukuman->pegawai?->unit_id !== $unitId) {
             return response()->json(['message' => 'Akses ditolak: Data hukuman ini bukan berasal dari unit kerja Anda.'], 403);
@@ -208,7 +209,7 @@ class HukumanDisiplinController extends Controller
      */
     public function sk(Request $request, string $id): StreamedResponse|JsonResponse
     {
-        $hukuman = HukumanDisiplin::with(['pegawai', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->findOrFail($this->idNumerik($id));
+        $hukuman = HukumanDisiplin::with(['pegawai', 'pemutus', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->findOrFail($this->idNumerik($id));
         $unitId = $this->getKepegawaianUnitId($request);
         if ($unitId && $hukuman->pegawai?->unit_id !== $unitId) {
             return response()->json(['message' => 'Akses ditolak: Data hukuman ini bukan berasal dari unit kerja Anda.'], 403);
@@ -236,7 +237,7 @@ class HukumanDisiplinController extends Controller
      */
     public function batalkan(Request $request, string $id): JsonResponse
     {
-        $hukuman = HukumanDisiplin::with(['pegawai', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->findOrFail($this->idNumerik($id));
+        $hukuman = HukumanDisiplin::with(['pegawai', 'pemutus', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->findOrFail($this->idNumerik($id));
         $unitId = $this->getKepegawaianUnitId($request);
         if ($unitId && $hukuman->pegawai?->unit_id !== $unitId) {
             return response()->json(['message' => 'Akses ditolak: Data hukuman ini bukan berasal dari unit kerja Anda.'], 403);
@@ -297,7 +298,7 @@ class HukumanDisiplinController extends Controller
     {
         $unitId = $this->getKepegawaianUnitId($request);
 
-        $query = HukumanDisiplin::with(['pegawai', 'jabatanAsal.grade', 'jabatanTujuan.grade']);
+        $query = HukumanDisiplin::with(['pegawai', 'pemutus', 'jabatanAsal.grade', 'jabatanTujuan.grade']);
 
         if ($unitId) {
             $query->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unitId));
@@ -484,7 +485,7 @@ class HukumanDisiplinController extends Controller
      */
     public function update(Request $request, string $id): JsonResponse
     {
-        $hukuman = HukumanDisiplin::with(['pegawai', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->findOrFail($this->idNumerik($id));
+        $hukuman = HukumanDisiplin::with(['pegawai', 'pemutus', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->findOrFail($this->idNumerik($id));
 
         $unitId = $this->getKepegawaianUnitId($request);
         if ($unitId && $hukuman->pegawai && $hukuman->pegawai->unit_id !== $unitId) {

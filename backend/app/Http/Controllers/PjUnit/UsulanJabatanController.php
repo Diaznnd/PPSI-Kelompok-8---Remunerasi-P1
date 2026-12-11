@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\RoleUnit;
 use App\Models\UsulanJabatan;
 use App\Services\NotifikasiService;
+use App\Services\PengajuanGradeService;
 use App\Services\UsulanJabatanService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -55,8 +56,8 @@ class UsulanJabatanController extends Controller
             'effectiveUnit',
             'dokumen',
             'dokumenSpmt',
-            'approvedByPj',
-            'rejectedByPj',
+            'approvedByPj.pegawai',
+            'rejectedByPj.pegawai',
         ]);
 
         if ($unitId) {
@@ -160,7 +161,9 @@ class UsulanJabatanController extends Controller
             'effective_unit_id' => $u->effective_unit_id,
             'cutoff_mutasi' => $cutoffMutasi, // 'awal' (1-15, unit baru) atau 'akhir' (16-31, unit lama)
             'statusKepegawaian' => $pegawai?->status_kepegawaian ?? 'PNS',
-            'jenis' => $u->jenis_perubahan ?? '-',
+            'jenis' => PengajuanGradeService::LABEL_JENIS[$u->jenis_perubahan] ?? ($u->jenis_perubahan ?? '-'),
+            'nomor_pak' => $u->nomor_pak,
+            'dicocokkan_sumber' => $u->dicocokkan_sumber,
             'jabatanLama' => $jabatanLama,
             'jabatanBaru' => $jabatanBaru,
             'gradeLama' => $gradeLama,
@@ -176,11 +179,17 @@ class UsulanJabatanController extends Controller
             'status_raw' => $u->status,
             'catatan_pj' => $u->catatan_pj,
             'alasan' => $u->alasan,
-            'approved_by_pj' => $u->approvedByPj?->nama,
+            'sumber' => $u->sumber ?? 'kepegawaian',
+            'nomor_sk' => $u->nomor_sk,
+            'catatan_kepegawaian' => $u->catatan_kepegawaian,
+            'approved_by_pj' => $u->approvedByPj?->pegawai?->nama,
             'approved_by_pj_at' => $u->approved_by_pj_at?->translatedFormat('d F Y, H.i').' WIB',
-            'rejected_by_pj' => $u->rejectedByPj?->nama,
+            'rejected_by_pj' => $u->rejectedByPj?->pegawai?->nama,
             'rejected_by_pj_at' => $u->rejected_by_pj_at?->translatedFormat('d F Y, H.i').' WIB',
             'ditetapkan_at' => $u->ditetapkan_at?->translatedFormat('d F Y, H.i').' WIB',
+            // Pelaku keputusan PJ (setuju/tolak) dalam ISO agar kartu statistik dapat menampilkan keputusan terakhir.
+            'diputuskan_oleh' => $u->approvedByPj?->pegawai?->nama ?? $u->rejectedByPj?->pegawai?->nama,
+            'diputuskan_at' => ($u->approved_by_pj_at ?? $u->rejected_by_pj_at)?->format('Y-m-d H:i:s'),
             'bisa_memutuskan' => strtolower($u->status ?? '') === 'menunggu_pj',
             'diperbarui' => Carbon::parse($u->updated_at ?? $tglDiajukan)->translatedFormat('d F Y, H.i').' WIB',
             'dokumen' => $dokumenSk,
@@ -193,6 +202,26 @@ class UsulanJabatanController extends Controller
      * List usulan jabatan yang perlu approval PJ Unit
      * GET /api/pj-unit/usulan-jabatan
      */
+    /**
+     * Keputusan PJ terakhir (nama & waktu) untuk keterangan kartu statistik.
+     *
+     * @return array{nama: ?string, waktu: ?string}|null
+     */
+    protected function keputusanTerakhir(int $unitId, callable $filter, string $kolomWaktu, string $relasi): ?array
+    {
+        $usulan = UsulanJabatan::with("{$relasi}.pegawai")
+            ->where('unit_id', $unitId)
+            ->where($filter)
+            ->whereNotNull($kolomWaktu)
+            ->latest($kolomWaktu)
+            ->first();
+
+        return $usulan ? [
+            'nama' => $usulan->{$relasi}?->pegawai?->nama,
+            'waktu' => $usulan->{$kolomWaktu}?->format('Y-m-d H:i:s'),
+        ] : null;
+    }
+
     public function index(Request $request): JsonResponse
     {
         $roleUnit = $this->getPjUnitRole($request);
@@ -206,9 +235,10 @@ class UsulanJabatanController extends Controller
         $unitId = $roleUnit->unit_id;
         $unitNama = $roleUnit->unitKerja?->nama ?? 'Unit';
 
+        // Penetapan awal tidak perlu persetujuan; pengajuan pegawai yang masih di Kepegawaian belum terlihat PJ.
         $excludePenetapanAwal = function ($q) {
-            $q->whereNull('jenis_perubahan')
-                ->orWhere('jenis_perubahan', '!=', 'Penetapan Awal');
+            $q->where(fn ($s) => $s->whereNull('jenis_perubahan')->orWhere('jenis_perubahan', '!=', 'Penetapan Awal'))
+                ->whereNotIn('status', UsulanJabatan::STATUS_TAHAP_KEPEGAWAIAN);
         };
 
         $query = UsulanJabatan::with([
@@ -219,6 +249,8 @@ class UsulanJabatanController extends Controller
             'unitBaru',
             'dokumen',
             'dokumenSpmt',
+            'approvedByPj.pegawai',
+            'rejectedByPj.pegawai',
         ])->where('unit_id', $unitId)
             ->where($excludePenetapanAwal);
 
@@ -259,6 +291,9 @@ class UsulanJabatanController extends Controller
             'menunggu' => UsulanJabatan::where('unit_id', $unitId)->where($excludePenetapanAwal)->where('status', 'menunggu_pj')->count(),
             'disetujui' => UsulanJabatan::where('unit_id', $unitId)->where($excludePenetapanAwal)->whereIn('status', ['disetujui_pj', 'ditetapkan'])->count(),
             'ditolak' => UsulanJabatan::where('unit_id', $unitId)->where($excludePenetapanAwal)->where('status', 'ditolak_pj')->count(),
+            'terakhir_disetujui' => $this->keputusanTerakhir($unitId, $excludePenetapanAwal, 'approved_by_pj_at', 'approvedByPj'),
+            'terakhir_ditolak' => $this->keputusanTerakhir($unitId, $excludePenetapanAwal, 'rejected_by_pj_at', 'rejectedByPj'),
+            'terakhir_diajukan' => UsulanJabatan::where('unit_id', $unitId)->where($excludePenetapanAwal)->where('status', 'menunggu_pj')->max('diajukan_at'),
         ];
 
         return response()->json([

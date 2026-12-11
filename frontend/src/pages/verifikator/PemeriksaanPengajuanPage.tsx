@@ -10,6 +10,32 @@ import { rupiah } from "@/lib/format";
 import { kodeKeLabelPeriode } from "@/lib/periode";
 import { verifikatorService } from "@/services/verifikatorService";
 import type { PegawaiPengajuan, PengajuanP1 } from "@/types/verifikator";
+import { PERSEN_P1, POTONGAN_STATUS } from "@/types/bendahara";
+
+const LABEL_TL = ["TL.1 (0.25%)", "TL.2 (0.5%)", "TL.3 (1%)", "TL.4 (1.5%)", "TL.5 (2%)", "TL.6 (2.5%)"];
+const LABEL_PSW = ["PSW.1 (0.25%)", "PSW.2 (0.5%)", "PSW.3 (1%)", "PSW.4 (1.5%)", "PSW.5 (2%)", "PSW.6 (2.5%)"];
+const LABEL_CUTI = [
+  { key: "sakit", label: "Sakit (1%)" },
+  { key: "bersalin12", label: "Bersalin 1-2 (1%)" },
+  { key: "bersalin3", label: "Bersalin 3 (2%)" },
+  { key: "bersalin4", label: "Bersalin 4+ (3%)" },
+  { key: "penting", label: "Penting (3%)" },
+  { key: "besar", label: "Besar (1.5%)" },
+  { key: "alfa", label: "Alfa (5%)" },
+] as const;
+
+function TombolDetail({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-border bg-white dark:bg-card px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-muted/40"
+    >
+      <FileText className="h-3.5 w-3.5" />
+      Detail
+    </button>
+  );
+}
 
 type RingkasanItem = {
   key: string;
@@ -43,6 +69,7 @@ export function PemeriksaanPengajuanPage() {
 
   const [tab, setTab] = useState<string>("semua");
   const [searchPegawai, setSearchPegawai] = useState("");
+  const [lengkap, setLengkap] = useState(false);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [detailPegawai, setDetailPegawai] = useState<PegawaiPengajuan | null>(null);
   const [aksiModal, setAksiModal] = useState<"verifikasi" | "kembalikan" | null>(null);
@@ -336,6 +363,21 @@ export function PemeriksaanPengajuanPage() {
               Menampilkan {pegawaiFiltered.length} dari {pegawaiList.length} pegawai
             </p>
           </div>
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <label className="flex cursor-pointer select-none items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={lengkap}
+              onClick={() => setLengkap((v) => !v)}
+              className={`relative h-5 w-9 rounded-full transition-colors ${lengkap ? "bg-primary" : "bg-muted-foreground/30"}`}
+            >
+              <span
+                className={`absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-all dark:bg-card ${lengkap ? "left-[18px]" : "left-0.5"}`}
+              />
+            </button>
+            {lengkap ? "Format lengkap (rincian TL/PSW/cuti)" : "Format ringkas"}
+          </label>
           <div className="relative w-full sm:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -346,105 +388,156 @@ export function PemeriksaanPengajuanPage() {
               className="w-full rounded-lg border border-slate-200 dark:border-border bg-white dark:bg-card py-1.5 pl-9 pr-3 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
             />
           </div>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-max border-collapse text-left text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
-            <thead className="border-b border-slate-200 dark:border-border bg-slate-50/80 dark:bg-muted/40">
-              <tr>
-                <th rowSpan={2} className="border-r px-2 py-2 font-medium">No</th>
-                <th rowSpan={2} className="border-r px-2 py-2 font-medium">Nama &amp; NIP</th>
-                <th rowSpan={2} className="border-r px-2 py-2 font-medium">Gol.</th>
-                <th rowSpan={2} className="border-r px-2 py-2 font-medium">Grade</th>
-                <th rowSpan={2} className="border-r px-2 py-2 font-medium">Remunerasi Grade</th>
-                <th rowSpan={2} className="border-r px-2 py-2 font-medium">P1 (40%)</th>
-                <th colSpan={6} className="border-b border-r bg-amber-500/10 px-2 py-1 text-center font-medium">
-                  Pengurangan Karena Keterlambatan (TL.1 s.d TL.6)
-                </th>
-                <th colSpan={6} className="border-b border-r bg-blue-500/10 px-2 py-1 text-center font-medium">
-                  Pengurangan Karena Pulang Sebelum Waktunya (PSW.1 s.d PSW.6)
-                </th>
-                <th colSpan={7} className="border-b border-r bg-rose-500/10 px-2 py-1 text-center font-medium">
-                  Jenis Ketidakhadiran (Cuti &amp; Alfa)
-                </th>
-                <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">Jml % Hadir</th>
-                <th rowSpan={2} className="border-r px-2 py-2 font-medium">Pot. Hadir (Rp)</th>
-                <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">CPNS (20%)</th>
-                <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">Tubel (25%)</th>
-                <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">SKP Capaian</th>
-                <th rowSpan={2} className="border-r px-2 py-2 font-medium">Total Pengurangan</th>
-                <th rowSpan={2} className="border-r px-2 py-2 font-bold text-emerald-800 dark:text-emerald-300">Jumlah Bruto</th>
-                <th rowSpan={2} className="px-2 py-2 text-center font-medium">Kalkulasi</th>
-              </tr>
-              <tr className="border-t text-[10px]">
-                {["TL.1 (0.25%)", "TL.2 (0.5%)", "TL.3 (1%)", "TL.4 (1.5%)", "TL.5 (2%)", "TL.6 (2.5%)"].map((t) => (
-                  <th key={t} className="border-r px-1.5 py-1 text-center">{t}</th>
-                ))}
-                {["PSW.1 (0.25%)", "PSW.2 (0.5%)", "PSW.3 (1%)", "PSW.4 (1.5%)", "PSW.5 (2%)", "PSW.6 (2.5%)"].map((t) => (
-                  <th key={t} className="border-r px-1.5 py-1 text-center">{t}</th>
-                ))}
-                {["Sakit (1%)", "Bersalin 1-2 (1%)", "Bersalin 3 (2%)", "Bersalin 4+ (3%)", "Penting (3%)", "Besar (1.5%)", "Alfa (5%)"].map((t) => (
-                  <th key={t} className="border-r px-1.5 py-1 text-center">{t}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-border">
-              {loading ? (
+          {!lengkap ? (
+            <table className="w-full min-w-max border-collapse text-left text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+              <thead className="border-b border-slate-200 dark:border-border bg-slate-50/80 dark:bg-muted/40 text-xs text-slate-600 dark:text-slate-300">
                 <tr>
-                  <td colSpan={12} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                    Memuat rincian pegawai...
-                  </td>
+                  <th className="px-4 py-2.5 font-medium">No</th>
+                  <th className="px-4 py-2.5 font-medium">Nama &amp; NIP</th>
+                  <th className="px-4 py-2.5 font-medium">Gol.</th>
+                  <th className="px-4 py-2.5 font-medium">Jabatan</th>
+                  <th className="px-4 py-2.5 font-medium">Grade</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Hari Kerja</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Tidak Hadir</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Pot. Kehadiran</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Pot. Hukdis</th>
+                  <th className="px-4 py-2.5 text-right font-medium">P1 ({PERSEN_P1}%)</th>
+                  <th className="px-4 py-2.5 text-right font-bold text-emerald-800 dark:text-emerald-300">Jumlah Bruto</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Aksi</th>
                 </tr>
-              ) : pegawaiFiltered.length === 0 ? (
-                <tr>
-                  <td colSpan={12} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                    Tidak ada data pegawai yang cocok dengan filter.
-                  </td>
-                </tr>
-              ) : (
-                pegawaiFiltered.map((pg, idx) => (
-                  <tr key={pg.nip} className="hover:bg-slate-50/70 dark:hover:bg-muted/40 transition-colors">
-                    <td className="px-4 py-3 text-xs tabular-nums text-slate-500 dark:text-slate-400">{idx + 1}</td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-900 dark:text-slate-100">{pg.nama}</p>
-                      <p className="font-mono text-xs text-slate-500 dark:text-slate-400">{pg.nip}</p>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700 dark:text-slate-200">{pg.gol ?? "-"}</td>
-                    <td className="px-4 py-3 text-slate-700 dark:text-slate-200">{pg.jabatan}</td>
-                    <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-100">{pg.grade}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-700 dark:text-slate-200">
-                      {pg.hariKerja} hari
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-700 dark:text-slate-200">
-                      {pg.tidakHadir} hari
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-amber-700 dark:text-amber-300">
-                      {pg.potKehadiran}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-rose-700 dark:text-rose-300">
-                      {pg.potHukdis}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-800 dark:text-slate-100">
-                      {rupiah(pg.gross)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
-                      {rupiah(pg.setelahPotongan)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setDetailPegawai(pg)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-border bg-white dark:bg-card px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-muted/40"
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                        Detail
-                      </button>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-border">
+                {loading || pegawaiFiltered.length === 0 ? (
+                  <tr>
+                    <td colSpan={12} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                      {loading ? "Memuat rincian pegawai..." : "Tidak ada data pegawai yang cocok dengan filter."}
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  pegawaiFiltered.map((pg, idx) => (
+                    <tr key={pg.nip} className="hover:bg-slate-50/70 dark:hover:bg-muted/40 transition-colors">
+                      <td className="px-4 py-3 text-xs tabular-nums text-slate-500 dark:text-slate-400">{idx + 1}</td>
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-slate-900 dark:text-slate-100">{pg.nama}</p>
+                        <p className="font-mono text-xs text-slate-500 dark:text-slate-400">{pg.nip}</p>
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 dark:text-slate-200">{pg.gol ?? "-"}</td>
+                      <td className="max-w-[220px] truncate px-4 py-3 text-slate-700 dark:text-slate-200" title={pg.jabatan}>
+                        {pg.jabatan}
+                      </td>
+                      <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-100">{pg.grade}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-slate-700 dark:text-slate-200">{pg.hariKerja} hari</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-slate-700 dark:text-slate-200">{pg.tidakHadir} hari</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-amber-700 dark:text-amber-300">{pg.potKehadiran}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-rose-700 dark:text-rose-300">{pg.potHukdis}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-slate-800 dark:text-slate-100">{rupiah(pg.gross)}</td>
+                      <td className="px-4 py-3 text-right font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                        {rupiah(pg.setelahPotongan)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <TombolDetail onClick={() => setDetailPegawai(pg)} />
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          ) : (
+            <table className="w-full min-w-max border-collapse text-left text-xs [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
+              <thead className="border-b border-slate-200 dark:border-border bg-slate-50/80 dark:bg-muted/40 text-slate-600 dark:text-slate-300">
+                <tr>
+                  <th rowSpan={2} className="border-r px-2 py-2 font-medium">No</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 font-medium">Nama &amp; NIP</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 font-medium">Gol.</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 font-medium">Grade</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">Hari Kerja</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 font-medium">Remunerasi Grade</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 font-medium">P1 ({PERSEN_P1}%)</th>
+                  <th colSpan={6} className="border-b border-r bg-amber-500/10 px-2 py-1 text-center font-medium">
+                    Pengurangan Karena Keterlambatan (TL.1 s.d TL.6)
+                  </th>
+                  <th colSpan={6} className="border-b border-r bg-blue-500/10 px-2 py-1 text-center font-medium">
+                    Pengurangan Karena Pulang Sebelum Waktunya (PSW.1 s.d PSW.6)
+                  </th>
+                  <th colSpan={7} className="border-b border-r bg-rose-500/10 px-2 py-1 text-center font-medium">
+                    Jenis Ketidakhadiran (Cuti &amp; Alfa)
+                  </th>
+                  <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">Jml % Hadir</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 font-medium">Pot. Hadir (Rp)</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">Pot. Hukdis</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">CPNS ({POTONGAN_STATUS.cpns}%)</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">CPT-PTNBH ({POTONGAN_STATUS.cpt}%)</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">Tubel ({POTONGAN_STATUS.tubel}%)</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 text-center font-medium">SKP Capaian</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 font-medium">Total Pengurangan</th>
+                  <th rowSpan={2} className="border-r px-2 py-2 font-bold text-emerald-800 dark:text-emerald-300">Jumlah Bruto</th>
+                  <th rowSpan={2} className="px-2 py-2 text-center font-medium">Aksi</th>
+                </tr>
+                <tr className="border-t text-[10px]">
+                  {[...LABEL_TL, ...LABEL_PSW, ...LABEL_CUTI.map((c) => c.label)].map((t) => (
+                    <th key={t} className="border-r px-1.5 py-1 text-center font-medium">{t}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-border">
+                {loading || pegawaiFiltered.length === 0 ? (
+                  <tr>
+                    <td colSpan={36} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                      {loading ? "Memuat rincian pegawai..." : "Tidak ada data pegawai yang cocok dengan filter."}
+                    </td>
+                  </tr>
+                ) : (
+                  pegawaiFiltered.map((pg, idx) => {
+                    const pr = pg.presensi;
+                    const angka = (n: number | undefined) => (n && n > 0 ? n : "-");
+                    return (
+                      <tr key={pg.nip} className="hover:bg-slate-50/70 dark:hover:bg-muted/40 transition-colors">
+                        <td className="border-r px-2 py-2 text-center text-slate-500 dark:text-slate-400">{idx + 1}</td>
+                        <td className="border-r px-2 py-2">
+                          <p className="font-semibold text-slate-900 dark:text-slate-100">{pg.nama}</p>
+                          <p className="font-mono text-[10px] text-slate-500 dark:text-slate-400">{pg.nip}</p>
+                        </td>
+                        <td className="border-r px-2 py-2 text-center">{pg.gol ?? "-"}</td>
+                        <td className="border-r px-2 py-2 text-center font-medium">{pg.grade}</td>
+                        <td className="border-r px-2 py-2 text-center tabular-nums">{pg.hariKerja}</td>
+                        <td className="border-r px-2 py-2 tabular-nums">{rupiah(pg.remGrade ?? pg.nilaiJabatan)}</td>
+                        <td className="border-r px-2 py-2 font-medium tabular-nums">{rupiah(pg.p1 ?? pg.gross)}</td>
+                        {Array.from({ length: 6 }, (_, i) => (
+                          <td key={`tl${i}`} className="border-r px-1.5 py-2 text-center tabular-nums">{angka(pr?.tl?.[i])}</td>
+                        ))}
+                        {Array.from({ length: 6 }, (_, i) => (
+                          <td key={`psw${i}`} className="border-r px-1.5 py-2 text-center tabular-nums">{angka(pr?.psw?.[i])}</td>
+                        ))}
+                        {LABEL_CUTI.map((c) => (
+                          <td key={c.key} className="border-r px-1.5 py-2 text-center tabular-nums">{angka(pr?.[c.key])}</td>
+                        ))}
+                        <td className="border-r px-2 py-2 text-center font-medium">{pg.potKehadiran}</td>
+                        <td className="border-r px-2 py-2 tabular-nums">{rupiah(pg.penguranganHadirRp ?? 0)}</td>
+                        <td className="border-r px-2 py-2 text-center">{pg.potHukdis}</td>
+                        <td className="border-r px-2 py-2 text-center tabular-nums">{pg.cpnsRp ? rupiah(pg.cpnsRp) : "-"}</td>
+                        <td className="border-r px-2 py-2 text-center tabular-nums">{pg.cptRp ? rupiah(pg.cptRp) : "-"}</td>
+                        <td className="border-r px-2 py-2 text-center tabular-nums">{pg.tubelRp ? rupiah(pg.tubelRp) : "-"}</td>
+                        <td className="border-r px-2 py-2 text-center">{pg.skpCapaian ?? 100}%</td>
+                        <td className="border-r px-2 py-2 font-medium tabular-nums text-amber-700 dark:text-amber-400">
+                          {rupiah(pg.totalPotonganRp ?? 0)}
+                        </td>
+                        <td className="border-r px-2 py-2 font-bold tabular-nums text-emerald-800 dark:text-emerald-300">
+                          {rupiah(pg.setelahPotongan)}
+                        </td>
+                        <td className="px-2 py-2 text-center">
+                          <TombolDetail onClick={() => setDetailPegawai(pg)} />
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          )}
         </div>
       </Panel>
 

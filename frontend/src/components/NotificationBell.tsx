@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { Bell, CheckCheck, ChevronRight } from "lucide-react"
-import { api, HEADER_LATAR } from "@/lib/api"
+import { Bell, BellRing, CheckCheck, ChevronRight } from "lucide-react"
+import { toast } from "sonner"
+import { api, EVENT_NOTIFIKASI_BARU, EVENT_SEGARKAN_NOTIFIKASI, HEADER_LATAR } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -12,6 +13,24 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
+import {
+  aktifkanPush,
+  nonaktifkanPush,
+  siapkanPush,
+  tawaranPushDitutup,
+  tutupTawaranPush,
+  ujiPush,
+  type StatusPush,
+} from "@/lib/webPush"
+
+const KUNCI_TAWARAN_SESI = "siremun:tawaran-push-tampil"
+
+const KETERANGAN_PUSH: Partial<Record<StatusPush, string>> = {
+  aktif: "Aktif di perangkat ini",
+  nonaktif: "Belum diizinkan di perangkat ini",
+  ditolak: "Diblokir browser. Izinkan lewat ikon gembok di bilah alamat.",
+  "tidak-didukung": "Browser tidak mendukung. Di iPhone/iPad, tambahkan ke Layar Utama dulu.",
+}
 
 type NotifItem = {
   id: number
@@ -29,22 +48,129 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
   const [items, setItems] = useState<NotifItem[]>([])
   const [unread, setUnread] = useState(0)
 
-  const fetchNotif = async () => {
+  /** id notifikasi terbaru yang sudah diketahui; null = belum dimuat (muatan pertama tanpa toast). */
+  const terbaruRef = useRef<number | null>(null)
+  const [statusPush, setStatusPush] = useState<StatusPush>("memuat")
+  const [prosesPush, setProsesPush] = useState(false)
+
+  const aktifkanPerangkat = useCallback(async () => {
+    setProsesPush(true)
     try {
-      const res = await api.get("/notifikasi", { headers: HEADER_LATAR })
-      const data = Array.isArray(res.data?.data) ? res.data.data : []
-      setItems(data)
-      setUnread(Number(res.data?.belum_dibaca ?? data.filter((n: NotifItem) => !n.dibaca).length))
+      const hasil = await aktifkanPush()
+      setStatusPush(hasil)
+      if (hasil === "aktif") toast.success("Notifikasi perangkat diaktifkan.")
+      else if (hasil === "ditolak") toast.error("Izin notifikasi diblokir di browser ini.")
     } catch {
-      // Abaikan jika gagal memuat diam-diam di header
+      toast.error("Gagal mengaktifkan notifikasi perangkat.")
+    } finally {
+      setProsesPush(false)
+    }
+  }, [])
+
+  const matikanPerangkat = async () => {
+    setProsesPush(true)
+    try {
+      setStatusPush(await nonaktifkanPush())
+      toast.success("Notifikasi perangkat dimatikan.")
+    } finally {
+      setProsesPush(false)
+    }
+  }
+
+  const ujiPerangkat = async () => {
+    setProsesPush(true)
+    try {
+      const terkirim = await ujiPush()
+      if (terkirim > 0) toast.success("Notifikasi uji dikirim. Pindah ke tab/aplikasi lain untuk melihatnya.")
+      else toast.error("Notifikasi uji gagal dikirim ke perangkat ini.")
+    } catch {
+      toast.error("Gagal mengirim notifikasi uji.")
+    } finally {
+      setProsesPush(false)
     }
   }
 
   useEffect(() => {
-    fetchNotif()
-    const timer = window.setInterval(fetchNotif, 45000)
-    return () => window.clearInterval(timer)
+    let aktif = true
+    siapkanPush().then((hasil) => {
+      if (!aktif) return
+      setStatusPush(hasil)
+      if (hasil !== "nonaktif" || tawaranPushDitutup() || sessionStorage.getItem(KUNCI_TAWARAN_SESI)) return
+      sessionStorage.setItem(KUNCI_TAWARAN_SESI, "1")
+      toast("Aktifkan notifikasi perangkat?", {
+        description: "Dapatkan pemberitahuan SIREMUN-P1 walau tab sedang tidak dibuka.",
+        icon: <BellRing className="size-4" />,
+        duration: 15000,
+        action: { label: "Izinkan", onClick: () => void aktifkanPerangkat() },
+        cancel: { label: "Jangan lagi", onClick: tutupTawaranPush },
+      })
+    })
+    return () => {
+      aktif = false
+    }
+  }, [aktifkanPerangkat])
+
+  const fetchNotif = useCallback(async () => {
+    try {
+      const res = await api.get("/notifikasi", { headers: HEADER_LATAR })
+      const data: NotifItem[] = Array.isArray(res.data?.data) ? res.data.data : []
+      setItems(data)
+      setUnread(Number(res.data?.belum_dibaca ?? data.filter((n) => !n.dibaca).length))
+      return data
+    } catch {
+      // Abaikan jika gagal memuat diam-diam di header
+      return null
+    }
   }, [])
+
+  /** Polling ringan: daftar lengkap hanya dimuat bila ada notifikasi baru. */
+  const periksa = useCallback(async () => {
+    try {
+      const res = await api.get("/notifikasi/ringkas", { headers: HEADER_LATAR })
+      const terbaru = Number(res.data?.terbaru_id ?? 0)
+      setUnread(Number(res.data?.belum_dibaca ?? 0))
+      const sebelumnya = terbaruRef.current
+      if (sebelumnya !== null && terbaru <= sebelumnya) return
+      terbaruRef.current = terbaru
+      const data = await fetchNotif()
+      if (sebelumnya === null || !data) return
+      const baru = data.filter((n) => n.id > sebelumnya && !n.dibaca)
+      if (baru.length > 0) {
+        window.dispatchEvent(new Event(EVENT_NOTIFIKASI_BARU))
+        toast.info(baru.length === 1 ? baru[0].judul : `${baru.length} notifikasi baru`, {
+          description: baru.length === 1 ? baru[0].pesan : baru[0].judul,
+          action: { label: "Lihat", onClick: () => navigate(notifikasiUrl) },
+        })
+      }
+    } catch {
+      // Abaikan: dicoba lagi pada siklus berikutnya
+    }
+  }, [fetchNotif, navigate, notifikasiUrl])
+
+  useEffect(() => {
+    periksa()
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") periksa()
+    }, 10000)
+    let tunda: number | undefined
+    const segera = () => {
+      window.clearTimeout(tunda)
+      tunda = window.setTimeout(periksa, 600)
+    }
+    const saatTerlihat = () => {
+      if (document.visibilityState === "visible") segera()
+    }
+    window.addEventListener(EVENT_SEGARKAN_NOTIFIKASI, segera)
+    window.addEventListener("focus", segera)
+    document.addEventListener("visibilitychange", saatTerlihat)
+    return () => {
+      window.clearInterval(timer)
+      window.clearTimeout(tunda)
+      window.removeEventListener(EVENT_SEGARKAN_NOTIFIKASI, segera)
+      window.removeEventListener("focus", segera)
+      document.removeEventListener("visibilitychange", saatTerlihat)
+    }
+  }, [periksa])
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen)
@@ -145,6 +271,33 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
             ))
           )}
         </div>
+        {KETERANGAN_PUSH[statusPush] && (
+          <>
+            <DropdownMenuSeparator className="my-0" />
+            <div className="flex items-center gap-2.5 px-3.5 py-2.5">
+              <BellRing className={cn("size-4 shrink-0", statusPush === "aktif" ? "text-emerald-600" : "text-muted-foreground")} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-semibold text-foreground">Notifikasi perangkat</p>
+                <p className="text-[10px] leading-snug text-muted-foreground">{KETERANGAN_PUSH[statusPush]}</p>
+              </div>
+              {statusPush === "nonaktif" && (
+                <Button size="sm" className="h-7 px-2.5 text-[11px]" disabled={prosesPush} onClick={aktifkanPerangkat}>
+                  Izinkan
+                </Button>
+              )}
+              {statusPush === "aktif" && (
+                <div className="flex shrink-0 gap-1">
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" disabled={prosesPush} onClick={ujiPerangkat}>
+                    Uji
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" disabled={prosesPush} onClick={matikanPerangkat}>
+                    Matikan
+                  </Button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
         <DropdownMenuSeparator className="my-0" />
         <button
           type="button"

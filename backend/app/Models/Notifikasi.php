@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Jobs\KirimWebPush;
+use App\Services\WebPushService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +22,18 @@ class Notifikasi extends Model
         'dibaca',
         'dibuat_at',
     ];
+
+    /**
+     * Setiap notifikasi baru juga dikirim sebagai Web Push ke perangkat akun.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (Notifikasi $notifikasi) {
+            if (WebPushService::aktif()) {
+                KirimWebPush::dispatchAfterResponse($notifikasi->id);
+            }
+        });
+    }
 
     protected function casts(): array
     {

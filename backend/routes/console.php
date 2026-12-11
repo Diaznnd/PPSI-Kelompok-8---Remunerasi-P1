@@ -13,3 +13,6 @@ Schedule::command('tokens:cleanup')->daily()->at('02:00');
 
 // Pengingat peninjauan jabatan setelah masa hukdis penurunan/pembebasan jabatan berakhir
 Schedule::command('hukdis:ingatkan-pemulihan')->dailyAt('07:00');
+
+// Jabatan pengelola yang mulai/berakhir sesuai TMT: selaraskan kolom master pegawai
+Schedule::command('jabatan:sinkronkan')->dailyAt('00:30');

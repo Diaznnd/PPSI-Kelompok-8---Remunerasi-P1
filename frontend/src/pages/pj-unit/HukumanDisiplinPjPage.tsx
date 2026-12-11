@@ -33,6 +33,7 @@ interface HukumanPj {
   sk_nama?: string | null
   diajukan_at?: string | null
   diputuskan_at?: string | null
+  diputuskan_oleh_nama?: string | null
   catatan_keputusan?: string | null
   alasan_pembatalan?: string | null
 }
@@ -320,7 +321,7 @@ export default function HukumanDisiplinPjPage() {
                     <p className="text-[11px] text-muted-foreground">
                       {h.status === "dibatalkan"
                         ? `Dibatalkan Kepegawaian: ${h.alasan_pembatalan ?? "-"}`
-                        : `Diputuskan ${h.diputuskan_at ?? "-"}${h.catatan_keputusan ? ` · ${h.catatan_keputusan}` : ""}`}
+                        : `${h.status === "ditolak" ? "Ditolak" : "Disetujui"} PJ Unit${h.diputuskan_oleh_nama ? ` oleh ${h.diputuskan_oleh_nama}` : ""} · ${h.diputuskan_at ?? "-"}${h.catatan_keputusan ? ` · ${h.catatan_keputusan}` : ""}`}
                     </p>
                     <Button variant="ghost" size="sm" onClick={() => bukaDetail(h.id)}>
                       <Eye className="size-4" /> Lihat detail

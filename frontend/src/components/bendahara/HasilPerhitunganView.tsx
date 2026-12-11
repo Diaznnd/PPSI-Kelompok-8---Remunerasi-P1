@@ -94,6 +94,8 @@ type Props = {
   unitNama?: string
   locked?: boolean
   onSaveKoreksi?: (nip: string, draft: Presensi) => Promise<void>
+  /** Sumber unduhan Excel rekap format lama; bawaan endpoint Bendahara (PJ Unit memakai endpoint miliknya). */
+  unduhRekapExcel?: (periodeKode: string) => Promise<Blob>
 }
 
 export function HasilPerhitunganView({
@@ -103,6 +105,7 @@ export function HasilPerhitunganView({
   periodeLabel,
   unitNama = "Unit Kerja",
   locked = false,
+  unduhRekapExcel = (kode) => bendaharaService.downloadRekapExcel(kode),
 }: Props) {
   const [downloading, setDownloading] = useState(false)
   const [q, setQ] = useState("")
@@ -143,7 +146,7 @@ export function HasilPerhitunganView({
       let blob: Blob
       let isFallbackCsv = false
       try {
-        blob = await bendaharaService.downloadRekapExcel(periodeKode)
+        blob = await unduhRekapExcel(periodeKode)
       } catch {
         isFallbackCsv = true
         const csvRows: string[][] = [

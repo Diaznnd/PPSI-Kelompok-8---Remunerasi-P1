@@ -77,6 +77,14 @@ class HukumanDisiplin extends Model
         return $this->belongsTo(Akun::class, 'akun_id');
     }
 
+    /**
+     * Pegawai PJ Unit yang menyetujui/menolak hukuman ini.
+     */
+    public function pemutus(): BelongsTo
+    {
+        return $this->belongsTo(Pegawai::class, 'diputuskan_oleh_nip', 'NIP');
+    }
+
     public function jabatanAsal(): BelongsTo
     {
         return $this->belongsTo(Jabatan::class, 'jabatan_asal_id');

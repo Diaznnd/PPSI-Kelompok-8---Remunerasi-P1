@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Bell, Check, CheckCheck, Search, Trash2 } from "lucide-react"
 import { toast } from "sonner"
-import { api } from "@/lib/api"
+import { api, EVENT_NOTIFIKASI_BARU } from "@/lib/api"
 import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -50,6 +50,9 @@ export default function NotifikasiPage() {
 
   useEffect(() => {
     fetchList()
+    // Daftar ikut diperbarui begitu lonceng mendeteksi notifikasi baru.
+    window.addEventListener(EVENT_NOTIFIKASI_BARU, fetchList)
+    return () => window.removeEventListener(EVENT_NOTIFIKASI_BARU, fetchList)
   }, [])
 
   const unreadCount = useMemo(() => items.filter((i) => !i.dibaca).length, [items])

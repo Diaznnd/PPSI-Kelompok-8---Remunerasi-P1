@@ -223,6 +223,9 @@ class PresensiHarianService
 
         DB::transaction(function () use ($presensi, $report, $kunci, $selBaru, $isTendik, $tanggal, $statusLama, $status, $alasan) {
             $cells = $presensi->daily_cells ?? [];
+            // Rekap Presensi V2 (sel berisi jam masuk saja, mis. "06:43") memakai kolom lembur dari berkas;
+            // berkas matriks IN/OUT menghitung ulang lembur dari jam OUT.
+            $lemburDariJamOut = ! collect($cells)->contains(fn ($sel) => preg_match('/^\s*\d{1,2}:\d{2}\s*$/', (string) $sel) === 1);
             $cells[$kunci] = $selBaru;
 
             $bulan = $this->bulanAbsensi($report);
@@ -261,6 +264,10 @@ class PresensiHarianService
                 'tugas_kedinasan' => $summary['tugas_kedinasan'],
                 'menit_terlambat' => $isTendik ? $summary['menit_terlambat'] : 0,
                 'menit_pulang_cepat' => $isTendik ? $summary['menit_pulang_cepat'] : 0,
+                ...($lemburDariJamOut ? [
+                    'menit_lembur_normal' => $summary['menit_lembur_normal'],
+                    'menit_lembur_libur' => $summary['menit_lembur_libur'],
+                ] : []),
                 'dikoreksi' => true,
                 'alasan_koreksi' => mb_substr(trim(($presensi->alasan_koreksi ? $presensi->alasan_koreksi.' | ' : '').$catatan), 0, 1000),
             ]);

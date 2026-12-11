@@ -1,4 +1,4 @@
-import { BarChart3, CheckCircle2, FileText, Gauge, Gavel, History, Users, FileCheck } from "lucide-react"
+import { BarChart3, BookOpen, CheckCircle2, FileText, Gauge, Gavel, History, Users, FileCheck } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import PortalShell from "@/layouts/PortalShell"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
@@ -13,6 +13,7 @@ const NAV_PJUNIT = [
   { to: "/pj-unit/status", label: "Status Pengajuan P1", icon: History },
   { to: "/pj-unit/amprah", label: "Amprah", icon: FileText },
   { to: "/pj-unit/rekapitulasi", label: "Rekapitulasi P1", icon: BarChart3 },
+  { to: "/pj-unit/peraturan", label: "Peraturan P1", icon: BookOpen },
 ]
 
 export default function PjUnitShell() {

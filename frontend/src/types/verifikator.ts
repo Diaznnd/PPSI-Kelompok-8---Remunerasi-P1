@@ -34,6 +34,25 @@ export type PegawaiPengajuan = {
   potHukdis: string
   gross: number
   totalPotonganRp?: number
+  remGrade?: number
+  p1?: number
+  penguranganHadirRp?: number
+  cpnsRp?: number
+  cptRp?: number
+  tubelRp?: number
+  skpCapaian?: number
+  presensi?: {
+    hariKerja?: number
+    tl?: number[]
+    psw?: number[]
+    sakit?: number
+    bersalin12?: number
+    bersalin3?: number
+    bersalin4?: number
+    penting?: number
+    besar?: number
+    alfa?: number
+  }
   setelahPotongan: number
   penanda?: PenandaPegawai
   kategori: KategoriValidasi[]

@@ -20,6 +20,10 @@ export type RiwayatUnit = {
   kembali: number
   catatan: string
   terkini: string
+  /** Status yang menyebut pelakunya, mis. "Dikembalikan Verifikator". */
+  status_pelaku?: string
+  /** Nama pengambil keputusan terakhir. */
+  pelaku?: string | null
 }
 
 export type StatusPengajuanUnit = {

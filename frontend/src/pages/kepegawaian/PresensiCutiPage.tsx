@@ -1458,6 +1458,7 @@ export default function PresensiCutiPage() {
                         "Cuti/Izin",
                         "TL (1–6)",
                         "PSW (1–6)",
+                        "Jam Lembur",
                         "Pot. Kehadiran",
                         "Status Validasi",
                         "Aksi",
@@ -1466,7 +1467,7 @@ export default function PresensiCutiPage() {
                   </thead>
                   <tbody>
                     {!loading && rows.length === 0 && (
-                      <tr><td colSpan={12} className="py-10 text-center text-muted-foreground">Tidak ada data yang cocok.</td></tr>
+                      <tr><td colSpan={13} className="py-10 text-center text-muted-foreground">Tidak ada data yang cocok.</td></tr>
                     )}
                     {rows.map(({ r, pot, status: st }) => {
                       const rawRow = r as any
@@ -1533,6 +1534,16 @@ export default function PresensiCutiPage() {
                               </div>
                             ) : (
                               <span className="text-muted-foreground font-mono text-[11px]">0</span>
+                            )}
+                          </td>
+                          <td
+                            className="px-3 py-3 tabular-nums"
+                            title={isRowDosen ? undefined : `Hari normal ${rawRow.lembur_normal ?? "00:00"} · Hari libur ${rawRow.lembur_libur ?? "00:00"} (hari kerja: setelah 16:00 maks. 4 jam/hari; hari libur: maks. 8 jam/hari)`}
+                          >
+                            {isRowDosen || !rawRow.lembur_total || rawRow.lembur_total === "00:00" ? (
+                              <span className="text-muted-foreground">—</span>
+                            ) : (
+                              <span className="font-mono font-medium">{rawRow.lembur_total}</span>
                             )}
                           </td>
                           <td className="px-3 py-3 font-medium tabular-nums">{persenStr(pot)}</td>

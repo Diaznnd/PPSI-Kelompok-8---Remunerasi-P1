@@ -61,10 +61,18 @@ const warnaStatus: Record<StatusPengaduan, string> = {
   Selesai: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200",
 }
 
+/** Label status pengaduan yang menyebut pelakunya. */
+const labelStatusPengaduan: Record<StatusPengaduan, string> = {
+  Diajukan: "Diajukan · Menunggu Kepegawaian",
+  Ditindaklanjuti: "Ditindaklanjuti Kepegawaian",
+  Diteruskan: "Diteruskan Kepegawaian",
+  Selesai: "Selesai · Diputuskan Kepegawaian",
+}
+
 export function StatusBadge({ status }: { status: StatusPengaduan }) {
   return (
     <Badge variant="outline" className={cn("font-medium", warnaStatus[status])}>
-      {status}
+      {labelStatusPengaduan[status] ?? status}
     </Badge>
   )
 }

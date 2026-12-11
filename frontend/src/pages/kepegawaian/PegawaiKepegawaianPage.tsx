@@ -82,6 +82,8 @@ export default function PegawaiKepegawaianPage() {
         grade: p.grade?.kode_grade || p.jabatan?.grade?.kode_grade || "-",
         gradeNilai: p.grade?.nilai || p.jabatan?.grade?.nilai || 0,
         jabatanObj: p.jabatan,
+        fungsional: p.jabatan_fungsional?.nama_jabatan ?? null,
+        pengelola: (p.jabatan_pengelola ?? []) as { id: number; nama_jabatan: string; kode_grade: string | null; tmt_mulai: string | null }[],
         gradeObj: p.grade,
         
         tmt: p.tmt || "",
@@ -188,7 +190,24 @@ export default function PegawaiKepegawaianPage() {
                       )}
                     </td>
                     <td className="px-4 py-3">{p.golongan}</td>
-                    <td className="px-4 py-3">{p.jabatan ? <><p>{p.jabatan}</p><p className="text-[10px] text-muted-foreground">Grade {p.grade}</p></> : <span className="text-muted-foreground">Belum ada</span>}</td>
+                    <td className="px-4 py-3">
+                      {p.jabatan ? (
+                        <>
+                          <p>{p.jabatan}</p>
+                          <p className="text-[10px] text-muted-foreground">Grade {p.grade}{p.pengelola.length > 0 && " · dasar P1 (tertinggi)"}</p>
+                          {p.pengelola.length > 0 && (
+                            <div className="mt-1 space-y-0.5 border-l-2 border-primary/30 pl-2 text-[10px] text-muted-foreground">
+                              {p.fungsional && <p>Fungsional: {p.fungsional}</p>}
+                              {p.pengelola.map((j: { id: number; nama_jabatan: string; kode_grade: string | null }) => (
+                                <p key={j.id}>Pengelola: {j.nama_jabatan} ({j.kode_grade ?? "-"})</p>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">Belum ada</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">{p.aktif ? <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200">Aktif</Badge> : <Badge variant="secondary">Nonaktif</Badge>}</td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <div className="flex items-center gap-1">

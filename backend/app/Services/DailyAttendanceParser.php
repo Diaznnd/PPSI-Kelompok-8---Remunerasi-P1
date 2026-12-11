@@ -6,6 +6,59 @@ use Carbon\Carbon;
 
 class DailyAttendanceParser
 {
+    /** Lembur dihitung mulai jam pulang normal 16:00. */
+    public const MULAI_LEMBUR = 16 * 60;
+
+    /** Hari kerja: lembur paling lama 4 jam (sampai 20:00); lewat dari itu tetap 4 jam. */
+    public const MAKS_LEMBUR_HARIAN = 4 * 60;
+
+    /** Hari libur: seluruh jam kerja (IN s.d. OUT) dihitung lembur, paling lama 8 jam. */
+    public const MAKS_LEMBUR_LIBUR = 8 * 60;
+
+    /**
+     * Menit lembur hari kerja dari jam pulang (menit sejak 00:00).
+     */
+    public static function menitLemburHarian(?int $jamPulang): int
+    {
+        if ($jamPulang === null) {
+            return 0;
+        }
+
+        return max(0, min($jamPulang - self::MULAI_LEMBUR, self::MAKS_LEMBUR_HARIAN));
+    }
+
+    /**
+     * Menit lembur hari libur dari jam masuk s.d. jam pulang (menit sejak 00:00).
+     */
+    public static function menitLemburLibur(?int $jamMasuk, ?int $jamPulang): int
+    {
+        if ($jamMasuk === null || $jamPulang === null) {
+            return 0;
+        }
+
+        return max(0, min($jamPulang - $jamMasuk, self::MAKS_LEMBUR_LIBUR));
+    }
+
+    /**
+     * Ubah "HH:MM" (kolom Jam Lembur rekap MyUnand) menjadi menit.
+     */
+    public static function jamKeMenit(mixed $nilai): int
+    {
+        if (preg_match('/^\s*(\d{1,3}):(\d{2})/', (string) $nilai, $m)) {
+            return ((int) $m[1]) * 60 + (int) $m[2];
+        }
+
+        return 0;
+    }
+
+    /**
+     * Menit → "HH:MM".
+     */
+    public static function formatJam(int $menit): string
+    {
+        return sprintf('%02d:%02d', intdiv($menit, 60), $menit % 60);
+    }
+
     /**
      * Detect apakah Excel berformat daily attendance (ada kolom tanggal) atau summary
      */
@@ -82,6 +135,8 @@ class DailyAttendanceParser
         $totalMenitPulangCepat = 0;
         $dailyCells = [];
         $tanpaJamPulang = [];
+        $lemburNormal = 0;
+        $lemburLibur = 0;
 
         // Hitung hari kerja aktual (Senin-Jumat)
         $hariKerja = 0;
@@ -105,11 +160,22 @@ class DailyAttendanceParser
             $dailyCells[(string) $key] = $rawValue;
 
             $dow = Carbon::create($year, $month, $day)->dayOfWeek;
-            if ($dow === 0 || $dow === 6) {
-                continue;
+            $status = self::parseAttendanceStatus($rawValue);
+            $akhirPekan = $dow === 0 || $dow === 6;
+
+            // Lembur Tendik: hari kerja setelah 16:00 maks. 4 jam; hari libur IN s.d. OUT maks. 8 jam.
+            if ($isTendik) {
+                [$jamMasuk, $jamPulang] = self::extractInOutTimes($rawValue);
+                if ($akhirPekan || $status === 'OFF' || $status === 'LIBUR') {
+                    $lemburLibur += self::menitLemburLibur($jamMasuk, $jamPulang);
+                } else {
+                    $lemburNormal += self::menitLemburHarian($jamPulang);
+                }
             }
 
-            $status = self::parseAttendanceStatus($rawValue);
+            if ($akhirPekan) {
+                continue;
+            }
 
             switch ($status) {
                 case 'H':
@@ -225,6 +291,8 @@ class DailyAttendanceParser
             'psw' => $psw,
             'menit_terlambat' => $totalMenitTerlambat,
             'menit_pulang_cepat' => $totalMenitPulangCepat,
+            'menit_lembur_normal' => $lemburNormal,
+            'menit_lembur_libur' => $lemburLibur,
             'jam_masuk' => null,
             'jam_pulang' => null,
             'daily_cells' => $dailyCells,

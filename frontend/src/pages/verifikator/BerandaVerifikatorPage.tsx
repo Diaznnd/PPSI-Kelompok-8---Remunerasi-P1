@@ -135,9 +135,9 @@ export default function BerandaVerifikatorPage() {
             <Panel className="relative overflow-hidden border-l-4 border-l-amber-500 p-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Menunggu Verifikasi</p>
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Menunggu Verifikator</p>
                   <p className="mt-2 text-3xl font-bold text-slate-900 dark:text-slate-100">{jumlahP1Menunggu}</p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Perlu segera diperiksa</p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Diajukan Bendahara Unit, perlu diperiksa</p>
                 </div>
                 <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
                   <Clock className="size-6" />
@@ -148,9 +148,9 @@ export default function BerandaVerifikatorPage() {
             <Panel className="relative overflow-hidden border-l-4 border-l-rose-500 p-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Dikembalikan</p>
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Dikembalikan Verifikator</p>
                   <p className="mt-2 text-3xl font-bold text-slate-900 dark:text-slate-100">{p1Dikembalikan.length}</p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Menunggu perbaikan unit</p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Menunggu perbaikan Bendahara Unit</p>
                 </div>
                 <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300">
                   <RotateCcw className="size-6" />
@@ -161,9 +161,9 @@ export default function BerandaVerifikatorPage() {
             <Panel className="relative overflow-hidden border-l-4 border-l-emerald-500 p-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Disetujui</p>
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Diverifikasi Verifikator</p>
                   <p className="mt-2 text-3xl font-bold text-slate-900 dark:text-slate-100">{p1Disetujui.length}</p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Sudah diverifikasi</p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Diteruskan ke UPT untuk pengesahan</p>
                 </div>
                 <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">
                   <CheckCircle2 className="size-6" />

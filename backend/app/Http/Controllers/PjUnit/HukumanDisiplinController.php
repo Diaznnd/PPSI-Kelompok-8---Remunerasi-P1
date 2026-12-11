@@ -46,7 +46,7 @@ class HukumanDisiplinController extends Controller
             return response()->json(['message' => 'Anda tidak memiliki akses sebagai PJ Unit.'], 403);
         }
 
-        $hukuman = HukumanDisiplin::with(['pegawai', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->find((int) $id);
+        $hukuman = HukumanDisiplin::with(['pegawai', 'pemutus', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->find((int) $id);
         if (! $hukuman || (int) $hukuman->pegawai?->unit_id !== $unitId) {
             return response()->json(['message' => 'Data hukuman disiplin tidak ditemukan di unit Anda.'], 404);
         }
@@ -79,6 +79,7 @@ class HukumanDisiplinController extends Controller
             'sk_nama' => $h->sk_nama,
             'diajukan_at' => $h->updated_at?->locale('id')->translatedFormat('j F Y, H.i'),
             'diputuskan_at' => $h->diputuskan_at?->locale('id')->translatedFormat('j F Y, H.i'),
+            'diputuskan_oleh_nama' => $h->pemutus?->nama,
             'catatan_keputusan' => $h->catatan_keputusan,
             'alasan_pembatalan' => $h->alasan_pembatalan,
         ];
@@ -91,7 +92,7 @@ class HukumanDisiplinController extends Controller
             return response()->json(['message' => 'Anda tidak memiliki akses sebagai PJ Unit.'], 403);
         }
 
-        $items = HukumanDisiplin::with(['pegawai', 'jabatanAsal.grade', 'jabatanTujuan.grade'])
+        $items = HukumanDisiplin::with(['pegawai', 'pemutus', 'jabatanAsal.grade', 'jabatanTujuan.grade'])
             ->whereHas('pegawai', fn ($q) => $q->where('unit_id', $unitId))
             ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [HukumanDisiplin::STATUS_MENUNGGU])
             ->orderByDesc('updated_at')

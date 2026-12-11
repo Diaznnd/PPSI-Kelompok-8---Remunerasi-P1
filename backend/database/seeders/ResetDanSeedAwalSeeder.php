@@ -8,6 +8,7 @@ use App\Models\Pegawai;
 use App\Models\RoleUnit;
 use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
+use App\Services\JabatanP1Service;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -31,6 +32,8 @@ class ResetDanSeedAwalSeeder extends Seeder
             'presensi_bulanan',
             'presensi_report',
             'hukuman_disiplin',
+            'pegawai_jabatan_pengelola',
+            'langganan_push',
             'usulan_jabatan',
             'dokumen_pendukung',
             'notifikasi',
@@ -107,10 +110,10 @@ class ResetDanSeedAwalSeeder extends Seeder
         ];
 
         $unitConfigs = [
-            ['unit' => $unitFti, 'slug' => 'fti', 'prefix' => '1981'],
-            ['unit' => $unitFt,  'slug' => 'ft',  'prefix' => '1982'],
-            ['unit' => $unitFeb, 'slug' => 'feb', 'prefix' => '1983'],
-            ['unit' => $unitFk,  'slug' => 'fk',  'prefix' => '1984'],
+            ['unit' => $unitFti, 'slug' => 'fti', 'prefix' => '1981', 'pj' => 'Husnil Kamil, M.T.'],
+            ['unit' => $unitFt,  'slug' => 'ft',  'prefix' => '1982', 'pj' => 'Devi Chandra, S.T., M.T., Ph.D.'],
+            ['unit' => $unitFeb, 'slug' => 'feb', 'prefix' => '1983', 'pj' => "Dr. Annisaa' Rahman, S.E., M.Si."],
+            ['unit' => $unitFk,  'slug' => 'fk',  'prefix' => '1984', 'pj' => 'Dr. dr. Noza Hilbertina, Sp.P.A., M.Biomed.'],
         ];
 
         $fixtureDir = storage_path('fixtures');
@@ -138,7 +141,8 @@ class ResetDanSeedAwalSeeder extends Seeder
                 if ($i === 0) {
                     $peran = 'penanggung_jawab';
                     $username = "pj.{$slug}";
-                    $nama = "Prof. Dr. {$nama} (PJ ".strtoupper($slug).')';
+                    // Nama asli Wakil Dekan II (bidang keuangan & SDM) dari situs resmi fakultas; NIP/NPWP/rekening tetap fiktif.
+                    $nama = $cfg['pj'];
                 } elseif ($i === 1 || $i === 2) {
                     $peran = 'bendahara';
                     $username = "bendahara{$i}.{$slug}";
@@ -283,6 +287,9 @@ class ResetDanSeedAwalSeeder extends Seeder
             'aktif' => true,
         ]);
         RoleUnit::create(['role_id' => $akunUpt->id, 'unit_id' => $unitUpt->id, 'peran' => 'upt_remunerasi', 'aktif' => true]);
+
+        // Jabatan pengelola (struktural/tugas tambahan) dicatat di riwayat tersendiri, bukan kolom fungsional.
+        JabatanP1Service::normalisasiDariMaster();
 
         $this->command->info('Reset DB + AUTO_INCREMENT selesai! Seeded 50 pegawai per unit (FTI, FT, FEB, FK) = 200 pegawai total (1 PJ, 2 Bendahara, 2 Kepegawaian, 45 Pegawai per unit) + Verifikator & UPT.');
     }

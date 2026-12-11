@@ -5,7 +5,11 @@ namespace App\Http\Controllers\Kepegawaian;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Pegawai;
+use App\Models\PegawaiJabatanPengelola;
+use App\Models\RiwayatStatusKepegawaian;
 use App\Models\RoleUnit;
+use App\Services\JabatanP1Service;
+use App\Services\StatusKepegawaianService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -52,15 +56,7 @@ class StatusPegawaiController extends Controller
      */
     protected function formatPegawai(Pegawai $p): array
     {
-        $statusUpper = strtoupper(trim((string) ($p->status_kepegawaian ?? 'PNS')));
-        $persenP1 = 100;
-        if (in_array($statusUpper, ['PTT', 'PEGAWAI TIDAK TETAP', 'NON-PNS', 'KONTRAK'], true)) {
-            $persenP1 = 0;
-        } elseif ($p->status_tugas_belajar === 'tugas_belajar') {
-            $persenP1 = 60;
-        } elseif (in_array($statusUpper, ['CPNS', 'CPT', 'CPT-PTNBH'], true) || str_contains($statusUpper, 'CPNS') || str_contains($statusUpper, 'CPT')) {
-            $persenP1 = 80;
-        }
+        $persenP1 = StatusKepegawaianService::persenP1($p);
 
         // ✅ Ambil jabatan & grade langsung dari pegawai (relasi baru)
         $jabatan = $p->jabatan;
@@ -124,6 +120,16 @@ class StatusPegawaiController extends Controller
                 'kode_grade' => $p->jabatanStruktural->grade?->kode_grade,
                 'nilai' => (float) ($p->jabatanStruktural->grade?->nilai ?? 0),
             ] : null,
+            // Seluruh jabatan pengelola yang sedang dijabat (rangkap), grade tertinggi lebih dulu.
+            'jabatan_pengelola' => JabatanP1Service::pengelolaAktif($p)->map(fn (PegawaiJabatanPengelola $r) => [
+                'id' => $r->id,
+                'nama_jabatan' => $r->jabatan->nama_jabatan,
+                'kode_grade' => $r->jabatan->grade?->kode_grade,
+                'nilai' => (float) ($r->jabatan->grade?->nilai ?? 0),
+                'nomor_sk' => $r->nomor_sk,
+                'tmt_mulai' => $r->tmt_mulai?->format('Y-m-d'),
+                'tmt_selesai' => $r->tmt_selesai?->format('Y-m-d'),
+            ])->values(),
             'grade' => $grade ? [
                 'id' => $grade->id,
                 'kode_grade' => $grade->kode_grade,
@@ -145,7 +151,7 @@ class StatusPegawaiController extends Controller
         $roleUnit = $this->getKepegawaianRoleUnit($request);
         $unitId = $roleUnit?->unit_id ?? $request->user()?->pegawai?->unit_id;
 
-        $query = Pegawai::with(['unitKerja', 'jabatan.grade', 'jabatanFungsional.grade', 'jabatanStruktural.grade', 'grade']);
+        $query = Pegawai::with(['unitKerja', 'jabatan.grade', 'jabatanFungsional.grade', 'jabatanStruktural.grade', 'grade', 'jabatanPengelola.jabatan.grade']);
 
         if ($unitId) {
             $query->where('unit_id', $unitId);
@@ -572,8 +578,8 @@ class StatusPegawaiController extends Controller
             'nama' => ['required', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255', Rule::unique('pegawai', 'email')],
             'jenis' => ['required', Rule::in(['Dosen', 'Tenaga Kependidikan', 'Tendik'])],
-            'status_kepegawaian' => ['nullable', Rule::in(['PNS', 'CPNS', 'CPT-PTNBH', 'Pegawai Tetap'])],
-            'status' => ['nullable', Rule::in(['PNS', 'CPNS', 'CPT-PTNBH', 'Pegawai Tetap'])],
+            'status_kepegawaian' => ['nullable', Rule::in(StatusKepegawaianService::DIIZINKAN)],
+            'status' => ['nullable', Rule::in(StatusKepegawaianService::DIIZINKAN)],
             'pangkat_golongan' => ['nullable', 'string', 'max:100'],
             'golongan' => ['nullable', 'string', 'max:100'],
             'tmt' => ['nullable', 'date'],
@@ -672,17 +678,19 @@ class StatusPegawaiController extends Controller
             'nama' => ['sometimes', 'required', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255', Rule::unique('pegawai', 'email')->ignore($pegawai->NIP, 'NIP')],
             'jenis' => ['sometimes', Rule::in(['Dosen', 'Tenaga Kependidikan', 'Tendik'])],
-            'status_kepegawaian' => ['nullable', Rule::in(['PNS', 'CPNS', 'CPT-PTNBH', 'Pegawai Tetap'])],
-            'status' => ['nullable', Rule::in(['PNS', 'CPNS', 'CPT-PTNBH', 'Pegawai Tetap'])],
+            'status_kepegawaian' => ['nullable', Rule::in(StatusKepegawaianService::DIIZINKAN)],
+            'status' => ['nullable', Rule::in(StatusKepegawaianService::DIIZINKAN)],
             'pangkat_golongan' => ['nullable', 'string', 'max:100'],
             'golongan' => ['nullable', 'string', 'max:100'],
             'tmt' => ['nullable', 'date'],
+            'tmt_status' => ['nullable', 'date'],
             'npwp' => ['nullable', 'string', 'max:50'],
             'no_rekening' => ['nullable', 'string', 'max:100'],
         ], [
             'email.unique' => 'Email institusi sudah digunakan oleh pegawai lain.',
         ]);
 
+        $statusLama = $pegawai->status_kepegawaian;
         $nilaiSebelum = [
             'nama' => $pegawai->nama,
             'email' => $pegawai->email,
@@ -703,6 +711,18 @@ class StatusPegawaiController extends Controller
         }
         if (isset($validated['status_kepegawaian']) || isset($validated['status'])) {
             $pegawai->status_kepegawaian = $validated['status_kepegawaian'] ?? $validated['status'];
+
+            // Perubahan status (mis. CPNS → PNS) dicatat beserta TMT-nya; hak P1 per periode mengikuti
+            // batas tanggal Pasal 16 ayat (4) (lihat StatusKepegawaianService::statusUntukPeriode).
+            if (StatusKepegawaianService::kode($statusLama) !== StatusKepegawaianService::kode($pegawai->status_kepegawaian)) {
+                RiwayatStatusKepegawaian::create([
+                    'NIP' => $pegawai->NIP,
+                    'status_lama' => $statusLama,
+                    'status_baru' => $pegawai->status_kepegawaian,
+                    'tmt' => $validated['tmt_status'] ?? now()->toDateString(),
+                    'akun_id' => $user?->id,
+                ]);
+            }
         }
         if (isset($validated['pangkat_golongan']) || isset($validated['golongan'])) {
             $pegawai->pangkat_golongan = $validated['pangkat_golongan'] ?? $validated['golongan'];
@@ -919,7 +939,7 @@ class StatusPegawaiController extends Controller
             'dicatat_at' => now(),
         ]);
 
-        $persenHak = ($pegawai->status_tugas_belajar === 'tugas_belajar') ? 60 : (in_array($pegawai->status_kepegawaian, ['CPNS', 'CPT-PTNBH']) ? 80 : 100);
+        $persenHak = StatusKepegawaianService::persenP1($pegawai);
 
         return response()->json([
             'message' => 'Status tugas belajar pegawai berhasil diperbarui.',

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\JabatanP1Service;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -73,6 +74,24 @@ class Pegawai extends Model
         return $this->belongsTo(Jabatan::class, 'jabatan_struktural_id');
     }
 
+    /**
+     * Riwayat jabatan pengelola (struktural/tugas tambahan); bisa lebih dari satu sekaligus.
+     */
+    public function jabatanPengelola(): HasMany
+    {
+        return $this->hasMany(PegawaiJabatanPengelola::class, 'NIP', 'NIP');
+    }
+
+    public function riwayatStatusKepegawaian(): HasMany
+    {
+        return $this->hasMany(RiwayatStatusKepegawaian::class, 'NIP', 'NIP');
+    }
+
+    public function usulanJabatanDitetapkan(): HasMany
+    {
+        return $this->hasMany(UsulanJabatan::class, 'NIP', 'NIP')->where('status', 'ditetapkan');
+    }
+
     public function grade(): BelongsTo
     {
         return $this->belongsTo(Grade::class, 'grade_id');
@@ -93,14 +112,7 @@ class Pegawai extends Model
      */
     public function jabatanP1Tertinggi(): ?Jabatan
     {
-        $this->loadMissing(['jabatan.grade', 'jabatanStruktural.grade', 'jabatanFungsional.grade', 'usulanJabatanTerakhir.jabatan.grade']);
-
-        return collect([
-            $this->jabatan,
-            $this->jabatanStruktural,
-            $this->jabatanFungsional,
-            $this->usulanJabatanTerakhir?->jabatan,
-        ])->filter()->sortByDesc(fn (Jabatan $j) => (float) ($j->grade?->nilai ?? 0))->first();
+        return JabatanP1Service::untukPeriode($this);
     }
 
     public function usulanJabatanTerakhir(): HasOne

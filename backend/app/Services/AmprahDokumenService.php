@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Exports\AmprahRemunerasiP1Export;
 use App\Exports\RekapitulasiPenguranganExport;
 use App\Models\Amprah;
 use App\Models\HasilPerhitungan;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -123,16 +125,15 @@ class AmprahDokumenService
     }
 
     /**
-     * Unduhan Excel amprah: format Rekapitulasi Pengurangan Remunerasi P1 yang sama untuk semua peran.
+     * Unduhan Excel amprah untuk semua peran: sheet 1 format template Amprah Remunerasi P1 (D6 v3),
+     * sheet 2 format lama lengkap (Rekapitulasi Pengurangan / PNS-PENGURANGAN).
      */
     public function unduhExcel(Amprah $amprah, ?int $unitId = null): StreamedResponse
     {
-        $amprah->loadMissing('pengajuanP1.unitKerja');
-        $unitNama = $amprah->pengajuanP1?->unitKerja?->nama ?? 'Universitas Andalas';
-        $periodeKode = $this->periodeKode($amprah);
+        $dokumen = $this->susunDokumen($amprah, $unitId);
+        $periodeKode = $dokumen['periode_kode'];
 
-        $export = new RekapitulasiPenguranganExport($this->hasilPerhitungan($amprah, $unitId), $unitNama, $periodeKode);
-        $writer = new Xlsx($export->buildSpreadsheet());
+        $writer = new Xlsx($this->bangunSpreadsheet($amprah, $dokumen['data'], $periodeKode, $unitId));
 
         $nomor = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) ($amprah->nomor_amprah ?? $amprah->id));
 
@@ -142,6 +143,34 @@ class AmprahDokumenService
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Cache-Control' => 'max-age=0',
         ]);
+    }
+
+    /**
+     * Gabungkan format amprah baru (sheet aktif pertama) dengan format lama lengkap.
+     * Sheet "Tukin Per Bulan" ikut disalin (tersembunyi) karena rumus VLOOKUP format lama merujuk ke sana.
+     *
+     * @param  array<int, array<string, mixed>>  $baris
+     */
+    public function bangunSpreadsheet(Amprah $amprah, array $baris, string $periodeKode, ?int $unitId = null): Spreadsheet
+    {
+        $spreadsheet = (new AmprahRemunerasiP1Export($baris))->buildSpreadsheet();
+
+        $amprah->loadMissing('pengajuanP1.unitKerja');
+        $unitNama = $amprah->pengajuanP1?->unitKerja?->nama ?? 'Universitas Andalas';
+        $lama = (new RekapitulasiPenguranganExport($this->hasilPerhitungan($amprah, $unitId), $unitNama, $periodeKode))
+            ->buildSpreadsheet();
+
+        // Format lama tepat setelah sheet amprah utama; sheet bantu tersembunyi di akhir.
+        foreach (['PNS-PENGURANGAN' => 1, 'Tukin Per Bulan' => null] as $judul => $posisi) {
+            $sheet = $lama->getSheetByName($judul);
+            if ($sheet !== null && $spreadsheet->getSheetByName($judul) === null) {
+                $spreadsheet->addExternalSheet($sheet, $posisi);
+            }
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        return $spreadsheet;
     }
 
     public function periodeKode(Amprah $amprah): string

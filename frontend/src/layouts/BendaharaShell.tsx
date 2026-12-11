@@ -1,4 +1,4 @@
-import { Archive, BarChart3, FileText, Gauge, History } from "lucide-react"
+import { Archive, BarChart3, BookOpen, FileText, Gauge, History } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import PortalShell from "@/layouts/PortalShell"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
@@ -10,6 +10,7 @@ const NAV_BENDAHARA = [
   { to: "/bendahara/status", label: "Status Pengajuan", icon: History },
   { to: "/bendahara/amprah", label: "Amprah", icon: FileText },
   { to: "/bendahara/rekapitulasi", label: "Rekapitulasi P1", icon: Archive },
+  { to: "/bendahara/peraturan", label: "Peraturan P1", icon: BookOpen },
 ]
 
 export default function BendaharaShell() {

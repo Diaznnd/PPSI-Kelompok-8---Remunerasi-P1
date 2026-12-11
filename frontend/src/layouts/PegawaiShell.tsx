@@ -1,5 +1,5 @@
 import { useOutletContext } from "react-router-dom"
-import { CalendarCheck2, FileText, Gauge, MessageSquare } from "lucide-react"
+import { BookOpen, CalendarCheck2, FileText, Gauge, MessageSquare, TrendingUp } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import PortalShell from "@/layouts/PortalShell"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
@@ -13,6 +13,8 @@ const NAV = [
   { to: "/pegawai/presensi", label: "Rekap Absensi", icon: CalendarCheck2 },
   { to: "/pegawai/slip", label: "Slip P1", icon: FileText },
   { to: "/pegawai/pengaduan", label: "Pengaduan", icon: MessageSquare },
+  { to: "/pegawai/kenaikan-grade", label: "Jabatan & Grade", icon: TrendingUp },
+  { to: "/pegawai/peraturan", label: "Peraturan P1", icon: BookOpen },
 ]
 
 // eslint-disable-next-line react-refresh/only-export-components

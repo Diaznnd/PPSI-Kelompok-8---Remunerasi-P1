@@ -114,9 +114,9 @@ export default function BerandaUptRemunerasiPage() {
 
   const statCards = [
     {
-      label: "Menunggu Pengesahan Bruto",
+      label: "Menunggu Pengesahan UPT",
       value: waitingPengesahanCount,
-      sub: "Pengajuan Terverifikasi",
+      sub: "Sudah diverifikasi Verifikator",
       icon: Settings2,
       to: "/upt-remunerasi/hitung",
     },

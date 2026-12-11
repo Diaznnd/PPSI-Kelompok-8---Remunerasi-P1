@@ -221,6 +221,8 @@ export default function PersiapanPerhitunganPage() {
         p1: Math.round((nilai * persenP1Value) / 100),
       }
     })
+      // Urutan alami: Grade 1, 2, …, 10 (bukan urutan teks 1, 10, 11, …, 2)
+      .sort((a: GradeItem, b: GradeItem) => a.grade.localeCompare(b.grade, "id", { numeric: true }))
   }, [kesiapanData, persenP1Value])
 
   // Normalisasi TL.1 s.d TL.6 (mencegah [object Object])

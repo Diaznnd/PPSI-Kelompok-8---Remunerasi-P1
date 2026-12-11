@@ -11,6 +11,7 @@ import { Stepper } from "@/components/bendahara/Stepper"
 import { bendaharaService } from "@/services/bendaharaService"
 import { kodeKeLabelPeriode } from "@/lib/periode"
 import { cn } from "@/lib/utils"
+import { olehPelaku } from "@/lib/pelaku"
 
 const STAGE_LABEL: Record<number, string> = {
   1: "Draft Perhitungan",
@@ -214,9 +215,13 @@ export default function StatusPengajuanPage() {
                     {s.dikembalikan ? <TriangleAlert className="size-4" /> : <FileCheck2 className="size-4" />}
                   </span>
                 </div>
-                <p className="mt-2 text-base font-bold text-foreground">{latestHistory?.keputusan || "Menunggu"}</p>
+                <p className="mt-2 text-base font-bold text-foreground">
+                  {latestHistory ? `${latestHistory.keputusan} · ${latestHistory.pelaku_peran ?? ""}` : "Menunggu Verifikator"}
+                </p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {latestHistory?.tglKeputusan || "Belum ada keputusan"}
+                  {latestHistory
+                    ? olehPelaku(latestHistory.oleh, latestHistory.waktu_keputusan) || latestHistory.tglKeputusan
+                    : "Belum ada keputusan"}
                 </p>
               </Panel>
             </div>
@@ -310,7 +315,9 @@ export default function StatusPengajuanPage() {
                           >
                             {r.keputusan === "Disetujui" && <CheckCircle2 className="mr-1 size-3" />}
                             {r.keputusan}
+                            {r.pelaku_peran ? ` · ${r.pelaku_peran}` : ""}
                           </Badge>
+                          {r.oleh && <p className="mt-1 text-[10px] text-muted-foreground">oleh {r.oleh}</p>}
                         </td>
                         <td className="px-5 py-3.5 text-muted-foreground">{r.tglKeputusan}</td>
                         <td className="px-5 py-3.5">

@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { pjUnitService } from "@/services/pjUnitService"
 import { generatePeriodeList } from "@/lib/format"
+import { olehPelaku, terakhirOleh } from "@/lib/pelaku"
 
 interface PresensiReport {
   id: number
@@ -153,11 +154,24 @@ export default function ApprovalPresensiPage() {
     }
   }
 
+  const keteranganMenunggu = terakhirOleh(
+    reports.filter((r) => r.status_approval === "menunggu_approval"),
+    (r) => ({ nama: r.uploader?.nama, waktu: r.diajukan_at || r.dimpor_at }),
+  ).replace("Terakhir oleh", "Terakhir diajukan Kepegawaian:")
+  const keteranganDisetujui = terakhirOleh(
+    reports.filter((r) => r.status_approval === "disetujui"),
+    (r) => ({ nama: r.approved_by?.nama, waktu: r.approved_at }),
+  )
+  const keteranganDitolak = terakhirOleh(
+    reports.filter((r) => r.status_approval === "ditolak"),
+    (r) => ({ nama: r.approved_by?.nama, waktu: r.approved_at }),
+  )
+
   const getStatusBadge = (status: string) => {
     const variants: Record<string, { variant: "default" | "secondary" | "destructive" | "outline", label: string, icon: any }> = {
-      menunggu_approval: { variant: "secondary", label: "Menunggu Approval", icon: Clock },
-      disetujui: { variant: "default", label: "Disetujui", icon: CheckCircle2 },
-      ditolak: { variant: "destructive", label: "Ditolak", icon: XCircle },
+      menunggu_approval: { variant: "secondary", label: "Menunggu Persetujuan PJ Unit", icon: Clock },
+      disetujui: { variant: "default", label: "Disetujui PJ Unit", icon: CheckCircle2 },
+      ditolak: { variant: "destructive", label: "Ditolak PJ Unit", icon: XCircle },
       draft: { variant: "outline", label: "Draft", icon: AlertTriangle },
     }
     
@@ -195,14 +209,15 @@ export default function ApprovalPresensiPage() {
         </p>
       </div>
 
-      {/* Stats Cards */}
+      {/* Stats Cards: setiap status menyebut pelakunya */}
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Menunggu</p>
+                <p className="text-sm font-medium text-muted-foreground">Menunggu Persetujuan PJ Unit</p>
                 <p className="text-2xl font-bold">{stats.menunggu}</p>
+                {keteranganMenunggu && <p className="mt-0.5 text-[11px] text-muted-foreground">{keteranganMenunggu}</p>}
               </div>
               <Clock className="size-8 text-yellow-500" />
             </div>
@@ -213,8 +228,9 @@ export default function ApprovalPresensiPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Disetujui</p>
+                <p className="text-sm font-medium text-muted-foreground">Disetujui PJ Unit</p>
                 <p className="text-2xl font-bold">{stats.disetujui}</p>
+                {keteranganDisetujui && <p className="mt-0.5 text-[11px] text-muted-foreground">{keteranganDisetujui}</p>}
               </div>
               <CheckCircle2 className="size-8 text-green-500" />
             </div>
@@ -225,8 +241,9 @@ export default function ApprovalPresensiPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Ditolak</p>
+                <p className="text-sm font-medium text-muted-foreground">Ditolak PJ Unit</p>
                 <p className="text-2xl font-bold">{stats.ditolak}</p>
+                {keteranganDitolak && <p className="mt-0.5 text-[11px] text-muted-foreground">{keteranganDitolak}</p>}
               </div>
               <XCircle className="size-8 text-red-500" />
             </div>
@@ -329,6 +346,9 @@ export default function ApprovalPresensiPage() {
                       </td>
                       <td className="p-4">
                         {getStatusBadge(report.status_approval)}
+                        {(report.status_approval === "disetujui" || report.status_approval === "ditolak") && report.approved_by && (
+                          <p className="mt-1 text-[11px] text-muted-foreground">{olehPelaku(report.approved_by.nama, report.approved_at)}</p>
+                        )}
                       </td>
                       <td className="p-4 text-sm text-muted-foreground">
                         {new Date(report.diajukan_at || report.dimpor_at).toLocaleString("id-ID")}

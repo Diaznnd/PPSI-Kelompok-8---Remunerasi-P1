@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
 import { api, URL_SESI_BERAKHIR } from "@/lib/api"
 import { PengawasSesi } from "@/components/PengawasSesi"
+import { lepasPushSaatLogout } from "@/lib/webPush"
 import type { Peran } from "@/lib/peran"
 import { getAbilities, type Ability } from "@/lib/rbac"
 
@@ -103,7 +104,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = () => {
     // Logout dengan menghapus token di backend dan session storage
-    api.post("/logout")
+    lepasPushSaatLogout()
+      .then(() => api.post("/logout"))
       .catch(() => {})
       .finally(() => {
         sessionStorage.removeItem("token")
@@ -114,7 +116,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /** Sesi berakhir karena tidak ada aktivitas: hapus token di server lalu kembali ke login dengan pesan. */
   const akhiriSesi = useCallback(() => {
-    api.post("/logout")
+    lepasPushSaatLogout()
+      .then(() => api.post("/logout"))
       .catch(() => {})
       .finally(() => {
         sessionStorage.removeItem("token")

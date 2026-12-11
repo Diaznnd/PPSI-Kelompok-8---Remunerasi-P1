@@ -60,6 +60,11 @@ interface UsulanDetail {
   status_raw: string
   catatan_pj?: string
   alasan?: string
+  sumber?: "kepegawaian" | "pegawai"
+  nomor_sk?: string | null
+  catatan_kepegawaian?: string | null
+  nomor_pak?: string | null
+  dicocokkan_sumber?: string | null
   approved_by_pj?: string
   approved_by_pj_at?: string
   rejected_by_pj?: string
@@ -256,6 +261,11 @@ export default function UsulanJabatanDetailPage() {
           <div>
             <h1 className="text-xl font-bold tracking-tight break-words sm:text-2xl">Detail Usulan Perubahan Jabatan</h1>
             <p className="text-muted-foreground mt-1 break-all">Nomor: {usulan.nomor}</p>
+            {usulan.sumber === "pegawai" && (
+              <p className="mt-1 text-xs text-sky-700 dark:text-sky-300">
+                Diajukan langsung oleh pegawai · diteruskan Kepegawaian Unit
+              </p>
+            )}
           </div>
         </div>
         {getStatusBadge(usulan.status)}
@@ -538,6 +548,28 @@ export default function UsulanJabatanDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {usulan.sumber === "pegawai" && (usulan.nomor_sk || usulan.catatan_kepegawaian) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Pengajuan Pegawai</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            {usulan.nomor_sk && (
+              <p><span className="text-muted-foreground">Nomor SK:</span> <span className="font-medium">{usulan.nomor_sk}</span></p>
+            )}
+            {usulan.nomor_pak && (
+              <p><span className="text-muted-foreground">Nomor PAK:</span> <span className="font-medium">{usulan.nomor_pak}</span></p>
+            )}
+            {usulan.dicocokkan_sumber && (
+              <p className="text-emerald-700 dark:text-emerald-300">✓ Sudah dicocokkan Kepegawaian Unit dengan {usulan.dicocokkan_sumber}</p>
+            )}
+            {usulan.catatan_kepegawaian && (
+              <p><span className="text-muted-foreground">Catatan Kepegawaian:</span> {usulan.catatan_kepegawaian}</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Alasan */}
       {usulan.alasan && (

@@ -10,18 +10,22 @@ use App\Http\Controllers\Kepegawaian\HukumanDisiplinController as KepegawaianHuk
 use App\Http\Controllers\Kepegawaian\HukumanDisiplinUjiController;
 use App\Http\Controllers\Kepegawaian\ImporPresensiController as KepegawaianImporPresensiController;
 use App\Http\Controllers\Kepegawaian\PengaduanKepegawaianController as KepegawaianPengaduanController;
+use App\Http\Controllers\Kepegawaian\PengajuanGradePegawaiController as KepegawaianPengajuanGradeController;
 use App\Http\Controllers\Kepegawaian\PresensiController as KepegawaianPresensiController;
 use App\Http\Controllers\Kepegawaian\StatusPegawaiController as KepegawaianStatusPegawaiController;
 use App\Http\Controllers\Kepegawaian\UsulanJabatanController as KepegawaianUsulanJabatanController;
 use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\Pegawai\PengaduanController as PegawaiPengaduanController;
+use App\Http\Controllers\Pegawai\PengajuanGradeController as PegawaiPengajuanGradeController;
 use App\Http\Controllers\Pegawai\ProfilController as PegawaiProfilController;
 use App\Http\Controllers\Pegawai\SlipController as PegawaiSlipController;
 use App\Http\Controllers\PenanggungJawab\ApprovalPresensiController;
+use App\Http\Controllers\PeraturanController;
 use App\Http\Controllers\PjUnit\HukumanDisiplinController as PjHukumanDisiplinController;
 use App\Http\Controllers\PjUnit\PjUnitController;
 use App\Http\Controllers\PjUnit\PresensiApprovalController as PjPresensiApprovalController;
 use App\Http\Controllers\PjUnit\UsulanJabatanController;
+use App\Http\Controllers\PushController;
 use App\Http\Controllers\UptRemunerasi\AmprahUniversitasController as UptAmprahUniversitasController;
 use App\Http\Controllers\UptRemunerasi\AuditLogController as UptAuditLogController;
 use App\Http\Controllers\UptRemunerasi\DashboardController as UptDashboardController;
@@ -44,7 +48,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::get('/ping', fn () => ['status' => 'ok']);
 
 // Protected routes
@@ -57,9 +61,19 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Notifikasi Terpadu (Semua Role)
     Route::get('/notifikasi', [NotifikasiController::class, 'index']);
+    Route::get('/notifikasi/ringkas', [NotifikasiController::class, 'ringkas']);
     Route::patch('/notifikasi/baca-semua', [NotifikasiController::class, 'markAllAsRead']);
     Route::patch('/notifikasi/{id}/baca', [NotifikasiController::class, 'markAsRead']);
     Route::delete('/notifikasi/{id}', [NotifikasiController::class, 'destroy']);
+
+    // Web Push: langganan notifikasi perangkat (Semua Role)
+    Route::get('/push/kunci', [PushController::class, 'kunci']);
+    Route::post('/push/langganan', [PushController::class, 'simpan']);
+    Route::delete('/push/langganan', [PushController::class, 'hapus']);
+    Route::post('/push/uji', [PushController::class, 'uji'])->middleware('throttle:5,1');
+
+    // Peraturan Remunerasi P1 (Semua Role, hanya baca)
+    Route::get('/peraturan', [PeraturanController::class, 'index']);
 
     // ========================================================
     // ROLE PEGAWAI (PORTAL MANDIRI)
@@ -83,6 +97,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/pengaduan/{id}/lampiran', [PegawaiPengaduanController::class, 'downloadLampiran']);
         Route::post('/pengaduan/{id}/tanggapan', [PegawaiPengaduanController::class, 'storeTanggapan']);
         Route::post('/pengaduan/{id}/pesan', [PegawaiPengaduanController::class, 'storeTanggapan']);
+
+        // Pengajuan Kenaikan Grade sesuai Jabatan (Pegawai → Kepegawaian → PJ Unit)
+        Route::get('/kenaikan-grade', [PegawaiPengajuanGradeController::class, 'index']);
+        Route::post('/kenaikan-grade', [PegawaiPengajuanGradeController::class, 'store']);
+        Route::post('/kenaikan-grade/{id}/batal', [PegawaiPengajuanGradeController::class, 'batal'])->whereNumber('id');
+        Route::get('/kenaikan-grade/{id}/dokumen/{dokumenId}', [PegawaiPengajuanGradeController::class, 'dokumen'])->whereNumber(['id', 'dokumenId']);
     });
 
     // ========================================================
@@ -144,6 +164,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/presensi/{report_id}', [KepegawaianImporPresensiController::class, 'hapusRekap'])->middleware('presensi.lock');
 
         // L5 & L6 (FR-04, FR-05, NFR-11): Usulan Perubahan Jabatan/Grade & Unggah Dokumen SK/SPMT PDF maks. 5 MB
+        // Antrean Pengajuan Kenaikan Grade dari Pegawai
+        Route::get('/pengajuan-grade', [KepegawaianPengajuanGradeController::class, 'index']);
+        Route::get('/pengajuan-grade/{id}', [KepegawaianPengajuanGradeController::class, 'show'])->whereNumber('id');
+        Route::post('/pengajuan-grade/{id}/teruskan', [KepegawaianPengajuanGradeController::class, 'teruskan'])->whereNumber('id');
+        Route::post('/pengajuan-grade/{id}/tolak', [KepegawaianPengajuanGradeController::class, 'tolak'])->whereNumber('id');
+        Route::get('/pengajuan-grade/{id}/dokumen/{dokumenId}', [KepegawaianPengajuanGradeController::class, 'dokumen'])->whereNumber(['id', 'dokumenId']);
+
         Route::get('/usulan', [KepegawaianUsulanJabatanController::class, 'index']);
         Route::post('/usulan', [KepegawaianUsulanJabatanController::class, 'store']);
         Route::get('/usulan/{id}', [KepegawaianUsulanJabatanController::class, 'show']);

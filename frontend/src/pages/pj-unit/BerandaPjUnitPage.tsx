@@ -43,7 +43,7 @@ export default function BerandaPjUnitPage() {
 
   const KARTU: [string, string, string, LucideIcon][] = [
     ["Jumlah Pegawai Aktif", String(dash?.statistik?.pegawai_aktif ?? 0), `Unit ${unitNama}`, Users],
-    ["Menunggu Approval Presensi", String(menungguCount), menungguCount > 0 ? "Perlu persetujuan pimpinan" : "Semua presensi disetujui", CheckCircle2],
+    ["Menunggu Persetujuan PJ Unit (Presensi)", String(menungguCount), menungguCount > 0 ? "Diajukan Kepegawaian, perlu persetujuan Anda" : "Semua rekap presensi telah diputuskan PJ Unit", CheckCircle2],
     ["Proses Perubahan Jabatan", String(dash?.statistik?.usulan_proses ?? 0), "Usulan dalam proses", GitCompareArrows],
     ["Total P1 Setelah Potongan", dash?.statistik?.total_bruto ? rupiah(dash.statistik.total_bruto) : "Rp 0", `Estimasi ${periodeTerkini}`, Wallet],
   ]
