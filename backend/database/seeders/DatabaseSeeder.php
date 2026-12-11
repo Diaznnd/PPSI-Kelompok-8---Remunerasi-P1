@@ -20,7 +20,6 @@ class DatabaseSeeder extends Seeder
             MasterGradeJabatanSeeder::class,
             DataUjiFiktif50PegawaiSeeder::class, // Sudah buat pegawai + akun lengkap
             AkunSeeder::class, // Hanya buat akun Verifikator & UPT
-            // KepegawaianSeeder::class, // Skip - hanya untuk testing engine
         ]);
     }
 }

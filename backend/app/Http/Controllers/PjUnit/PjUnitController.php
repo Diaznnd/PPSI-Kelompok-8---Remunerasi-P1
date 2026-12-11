@@ -4,15 +4,12 @@ namespace App\Http\Controllers\PjUnit;
 
 use App\Exports\RekapitulasiPenguranganExport;
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Kepegawaian\PengaduanKepegawaianController;
 use App\Models\Akun;
 use App\Models\Amprah;
 use App\Models\HasilPerhitungan;
 use App\Models\HukumanDisiplin;
-use App\Models\ParameterRemunerasi;
 use App\Models\Pegawai;
 use App\Models\PengajuanP1;
-use App\Models\PresensiBulanan;
 use App\Models\PresensiReport;
 use App\Models\RoleUnit;
 use App\Models\UnitKerja;
@@ -20,7 +17,6 @@ use App\Models\UsulanJabatan;
 use App\Services\AmprahDokumenService;
 use App\Services\PeriodeLockService;
 use App\Services\RincianHasilPerhitungan;
-use App\Services\StatusKepegawaianService;
 use App\Services\TunggakanPeriodeService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
@@ -623,186 +619,6 @@ class PjUnitController extends Controller
         return response()->json([
             'message' => 'Akses ditolak: Peran Penanggung Jawab Remunerasi bersifat hanya-baca (Read-Only) dan tidak memiliki hak untuk menambah, mengubah, atau menghapus data maupun hasil perhitungan (FR-18, FR-19, FR-20).',
         ], 403);
-    }
-
-    /**
-     * L11: Uji silang engine D8 (Perhitungan P1) vs sampel L0 (10 pegawai sampel manual),
-     * serta verifikasi Total Amprah == Jumlah Bruto seluruh pegawai pada unit dan periode tersebut (FR-35).
-     */
-    public function ujiSilangEngineP1(Request $request): JsonResponse
-    {
-        $periode = $request->query('periode', '2026-10');
-        $fti = UnitKerja::where('nama', 'Fakultas Teknologi Informasi')->firstOrFail();
-
-        // 1. Ambil data acuan manual L0 (10 pegawai sampel)
-        $acuanController = new PengaduanKepegawaianController;
-        $acuanData = $acuanController->acuanUjiP1()->getData(true);
-        $sampelManual = collect($acuanData['data'])->keyBy('NIP');
-
-        // 2. Jalankan logika Engine D8 untuk ke-10 pegawai sampel aktif FTI
-        $pir = (float) (ParameterRemunerasi::where('kode', 'PIR')->value('nilai') ?? 3000);
-        $persenP1 = (float) (ParameterRemunerasi::where('kode', 'PERSEN_P1')->value('nilai') ?? 40);
-
-        $pengajuan = PengajuanP1::firstOrCreate(
-            ['unit_id' => $fti->id, 'periode' => $periode],
-            [
-                'nomor_pengajuan' => 'P1-FTI-'.$periode,
-                'pengajuan_ke' => 1,
-                'status' => 'selesai',
-            ]
-        );
-
-        $perbandingan = [];
-        $semuaCocok = true;
-
-        foreach ($sampelManual as $nip => $manual) {
-            $p = Pegawai::with(['usulanJabatanTerakhir.jabatan.grade'])->where('NIP', $nip)->firstOrFail();
-            $usulan = $p->usulanJabatanTerakhir;
-            $nilaiJabatan = (float) ($usulan?->jabatan?->grade?->nilai ?? 5232000);
-            $p1Gross = round(($nilaiJabatan * $persenP1) / 100);
-
-            $persenStatus = (float) StatusKepegawaianService::persenP1($p);
-            $deskripsiStatus = StatusKepegawaianService::label($p);
-
-            $p1Base = round(($p1Gross * $persenStatus) / 100);
-
-            $presensi = PresensiBulanan::where('NIP', $p->NIP)
-                ->whereHas('presensiReport', fn ($q) => $q->where('periode', $periode))
-                ->latest('id')
-                ->first() ?? PresensiBulanan::where('NIP', $p->NIP)->latest('id')->first();
-
-            $hariKerja = $presensi && (float) $presensi->hari_kerja > 0 ? (float) $presensi->hari_kerja : 22;
-            $cutiSakit = $presensi ? (float) $presensi->cuti_sakit : 0;
-            $cutiBersalin12 = $presensi ? (float) $presensi->cuti_bersalin_1_2 : 0;
-            $cutiBersalin3 = $presensi ? (float) $presensi->cuti_bersalin_3 : 0;
-            $cutiBersalin4 = $presensi ? (float) $presensi->cuti_bersalin_4_plus : 0;
-            $cutiPenting = $presensi ? (float) $presensi->cuti_alasan_penting : 0;
-            $cutiBesar = $presensi ? (float) $presensi->cuti_besar : 0;
-            $alfa = $presensi ? (float) ($presensi->alfa > 0 ? $presensi->alfa : $presensi->tidak_hadir) : 0;
-
-            $totalFisik = $cutiSakit + $cutiBersalin12 + $cutiBersalin3 + $cutiBersalin4 + $cutiPenting + $cutiBesar + $alfa;
-            $persenFisik = ($hariKerja > 0) ? ($totalFisik / $hariKerja) * 100 : 0;
-            $remNol = $persenFisik > 50;
-
-            $persenPotongHadir = $cutiSakit + $cutiBersalin12 + ($cutiBersalin3 * 2) + ($cutiBersalin4 * 3) + ($cutiPenting * 3) + ($cutiBesar * 1.5) + ($alfa * 5);
-
-            $hukdis = HukumanDisiplin::terberatUntukPeriode($p->NIP, $periode);
-            $persenHukdis = $hukdis ? $hukdis->persenPotongan(['ringan' => 0, 'sedang' => 25, 'berat' => 100]) : 0.0;
-
-            if ($remNol) {
-                $penguranganRp = $p1Base;
-                $potonganDisiplinRp = 0.0;
-                $p1Bruto = 0.0;
-                $alasanNol = 'Ketidakhadiran fisik di atas 50% hari kerja ('.round($persenFisik, 1).'%)';
-            } else {
-                $penguranganRp = round(($p1Base * $persenPotongHadir) / 100);
-                $potonganDisiplinRp = round(($p1Base * $persenHukdis) / 100);
-                $p1Bruto = max(0, $p1Base - $penguranganRp - $potonganDisiplinRp);
-                $alasanNol = null;
-            }
-
-            HasilPerhitungan::updateOrCreate(
-                [
-                    'NIP' => $p->NIP,
-                    'periode' => $periode,
-                ],
-                [
-                    'pengajuan_id' => $pengajuan->id,
-                    'usulan_jabatan_id' => $usulan?->id,
-                    'presensi_bulanan_id' => $presensi?->id,
-                    'hukuman_id' => $hukdis?->id,
-                    'kelompok_amprah' => $p->jenis === 'Dosen' ? 'Dosen' : 'Tenaga Kependidikan',
-                    'nilai_jabatan' => $nilaiJabatan,
-                    'pir' => $pir,
-                    'persen_p1' => $persenP1,
-                    'p1_gross' => $p1Gross,
-                    'persen_status' => $persenStatus,
-                    'p1_pertimbang' => $p1Base,
-                    'pengurangan_rp' => $penguranganRp,
-                    'pengali_status' => $deskripsiStatus,
-                    'persen_potongan_hadir' => $persenPotongHadir,
-                    'persen_hukdis' => $persenHukdis,
-                    'total_persen_potongan' => $persenPotongHadir + $persenHukdis,
-                    'alasan_nol' => $alasanNol,
-                    'p1_setelah_potongan' => $p1Bruto,
-                ]
-            );
-
-            $selisihBruto = (float) $p1Bruto - (float) $manual['p1_bruto'];
-            $cocok = ($selisihBruto == 0);
-
-            if (! $cocok) {
-                $semuaCocok = false;
-            }
-
-            $perbandingan[] = [
-                'NIP' => $nip,
-                'nama' => $p->nama,
-                'manual_l0' => [
-                    'p1_gross' => (float) $manual['p1_gross_40'],
-                    'p1_pertimbang' => (float) $manual['p1_pertimbang'],
-                    'potongan_hadir_rp' => (float) $manual['potongan_hadir_rp'],
-                    'potongan_hukdis_rp' => (float) $manual['potongan_hukdis_rp'],
-                    'p1_bruto' => (float) $manual['p1_bruto'],
-                ],
-                'engine_d8' => [
-                    'p1_gross' => (float) $p1Gross,
-                    'p1_pertimbang' => (float) $p1Base,
-                    'potongan_hadir_rp' => (float) $penguranganRp,
-                    'potongan_hukdis_rp' => (float) $potonganDisiplinRp,
-                    'p1_bruto' => (float) $p1Bruto,
-                ],
-                'selisih_bruto' => $selisihBruto,
-                'cocok' => $cocok,
-            ];
-        }
-
-        // 3. Verifikasi Total Amprah == Jumlah Bruto seluruh pegawai pada unit & periode (FR-35 & L11)
-        $hasilUnit = HasilPerhitungan::whereHas('pegawai', fn ($q) => $q->where('unit_id', $fti->id)->where('aktif', true))
-            ->where('periode', $periode)
-            ->whereIn('NIP', $sampelManual->keys())
-            ->get();
-
-        $jumlahBrutoUnit = (float) $hasilUnit->sum('p1_setelah_potongan');
-
-        $amprahUnit = Amprah::updateOrCreate(
-            [
-                'pengajuan_id' => $pengajuan->id,
-                'nomor_amprah' => 'AMP202610FTI001',
-            ],
-            [
-                'kelompok' => 'Seluruh Pegawai FTI',
-                'status' => 'terbit',
-                'jumlah_pegawai' => $hasilUnit->count(),
-                'total_bruto' => $jumlahBrutoUnit,
-                'tanggal_terbit' => now(),
-                'psk_nama' => 'Prof. Dr. Ir. Dekan FTI',
-                'psk_nip' => '197505102000031001',
-                'bendahara_nama' => 'Ahmad Bendahara, S.E.',
-                'bendahara_nip' => '198204152008011002',
-            ]
-        );
-
-        $pengajuan->update([
-            'total_remunerasi' => (float) $hasilUnit->sum('p1_pertimbang'),
-            'total_pengurangan' => (float) $hasilUnit->sum('pengurangan_rp'),
-            'total_bruto' => $jumlahBrutoUnit,
-        ]);
-
-        return response()->json([
-            'kode_tugas' => 'L11',
-            'judul' => 'Uji Silang Engine D8 vs Sampel Manual L0 & Verifikasi Total Amprah',
-            'periode' => $periode,
-            'unit' => $fti->nama,
-            'total_sampel_diuji' => count($perbandingan),
-            'seluruh_sampel_cocok' => $semuaCocok,
-            'verifikasi_amprah' => [
-                'nomor_amprah' => $amprahUnit->nomor_amprah,
-                'jumlah_pegawai' => (int) $amprahUnit->jumlah_pegawai,
-                'total_bruto_amprah' => (float) $amprahUnit->total_bruto,
-            ],
-            'perbandingan_per_pegawai' => $perbandingan,
-        ]);
     }
 
     /**

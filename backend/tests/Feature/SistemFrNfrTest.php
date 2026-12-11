@@ -170,8 +170,10 @@ class SistemFrNfrTest extends TestCase
 
     public function test_fr43_pegawai_hanya_bisa_melihat_slip_miliknya(): void
     {
-        $slipOrangLain = HasilPerhitungan::whereNotNull('NIP')->firstOrFail();
-        $akun = Akun::where('peran', 'pegawai')->where('NIP', '!=', $slipOrangLain->NIP)->whereNotNull('NIP')->firstOrFail();
+        // Buat slip sendiri: database CI (migrate --seed) belum berisi hasil perhitungan.
+        $akun = Akun::where('peran', 'pegawai')->whereNotNull('NIP')->firstOrFail();
+        $nipLain = Pegawai::where('NIP', '!=', $akun->NIP)->value('NIP');
+        $slipOrangLain = HasilPerhitungan::create(['NIP' => $nipLain, 'periode' => '2026-10']);
         Sanctum::actingAs($akun);
 
         $this->getJson('/api/pegawai/slip')->assertOk();

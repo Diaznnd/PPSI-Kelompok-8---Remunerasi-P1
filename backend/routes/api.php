@@ -109,10 +109,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // ROLE KEPEGAWAIAN (L0-L6: PEGAWAI, HUKDIS, PRESENSI, USULAN, DOKUMEN, PENGADUAN)
     // ========================================================
     Route::prefix('kepegawaian')->middleware('peran:kepegawaian')->group(function () {
-        // Dashboard, L0 Acuan Hitung Manual 10 Pegawai Sampel, & L11 Uji Silang Engine P1
+        // Dashboard & L0 Acuan Hitung Manual 10 Pegawai Sampel
         Route::get('/dashboard', [KepegawaianUsulanJabatanController::class, 'dashboard']);
         Route::get('/acuan-uji-p1', [KepegawaianPengaduanController::class, 'acuanUjiP1']);
-        Route::get('/uji-silang-p1', [PjUnitController::class, 'ujiSilangEngineP1']);
 
         // L1 (FR-03): CRUD Data Pegawai, Tolak NIP Ganda, Nonaktifkan/Aktifkan, Status Tugas Belajar
         Route::get('/pegawai', [KepegawaianStatusPegawaiController::class, 'index']);
@@ -208,7 +207,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/lembar-verifikasi/{id}/pdf', [PjUnitController::class, 'exportLembarVerifikasiPdf']);
         Route::get('/rekapitulasi', [PjUnitController::class, 'rekapitulasi']);     // L9 (FR-19)
         Route::get('/rekapitulasi/export', [PjUnitController::class, 'exportRekapitulasi']);
-        Route::get('/uji-silang-p1', [PjUnitController::class, 'ujiSilangEngineP1']); // L11
 
         // Approval Rekap Absensi (OLD - keeping for backward compatibility)
         Route::get('/approval-presensi', [ApprovalPresensiController::class, 'index']);
