@@ -214,12 +214,12 @@ export default function JejakAuditUPTPage() {
       cell: (item) => (
         <Badge
           variant="outline"
-          className={`max-w-56 whitespace-normal text-left text-[11px] font-medium ${aksiBadgeStyle(item.aksi)}`}
+          className={`h-auto max-w-72 whitespace-normal rounded-md px-2.5 py-1 text-left text-[11px] font-medium leading-snug ${aksiBadgeStyle(item.aksi)}`}
         >
           {item.aksi}
         </Badge>
       ),
-      className: "w-56",
+      className: "min-w-64",
     },
     {
       header: "Objek",
