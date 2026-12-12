@@ -239,6 +239,13 @@ class PengajuanGradeController extends Controller
         $this->layanan->catatJejak($usulan, 'Dibatalkan Pegawai', "{$pegawai->nama} (Pegawai)");
         $usulan->save();
 
+        NotifikasiService::kirimKeRole(
+            'kepegawaian',
+            (int) $pegawai->unit_id,
+            'Pengajuan Pegawai Dibatalkan',
+            "{$pegawai->nama} ({$pegawai->NIP}) membatalkan pengajuan jabatan/grade (SK {$usulan->nomor_sk})."
+        );
+
         return response()->json(['message' => 'Pengajuan dibatalkan.', 'data' => $this->layanan->format($usulan)]);
     }
 

@@ -162,10 +162,10 @@ export default function TanggapiPengaduanPage() {
         desc={`${a.nama} • Periode ${a.periode} • masuk ${a.masuk}`}
         action={
           <div className="flex flex-wrap items-center gap-1.5">
+            <HasilPengaduanBadge status={a.status} koreksiDiterapkan={a.koreksi_diterapkan} adaTanggal={!!a.tanggal_absensi} />
             <Badge variant="outline" className={warnaAduan[a.status]}>
               {a.status}
             </Badge>
-            <HasilPengaduanBadge status={a.status} koreksiDiterapkan={a.koreksi_diterapkan} adaTanggal={!!a.tanggal_absensi} />
           </div>
         }
       />
@@ -173,12 +173,16 @@ export default function TanggapiPengaduanPage() {
       <div className="space-y-5">
         <Panel>
           <Stepper
-            steps={["Diajukan pegawai", "Diagnosis kepegawaian unit", "Selesai"]}
+            steps={[
+              "Diajukan pegawai",
+              "Diagnosis kepegawaian unit",
+              terbuka || !a.tanggal_absensi ? "Selesai" : a.koreksi_diterapkan ? "Selesai · Absensi dikoreksi" : "Selesai · Tanpa koreksi",
+            ]}
             done={done}
             notes={{
               0: <Sub t={a.masuk} />,
               1: <Sub t="Bidang Kepegawaian" />,
-              2: <Sub t="Tanggapan ke pegawai" />,
+              2: <Sub t={terbuka || !a.tanggal_absensi ? "Tanggapan ke pegawai" : a.koreksi_diterapkan ? "Absensi harian diperbaiki" : "Absensi harian tidak diubah"} />,
             }}
           />
         </Panel>

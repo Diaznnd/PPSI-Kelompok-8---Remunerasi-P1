@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
+  CircleMinus,
   Clock,
   ExternalLink,
   FileText,
@@ -129,8 +130,9 @@ export default function PengaduanDetailPage() {
           <p className="mt-0.5 text-xs text-muted-foreground">Progres penanganan tiket oleh petugas.</p>
           <ol className="mt-5">
             {timeline.map((l: any, i: number) => {
-              const done = i < timeline.length - 1
-              const current = i === timeline.length - 1
+              const done = selesai || i < timeline.length - 1
+              const current = !selesai && i === timeline.length - 1
+              const hasil: string | undefined = l.Hasil
               return (
                 <li key={l.IDRiwayat} className="relative flex gap-3 pb-6 last:pb-0">
                   {i < timeline.length - 1 && (
@@ -140,15 +142,33 @@ export default function PengaduanDetailPage() {
                     className={cn(
                       "z-10 flex size-7 shrink-0 items-center justify-center rounded-full border-2",
                       done &&
+                        !hasil &&
                         "border-slate-700 bg-slate-700 text-white dark:border-slate-300 dark:bg-slate-300 dark:text-slate-900",
+                      hasil === "dikoreksi" && "border-emerald-600 bg-emerald-600 text-white",
+                      hasil === "tanpa_koreksi" && "border-orange-600 bg-orange-600 text-white",
                       current && "border-slate-700 bg-card text-slate-700 dark:border-slate-300 dark:text-slate-300",
                       !done && !current && "border-border bg-card text-muted-foreground"
                     )}
                   >
-                    {done ? <Check className="size-3.5" /> : current ? <Clock className="size-3.5" /> : null}
+                    {hasil === "tanpa_koreksi" ? (
+                      <CircleMinus className="size-3.5" />
+                    ) : done ? (
+                      <Check className="size-3.5" />
+                    ) : current ? (
+                      <Clock className="size-3.5" />
+                    ) : null}
                   </span>
                   <div className={cn(!done && !current && "opacity-60")}>
-                    <p className="text-sm font-semibold leading-tight text-foreground">{l.Status}</p>
+                    <p
+                      className={cn(
+                        "text-sm font-semibold leading-tight text-foreground",
+                        hasil === "dikoreksi" && "text-emerald-700 dark:text-emerald-400",
+                        hasil === "tanpa_koreksi" && "text-orange-700 dark:text-orange-400"
+                      )}
+                    >
+                      {l.Status}
+                    </p>
+                    {l.Keterangan && <p className="mt-1 text-xs leading-snug text-foreground/80">{l.Keterangan}</p>}
                     <p className="mt-1 text-[11px] text-muted-foreground">
                       {new Date(l.TanggalStatus).toLocaleString("id-ID")}
                       <br />
@@ -176,8 +196,8 @@ export default function PengaduanDetailPage() {
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-1.5">
-                <StatusBadge status={p.StatusPengaduan} />
                 <HasilPengaduanBadge status={p.StatusPengaduan} koreksiDiterapkan={p.koreksi_diterapkan} adaTanggal={!!p.tanggal_absensi} />
+                <StatusBadge status={p.StatusPengaduan} />
               </div>
             </div>
 

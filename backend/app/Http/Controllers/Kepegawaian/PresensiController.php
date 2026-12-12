@@ -1823,6 +1823,12 @@ class PresensiController extends Controller
 
         $presensi->load('pegawai');
 
+        NotifikasiService::kirimKePegawai(
+            $pegawai->NIP,
+            'Rekap Presensi Anda Dikoreksi Kepegawaian',
+            'Ringkasan rekap presensi Anda dikoreksi oleh Bidang Kepegawaian. Alasan: '.trim($validated['alasan'])
+        );
+
         return response()->json([
             'message' => "Koreksi presensi pegawai {$pegawai->nama} berhasil disimpan.",
             'data' => $this->formatBarisPresensi($presensi, []),
@@ -1866,6 +1872,14 @@ class PresensiController extends Controller
         );
 
         $presensi->refresh()->load('pegawai');
+
+        $tanggalLabel = Carbon::createFromFormat('Y-m-d', $validated['tanggal'])->locale('id')->translatedFormat('l, j F Y');
+        NotifikasiService::kirimKePegawai(
+            $presensi->NIP,
+            'Absensi Anda Dikoreksi Kepegawaian',
+            "Absensi tanggal {$tanggalLabel} diubah menjadi ".PresensiHarianService::STATUS[$validated['status']]
+                .' oleh Bidang Kepegawaian. Alasan: '.trim($validated['alasan'])
+        );
 
         return response()->json([
             'message' => "Absensi harian {$presensi->pegawai?->nama} berhasil dikoreksi dan ringkasan rekap diperbarui.",

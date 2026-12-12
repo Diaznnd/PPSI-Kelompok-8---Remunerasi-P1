@@ -316,6 +316,13 @@ class HukumanDisiplinController extends Controller
                 ? "Hukuman disiplin {$hukuman->nomor_sk} atas {$hukuman->pegawai?->nama} disetujui PJ Unit dan berlaku dalam perhitungan P1."
                 : "Hukuman disiplin {$hukuman->nomor_sk} atas {$hukuman->pegawai?->nama} ditolak PJ Unit: {$catatan}"
         );
+        if ($disetujui) {
+            NotifikasiService::kirimKePegawai(
+                $hukuman->NIP,
+                'Hukuman Disiplin Berlaku',
+                "Hukuman disiplin ({$hukuman->jenis}, SK {$hukuman->nomor_sk}) atas nama Anda telah disahkan PJ Unit dan diperhitungkan dalam P1 selama masa berlakunya."
+            );
+        }
 
         return response()->json([
             'message' => $disetujui

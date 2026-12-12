@@ -1,20 +1,20 @@
 import { useOutletContext } from "react-router-dom"
 import { BookOpen, CalendarCheck2, FileText, Gauge, MessageSquare, TrendingUp } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
-import PortalShell from "@/layouts/PortalShell"
+import PortalShell, { type NavItem } from "@/layouts/PortalShell"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
 import { NotificationBell } from "@/components/NotificationBell"
 import { getPeriodeSekarang } from "@/lib/periode"
 
 const PERIODE_AKTIF = getPeriodeSekarang().label
 
-const NAV = [
+const NAV: NavItem[] = [
   { to: "/pegawai/dashboard", label: "Beranda", icon: Gauge },
-  { to: "/pegawai/presensi", label: "Rekap Absensi", icon: CalendarCheck2 },
-  { to: "/pegawai/slip", label: "Slip P1", icon: FileText },
-  { to: "/pegawai/pengaduan", label: "Pengaduan", icon: MessageSquare },
-  { to: "/pegawai/kenaikan-grade", label: "Jabatan & Grade", icon: TrendingUp },
-  { to: "/pegawai/peraturan", label: "Peraturan P1", icon: BookOpen },
+  { to: "/pegawai/presensi", label: "Rekap Absensi", icon: CalendarCheck2, grup: "KEHADIRAN" },
+  { to: "/pegawai/pengaduan", label: "Pengaduan Absensi", icon: MessageSquare, grup: "KEHADIRAN" },
+  { to: "/pegawai/slip", label: "Slip P1", icon: FileText, grup: "REMUNERASI P1" },
+  { to: "/pegawai/kenaikan-grade", label: "Jabatan & Grade", icon: TrendingUp, grup: "KEPEGAWAIAN" },
+  { to: "/pegawai/peraturan", label: "Peraturan P1", icon: BookOpen, grup: "REFERENSI" },
 ]
 
 // eslint-disable-next-line react-refresh/only-export-components

@@ -66,8 +66,8 @@ export default function PengaduanKepegawaianPage() {
                     <td className="px-4 py-3">{a.periode}</td><td className="px-4 py-3">{a.masuk}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline" className={warnaAduan[a.status]}>{a.status}</Badge>
                         <HasilPengaduanBadge status={a.status} koreksiDiterapkan={a.koreksi_diterapkan} adaTanggal={!!a.tanggal_absensi} />
+                        <Badge variant="outline" className={warnaAduan[a.status]}>{a.status}</Badge>
                       </div>
                     </td>
                     <td className="px-4 py-3 font-semibold text-primary"><Link to={`/kepegawaian/pengaduan/${a.id}`} className={aksiLunak("primary")}>{a.status === "Diajukan" ? "Tanggapi" : "Lihat"}</Link></td>

@@ -121,6 +121,7 @@ class PresensiApprovalController extends Controller
                 'Presensi Siap Dihitung (P1)',
                 "Rekap presensi periode {$periodeLabel} telah disetujui PJ Unit dan siap digunakan untuk perhitungan P1."
             );
+            NotifikasiService::kirimRekapDisetujuiKePegawai($report);
         }
 
         return response()->json([
