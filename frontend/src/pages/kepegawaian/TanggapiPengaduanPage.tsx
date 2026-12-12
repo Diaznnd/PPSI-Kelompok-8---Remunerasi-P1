@@ -12,6 +12,7 @@ import { kepegawaianService } from "@/services/kepegawaianService"
 import { api } from "@/lib/api"
 import { STATUS_HARIAN, labelStatusHarian } from "@/lib/absensiHarian"
 import { Input } from "@/components/ui/input"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 type RiwayatAduan = { id: number; tipe: string; dari: string; waktu?: string | null; isi: string; lampiran_url?: string | null }
 
@@ -30,6 +31,9 @@ export default function TanggapiPengaduanPage() {
   const [statusKoreksi, setStatusKoreksi] = useState("")
   const [jamMasuk, setJamMasuk] = useState("")
   const [jamPulang, setJamPulang] = useState("")
+  const [konfirmasiBatalRekap, setKonfirmasiBatalRekap] = useState(false)
+  const [membatalkanRekap, setMembatalkanRekap] = useState(false)
+  const [muatUlang, setMuatUlang] = useState(0)
 
   useEffect(() => {
     if (!id) {
@@ -49,7 +53,7 @@ export default function TanggapiPengaduanPage() {
         setA(null)
       })
       .finally(() => setLoading(false))
-  }, [id])
+  }, [id, muatUlang])
 
   async function bukaLampiran() {
     if (!a || openingFile) return
@@ -94,6 +98,23 @@ export default function TanggapiPengaduanPage() {
   const adaKoreksi = !!a.tanggal_absensi
   const rekapTerkunci = ["menunggu_approval", "diajukan", "disetujui"].includes(String(presensi?.status_approval ?? ""))
   const akanTerapkan = adaKoreksi && terapkan && !rekapTerkunci
+  // Rekap yang masih menunggu PJ Unit bisa ditarik kembali; yang sudah disetujui tidak
+  const bisaBatalkanRekap = ["menunggu_approval", "diajukan"].includes(String(presensi?.status_approval ?? ""))
+  const periodeRekap = String(presensi?.periode ?? a.periode ?? "")
+
+  async function batalkanPengajuanRekap() {
+    setMembatalkanRekap(true)
+    try {
+      const res = await kepegawaianService.batalkanApprovalPresensi(periodeRekap)
+      toast.success(res?.message || "Pengajuan rekap dibatalkan. Koreksi absensi sekarang dapat diterapkan.")
+      setKonfirmasiBatalRekap(false)
+      setMuatUlang((n) => n + 1)
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Gagal membatalkan pengajuan rekap absensi.")
+    } finally {
+      setMembatalkanRekap(false)
+    }
+  }
   const statusSaatIni = presensi?.status_harian_saat_ini
 
   async function kirim() {
@@ -325,11 +346,26 @@ export default function TanggapiPengaduanPage() {
 
             {terbuka && (
               rekapTerkunci ? (
-                <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
-                  <Info className="mt-0.5 size-4 shrink-0" />
-                  <p>
-                    Rekap absensi sedang diajukan ke / sudah disetujui PJ Unit sehingga absensi harian tidak dapat dikoreksi. Batalkan pengajuan rekap di menu <strong>Presensi &amp; Cuti/Izin</strong> bila koreksi masih diperlukan.
-                  </p>
+                <div className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 sm:flex-row sm:items-center dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+                  <div className="flex flex-1 gap-2">
+                    <Info className="mt-0.5 size-4 shrink-0" />
+                    <p>
+                      {bisaBatalkanRekap
+                        ? "Rekap absensi periode ini sedang menunggu persetujuan PJ Unit sehingga absensi harian terkunci. Batalkan pengajuan rekap agar koreksi dapat diterapkan, lalu ajukan kembali rekap ke PJ Unit setelah pengaduan selesai."
+                        : "Rekap absensi periode ini sudah disetujui PJ Unit sehingga absensi harian tidak dapat dikoreksi lagi. Pengaduan hanya dapat diselesaikan tanpa koreksi."}
+                    </p>
+                  </div>
+                  {bisaBatalkanRekap && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="shrink-0 border-amber-300 bg-white text-amber-900 hover:bg-amber-100 dark:bg-transparent dark:text-amber-200"
+                      onClick={() => setKonfirmasiBatalRekap(true)}
+                    >
+                      Batalkan Pengajuan Rekap
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-3 rounded-lg border p-3">
@@ -438,10 +474,39 @@ export default function TanggapiPengaduanPage() {
       {terbuka && (
         <div className="flex justify-end pt-4">
           <Button onClick={kirim} disabled={tanggapan.trim().length < 10 || saving}>
-            <Send className="mr-1.5 size-4" /> {saving ? "Mengirim..." : akanTerapkan ? "Terapkan Koreksi & Selesaikan" : "Kirim Tanggapan & Selesaikan"}
+            <Send className="mr-1.5 size-4" />{" "}
+            {saving
+              ? "Mengirim..."
+              : akanTerapkan
+                ? "Terapkan Koreksi & Selesaikan"
+                : adaKoreksi
+                  ? "Selesaikan Tanpa Koreksi"
+                  : "Kirim Tanggapan & Selesaikan"}
           </Button>
         </div>
       )}
+
+      <Dialog open={konfirmasiBatalRekap} onOpenChange={setKonfirmasiBatalRekap}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Batalkan Pengajuan Rekap Absensi?</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 text-xs text-muted-foreground">
+            <p>
+              Pengajuan rekap absensi <strong className="text-foreground">{periodeRekap}</strong> seluruh unit akan ditarik dari PJ Unit dan dikembalikan menjadi <strong>Draft</strong>.
+            </p>
+            <p>Setelah koreksi pengaduan diterapkan, ajukan kembali rekap ke PJ Unit melalui menu Presensi &amp; Cuti/Izin.</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setKonfirmasiBatalRekap(false)} disabled={membatalkanRekap}>
+              Kembali
+            </Button>
+            <Button onClick={batalkanPengajuanRekap} disabled={membatalkanRekap}>
+              {membatalkanRekap ? "Membatalkan..." : "Ya, Batalkan Pengajuan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
