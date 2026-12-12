@@ -215,6 +215,7 @@ class PengaduanKepegawaianController extends Controller
                 'dikoreksi' => (bool) ($presensi->dikoreksi ?? false),
                 'alasan_koreksi' => $presensi->alasan_koreksi,
                 'status_approval' => $presensi->presensiReport?->status_approval ?? 'draft',
+                'periode' => $presensi->presensiReport?->periode,
             ] : null,
             'hukuman_disiplin' => $hukuman->map(fn ($h) => [
                 'tingkat' => ucfirst(strtolower($h->tingkat ?? 'Ringan')),
@@ -332,7 +333,9 @@ class PengaduanKepegawaianController extends Controller
                 $pengaduan->NIP,
                 'Pengaduan Absensi Telah Diselesaikan',
                 "Pengaduan #{$pengaduan->id} ({$pengaduan->judul}) telah ditanggapi dan diselesaikan oleh Bidang Kepegawaian."
-                    .($pengaduan->koreksi_diterapkan ? ' Absensi harian Anda telah dikoreksi.' : '')
+                    .($pengaduan->koreksi_diterapkan
+                        ? ' Absensi harian Anda telah dikoreksi.'
+                        : ' Absensi harian tidak diubah; baca tanggapan untuk alasannya.')
             );
 
             return response()->json([

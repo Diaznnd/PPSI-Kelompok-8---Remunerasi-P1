@@ -54,6 +54,7 @@ interface PengaduanTanggal {
   tanggal_absensi?: string | null
   status: string
   status_diajukan_label?: string
+  koreksi_diterapkan?: boolean
 }
 
 const PENGADUAN_SELESAI = ["Selesai", "Ditolak"]
@@ -319,6 +320,13 @@ export default function PresensiSayaPage() {
                         <p className="font-medium text-foreground">Pengaduan untuk tanggal ini: {pengaduanTerpilih.status}</p>
                         {pengaduanTerpilih.status_diajukan_label && (
                           <p className="text-muted-foreground">Diajukan menjadi: {pengaduanTerpilih.status_diajukan_label}</p>
+                        )}
+                        {PENGADUAN_SELESAI.includes(pengaduanTerpilih.status) && (
+                          <p className={pengaduanTerpilih.koreksi_diterapkan ? "font-medium text-emerald-700 dark:text-emerald-400" : "font-medium text-amber-700 dark:text-amber-400"}>
+                            {pengaduanTerpilih.koreksi_diterapkan
+                              ? "Koreksi diterapkan: absensi tanggal ini sudah diperbaiki."
+                              : "Absensi tidak diubah. Baca tanggapan Kepegawaian untuk alasannya."}
+                          </p>
                         )}
                         <p className="mt-0.5 font-medium text-primary">Lihat pengaduan →</p>
                       </Link>
