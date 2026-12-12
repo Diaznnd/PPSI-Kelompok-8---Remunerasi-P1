@@ -4,7 +4,7 @@ import { GAYA_PENANDA, GAYA_STATUS, gayaStatus, susunKalender, type HariKalender
 import { cn } from "@/lib/utils"
 
 const NAMA_HARI = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
-const LEGENDA = ["H", "DL", "TD", "TL", "C", "I", "S", "A", "OFF"]
+const LEGENDA = ["H", "DL", "TL", "C", "I", "S", "A", "OFF"]
 
 /**
  * Kalender absensi harian satu pegawai untuk satu bulan absensi.

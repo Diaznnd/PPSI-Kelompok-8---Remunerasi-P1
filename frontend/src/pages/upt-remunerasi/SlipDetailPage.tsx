@@ -265,9 +265,9 @@ export default function SlipDetailPage() {
     <div className="space-y-6">
       <div>
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
-          className="px-0 text-xs gap-1.5"
+          className="gap-1.5 text-xs"
           onClick={() => navigate("/upt-remunerasi/slip")}
         >
           <ArrowLeft className="size-4" /> Kembali ke Daftar Slip P1

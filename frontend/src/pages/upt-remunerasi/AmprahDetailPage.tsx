@@ -95,7 +95,7 @@ export default function AmprahDetailPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Button variant="ghost" size="sm" className="gap-1.5 px-0 text-xs" onClick={() => navigate("/upt-remunerasi/amprah")}>
+        <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => navigate("/upt-remunerasi/amprah")}>
           <ArrowLeft className="size-4" /> Kembali ke Daftar Amprah
         </Button>
       </div>

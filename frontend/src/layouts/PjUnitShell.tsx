@@ -1,19 +1,19 @@
 import { BarChart3, BookOpen, CheckCircle2, FileText, Gauge, Gavel, History, Users, FileCheck } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
-import PortalShell from "@/layouts/PortalShell"
+import PortalShell, { type NavItem } from "@/layouts/PortalShell"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
 import { NotificationBell } from "@/components/NotificationBell"
 
-const NAV_PJUNIT = [
+const NAV_PJUNIT: NavItem[] = [
   { to: "/pj-unit/dashboard", label: "Beranda", icon: Gauge },
-  { to: "/pj-unit/approval-presensi", label: "Approval Rekap Absensi", icon: CheckCircle2 },
-  { to: "/pj-unit/usulan-jabatan", label: "Approval Usulan Jabatan", icon: FileCheck },
-  { to: "/pj-unit/hukuman-disiplin", label: "Approval Hukuman Disiplin", icon: Gavel },
-  { to: "/pj-unit/pegawai", label: "Data Pegawai dan Jabatan", icon: Users },
-  { to: "/pj-unit/status", label: "Status Pengajuan P1", icon: History },
-  { to: "/pj-unit/amprah", label: "Amprah", icon: FileText },
-  { to: "/pj-unit/rekapitulasi", label: "Rekapitulasi P1", icon: BarChart3 },
-  { to: "/pj-unit/peraturan", label: "Peraturan P1", icon: BookOpen },
+  { to: "/pj-unit/approval-presensi", label: "Rekap Absensi", icon: CheckCircle2, grup: "PERSETUJUAN (APPROVAL)" },
+  { to: "/pj-unit/usulan-jabatan", label: "Usulan Jabatan", icon: FileCheck, grup: "PERSETUJUAN (APPROVAL)" },
+  { to: "/pj-unit/hukuman-disiplin", label: "Hukuman Disiplin", icon: Gavel, grup: "PERSETUJUAN (APPROVAL)" },
+  { to: "/pj-unit/pegawai", label: "Data Pegawai dan Jabatan", icon: Users, grup: "DATA UNIT" },
+  { to: "/pj-unit/status", label: "Status Pengajuan P1", icon: History, grup: "PENGAJUAN & LAPORAN P1" },
+  { to: "/pj-unit/amprah", label: "Amprah", icon: FileText, grup: "PENGAJUAN & LAPORAN P1" },
+  { to: "/pj-unit/rekapitulasi", label: "Rekapitulasi P1", icon: BarChart3, grup: "PENGAJUAN & LAPORAN P1" },
+  { to: "/pj-unit/peraturan", label: "Peraturan P1", icon: BookOpen, grup: "REFERENSI" },
 ]
 
 export default function PjUnitShell() {

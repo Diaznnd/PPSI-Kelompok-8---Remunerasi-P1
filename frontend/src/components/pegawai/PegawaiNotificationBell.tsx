@@ -13,6 +13,7 @@ import {
 import { pegawaiService } from "@/services/pegawaiService"
 import { rupiah } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { aksiLunak } from "@/lib/aksi"
 
 type PegawaiNotif = {
   id: string
@@ -174,7 +175,7 @@ export function PegawaiNotificationBell() {
             <button
               type="button"
               onClick={markAllAsRead}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 hover:underline dark:text-slate-300"
+              className={aksiLunak("netral", "text-[11px]")}
             >
               <CheckCheck className="size-3" /> Tandai semua dibaca
             </button>

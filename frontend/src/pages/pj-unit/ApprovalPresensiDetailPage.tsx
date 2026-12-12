@@ -41,6 +41,8 @@ import {
   type KolomRekapHarian,
   type RekapHarian,
 } from "@/lib/absensiHarian"
+import { aksiLunak } from "@/lib/aksi"
+import { PilihanTampilan } from "@/components/PilihanTampilan"
 
 const JUDUL_KOLOM_REKAP: Record<KolomRekapHarian, string> = {
   H: "Hadir",
@@ -49,7 +51,7 @@ const JUDUL_KOLOM_REKAP: Record<KolomRekapHarian, string> = {
   C: "Cuti",
   I: "Izin",
   S: "Sakit",
-  A: "Alpa / Tidak Datang (TD)",
+  A: "Alpa (Tanpa Keterangan)",
   Libur: "Libur (Sabtu, Minggu, OFF)",
 }
 
@@ -262,7 +264,7 @@ export default function ApprovalPresensiDetailPage() {
   if (!report) {
     return (
       <div className="space-y-4 p-6">
-        <Link to="/pj-unit/approval-presensi" className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline">
+        <Link to="/pj-unit/approval-presensi" className={aksiLunak("primary", "text-xs")}>
           <ArrowLeft className="size-3.5" /> Kembali ke Approval Rekap Absensi
         </Link>
         <Card>
@@ -276,7 +278,7 @@ export default function ApprovalPresensiDetailPage() {
 
   return (
     <div className="space-y-6 pb-10">
-      <Link to="/pj-unit/approval-presensi" className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline">
+      <Link to="/pj-unit/approval-presensi" className={aksiLunak("primary", "text-xs")}>
         <ArrowLeft className="size-3.5" /> Kembali ke Daftar Approval Absensi
       </Link>
 
@@ -398,35 +400,16 @@ export default function ApprovalPresensiDetailPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               {dailyHeaders.length > 0 && (
-                <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("ringkasan")}
-                    className={`rounded-md px-3 py-1 font-medium transition-colors ${
-                      viewMode === "ringkasan" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Rekap Harian
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("harian")}
-                    className={`rounded-md px-3 py-1 font-medium transition-colors ${
-                      viewMode === "harian" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Rincian Harian (Sebulan)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("kalender")}
-                    className={`rounded-md px-3 py-1 font-medium transition-colors ${
-                      viewMode === "kalender" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Kalender per Pegawai
-                  </button>
-                </div>
+                <PilihanTampilan
+                  label="Tampilan rincian kehadiran"
+                  nilai={viewMode}
+                  onChange={setViewMode}
+                  opsi={[
+                    { nilai: "ringkasan", label: "Rekap Harian", ikon: "ringkasan", keterangan: "Jumlah hari per status untuk setiap pegawai" },
+                    { nilai: "harian", label: "Rincian Harian (Sebulan)", ikon: "harian", keterangan: "Status setiap tanggal dalam satu bulan" },
+                    { nilai: "kalender", label: "Kalender per Pegawai", ikon: "kalender", keterangan: "Kalender kehadiran satu pegawai" },
+                  ]}
+                />
               )}
               <div className="relative w-full sm:w-64">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
@@ -455,8 +438,11 @@ export default function ApprovalPresensiDetailPage() {
                           setNipKalender(row.nip)
                           setHariDipilih(null)
                         }}
-                        className={`w-full rounded-md px-2.5 py-2 text-left text-xs transition-colors ${
-                          barisKalender?.nip === row.nip ? "bg-primary/10 text-primary" : "hover:bg-muted"
+                        aria-pressed={barisKalender?.nip === row.nip}
+                        className={`w-full cursor-pointer rounded-lg border border-l-4 px-2.5 py-2 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          barisKalender?.nip === row.nip
+                            ? "border-primary border-l-primary bg-primary/10 text-primary shadow-xs"
+                            : "border-border border-l-transparent bg-card hover:border-primary/40 hover:bg-primary/5"
                         }`}
                       >
                         <p className="flex items-center justify-between gap-2">

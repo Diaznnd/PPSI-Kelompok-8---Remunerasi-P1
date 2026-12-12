@@ -11,6 +11,7 @@ import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { JENIS_USULAN } from "@/types/kepegawaian"
 import { kepegawaianService } from "@/services/kepegawaianService"
 import { rupiah } from "@/lib/format"
+import { aksiLunak } from "@/lib/aksi"
 
 interface PegawaiItem {
   nip: string
@@ -328,7 +329,7 @@ export default function BuatUsulanPage() {
 
   return (
     <>
-      <Link to={editId ? `/kepegawaian/usulan/${editId}` : "/kepegawaian/usulan"} className="mb-3 inline-flex items-center gap-1 text-xs text-primary hover:underline">
+      <Link to={editId ? `/kepegawaian/usulan/${editId}` : "/kepegawaian/usulan"} className={aksiLunak("primary", "mb-3 text-xs")}>
         <ArrowLeft className="size-3" /> Kembali <span className="text-muted-foreground">Usulan Jabatan/Grade</span>
       </Link>
       <PageHeading

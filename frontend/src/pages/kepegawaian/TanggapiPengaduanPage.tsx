@@ -6,13 +6,15 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { AreaTeks } from "@/components/kepegawaian/ui"
 import { Stepper } from "@/components/bendahara/Stepper"
-import { Field, PageHeading, Panel } from "@/components/pegawai/shared"
+import { Field, HasilPengaduanBadge, PageHeading, Panel } from "@/components/pegawai/shared"
 import { warnaAduan } from "@/components/kepegawaian/warna"
 import { kepegawaianService } from "@/services/kepegawaianService"
 import { api } from "@/lib/api"
-import { STATUS_HARIAN, labelStatusHarian } from "@/lib/absensiHarian"
+import { STATUS_HARIAN, labelStatusHarian, tampilSel } from "@/lib/absensiHarian"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { aksiLunak } from "@/lib/aksi"
+import { PilihanTampilan } from "@/components/PilihanTampilan"
 
 type RiwayatAduan = { id: number; tipe: string; dari: string; waktu?: string | null; isi: string; lampiran_url?: string | null }
 
@@ -151,7 +153,7 @@ export default function TanggapiPengaduanPage() {
     <>
       <Link
         to="/kepegawaian/pengaduan"
-        className="mb-3 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+        className={aksiLunak("primary", "mb-3 text-xs")}
       >
         <ArrowLeft className="size-3" /> Kembali <span className="text-muted-foreground">Pengaduan Absensi</span>
       </Link>
@@ -159,9 +161,12 @@ export default function TanggapiPengaduanPage() {
         title={`Pengaduan ${a.id}`}
         desc={`${a.nama} • Periode ${a.periode} • masuk ${a.masuk}`}
         action={
-          <Badge variant="outline" className={warnaAduan[a.status]}>
-            {a.status}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant="outline" className={warnaAduan[a.status]}>
+              {a.status}
+            </Badge>
+            <HasilPengaduanBadge status={a.status} koreksiDiterapkan={a.koreksi_diterapkan} adaTanggal={!!a.tanggal_absensi} />
+          </div>
         }
       />
 
@@ -220,26 +225,15 @@ export default function TanggapiPengaduanPage() {
               </p>
             </div>
             {presensi?.daily_cells && Object.keys(presensi.daily_cells).length > 0 && (
-              <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("ringkasan")}
-                  className={`rounded-md px-3 py-1 font-medium transition-colors ${
-                    viewMode === "ringkasan" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  Ringkasan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("harian")}
-                  className={`rounded-md px-3 py-1 font-medium transition-colors ${
-                    viewMode === "harian" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  Rincian Harian (Tanggal &amp; IN/OUT)
-                </button>
-              </div>
+              <PilihanTampilan
+                label="Tampilan data kehadiran"
+                nilai={viewMode}
+                onChange={setViewMode}
+                opsi={[
+                  { nilai: "ringkasan", label: "Ringkasan", ikon: "ringkasan" },
+                  { nilai: "harian", label: "Rincian Harian (Tanggal & IN/OUT)", ikon: "harian" },
+                ]}
+              />
             )}
           </div>
 
@@ -273,7 +267,7 @@ export default function TanggapiPengaduanPage() {
                       {tgl.replace(/\b([a-z])/g, (m) => m.toUpperCase())}
                     </p>
                     <p className="mt-1 whitespace-pre-line font-mono text-[10px] font-semibold leading-tight">
-                      {text}
+                      {tampilSel(text)}
                     </p>
                   </div>
                 )
@@ -285,7 +279,7 @@ export default function TanggapiPengaduanPage() {
               <Field label="Hadir" value={`${presensi.hadir} hari`} />
               <Field label="Tidak Hadir (Alpa)" value={`${presensi.tidak_hadir} hari`} />
               <Field label="Cuti / Izin" value={`${presensi.cuti_izin} hari`} />
-              <Field label="Tugas Kedinasan (TD)" value={`${presensi.tugas_kedinasan ?? 0} hari`} />
+              <Field label="Tugas Kedinasan (DL)" value={`${presensi.tugas_kedinasan ?? 0} hari`} />
               {!isDosen && (
                 <>
                   <Field label="Terlambat (TL)" value={`${presensi.tl_total ?? 0} hari`} />
@@ -306,6 +300,11 @@ export default function TanggapiPengaduanPage() {
               {a.koreksi_diterapkan && (
                 <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
                   Koreksi sudah diterapkan
+                </Badge>
+              )}
+              {!terbuka && !a.koreksi_diterapkan && (
+                <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+                  Diselesaikan tanpa koreksi — absensi tidak diubah
                 </Badge>
               )}
             </div>
@@ -455,7 +454,7 @@ export default function TanggapiPengaduanPage() {
                         </p>
                         <p className="mt-1 whitespace-pre-line">{r.isi}</p>
                         {r.lampiran_url && (
-                          <button type="button" onClick={bukaLampiran} className="mt-1 inline-flex items-center gap-1 text-primary hover:underline">
+                          <button type="button" onClick={bukaLampiran} className={aksiLunak("primary", "mt-1")}>
                             <Paperclip className="size-3" /> Lihat lampiran
                           </button>
                         )}

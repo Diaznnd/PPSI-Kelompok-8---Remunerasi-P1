@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge"
 import { Field, PageHeading, Panel, PanelTitle } from "@/components/pegawai/shared"
 import { rupiah } from "@/lib/format"
 import { pegawaiService } from "@/services/pegawaiService"
+import { tampilSel } from "@/lib/absensiHarian"
+import { PilihanTampilan } from "@/components/PilihanTampilan"
 
 export default function BerandaPage() {
   const { periode } = usePeriode()
@@ -146,26 +148,15 @@ export default function BerandaPage() {
                     ? "Ringkasan jumlah hari kehadiran, cuti/izin, dan TL/PSW."
                     : "Rincian status kehadiran per tanggal (termasuk jam IN/OUT bila Tendik)."}
                 </p>
-                <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setRekapMode("ringkasan")}
-                    className={`rounded-md px-3 py-1 font-medium transition-colors ${
-                      rekapMode === "ringkasan" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Ringkasan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRekapMode("harian")}
-                    className={`rounded-md px-3 py-1 font-medium transition-colors ${
-                      rekapMode === "harian" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Rincian Harian
-                  </button>
-                </div>
+                <PilihanTampilan
+                  label="Tampilan rekap absensi"
+                  nilai={rekapMode}
+                  onChange={setRekapMode}
+                  opsi={[
+                    { nilai: "ringkasan", label: "Ringkasan", ikon: "ringkasan" },
+                    { nilai: "harian", label: "Rincian Harian", ikon: "harian" },
+                  ]}
+                />
               </div>
             )}
 
@@ -197,7 +188,7 @@ export default function BerandaPage() {
                         {tgl.replace(/\b([a-z])/g, (m) => m.toUpperCase())}
                       </p>
                       <p className="mt-1 whitespace-pre-line font-mono text-[10px] font-semibold leading-tight">
-                        {text}
+                        {tampilSel(text)}
                       </p>
                     </div>
                   )

@@ -22,6 +22,7 @@ import {
   type PengajuanGrade,
 } from "@/lib/pengajuanGrade"
 import { cn } from "@/lib/utils"
+import { aksiLunak } from "@/lib/aksi"
 
 type InfoJabatan = { id: number; nama: string; grade: string | null; nilai: number }
 type JabatanPengelola = InfoJabatan & { nomor_sk: string | null; tmt_mulai: string | null; tmt_selesai: string | null }
@@ -256,7 +257,7 @@ export default function KenaikanGradePage() {
                     ).map(
                       ([label, d]) =>
                         d && (
-                          <button key={label} type="button" className="inline-flex items-center gap-1 font-medium text-primary hover:underline" onClick={() => lihat(p, d.id)}>
+                          <button key={label} type="button" className={aksiLunak("primary")} onClick={() => lihat(p, d.id)}>
                             <FileText className="size-3" /> {label}
                           </button>
                         ),

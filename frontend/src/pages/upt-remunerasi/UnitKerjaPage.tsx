@@ -410,7 +410,7 @@ export default function UnitKerjaPage() {
                         <Button
                           variant="link"
                           size="sm"
-                          className="h-auto p-0 text-[11px] font-medium text-primary"
+                          className="text-[11px]"
                           onClick={() => handleOpenEdit(unit)}
                         >
                           Ubah Detail

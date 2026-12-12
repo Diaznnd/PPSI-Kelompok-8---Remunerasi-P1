@@ -14,11 +14,12 @@ import { persenStr } from "@/types/bendahara"
 import { imporPresensi, koreksiPresensi } from "@/data/store-kepegawaian"
 import { kepegawaianService } from "@/services/kepegawaianService"
 import { buatDaftarPeriode, labelKeKodePeriode, labelPencairan } from "@/lib/periode"
-import { STATUS_HARIAN, bulanDariKunci, jamSel, labelStatusHarian, parseStatusSel, tanggalDariKunci } from "@/lib/absensiHarian"
+import { STATUS_HARIAN, bulanDariKunci, jamSel, labelStatusHarian, parseStatusSel, tampilSel, tanggalDariKunci } from "@/lib/absensiHarian"
 import { cn } from "@/lib/utils"
 import { KalenderAbsensi } from "@/components/absensi/KalenderAbsensi"
 import { GAYA_PENANDA, jenisPenandaBulan, penandaDariServer } from "@/components/absensi/kalender"
 import { labelBulanAbsensi } from "@/lib/absensiHarian"
+import { PilihanTampilan } from "@/components/PilihanTampilan"
 
 const DAFTAR_PERIODE = buatDaftarPeriode(6)
 
@@ -214,7 +215,7 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
               <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/40 p-4 text-xs text-sky-900 dark:text-sky-200">
                 <p className="font-semibold">2. Pencatatan Jam IN / OUT (Tidak Berlaku untuk Dosen)</p>
                 <p className="mt-1 text-sky-800 dark:text-sky-200">
-                  Kehadiran Dosen dihitung per hari kerja (H, WFH, TD, Cuti, Sakit, Izin, Alfa) tanpa pencatatan jam masuk/pulang (IN/OUT), sehingga keterlambatan (TL) dan pulang cepat (PSW) bernilai 0.
+                  Kehadiran Dosen dihitung per hari kerja (H, WFH, Cuti, Sakit, Izin, Alpa) tanpa pencatatan jam masuk/pulang (IN/OUT), sehingga keterlambatan (TL) dan pulang cepat (PSW) bernilai 0.
                 </p>
               </div>
             ) : (
@@ -703,7 +704,7 @@ function ImporDialog({
           </Bidang>
           <p className="rounded-lg border border-slate-200 dark:border-border bg-slate-50/60 dark:bg-muted/40 px-3.5 py-2.5 text-center text-xs text-slate-600 dark:text-slate-300">
             {jenisPegawai === "dosen"
-              ? `Format Matriks Harian Dosen (.xlsx / .csv) untuk rekap absensi ${periode}. Kolom tanggal harian: H, WFH H, TD, C, I, S, A, OFF.`
+              ? `Format Matriks Harian Dosen (.xlsx / .csv) untuk rekap absensi ${periode}. Kolom tanggal harian: H, WFH H, C, I, S, A, OFF (kode TD di file lama tetap dibaca sebagai A).`
               : `Format Matriks Harian Tendik (.xlsx / .csv) untuk rekap absensi ${periode}. Kolom tanggal harian memakai jam IN/OUT untuk menghitung jumlah hari TL & PSW.`}
           </p>
           {importError && (
@@ -1233,38 +1234,17 @@ export default function PresensiCutiPage() {
                 <Input className="w-36 text-center" disabled value={periode} aria-label="Periode" />
                 <Select value={status} onValueChange={setStatus}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="semua">Semua Status</SelectItem>{Object.keys(warnaStatus).map((k) => <SelectItem key={k} value={k}>{k}</SelectItem>)}</SelectContent></Select>
-                <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs ml-auto">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("ringkasan")}
-                    className={cn(
-                      "rounded-md px-3 py-1.5 font-medium transition-colors",
-                      viewMode === "ringkasan" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Ringkasan Rekap
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("harian")}
-                    className={cn(
-                      "rounded-md px-3 py-1.5 font-medium transition-colors",
-                      viewMode === "harian" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Matriks Harian (Tanggal &amp; IN/OUT)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("kalender")}
-                    className={cn(
-                      "rounded-md px-3 py-1.5 font-medium transition-colors",
-                      viewMode === "kalender" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Kalender per Pegawai
-                  </button>
-                </div>
+                <PilihanTampilan
+                  label="Tampilan rekap absensi"
+                  className="ml-auto"
+                  nilai={viewMode}
+                  onChange={setViewMode}
+                  opsi={[
+                    { nilai: "ringkasan", label: "Ringkasan Rekap", ikon: "ringkasan", keterangan: "Jumlah hari per status untuk setiap pegawai" },
+                    { nilai: "harian", label: "Matriks Harian (Tanggal & IN/OUT)", ikon: "harian", keterangan: "Klik sel tanggal untuk mengedit absensi" },
+                    { nilai: "kalender", label: "Kalender per Pegawai", ikon: "kalender", keterangan: "Kalender kehadiran satu pegawai" },
+                  ]}
+                />
               </div>
               {viewMode === "kalender" ? (
                 rows.length === 0 ? (
@@ -1279,10 +1259,12 @@ export default function PresensiCutiPage() {
                           <button
                             key={r.nip}
                             type="button"
-                            onClick={() => setNipKalender(r.nip)}
+                            onClick={() => setNipKalender(r.nip)} aria-pressed={aktifDipilih}
                             className={cn(
-                              "w-full rounded-md px-2.5 py-2 text-left text-xs transition-colors",
-                              aktifDipilih ? "bg-primary/10 text-primary" : "hover:bg-muted"
+                              "w-full cursor-pointer rounded-lg border border-l-4 px-2.5 py-2 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              aktifDipilih
+                                ? "border-primary border-l-primary bg-primary/10 text-primary shadow-xs"
+                                : "border-border border-l-transparent bg-card hover:border-primary/40 hover:bg-primary/5"
                             )}
                           >
                             <p className="flex items-center justify-between gap-2">
@@ -1430,7 +1412,7 @@ export default function PresensiCutiPage() {
                                       title={bisaEdit ? "Klik untuk mengedit absensi tanggal ini" : undefined}
                                       onClick={bisaEdit ? () => setEditSel({ baris: rawRow, kunci: dKey, tanggal, sel: cells[dKey] ?? "", isTendik: !isRowDosen }) : undefined}
                                     >
-                                      {rawVal}
+                                      {tampilSel(rawVal)}
                                     </td>
                                   )
                                 })}

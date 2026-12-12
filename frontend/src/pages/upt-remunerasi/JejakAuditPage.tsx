@@ -391,7 +391,7 @@ export default function JejakAuditUPTPage() {
             <Button
               variant="link"
               size="sm"
-              className="h-6 p-0 text-xs text-primary"
+              className="text-xs"
               onClick={resetFilters}
             >
               Reset Filter

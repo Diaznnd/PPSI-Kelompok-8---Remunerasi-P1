@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
+import { PilihanTampilan } from "@/components/PilihanTampilan"
 
 type NotifItem = {
   id: number
@@ -132,28 +133,15 @@ export default function NotifikasiPage() {
 
       <Panel className="space-y-4 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setFilterStatus("semua")}
-              className={cn(
-                "rounded-md px-3 py-1.5 font-medium transition-colors",
-                filterStatus === "semua" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Semua ({items.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterStatus("belum_dibaca")}
-              className={cn(
-                "rounded-md px-3 py-1.5 font-medium transition-colors",
-                filterStatus === "belum_dibaca" ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Belum Dibaca ({unreadCount})
-            </button>
-          </div>
+          <PilihanTampilan
+            label="Saring notifikasi"
+            nilai={filterStatus}
+            onChange={setFilterStatus}
+            opsi={[
+              { nilai: "semua", label: `Semua (${items.length})`, ikon: "semua" },
+              { nilai: "belum_dibaca", label: `Belum Dibaca (${unreadCount})`, ikon: "belum" },
+            ]}
+          />
 
           <div className="flex flex-wrap items-center gap-2.5 flex-1 justify-end min-w-60">
             <div className="relative w-full sm:w-64">

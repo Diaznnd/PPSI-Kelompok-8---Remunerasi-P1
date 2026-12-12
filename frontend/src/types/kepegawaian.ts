@@ -294,6 +294,8 @@ export type AduanKep = {
   tanggapan?: string
   tglTanggapan?: string
   oleh?: string
+  tanggal_absensi?: string | null
+  koreksi_diterapkan?: boolean
 }
 
 export type RiwayatImpor = {

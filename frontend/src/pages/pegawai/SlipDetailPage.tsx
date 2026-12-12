@@ -20,6 +20,7 @@ import { downloadAbsensiPegawaiPdf, downloadSlipP1Pdf } from "@/components/pegaw
 import { rupiah } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { pegawaiService } from "@/services/pegawaiService"
+import { aksiLunak } from "@/lib/aksi"
 
 function Seksi({
   no,
@@ -134,7 +135,7 @@ export default function SlipDetailPage() {
   return (
     <div className="w-full space-y-6 pb-10">
       <div>
-        <Link to="/pegawai/slip" className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+        <Link to="/pegawai/slip" className={aksiLunak("netral", "mb-3")}>
           <ArrowLeft className="size-3.5" /> Kembali ke Daftar Slip P1
         </Link>
         <PageHeading

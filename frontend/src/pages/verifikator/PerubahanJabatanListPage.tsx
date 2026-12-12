@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { FilterSelect, StatusVerifBadge, TH } from "@/components/verifikator/shared"
 import { useUsulanState } from "@/data/store-verifikator"
+import { aksiLunak } from "@/lib/aksi"
 
 const unik = (a: string[]) => [...new Set(a)]
 
@@ -219,7 +220,7 @@ export default function PerubahanJabatanListPage() {
                           <td className="px-4 py-3.5">
                             <Link
                               to={`/verifikator/jabatan/${u.id}`}
-                              className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                              className={aksiLunak("primary")}
                             >
                               Periksa <ArrowRight className="size-3" />
                             </Link>
