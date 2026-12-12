@@ -102,9 +102,14 @@ class PjUnitController extends Controller
             return response()->json(['message' => 'Akses ditolak: Unit kerja tidak ditemukan.'], 403);
         }
 
+        $periodeBerjalan = PeriodeLockService::periodeBerjalan();
         $pegawaiAktif = Pegawai::where('unit_id', $unit->id)->where('aktif', true)->count();
         $usulanProses = UsulanJabatan::where('unit_id', $unit->id)
-            ->whereIn('status', ['diajukan', 'dikembalikan', 'disetujui_verifikator', 'diverifikasi'])
+            ->where(function ($q) {
+                $q->whereNull('jenis_perubahan')
+                    ->orWhere('jenis_perubahan', '!=', 'Penetapan Awal');
+            })
+            ->whereIn('status', ['menunggu_pj', 'diajukan', 'dikembalikan', 'disetujui_verifikator', 'diverifikasi'])
             ->count();
 
         // Rekap presensi yang menunggu approval PJ Unit
@@ -133,17 +138,24 @@ class PjUnitController extends Controller
         $totalBruto = (float) ($pengajuanTerakhir?->total_bruto ?? 0);
         if ($totalBruto <= 0) {
             $totalBruto = (float) HasilPerhitungan::whereHas('pegawai', fn ($q) => $q->where('unit_id', $unit->id))
-                ->where('periode', '2026-10')
+                ->where('periode', $pengajuanTerakhir?->periode ?? $periodeBerjalan)
                 ->sum('p1_setelah_potongan');
         }
 
-        $statusLabel = match (strtolower($pengajuanTerakhir?->status ?? 'diverifikasi')) {
-            'draft' => 'Draft',
-            'diajukan' => 'Diajukan',
-            'dikembalikan' => 'Dikembalikan',
-            'diverifikasi', 'disetujui_verifikator' => 'Diverifikasi',
-            default => 'Disetujui',
-        };
+        $statusLabel = $pengajuanTerakhir
+            ? match (strtolower((string) $pengajuanTerakhir->status)) {
+                'draft' => 'Draft',
+                'diajukan' => 'Diajukan',
+                'dikembalikan' => 'Dikembalikan',
+                'diverifikasi', 'disetujui_verifikator', 'terverifikasi' => 'Diverifikasi',
+                'amprah_tersedia', 'disetujui', 'selesai', 'netto_ditetapkan' => 'Disetujui',
+                default => ucfirst((string) $pengajuanTerakhir->status),
+            }
+            : 'Belum Diajukan';
+
+        $diajukanAtLabel = $pengajuanTerakhir?->diajukan_at
+            ? $pengajuanTerakhir->diajukan_at->locale('id')->translatedFormat('j F Y, H.i').' WIB'
+            : 'Belum ada pengajuan';
 
         return response()->json([
             'tunggakan_periode' => app(TunggakanPeriodeService::class)->daftar($unit->id),
@@ -165,15 +177,17 @@ class PjUnitController extends Controller
                     'periode' => $presensiTerakhir->masa_file ?? $presensiTerakhir->periode,
                     'status_approval' => $presensiTerakhir->status_approval,
                     'jumlah_valid' => (int) $presensiTerakhir->jumlah_valid,
-                    'dimpor_at' => $presensiTerakhir->dimpor_at?->translatedFormat('j F Y, H:i').' WIB',
+                    'dimpor_at' => $presensiTerakhir->dimpor_at
+                        ? $presensiTerakhir->dimpor_at->locale('id')->translatedFormat('j F Y, H:i').' WIB'
+                        : '-',
                 ] : null,
             ],
             'pengajuan_terkini' => [
                 'id' => $pengajuanTerakhir?->id,
-                'nomor_pengajuan' => $pengajuanTerakhir?->nomor_pengajuan ?? 'P1-FTI-2026-10',
-                'periode' => $this->parsePeriodeWithLabel($pengajuanTerakhir?->periode ?? '2026-10')['label'],
+                'nomor_pengajuan' => $pengajuanTerakhir?->nomor_pengajuan,
+                'periode' => $this->parsePeriodeWithLabel($pengajuanTerakhir?->periode ?? $periodeBerjalan)['label'],
                 'status' => $statusLabel,
-                'diajukan_at' => $pengajuanTerakhir?->diajukan_at?->translatedFormat('j F Y, H.i').' WIB' ?? '8 Oktober 2026, 14.20 WIB',
+                'diajukan_at' => $diajukanAtLabel,
             ],
         ]);
     }

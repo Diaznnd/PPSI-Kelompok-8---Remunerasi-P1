@@ -42,8 +42,19 @@ type NotifItem = {
   waktu_relatif: string
 }
 
+function deteksiKonteksPeran(url: string): { peran?: string; label: string } {
+  if (url.startsWith("/bendahara")) return { peran: "bendahara", label: "Notifikasi Bendahara" }
+  if (url.startsWith("/kepegawaian")) return { peran: "kepegawaian", label: "Notifikasi Kepegawaian" }
+  if (url.startsWith("/pj-unit")) return { peran: "penanggung_jawab", label: "Notifikasi PJ Unit" }
+  if (url.startsWith("/verifikator")) return { peran: "verifikator", label: "Notifikasi Verifikator" }
+  if (url.startsWith("/upt-remunerasi")) return { peran: "upt_remunerasi", label: "Notifikasi UPT" }
+  if (url.startsWith("/pegawai")) return { peran: "pegawai", label: "Notifikasi Pegawai" }
+  return { label: "Notifikasi" }
+}
+
 export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
   const navigate = useNavigate()
+  const { peran, label } = deteksiKonteksPeran(notifikasiUrl)
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<NotifItem[]>([])
   const [unread, setUnread] = useState(0)
@@ -112,7 +123,10 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
 
   const fetchNotif = useCallback(async () => {
     try {
-      const res = await api.get("/notifikasi", { headers: HEADER_LATAR })
+      const res = await api.get("/notifikasi", {
+        params: peran ? { peran } : undefined,
+        headers: HEADER_LATAR,
+      })
       const data: NotifItem[] = Array.isArray(res.data?.data) ? res.data.data : []
       setItems(data)
       setUnread(Number(res.data?.belum_dibaca ?? data.filter((n) => !n.dibaca).length))
@@ -121,12 +135,15 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
       // Abaikan jika gagal memuat diam-diam di header
       return null
     }
-  }, [])
+  }, [peran])
 
   /** Polling ringan: daftar lengkap hanya dimuat bila ada notifikasi baru. */
   const periksa = useCallback(async () => {
     try {
-      const res = await api.get("/notifikasi/ringkas", { headers: HEADER_LATAR })
+      const res = await api.get("/notifikasi/ringkas", {
+        params: peran ? { peran } : undefined,
+        headers: HEADER_LATAR,
+      })
       const terbaru = Number(res.data?.terbaru_id ?? 0)
       setUnread(Number(res.data?.belum_dibaca ?? 0))
       const sebelumnya = terbaruRef.current
@@ -197,7 +214,9 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
     setItems((prev) => prev.map((x) => ({ ...x, dibaca: true })))
     setUnread(0)
     try {
-      await api.patch("/notifikasi/baca-semua")
+      await api.patch("/notifikasi/baca-semua", null, {
+        params: peran ? { peran } : undefined,
+      })
     } catch {
       // ignore
     }
@@ -218,7 +237,7 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
       <DropdownMenuContent align="end" className="w-80 sm:w-96 p-0">
         <div className="flex items-center justify-between px-3.5 py-2.5">
           <div className="flex items-center gap-2">
-            <DropdownMenuLabel className="p-0 text-xs font-semibold">Notifikasi</DropdownMenuLabel>
+            <DropdownMenuLabel className="p-0 text-xs font-semibold">{label}</DropdownMenuLabel>
             {unread > 0 && (
               <Badge variant="secondary" className="h-4 px-1.5 text-[10px] font-medium">
                 {unread} baru

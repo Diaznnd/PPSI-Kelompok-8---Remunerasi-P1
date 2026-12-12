@@ -60,7 +60,7 @@ export default function BerandaKepegawaianPage() {
 
   const kartu: [string, number, string, LucideIcon][] = [
     ["Pegawai aktif", aktif, "Ikut perhitungan P1", Users],
-    ["Usulan menunggu Verifikator", usulanTunggu, "Jabatan/grade", Building2],
+    ["Usulan menunggu PJ Unit", usulanTunggu, "Jabatan/grade", Building2],
     ["Pengaduan perlu ditanggapi", aduan, "Layanan pegawai", MessageSquare],
     ["Hukuman disiplin aktif", hukuman, "Memengaruhi P1", Gavel],
   ]
@@ -71,7 +71,7 @@ export default function BerandaKepegawaianPage() {
   const tindakan = [
     ...(presensiDitolak ? [{ t: `Rekap absensi ditolak PJ Unit: ${presensi?.alasan_penolakan || "Perlu perbaikan data"}`, to: "/kepegawaian/presensi", aksi: "Unggah Ulang" }] : []),
     ...(presensiMenunggu ? [{ t: `Rekap absensi ${presensi?.periode || periode} sedang menunggu approval PJ Unit`, to: "/kepegawaian/presensi", aksi: "Lihat Status" }] : []),
-    ...(dikembalikan > 0 ? [{ t: `${dikembalikan} usulan dikembalikan Verifikator`, to: "/kepegawaian/usulan", aksi: "Lihat Usulan" }] : []),
+    ...(dikembalikan > 0 ? [{ t: `${dikembalikan} usulan dikembalikan PJ Unit`, to: "/kepegawaian/usulan", aksi: "Lihat Usulan" }] : []),
     ...(aduan > 0 ? [{ t: `${aduan} pengaduan pegawai menunggu diagnosis`, to: "/kepegawaian/pengaduan", aksi: "Tanggapi" }] : []),
     ...(hukumanTinjau > 0 ? [{ t: `${hukumanTinjau} pegawai selesai menjalani hukuman penurunan/pembebasan jabatan — tinjau jabatannya`, to: "/kepegawaian/hukuman", aksi: "Tinjau" }] : []),
   ]

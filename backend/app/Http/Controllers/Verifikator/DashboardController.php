@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Verifikator;
 use App\Http\Controllers\Controller;
 use App\Models\PengajuanP1;
 use App\Models\UsulanJabatan;
+use App\Services\PeriodeLockService;
 use App\Services\TunggakanPeriodeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -67,15 +68,18 @@ class DashboardController extends Controller
         $totalDisetujui = $pengajuanDisetujui + $usulanDisetujui;
 
         // Antrean Pengajuan P1 - tampilkan SEMUA pengajuan terbaru (untuk histori)
+        $periodeKode = PeriodeLockService::periodeBerjalan();
+        $periodeLabel = Carbon::createFromFormat('Y-m', $periodeKode)->locale('id')->translatedFormat('F Y');
+
         $antreanPengajuan = (clone $pengajuanQuery)
             ->orderByDesc('diajukan_at')
             ->orderByDesc('created_at')
             ->take(10) // Ambil 10 terbaru
             ->get()
-            ->map(function ($p) {
+            ->map(function ($p) use ($periodeKode, $periodeLabel) {
                 $tglMasuk = $p->diajukan_at ?? $p->created_at ?? Carbon::now();
                 $hari = max(1, (int) Carbon::parse($tglMasuk)->diffInDays(Carbon::now()));
-                $nomor = $p->nomor_pengajuan ?: sprintf('P1-2026-09-%03d', $p->id);
+                $nomor = $p->nomor_pengajuan ?: sprintf('P1-%s-%03d', $p->periode ?? $periodeKode, $p->id);
 
                 // Tentukan status untuk display
                 $sudahDiverifikasi = $p->riwayatStatus()->where('ke_status', 'diverifikasi')->exists();
@@ -87,8 +91,8 @@ class DashboardController extends Controller
                     'nomor' => $nomor,
                     'jenis' => 'Pengajuan P1',
                     'unit' => $p->unitKerja?->nama ?? 'Unit Kerja',
-                    'periode' => $p->periode ?? 'Oktober 2026',
-                    'masuk' => Carbon::parse($tglMasuk)->translatedFormat('d F Y'),
+                    'periode' => $p->periode ?? $periodeLabel,
+                    'masuk' => Carbon::parse($tglMasuk)->locale('id')->translatedFormat('d F Y'),
                     'hari' => $hari,
                     'status_verifikasi' => $statusDisplay,
                     'sudah_diverifikasi' => $sudahDiverifikasi,
@@ -102,10 +106,10 @@ class DashboardController extends Controller
             ->where('status', 'diajukan')
             ->orderBy('diajukan_at', 'asc')
             ->get()
-            ->map(function ($u) {
+            ->map(function ($u) use ($periodeKode, $periodeLabel) {
                 $tglMasuk = $u->diajukan_at ?? $u->created_at ?? Carbon::now();
                 $hari = max(1, (int) Carbon::parse($tglMasuk)->diffInDays(Carbon::now()));
-                $nomor = sprintf('JBG-2026-10-%04d', $u->id);
+                $nomor = sprintf('JBG-%s-%04d', $periodeKode, $u->id);
 
                 return [
                     'key' => (string) $u->id,
@@ -113,8 +117,8 @@ class DashboardController extends Controller
                     'nomor' => $nomor,
                     'jenis' => 'Perubahan Jabatan',
                     'unit' => $u->unitKerja?->nama ?? ($u->pegawai?->unitKerja?->nama ?? 'Unit Kerja'),
-                    'periode' => 'Oktober 2026',
-                    'masuk' => Carbon::parse($tglMasuk)->translatedFormat('d F Y'),
+                    'periode' => $periodeLabel,
+                    'masuk' => Carbon::parse($tglMasuk)->locale('id')->translatedFormat('d F Y'),
                     'hari' => $hari,
                     'to' => "/verifikator/jabatan/{$u->id}",
                     'pegawai_nama' => $u->pegawai?->nama,
@@ -152,7 +156,7 @@ class DashboardController extends Controller
         return response()->json([
             'status' => 'success',
             'tunggakan_periode' => app(TunggakanPeriodeService::class)->daftar($unitId),
-            'periode' => 'Oktober 2026',
+            'periode' => $periodeLabel,
             'verifikator' => [
                 'nama' => $request->user()?->nama ?? 'Verifikator Remunerasi',
                 'nip' => $request->user()?->NIP,

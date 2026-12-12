@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { useLocation } from "react-router-dom"
 import { Bell, Check, CheckCheck, Search, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { api, EVENT_NOTIFIKASI_BARU } from "@/lib/api"
@@ -29,7 +30,19 @@ const KATEGORI_OPSI = [
   "Sistem",
 ]
 
+function deteksiKonteksPeran(pathname: string): { peran?: string; label: string } {
+  if (pathname.startsWith("/bendahara")) return { peran: "bendahara", label: "Notifikasi Bendahara" }
+  if (pathname.startsWith("/kepegawaian")) return { peran: "kepegawaian", label: "Notifikasi Kepegawaian" }
+  if (pathname.startsWith("/pj-unit")) return { peran: "penanggung_jawab", label: "Notifikasi PJ Unit" }
+  if (pathname.startsWith("/verifikator")) return { peran: "verifikator", label: "Notifikasi Verifikator" }
+  if (pathname.startsWith("/upt-remunerasi")) return { peran: "upt_remunerasi", label: "Notifikasi UPT" }
+  if (pathname.startsWith("/pegawai")) return { peran: "pegawai", label: "Notifikasi Pegawai" }
+  return { label: "Notifikasi" }
+}
+
 export default function NotifikasiPage() {
+  const { pathname } = useLocation()
+  const { peran, label } = deteksiKonteksPeran(pathname)
   const [items, setItems] = useState<NotifItem[]>([])
   const [filterStatus, setFilterStatus] = useState<"semua" | "belum_dibaca">("semua")
   const [kategori, setKategori] = useState("Semua")
@@ -38,7 +51,9 @@ export default function NotifikasiPage() {
 
   const fetchList = async () => {
     try {
-      const res = await api.get("/notifikasi")
+      const res = await api.get("/notifikasi", {
+        params: peran ? { peran } : undefined,
+      })
       const data = Array.isArray(res.data?.data) ? res.data.data : []
       setItems(data)
     } catch {
@@ -53,7 +68,7 @@ export default function NotifikasiPage() {
     // Daftar ikut diperbarui begitu lonceng mendeteksi notifikasi baru.
     window.addEventListener(EVENT_NOTIFIKASI_BARU, fetchList)
     return () => window.removeEventListener(EVENT_NOTIFIKASI_BARU, fetchList)
-  }, [])
+  }, [peran])
 
   const unreadCount = useMemo(() => items.filter((i) => !i.dibaca).length, [items])
 
@@ -81,7 +96,9 @@ export default function NotifikasiPage() {
     if (unreadCount === 0) return
     setItems((prev) => prev.map((x) => ({ ...x, dibaca: true })))
     try {
-      await api.patch("/notifikasi/baca-semua")
+      await api.patch("/notifikasi/baca-semua", null, {
+        params: peran ? { peran } : undefined,
+      })
       toast.success("Semua notifikasi ditandai sudah dibaca.")
     } catch {
       toast.error("Gagal memperbarui notifikasi.")
@@ -103,7 +120,7 @@ export default function NotifikasiPage() {
   return (
     <div className="space-y-6">
       <PageHeading
-        title="Notifikasi"
+        title={label}
         desc="Pusat pemberitahuan pembaruan status presensi, pengajuan P1, pengaduan, usulan jabatan, dan penerbitan slip."
         action={
           <Button variant="outline" size="sm" disabled={unreadCount === 0} onClick={handleMarkAllRead} className="gap-1.5">
