@@ -143,7 +143,7 @@ export default function PegawaiKepegawaianPage() {
     <>
       <PageHeading
         title="Data Pegawai"
-        desc={`Kelola identitas pegawai ${unitKerja}. Jabatan dan grade hanya berubah melalui usulan yang ditetapkan UPT Remunerasi.`}
+        desc={`Kelola identitas pegawai ${unitKerja}. Jabatan dan grade hanya berubah melalui usulan yang disetujui PJ Unit.`}
         action={<Button onClick={() => setForm("baru")}><Plus /> Tambah Pegawai</Button>}
       />
       <div className="space-y-4">

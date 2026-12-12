@@ -64,6 +64,10 @@ export default function StatusPengajuanPage() {
 
   const s = statusMap[periode] ?? { done: 0, dikembalikan: false, riwayat: [] }
   const latestHistory = s.riwayat?.[0]
+  const jumlahPutaran =
+    s.riwayat.length > 0
+      ? Math.max(...s.riwayat.map((r: { ke?: number }) => Number(r.ke) || 1))
+      : 0
 
   const statusBadgeClass = s.dikembalikan
     ? "border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200"
@@ -149,7 +153,7 @@ export default function StatusPengajuanPage() {
                     Tahap {s.done} dari 4
                   </Badge>
                   <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-50 dark:bg-muted/40 text-slate-700 dark:text-slate-200 text-[11px]">
-                    {s.riwayat.length} Putaran Evaluasi
+                    {jumlahPutaran} Putaran Evaluasi
                   </Badge>
                 </div>
               </div>
@@ -197,7 +201,7 @@ export default function StatusPengajuanPage() {
                     <RotateCcw className="size-4" />
                   </span>
                 </div>
-                <p className="mt-2 text-base font-bold text-foreground">{s.riwayat.length} Putaran</p>
+                <p className="mt-2 text-base font-bold text-foreground">{jumlahPutaran} Putaran</p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {latestHistory ? `Terakhir: ${latestHistory.diajukan}` : "Belum diajukan"}
                 </p>

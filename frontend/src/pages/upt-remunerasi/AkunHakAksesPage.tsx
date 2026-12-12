@@ -135,7 +135,7 @@ export default function AkunHakAksesPage() {
         peranTambahan: mappedPeran,
         unit: unitNama,
         status: (item.aktif ? "aktif" : "nonaktif") as StatusEntitas,
-        terakhirMasuk: item.last_login || "Aktif",
+        terakhirMasuk: item.last_login || "Belum pernah",
         pegawaiStatusAktif: (item.pegawai?.aktif ?? item.aktif ? "aktif" : "nonaktif") as StatusEntitas,
         tanggalDibuat: item.created_at?.split("T")[0] || new Date().toISOString().split("T")[0],
       }
