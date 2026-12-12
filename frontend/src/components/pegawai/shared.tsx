@@ -58,7 +58,7 @@ const warnaStatus: Record<StatusPengaduan, string> = {
   Diajukan: "border-sky-200 dark:border-sky-800/60 bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200",
   Ditindaklanjuti: "border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200",
   Diteruskan: "border-purple-200 dark:border-purple-800/60 bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200",
-  Selesai: "border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200",
+  Selesai: "border-emerald-200/70 bg-emerald-50/70 text-emerald-700/80 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300/70",
 }
 
 /** Label status pengaduan yang menyebut pelakunya. */
@@ -97,14 +97,14 @@ export function HasilPengaduanBadge({
   return koreksiDiterapkan ? (
     <Badge
       variant="outline"
-      className={cn("gap-1 border-emerald-300 bg-emerald-50 font-semibold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200", className)}
+      className={cn("gap-1 border-emerald-700 bg-emerald-600 font-semibold text-white shadow-xs dark:border-emerald-500 dark:bg-emerald-600", className)}
     >
       <CircleCheck className="size-3.5" /> Absensi dikoreksi
     </Badge>
   ) : (
     <Badge
       variant="outline"
-      className={cn("gap-1 border-amber-300 bg-amber-50 font-semibold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200", className)}
+      className={cn("gap-1 border-orange-700 bg-orange-600 font-semibold text-white shadow-xs dark:border-orange-500 dark:bg-orange-600", className)}
     >
       <CircleMinus className="size-3.5" /> Tanpa koreksi
     </Badge>

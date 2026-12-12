@@ -95,8 +95,8 @@ export default function PengaduanListPage() {
                   <TableCell>{p.Periode}</TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <StatusBadge status={p.StatusPengaduan} />
                       <HasilPengaduanBadge status={p.StatusPengaduan ?? p.status} koreksiDiterapkan={p.koreksi_diterapkan} adaTanggal={!!p.tanggal_absensi} />
+                      <StatusBadge status={p.StatusPengaduan} />
                     </div>
                   </TableCell>
                   <TableCell className="pr-4 text-right">

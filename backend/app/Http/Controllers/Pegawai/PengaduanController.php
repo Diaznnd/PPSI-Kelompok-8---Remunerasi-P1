@@ -315,9 +315,21 @@ class PengaduanController extends Controller
             ],
         ];
         if ($langkahSelesai >= 2) {
+            $hasil = $pengaduan->tanggal_absensi ? ($pengaduan->koreksi_diterapkan ? 'dikoreksi' : 'tanpa_koreksi') : null;
             $riwayatStatus[] = [
                 'IDRiwayat' => 2,
-                'Status' => 'Ditanggapi & Selesai',
+                'Status' => match ($hasil) {
+                    'dikoreksi' => 'Selesai · Absensi Dikoreksi',
+                    'tanpa_koreksi' => 'Selesai · Tanpa Koreksi',
+                    default => 'Ditanggapi & Selesai',
+                },
+                'Hasil' => $hasil,
+                'Keterangan' => match ($hasil) {
+                    'dikoreksi' => 'Absensi tanggal '.$pengaduan->tanggal_absensi->locale('id')->translatedFormat('j F Y')
+                        .' diubah menjadi '.(PresensiHarianService::STATUS[$pengaduan->status_diajukan] ?? $pengaduan->status_diajukan).'.',
+                    'tanpa_koreksi' => 'Absensi tidak diubah. Baca tanggapan Kepegawaian untuk alasannya.',
+                    default => null,
+                },
                 'TanggalStatus' => $pengaduan->diselesaikan_at ? Carbon::parse($pengaduan->diselesaikan_at)->toIso8601String() : Carbon::parse($tglDiajukanIso)->addDay()->toIso8601String(),
                 'Oleh' => 'Bidang Kepegawaian Unit',
             ];
@@ -438,6 +450,13 @@ class PengaduanController extends Controller
             'lampiran_path' => $lampiranPath,
             'dikirim_at' => Carbon::now(),
         ]);
+
+        NotifikasiService::kirimKeRole(
+            'kepegawaian',
+            (int) ($pengaduan->unit_id ?: $akun->pegawai?->unit_id),
+            'Balasan Baru pada Pengaduan Absensi',
+            "{$akun->pegawai?->nama} mengirim pesan baru pada pengaduan #{$pengaduan->id} ({$pengaduan->judul})."
+        );
 
         return response()->json([
             'status' => 'success',

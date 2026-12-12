@@ -331,7 +331,9 @@ class PengaduanKepegawaianController extends Controller
 
             NotifikasiService::kirimKePegawai(
                 $pengaduan->NIP,
-                'Pengaduan Absensi Telah Diselesaikan',
+                $pengaduan->koreksi_diterapkan
+                    ? 'Pengaduan Absensi Selesai: Absensi Dikoreksi'
+                    : 'Pengaduan Absensi Selesai: Tanpa Koreksi',
                 "Pengaduan #{$pengaduan->id} ({$pengaduan->judul}) telah ditanggapi dan diselesaikan oleh Bidang Kepegawaian."
                     .($pengaduan->koreksi_diterapkan
                         ? ' Absensi harian Anda telah dikoreksi.'

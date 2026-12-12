@@ -273,6 +273,7 @@ class ApprovalPresensiController extends Controller
                 'Rekap Absensi Disetujui PJ Unit',
                 "Rekap absensi periode {$report->periode} telah disetujui Penanggung Jawab Unit."
             );
+            NotifikasiService::kirimRekapDisetujuiKePegawai($report);
 
             return response()->json([
                 'message' => 'Rekap absensi berhasil disetujui. Bendahara kini dapat melakukan perhitungan.',
@@ -344,16 +345,10 @@ class ApprovalPresensiController extends Controller
             DB::commit();
 
             NotifikasiService::kirimKeRole(
-                'bendahara',
-                $unitId,
-                'Rekap Absensi Disetujui PJ Unit',
-                "Rekap absensi periode {$report->periode} telah disetujui Penanggung Jawab Unit. Silakan lanjutkan proses perhitungan P1."
-            );
-            NotifikasiService::kirimKeRole(
                 'kepegawaian',
                 $unitId,
-                'Rekap Absensi Disetujui PJ Unit',
-                "Rekap absensi periode {$report->periode} telah disetujui Penanggung Jawab Unit."
+                'Rekap Absensi Ditolak PJ Unit',
+                "Rekap absensi periode {$report->periode} ditolak Penanggung Jawab Unit dan perlu diperbaiki. Alasan: {$request->alasan}"
             );
 
             return response()->json([
