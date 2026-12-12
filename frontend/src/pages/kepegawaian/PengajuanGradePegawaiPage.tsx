@@ -13,6 +13,7 @@ import { rupiah } from "@/lib/format"
 import { olehPelaku, waktuPelaku } from "@/lib/pelaku"
 import { bukaBerkas, pesanGalat, WARNA_STATUS_GRADE, type PengajuanGrade } from "@/lib/pengajuanGrade"
 import { cn } from "@/lib/utils"
+import { aksiLunak } from "@/lib/aksi"
 
 type Stats = { menunggu: number; diteruskan: number; ditolak: number }
 type Aksi = { jenis: "teruskan" | "tolak"; item: PengajuanGrade } | null
@@ -194,7 +195,7 @@ export default function PengajuanGradePegawaiPage() {
                         ).map(
                           ([label, d]) =>
                             d && (
-                              <button key={label} type="button" className="inline-flex items-center gap-1 font-medium text-primary hover:underline" onClick={() => lihat(p, d.id)}>
+                              <button key={label} type="button" className={aksiLunak("primary")} onClick={() => lihat(p, d.id)}>
                                 <FileText className="size-3" /> {label}
                               </button>
                             ),

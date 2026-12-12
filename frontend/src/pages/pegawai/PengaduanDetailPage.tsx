@@ -12,11 +12,12 @@ import {
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { PageHeading, Panel, StatusBadge } from "@/components/pegawai/shared"
+import { HasilPengaduanBadge, PageHeading, Panel, StatusBadge } from "@/components/pegawai/shared"
 import { cn } from "@/lib/utils"
 import { pegawaiService } from "@/services/pegawaiService"
 import { api } from "@/lib/api"
 import { toast } from "sonner"
+import { aksiLunak } from "@/lib/aksi"
 
 type TanggapanItem = {
   dari: string
@@ -114,7 +115,7 @@ export default function PengaduanDetailPage() {
       <div>
         <Link
           to="/pegawai/pengaduan"
-          className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          className={aksiLunak("netral", "mb-3")}
         >
           <ArrowLeft className="size-3.5" /> Kembali ke Daftar Pengaduan
         </Link>
@@ -174,7 +175,10 @@ export default function PengaduanDetailPage() {
                   <p className="font-mono text-xs text-muted-foreground">{p.NomorPengaduan}</p>
                 </div>
               </div>
-              <StatusBadge status={p.StatusPengaduan} />
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                <StatusBadge status={p.StatusPengaduan} />
+                <HasilPengaduanBadge status={p.StatusPengaduan} koreksiDiterapkan={p.koreksi_diterapkan} adaTanggal={!!p.tanggal_absensi} />
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -209,12 +213,17 @@ export default function PengaduanDetailPage() {
                       IN {p.jam_masuk_diajukan} · OUT {p.jam_pulang_diajukan ?? "—"}
                     </span>
                   )}
-                  {p.koreksi_diterapkan && (
-                    <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 font-semibold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-                      Sudah dikoreksi oleh Kepegawaian
-                    </span>
-                  )}
                 </div>
+                {selesai &&
+                  (p.koreksi_diterapkan ? (
+                    <p className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+                      Absensi tanggal ini sudah dikoreksi oleh Kepegawaian sesuai pengajuan Anda.
+                    </p>
+                  ) : (
+                    <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+                      Pengaduan diselesaikan tanpa koreksi: absensi tanggal ini tidak diubah (mis. rekap sudah disetujui PJ Unit). Baca tanggapan Kepegawaian di bawah untuk alasannya.
+                    </p>
+                  ))}
               </div>
             )}
 

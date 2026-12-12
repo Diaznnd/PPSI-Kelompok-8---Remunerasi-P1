@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import type { LucideIcon } from "lucide-react"
+import { CircleCheck, CircleMinus, type LucideIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
@@ -73,6 +73,40 @@ export function StatusBadge({ status }: { status: StatusPengaduan }) {
   return (
     <Badge variant="outline" className={cn("font-medium", warnaStatus[status])}>
       {labelStatusPengaduan[status] ?? status}
+    </Badge>
+  )
+}
+
+/**
+ * Pembeda hasil pengaduan absensi yang sudah selesai: absensi benar-benar dikoreksi,
+ * atau diselesaikan tanpa koreksi (mis. rekap sudah disetujui PJ Unit / pengaduan tidak diterima).
+ * Tidak tampil untuk pengaduan yang masih diproses atau yang tidak menyangkut tanggal absensi.
+ */
+export function HasilPengaduanBadge({
+  status,
+  koreksiDiterapkan,
+  adaTanggal,
+  className,
+}: {
+  status?: string | null
+  koreksiDiterapkan?: boolean | null
+  adaTanggal: boolean
+  className?: string
+}) {
+  if (!adaTanggal || !["selesai", "ditolak"].includes(String(status ?? "").toLowerCase())) return null
+  return koreksiDiterapkan ? (
+    <Badge
+      variant="outline"
+      className={cn("gap-1 border-emerald-300 bg-emerald-50 font-semibold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200", className)}
+    >
+      <CircleCheck className="size-3.5" /> Absensi dikoreksi
+    </Badge>
+  ) : (
+    <Badge
+      variant="outline"
+      className={cn("gap-1 border-amber-300 bg-amber-50 font-semibold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200", className)}
+    >
+      <CircleMinus className="size-3.5" /> Tanpa koreksi
     </Badge>
   )
 }

@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { Label } from "@/components/ui/label"
 import { inisial } from "@/types/kepegawaian"
 import { cn } from "@/lib/utils"
+import { aksiLunak } from "@/lib/aksi"
 
 export const Avatar = ({ nama }: { nama: string }) => (
   <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">{inisial(nama)}</span>
@@ -71,7 +72,7 @@ export function Dropzone({ nama, onFile, onHapus, accept, cek, petunjuk, contoh,
         <>
           <p className="text-xs"><b className="text-primary">Pilih berkas</b> atau seret ke sini</p>
           <p className="text-[11px] text-muted-foreground">{petunjuk}</p>
-          {contoh && <button type="button" className="text-[11px] font-semibold text-primary hover:underline" onClick={(e) => { e.stopPropagation(); contoh() }}>Gunakan berkas contoh</button>}
+          {contoh && <button type="button" className={aksiLunak("primary", "text-[11px]")} onClick={(e) => { e.stopPropagation(); contoh() }}>Gunakan berkas contoh</button>}
         </>
       )}
     </div>

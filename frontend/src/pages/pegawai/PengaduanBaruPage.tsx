@@ -19,6 +19,7 @@ import {
   selPadaTanggal,
 } from "@/lib/absensiHarian"
 import { Input } from "@/components/ui/input"
+import { aksiLunak } from "@/lib/aksi"
 
 const MAKS_BYTE = 5 * 1024 * 1024
 const TIPE = ["application/pdf", "image/jpeg", "image/png"]
@@ -145,7 +146,7 @@ export default function PengaduanBaruPage() {
       <div>
         <Link
           to="/pegawai/pengaduan"
-          className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          className={aksiLunak("netral", "mb-3")}
         >
           <ArrowLeft className="size-3.5" /> Kembali ke Daftar Pengaduan
         </Link>
@@ -360,7 +361,7 @@ export default function PengaduanBaruPage() {
               <ul className="space-y-2">
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-slate-500 dark:text-slate-400" />
-                  <span>Pilih tanggal yang salah tercatat dan status yang seharusnya (mis. Tidak Datang → Dinas Luar).</span>
+                  <span>Pilih tanggal yang salah tercatat dan status yang seharusnya (mis. Alpa → Dinas Luar).</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-slate-500 dark:text-slate-400" />

@@ -366,7 +366,7 @@ export default function PresensiSayaPage() {
                 <Info className="mt-0.5 size-3.5 shrink-0" />
                 <span>
                   Pengaduan dibuka selama rekap belum disetujui PJ Unit. Lampiran bukti (surat tugas, surat sakit, izin, atau
-                  cuti) wajib untuk pengajuan status TD, S, I, dan C.
+                  cuti) wajib untuk pengajuan status S, I, dan C.
                 </span>
               </>
             ) : (

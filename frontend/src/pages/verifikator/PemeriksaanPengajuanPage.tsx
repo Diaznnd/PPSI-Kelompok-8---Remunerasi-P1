@@ -11,6 +11,7 @@ import { kodeKeLabelPeriode } from "@/lib/periode";
 import { verifikatorService } from "@/services/verifikatorService";
 import type { PegawaiPengajuan, PengajuanP1 } from "@/types/verifikator";
 import { PERSEN_P1, POTONGAN_STATUS } from "@/types/bendahara";
+import { aksiLunak } from "@/lib/aksi";
 
 const LABEL_TL = ["TL.1 (0.25%)", "TL.2 (0.5%)", "TL.3 (1%)", "TL.4 (1.5%)", "TL.5 (2%)", "TL.6 (2.5%)"];
 const LABEL_PSW = ["PSW.1 (0.25%)", "PSW.2 (0.5%)", "PSW.3 (1%)", "PSW.4 (1.5%)", "PSW.5 (2%)", "PSW.6 (2.5%)"];
@@ -811,7 +812,7 @@ export function PemeriksaanPengajuanPage() {
                     {detailPegawai.hukdis_info.ada_sk && (
                       <button
                         type="button"
-                        className="mt-1.5 inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                        className={aksiLunak("primary", "mt-1.5")}
                         onClick={async () => {
                           try {
                             const blob = await verifikatorService.unduhSkHukumanDisiplin(detailPegawai.hukdis_info!.id);

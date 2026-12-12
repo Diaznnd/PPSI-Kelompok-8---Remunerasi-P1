@@ -6,7 +6,7 @@ export interface HariKalender {
   akhirPekan: boolean
   /** Isi sel mentah dari mesin absensi. */
   raw: string
-  /** Kode status (H, DL, TD, TL, C, I, S, A, OFF) atau "" bila tidak tercatat. */
+  /** Kode status (H, DL, TL, C, I, S, A, OFF; kode lama TD dibaca A) atau "" bila tidak tercatat. */
   kode: string
 }
 
@@ -35,10 +35,6 @@ export const GAYA_STATUS: Record<string, { sel: string; chip: string }> = {
   S: {
     sel: "border-orange-200 bg-orange-50/60 dark:border-orange-800/60 dark:bg-orange-950/30",
     chip: "bg-orange-500 text-white",
-  },
-  TD: {
-    sel: "border-rose-200 bg-rose-50/70 dark:border-rose-800/60 dark:bg-rose-950/30",
-    chip: "bg-rose-600 text-white dark:bg-rose-500",
   },
   A: {
     sel: "border-rose-200 bg-rose-50/70 dark:border-rose-800/60 dark:bg-rose-950/30",

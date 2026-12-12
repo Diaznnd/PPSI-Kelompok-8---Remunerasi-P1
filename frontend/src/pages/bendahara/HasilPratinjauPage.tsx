@@ -10,6 +10,7 @@ import { HasilPerhitunganView, type RingkasanPratinjau } from "@/components/bend
 import { type PegawaiP1 } from "@/types/bendahara"
 import { bendaharaService } from "@/services/bendaharaService"
 import { getPeriodeSekarang, kodeKeLabelPeriode } from "@/lib/periode"
+import { aksiLunak } from "@/lib/aksi"
 
 export default function HasilPratinjauPage() {
   const { akun } = useAuth()
@@ -101,7 +102,7 @@ export default function HasilPratinjauPage() {
         <>
           <Link
             to="/bendahara/perhitungan"
-            className="mb-3 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+            className={aksiLunak("primary", "mb-3 text-xs")}
           >
             <ArrowLeft className="size-3" /> Kembali ke Kesiapan
           </Link>

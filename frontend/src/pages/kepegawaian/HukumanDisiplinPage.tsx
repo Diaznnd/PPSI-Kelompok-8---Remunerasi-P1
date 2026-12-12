@@ -12,6 +12,7 @@ import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { JENIS_HUKUMAN_BY_TINGKAT, KATEGORI_PELAKSANA, TINGKAT_HUKUMAN, hariInklusif, progresHukuman, statusHukuman, tglID, type Hukuman, type StatusHukuman, type TingkatHukuman } from "@/types/kepegawaian"
 import { kepegawaianService } from "@/services/kepegawaianService"
 import { cn } from "@/lib/utils"
+import { aksiLunak } from "@/lib/aksi"
 
 const TINGKAT = Object.keys(TINGKAT_HUKUMAN) as TingkatHukuman[]
 const MAKS_SK = 5 * 1024 * 1024
@@ -363,7 +364,7 @@ function FormHukuman({ hukuman, daftarPegawai, masterJabatan, onClose, onSuccess
                   </button>
                 </span>
               ) : hukuman?.ada_sk ? (
-                <button type="button" className="flex items-center gap-1 text-xs text-primary hover:underline" onClick={() => bukaSk(hukuman)}>
+                <button type="button" className={aksiLunak("primary", "text-xs")} onClick={() => bukaSk(hukuman)}>
                   <FileText className="size-3.5" /> {hukuman.sk_nama || "SK saat ini"}
                 </button>
               ) : null}
@@ -630,7 +631,7 @@ export default function HukumanDisiplinPage() {
                     <tr key={h.id} className="border-t odd:bg-muted/20">
                       <td className="px-4 py-3"><div className="flex items-center gap-2.5"><Avatar nama={h.nama} /><div><p className="font-semibold">{h.nama}</p><p className="text-[10px] text-muted-foreground">{h.nip}</p></div></div></td>
                       <td className="px-4 py-3"><Badge variant="outline" className={warnaTingkat[h.tingkat]}>{h.tingkat}</Badge><p className="mt-1 text-[10px] text-muted-foreground">{keteranganPotongan(h)}</p></td>
-                      <td className="max-w-64 px-4 py-3"><p>{h.jenis}</p>{h.jabatan_tujuan && <p className="mt-0.5 text-[10px] text-amber-800 dark:text-amber-300">{labelJabatan(h.jabatan_asal)} → {labelJabatan(h.jabatan_tujuan)}</p>}<p className="text-[10px] text-muted-foreground">SK {h.sk}</p>{h.ada_sk && <button className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-primary hover:underline" onClick={() => bukaSk(h)}><FileText className="size-3" /> Lihat SK</button>}</td>
+                      <td className="max-w-64 px-4 py-3"><p>{h.jenis}</p>{h.jabatan_tujuan && <p className="mt-0.5 text-[10px] text-amber-800 dark:text-amber-300">{labelJabatan(h.jabatan_asal)} → {labelJabatan(h.jabatan_tujuan)}</p>}<p className="text-[10px] text-muted-foreground">SK {h.sk}</p>{h.ada_sk && <button className={aksiLunak("primary", "mt-0.5 text-[10px]")} onClick={() => bukaSk(h)}><FileText className="size-3" /> Lihat SK</button>}</td>
                       <td className="px-4 py-3"><p>{tglID(h.mulai)} – {h.berakhir ? tglID(h.berakhir) : (h.tingkat === "Berat" ? "Permanen" : "Tidak ada masa potongan")}</p><div className="mt-1.5 h-1 w-40 rounded-full bg-muted"><div className={cn("h-1 rounded-full", st === "Aktif" ? "bg-red-500" : "bg-slate-400")} style={{ width: `${Math.round(progresHukuman(h) * 100)}%` }} /></div></td>
                       <td className="max-w-56 px-4 py-3">
                         <Badge variant={warnaStatus[st] ? "outline" : "secondary"} className={warnaStatus[st]}>{st}</Badge>
@@ -644,9 +645,9 @@ export default function HukumanDisiplinPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-col items-start gap-1">
-                          {h.bisa_diubah && <button className="font-semibold text-primary hover:underline" onClick={() => setForm(h)}>{st === "Ditolak" ? "Revisi" : "Ubah"}</button>}
-                          {h.bisa_dibatalkan && <button className="font-semibold text-destructive hover:underline" onClick={() => setBatal(h)}>Batalkan</button>}
-                          {h.perlu_tinjau_pemulihan && <button className="font-semibold text-amber-700 hover:underline dark:text-amber-300" onClick={() => setTinjau(h)}>Tinjau jabatan</button>}
+                          {h.bisa_diubah && <button className={aksiLunak("primary")} onClick={() => setForm(h)}>{st === "Ditolak" ? "Revisi" : "Ubah"}</button>}
+                          {h.bisa_dibatalkan && <button className={aksiLunak("danger")} onClick={() => setBatal(h)}>Batalkan</button>}
+                          {h.perlu_tinjau_pemulihan && <button className={aksiLunak("warning")} onClick={() => setTinjau(h)}>Tinjau jabatan</button>}
                           {!h.bisa_diubah && !h.bisa_dibatalkan && !h.perlu_tinjau_pemulihan && <span className="text-muted-foreground">—</span>}
                         </div>
                       </td>

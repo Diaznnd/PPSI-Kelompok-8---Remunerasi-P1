@@ -10,6 +10,7 @@ import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { pjUnitService } from "@/services/pjUnitService"
 import { tglID } from "@/types/kepegawaian"
 import { rupiah } from "@/lib/format"
+import { aksiLunak } from "@/lib/aksi"
 
 type StatusPersetujuan = "menunggu_persetujuan" | "disetujui" | "ditolak" | "dibatalkan"
 
@@ -271,7 +272,7 @@ export default function HukumanDisiplinPjPage() {
                     <p className="text-[10px] text-muted-foreground">Nomor SK</p>
                     <p className="font-semibold">{h.nomor_sk}</p>
                     {h.ada_sk ? (
-                      <button className="mt-0.5 flex items-center gap-1 text-primary hover:underline" onClick={() => bukaSk(h)}>
+                      <button className={aksiLunak("primary", "mt-0.5")} onClick={() => bukaSk(h)}>
                         <FileText className="size-3.5" /> {h.sk_nama || "Lihat SK"}
                       </button>
                     ) : (
@@ -416,7 +417,7 @@ export default function HukumanDisiplinPjPage() {
                   <div className="flex items-center justify-between">
                     <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Berkas SK</h3>
                     {skUrl && (
-                      <a href={skUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-primary hover:underline">
+                      <a href={skUrl} target="_blank" rel="noreferrer" className={aksiLunak("primary")}>
                         <FileText className="size-3.5" /> Buka di tab baru
                       </a>
                     )}

@@ -10,6 +10,7 @@ import { getPeriodeSekarang } from "@/lib/periode"
 import { pjUnitService } from "@/services/pjUnitService"
 import { cn } from "@/lib/utils"
 import { BannerTunggakanPeriode } from "@/components/BannerTunggakanPeriode"
+import { aksiLunak } from "@/lib/aksi"
 
 const Tahap = ({ desk, status, warna }: { desk: string; status: string; warna: string }) => (
   <>
@@ -107,7 +108,7 @@ export default function BerandaPjUnitPage() {
             </div>
             <div className="flex items-center gap-4">
               <Badge variant="outline" className="border-purple-200 dark:border-purple-800/60 bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200">{statusTerkini}</Badge>
-              <Link to="/pj-unit/status" className="inline-flex items-center text-xs font-semibold text-primary hover:underline">Lihat status <ChevronRight className="size-4" /></Link>
+              <Link to="/pj-unit/status" className={aksiLunak("primary", "text-xs")}>Lihat status <ChevronRight className="size-4" /></Link>
             </div>
           </div>
         </Panel>

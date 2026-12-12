@@ -25,7 +25,7 @@ class PresensiHarianService
     public const STATUS = [
         'H' => 'Hadir',
         'DL' => 'Dinas Luar / Tugas Dinas',
-        'TD' => 'Tidak Datang',
+        'TD' => 'Alpa (Tanpa Keterangan)', // kode lama mesin presensi, bermakna sama dengan A
         'TL' => 'Terlambat',
         'C' => 'Cuti',
         'I' => 'Izin',

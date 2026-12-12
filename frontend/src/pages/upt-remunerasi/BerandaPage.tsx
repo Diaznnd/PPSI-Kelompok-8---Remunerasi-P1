@@ -27,6 +27,7 @@ import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { useToast } from "@/hooks/use-toast"
 import { rupiah } from "@/lib/format"
 import { BannerTunggakanPeriode } from "@/components/BannerTunggakanPeriode"
+import { aksiLunak } from "@/lib/aksi"
 
 function MiniStepper({ status }: { status: string }) {
   const step =
@@ -297,7 +298,7 @@ export default function BerandaUptRemunerasiPage() {
                   7 unit teratas berdasarkan total P1 Bruto • Periode {periode}
                 </p>
               </div>
-              <Link to="/upt-remunerasi/rekapitulasi" className="text-xs font-medium text-primary hover:underline">
+              <Link to="/upt-remunerasi/rekapitulasi" className={aksiLunak("primary", "text-xs")}>
                 Lihat Rekap
               </Link>
             </div>
@@ -349,7 +350,7 @@ export default function BerandaUptRemunerasiPage() {
               <h3 className="font-semibold text-sm flex items-center gap-2">
                 <CheckCircle2 className="size-4 text-primary" /> Aktivitas Terbaru (Audit)
               </h3>
-              <Link to="/upt-remunerasi/audit" className="text-xs font-medium text-primary hover:underline">
+              <Link to="/upt-remunerasi/audit" className={aksiLunak("primary", "text-xs")}>
                 Lihat Semua
               </Link>
             </div>

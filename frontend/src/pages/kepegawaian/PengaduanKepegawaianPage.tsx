@@ -4,11 +4,12 @@ import { CheckCircle2, Inbox, Search, type LucideIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Avatar, TabBar } from "@/components/kepegawaian/ui"
-import { PageHeading, Panel } from "@/components/pegawai/shared"
+import { HasilPengaduanBadge, PageHeading, Panel } from "@/components/pegawai/shared"
 import { warnaAduan } from "@/components/kepegawaian/warna"
 import { type AduanKep, type StatusAduan } from "@/types/kepegawaian"
 import { kepegawaianService } from "@/services/kepegawaianService"
 import { cn } from "@/lib/utils"
+import { aksiLunak } from "@/lib/aksi"
 
 type Tab = "perlu" | "selesai" | "semua"
 const cocok: Record<Tab, (s: StatusAduan) => boolean> = { perlu: (s) => s === "Diajukan", selesai: (s) => s === "Selesai", semua: () => true }
@@ -63,8 +64,13 @@ export default function PengaduanKepegawaianPage() {
                     <td className="px-4 py-3 font-semibold">{a.id}</td>
                     <td className="px-4 py-3"><div className="flex items-center gap-2.5"><Avatar nama={a.nama} /><div><p className="font-semibold">{a.nama}</p><p className="text-[10px] text-muted-foreground">{a.nip}</p></div></div></td>
                     <td className="px-4 py-3">{a.periode}</td><td className="px-4 py-3">{a.masuk}</td>
-                    <td className="px-4 py-3"><Badge variant="outline" className={warnaAduan[a.status]}>{a.status}</Badge></td>
-                    <td className="px-4 py-3 font-semibold text-primary"><Link to={`/kepegawaian/pengaduan/${a.id}`} className="hover:underline">{a.status === "Diajukan" ? "Tanggapi" : "Lihat"}</Link></td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="outline" className={warnaAduan[a.status]}>{a.status}</Badge>
+                        <HasilPengaduanBadge status={a.status} koreksiDiterapkan={a.koreksi_diterapkan} adaTanggal={!!a.tanggal_absensi} />
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-primary"><Link to={`/kepegawaian/pengaduan/${a.id}`} className={aksiLunak("primary")}>{a.status === "Diajukan" ? "Tanggapi" : "Lihat"}</Link></td>
                   </tr>
                 ))}
               </tbody>

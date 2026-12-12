@@ -10,6 +10,7 @@ import { api } from "@/lib/api"
 import type { StatusVerif } from "@/types/verifikator"
 import { rupiah } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { aksiLunak } from "@/lib/aksi"
 
 interface DokumenItem {
   id: number
@@ -138,7 +139,7 @@ export default function DetailUsulanJabatanPage() {
     return (
       <Panel className="space-y-3">
         <p className="text-sm text-destructive">{errorMsg || "Usulan tidak ditemukan."}</p>
-        <Link to="/verifikator/jabatan" className="inline-block text-xs font-semibold text-primary hover:underline">
+        <Link to="/verifikator/jabatan" className={aksiLunak("primary", "text-xs")}>
           Kembali ke daftar
         </Link>
       </Panel>
@@ -178,7 +179,7 @@ export default function DetailUsulanJabatanPage() {
 
   return (
     <>
-      <Link to="/verifikator/jabatan" className="mb-3 inline-flex items-center gap-1 text-xs text-primary hover:underline">
+      <Link to="/verifikator/jabatan" className={aksiLunak("primary", "mb-3 text-xs")}>
         <ArrowLeft className="size-3" /> Kembali Detail Usulan Perubahan Jabatan/Grade
       </Link>
       <PageHeading title="Detail Usulan Perubahan Jabatan/Grade" desc={u.id} action={<StatusVerifBadge status={u.status} />} />
@@ -288,7 +289,7 @@ export default function DetailUsulanJabatanPage() {
                 <FileText className="size-3.5" />
                 {aktifDok?.judul || "Pratinjau Dokumen PDF"}
               </span>
-              <button type="button" className="flex items-center gap-1 hover:underline" onClick={handleDownload}>
+              <button type="button" className={aksiLunak("primary")} onClick={handleDownload}>
                 <Download className="size-4" /> Unduh PDF
               </button>
             </div>

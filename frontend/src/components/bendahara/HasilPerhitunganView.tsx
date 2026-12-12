@@ -27,6 +27,7 @@ import {
 import { bendaharaService } from "@/services/bendaharaService"
 import { rupiah } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { aksiLunak } from "@/lib/aksi"
 
 const TARIF_LABEL = ["TL.1 (0-60m)", "TL.2 (61-75m)", "TL.3 (76-90m)", "TL.4 (91-105m)", "TL.5 (106-120m)", "TL.6 (>120m)"]
 const PSW_LABEL = ["PSW.1 (0-60m)", "PSW.2 (61-75m)", "PSW.3 (76-90m)", "PSW.4 (91-105m)", "PSW.5 (106-120m)", "PSW.6 (>120m)"]
@@ -587,7 +588,7 @@ export function HasilPerhitunganView({
                           <div className="flex items-center justify-center gap-2">
                             <button
                               type="button"
-                              className="text-xs font-semibold text-primary hover:underline"
+                              className={aksiLunak("primary", "text-xs")}
                               onClick={() => setRincian(p.nip)}
                             >
                               Rincian

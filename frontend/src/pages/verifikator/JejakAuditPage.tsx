@@ -10,6 +10,7 @@ import { FilterSelect, TH } from "@/components/verifikator/shared"
 import { cn } from "@/lib/utils"
 import type { Audit } from "@/types/verifikator"
 import { useAuditState } from "@/data/store-verifikator"
+import { aksiLunak } from "@/lib/aksi"
 
 const unik = (a: string[]) => [...new Set(a)]
 const Permanen = () => (
@@ -180,7 +181,7 @@ export default function JejakAuditPage() {
                           </Badge>
                         </td>
                         <td className="px-4 py-3.5">
-                          <button onClick={() => setPilih(a)} className="font-semibold text-primary hover:underline">
+                          <button onClick={() => setPilih(a)} className={aksiLunak("primary")}>
                             Lihat Perubahan
                           </button>
                         </td>

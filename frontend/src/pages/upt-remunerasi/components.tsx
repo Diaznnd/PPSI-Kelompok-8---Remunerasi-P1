@@ -77,7 +77,7 @@ export function Cell({ children, className = "" }: { children?: ReactNode; class
 
 export function Action({ to, children = "Lihat" }: { to: string; children?: ReactNode }) {
   return (
-    <Button asChild variant="link" size="sm" className="px-0 font-medium text-primary">
+    <Button asChild variant="link" size="sm">
       <Link to={to}>{children}</Link>
     </Button>
   )

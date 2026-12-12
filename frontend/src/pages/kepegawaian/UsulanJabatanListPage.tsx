@@ -12,6 +12,7 @@ import type { StatusUsulan } from "@/types/kepegawaian"
 import { cn } from "@/lib/utils"
 import { olehPelaku, terakhirOleh } from "@/lib/pelaku"
 import { kepegawaianService } from "@/services/kepegawaianService"
+import { aksiLunak } from "@/lib/aksi"
 
 // Mapping status backend ke frontend - Updated untuk alur baru
 const statusMap: Record<string, string> = {
@@ -359,7 +360,7 @@ export default function UsulanJabatanListPage() {
                         )}
                         <Link
                           to={`/kepegawaian/usulan/${u.rawId || u.id}`}
-                          className="text-[11px] font-semibold text-primary hover:underline"
+                          className={aksiLunak("primary", "text-[11px]")}
                         >
                           {(u.status === "Ditolak PJ Unit" || u.status === "Ditolak Unit Tujuan" || u.status === "Dikembalikan") ? "Perbaiki" : "Lihat"}
                         </Link>

@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { PageHeading, Panel, StatusBadge } from "@/components/pegawai/shared"
+import { HasilPengaduanBadge, PageHeading, Panel, StatusBadge } from "@/components/pegawai/shared"
 import { pegawaiService } from "@/services/pegawaiService"
+import { aksiLunak } from "@/lib/aksi"
 
 const STATUS = ["Diajukan", "Selesai"]
 
@@ -92,9 +93,14 @@ export default function PengaduanListPage() {
                   <TableCell>{new Date(p.TanggalPengaduan).toLocaleDateString('id-ID')}</TableCell>
                   <TableCell className="max-w-56 whitespace-normal">{p.Judul || p.Isi}</TableCell>
                   <TableCell>{p.Periode}</TableCell>
-                  <TableCell><StatusBadge status={p.StatusPengaduan} /></TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status={p.StatusPengaduan} />
+                      <HasilPengaduanBadge status={p.StatusPengaduan ?? p.status} koreksiDiterapkan={p.koreksi_diterapkan} adaTanggal={!!p.tanggal_absensi} />
+                    </div>
+                  </TableCell>
                   <TableCell className="pr-4 text-right">
-                    <Link to={`/pegawai/pengaduan/${p.IDPengaduan}`} className="text-sm font-semibold text-primary hover:underline">
+                    <Link to={`/pegawai/pengaduan/${p.IDPengaduan}`} className={aksiLunak("primary")}>
                       Lihat Detail
                     </Link>
                   </TableCell>

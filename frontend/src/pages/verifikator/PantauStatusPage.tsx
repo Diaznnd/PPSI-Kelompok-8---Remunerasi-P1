@@ -8,6 +8,7 @@ import { FilterSelect, StatusVerifBadge, Tag, TH } from "@/components/verifikato
 import type { RiwayatKejadian, StatusVerif } from "@/types/verifikator"
 import { usePengajuanState } from "@/data/store-verifikator"
 import { cn } from "@/lib/utils"
+import { aksiLunak } from "@/lib/aksi"
 
 type Baris = { id: string; unit: string; periode: string; status: StatusVerif; diperbarui: string; tertahan?: number; riwayat: RiwayatKejadian[]; sub: string; amprahId?: number | null }
 const unik = (a: string[]) => [...new Set(a)]
@@ -70,9 +71,9 @@ export default function PantauStatusPage() {
                   <td className="px-4 py-4">{r.diperbarui}</td>
                   <td className="px-4 py-4">
                     <div className="flex flex-col items-start gap-1.5">
-                      <button onClick={() => setPilih(r)} className="font-semibold text-primary hover:underline">Lihat Riwayat</button>
+                      <button onClick={() => setPilih(r)} className={aksiLunak("primary")}>Lihat Riwayat</button>
                       {r.amprahId && (
-                        <Link to={`/verifikator/amprah/${r.amprahId}`} className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline dark:text-emerald-400">
+                        <Link to={`/verifikator/amprah/${r.amprahId}`} className={aksiLunak("success")}>
                           <FileText className="size-3.5" /> Amprah
                         </Link>
                       )}

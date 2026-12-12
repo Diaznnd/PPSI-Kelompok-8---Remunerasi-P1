@@ -337,9 +337,9 @@ export default function PengesahanP1DetailPage() {
         <>
           <div>
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className="px-0 text-xs gap-1.5"
+              className="gap-1.5 text-xs"
               onClick={() => navigate("/upt-remunerasi/hitung")}
             >
               <ArrowLeft className="size-4" /> Kembali ke Daftar Pengajuan
@@ -428,7 +428,7 @@ export default function PengesahanP1DetailPage() {
             <Button
               variant="link"
               size="sm"
-              className="h-6 p-0 text-xs"
+              className="text-xs"
               onClick={() => setActiveFilter("semua")}
             >
               Tampilkan Semua Pegawai

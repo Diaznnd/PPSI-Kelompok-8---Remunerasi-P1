@@ -7,6 +7,7 @@ import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { AmprahDokumenResmi } from "@/components/bendahara/AmprahDokumenResmi"
 import { downloadAmprahPdf } from "@/components/bendahara/amprahPdf"
 import { verifikatorService } from "@/services/verifikatorService"
+import { aksiLunak } from "@/lib/aksi"
 
 /**
  * Dokumen Amprah P1 (Bruto) untuk Verifikator — hanya-baca.
@@ -89,7 +90,7 @@ export default function AmprahDetailPage() {
 
   return (
     <>
-      <Link to="/verifikator/status" className="mb-3 inline-flex items-center gap-1 text-xs text-primary hover:underline print:hidden">
+      <Link to="/verifikator/status" className={aksiLunak("primary", "mb-3 text-xs print:hidden")}>
         <ArrowLeft className="size-3" /> Kembali ke Pantau Status
       </Link>
       <div className="print:hidden">

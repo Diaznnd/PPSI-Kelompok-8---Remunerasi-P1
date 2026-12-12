@@ -5,7 +5,6 @@
 export const STATUS_HARIAN: { kode: string; label: string }[] = [
   { kode: "H", label: "Hadir" },
   { kode: "DL", label: "Dinas Luar / Tugas Dinas" },
-  { kode: "TD", label: "Tidak Datang" },
   { kode: "TL", label: "Terlambat" },
   { kode: "C", label: "Cuti" },
   { kode: "I", label: "Izin" },
@@ -42,11 +41,17 @@ export function buktiPengaduan(kode: string, isDosen: boolean): string {
 }
 
 export const labelStatusHarian = (kode: string) =>
-  STATUS_HARIAN.find((s) => s.kode === kode)?.label ?? (kode ? kode : "Tidak tercatat")
+  STATUS_HARIAN.find((s) => s.kode === (kode === "TD" ? "A" : kode))?.label ?? (kode ? kode : "Tidak tercatat")
+
+/**
+ * Teks sel harian untuk ditampilkan: kode lama "TD" (Tidak Datang) ditampilkan sebagai "A" (Alpa)
+ * karena keduanya bermakna sama dan dihitung sama.
+ */
+export const tampilSel = (raw?: string | null): string => String(raw ?? "").replace(/\bTD\b/g, "A")
 
 const BULAN = ["jan", "feb", "mar", "apr", "mei", "jun", "jul", "agu", "sep", "okt", "nov", "des"]
 
-/** Kode status dari isi sel harian, mis. "WFH H" → "H", "H\nIN 07:30\nOUT 16:00" → "H". */
+/** Kode status dari isi sel harian, mis. "WFH H" → "H", "H\nIN 07:30\nOUT 16:00" → "H". Kode lama TD dibaca sebagai A. */
 export function parseStatusSel(raw?: string | null): string {
   const v = String(raw ?? "").trim()
   if (!v || v === "-") return ""
@@ -56,9 +61,11 @@ export function parseStatusSel(raw?: string | null): string {
   if (/^\d{1,2}:\d{2}$/.test(v)) return "H"
   const upper = v.replace(/\s+/g, " ").toUpperCase()
   if (upper.startsWith("WFH H") || upper.startsWith("WFO H")) return "H"
-  if (["H", "A", "C", "I", "S", "OFF", "TD", "DL", "TL", "LIBUR"].includes(upper)) return upper === "LIBUR" ? "OFF" : upper
+  if (upper === "TD") return "A"
+  if (["H", "A", "C", "I", "S", "OFF", "DL", "TL", "LIBUR"].includes(upper)) return upper === "LIBUR" ? "OFF" : upper
   const awal = upper.match(/^(H|TL|TD|DL|A|C|I|S)\s+(IN|OUT)\b/)
-  return awal ? awal[1] : ""
+  if (!awal) return ""
+  return awal[1] === "TD" ? "A" : awal[1]
 }
 
 /** Jam IN/OUT dari sel Tendik. */

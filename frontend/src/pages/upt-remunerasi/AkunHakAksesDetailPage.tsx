@@ -181,9 +181,9 @@ export default function AkunHakAksesDetailPage() {
     <div className="space-y-6">
       <div>
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
-          className="px-0 text-xs gap-1.5 mb-4"
+          className="mb-4 gap-1.5 text-xs"
           onClick={() => navigate("/upt-remunerasi/akun")}
         >
           <ArrowLeft className="w-4 h-4" /> Kembali ke Daftar Akun

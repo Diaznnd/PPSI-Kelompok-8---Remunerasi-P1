@@ -302,7 +302,7 @@ export default function PeraturanPage() {
             <p className="text-[11px] text-muted-foreground">Pegawai Tidak Tetap (PTT) bukan penerima P1.</p>
           </Bagian>
 
-          <Bagian scope={SCOPE[3]} ringkas="Potongan per hari kerja tidak hadir. Kode harian: H, DL, TL, C, I, S, A (TD dihitung A), Libur.">
+          <Bagian scope={SCOPE[3]} ringkas="Potongan per hari kerja tidak hadir. Kode harian: H, DL, TL, C, I, S, A (Alpa), Libur.">
             <TabelParameter data={per.kat("Ketidakhadiran")} kolomNilai="Potongan" />
           </Bagian>
 

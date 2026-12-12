@@ -23,6 +23,7 @@ import { bendaharaService } from "@/services/bendaharaService"
 import { rupiah } from "@/lib/format"
 import { getPeriodeSekarang, kodeKeLabelPeriode } from "@/lib/periode"
 import { cn } from "@/lib/utils"
+import { aksiLunak } from "@/lib/aksi"
 
 export default function KonfirmasiPengajuanPage() {
   const { akun } = useAuth()
@@ -124,7 +125,7 @@ export default function KonfirmasiPengajuanPage() {
         <>
           <Link
             to={`/bendahara/perhitungan/hasil?periode=${periodeKode}`}
-            className="mb-3 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+            className={aksiLunak("primary", "mb-3 text-xs")}
           >
             <ArrowLeft className="size-3" /> Kembali ke Pratinjau Perhitungan
           </Link>

@@ -171,7 +171,7 @@ export default function AmprahPage() {
               <Status>Terbit</Status>
             </Cell>
             <Cell>
-              <Button asChild variant="link" size="sm" className="px-0 font-medium text-primary">
+              <Button asChild variant="link" size="sm">
                 <Link to={`/upt-remunerasi/amprah/${encodeURIComponent(rec.pengajuan.id)}`}>
                   Buka
                 </Link>

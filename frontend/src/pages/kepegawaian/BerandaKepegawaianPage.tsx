@@ -6,6 +6,7 @@ import { PageHeading, Panel } from "@/components/pegawai/shared"
 import { usePeriodeKepeg } from "@/layouts/KepegawaianShell"
 import { kepegawaianService } from "@/services/kepegawaianService"
 import { BannerTunggakanPeriode, type TunggakanPeriode } from "@/components/BannerTunggakanPeriode"
+import { aksiLunak } from "@/lib/aksi"
 
 export default function BerandaKepegawaianPage() {
   const { periode } = usePeriodeKepeg()
@@ -109,7 +110,7 @@ export default function BerandaKepegawaianPage() {
           ) : tindakan.map((t) => (
             <div key={t.t} className="flex items-center justify-between gap-3 border-b px-5 py-3 text-xs last:border-b-0">
               <span>{t.t}</span>
-              <Link to={t.to} className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline">{t.aksi} <ArrowRight className="size-3.5" /></Link>
+              <Link to={t.to} className={aksiLunak("primary", "shrink-0")}>{t.aksi} <ArrowRight className="size-3.5" /></Link>
             </div>
           ))}
         </Panel>

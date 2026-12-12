@@ -9,6 +9,7 @@ import { AmprahDokumenResmi } from "@/components/bendahara/AmprahDokumenResmi"
 import { downloadAmprahPdf } from "@/components/bendahara/amprahPdf"
 import { bendaharaService } from "@/services/bendaharaService"
 import { pjUnitService } from "@/services/pjUnitService"
+import { aksiLunak } from "@/lib/aksi"
 
 export default function AmprahDetailPage() {
   const { akun } = useAuth()
@@ -102,7 +103,7 @@ export default function AmprahDetailPage() {
     <>
       <Link
         to={amprahBasePath}
-        className="mb-3 inline-flex items-center gap-1 text-xs text-primary hover:underline print:hidden"
+        className={aksiLunak("primary", "mb-3 text-xs print:hidden")}
       >
         <ArrowLeft className="size-3" /> Kembali
       </Link>

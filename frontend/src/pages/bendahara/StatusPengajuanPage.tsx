@@ -12,6 +12,7 @@ import { bendaharaService } from "@/services/bendaharaService"
 import { kodeKeLabelPeriode } from "@/lib/periode"
 import { cn } from "@/lib/utils"
 import { olehPelaku } from "@/lib/pelaku"
+import { aksiLunak } from "@/lib/aksi"
 
 const STAGE_LABEL: Record<number, string> = {
   1: "Draft Perhitungan",
@@ -328,7 +329,7 @@ export default function StatusPengajuanPage() {
                           {r.keputusan === "Dikembalikan" ? (
                             <button
                               type="button"
-                              className="font-semibold text-primary hover:underline"
+                              className={aksiLunak("primary")}
                               onClick={() => setCatatan(r.catatan)}
                             >
                               Lihat Catatan Pengembalian

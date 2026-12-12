@@ -11,6 +11,7 @@ import { warnaUsulan } from "@/components/kepegawaian/warna"
 import { kepegawaianService } from "@/services/kepegawaianService"
 import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { aksiLunak } from "@/lib/aksi"
 
 type Dok = { id?: number; judul: string; berkas: string; ukuran: string; url?: string }
 
@@ -201,7 +202,7 @@ export default function DetailUsulanPage() {
 
   return (
     <>
-      <Link to="/kepegawaian/usulan" className="mb-3 inline-flex items-center gap-1 text-xs text-primary hover:underline">
+      <Link to="/kepegawaian/usulan" className={aksiLunak("primary", "mb-3 text-xs")}>
         <ArrowLeft className="size-3" /> Kembali <span className="text-muted-foreground">Usulan Jabatan/Grade</span>
       </Link>
       <PageHeading
@@ -311,7 +312,7 @@ export default function DetailUsulanPage() {
                     </div>
                     <button
                       type="button"
-                      className="text-xs font-semibold text-primary hover:underline"
+                      className={aksiLunak("primary", "text-xs")}
                       onClick={() => setDok(d)}
                     >
                       Lihat
@@ -350,7 +351,7 @@ export default function DetailUsulanPage() {
           <Panel className="p-0">
             <div className="flex items-center justify-between p-5 pb-3">
               <h2 className="font-semibold">Riwayat jabatan/grade pegawai</h2>
-              <Link to="/kepegawaian/pegawai" className="text-xs font-semibold text-primary hover:underline">
+              <Link to="/kepegawaian/pegawai" className={aksiLunak("primary", "text-xs")}>
                 Lihat data pegawai
               </Link>
             </div>

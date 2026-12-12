@@ -3,6 +3,7 @@ import { Link } from "react-router-dom"
 import { ArrowRight, History } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
+import { aksiLunak } from "@/lib/aksi"
 
 export type PihakTunggakan = "kepegawaian" | "pj_unit" | "bendahara" | "verifikator" | "upt_remunerasi"
 
@@ -101,7 +102,7 @@ export function BannerTunggakanPeriode({
                     {milik ? "Tindakan Anda" : t.pihak_label}
                   </Badge>
                   {ke && (
-                    <Link to={ke} className="flex items-center gap-1 font-medium text-orange-800 hover:underline dark:text-orange-200">
+                    <Link to={ke} className={aksiLunak("warning")}>
                       Buka <ArrowRight className="size-3" />
                     </Link>
                   )}
@@ -114,7 +115,7 @@ export function BannerTunggakanPeriode({
             <button
               type="button"
               onClick={() => setSemua((s) => !s)}
-              className="mt-2 text-xs font-medium text-orange-800 hover:underline dark:text-orange-200"
+              className={aksiLunak("warning", "mt-2 text-xs")}
             >
               {semua ? "Tampilkan lebih sedikit" : `Tampilkan ${urut.length - BATAS_AWAL} lainnya`}
             </button>
