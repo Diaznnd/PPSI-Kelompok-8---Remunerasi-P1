@@ -24,6 +24,7 @@ class ResetDanSeedAwalSeeder extends Seeder
             'personal_access_tokens',
             'audit_log',
             'riwayat_status',
+            'riwayat_status_kepegawaian',
             'tanggapan_pengaduan',
             'pengaduan',
             'amprah',
