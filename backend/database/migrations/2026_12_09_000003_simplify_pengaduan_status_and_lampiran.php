@@ -19,7 +19,6 @@ return new class extends Migration
             }
         });
 
-        // Normalisasi status ke 2 status baku: Diajukan & Selesai
         DB::table('pengaduan')
             ->whereNotIn('status', ['Diajukan', 'Selesai'])
             ->update(['status' => 'Diajukan']);

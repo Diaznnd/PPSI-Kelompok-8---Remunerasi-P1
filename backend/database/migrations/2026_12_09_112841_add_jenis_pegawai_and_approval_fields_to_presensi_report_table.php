@@ -7,16 +7,11 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::table('presensi_report', function (Blueprint $table) {
-            // Tambah jenis_pegawai untuk membedakan dosen/tendik
             $table->enum('jenis_pegawai', ['dosen', 'tendik'])->after('unit_id');
 
-            // Kolom untuk approval flow baru: diajukan, disetujui, dikembalikan, dibatalkan
             $table->string('diajukan_by_nip', 30)->nullable()->after('status_approval');
             $table->foreign('diajukan_by_nip')->references('NIP')->on('pegawai')->nullOnDelete();
             $table->timestamp('diajukan_at')->nullable()->after('diajukan_by_nip');
@@ -31,23 +26,16 @@ return new class extends Migration
             $table->timestamp('dibatalkan_at')->nullable()->after('dibatalkan_by_nip');
         });
 
-        // Update enum status_approval untuk flow baru: draft, diajukan, disetujui, dikembalikan
-        // Catatan: Enum tidak bisa diubah langsung di MySQL, perlu recreate
         DB::statement("ALTER TABLE presensi_report MODIFY COLUMN status_approval ENUM('draft', 'diajukan', 'disetujui', 'dikembalikan') DEFAULT 'draft'");
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::table('presensi_report', function (Blueprint $table) {
-            // Drop foreign keys dulu sebelum drop columns
             $table->dropForeign(['diajukan_by_nip']);
             $table->dropForeign(['dikembalikan_by_nip']);
             $table->dropForeign(['dibatalkan_by_nip']);
 
-            // Drop columns
             $table->dropColumn([
                 'jenis_pegawai',
                 'diajukan_by_nip',
@@ -60,7 +48,6 @@ return new class extends Migration
             ]);
         });
 
-        // Revert enum ke status lama
         DB::statement("ALTER TABLE presensi_report MODIFY COLUMN status_approval ENUM('draft', 'menunggu_approval', 'disetujui', 'ditolak') DEFAULT 'draft'");
     }
 };

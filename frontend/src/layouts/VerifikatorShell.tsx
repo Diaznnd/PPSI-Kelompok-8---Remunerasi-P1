@@ -25,8 +25,6 @@ export default function VerifikatorShell() {
       .join("")
       .toUpperCase() || "VF"
 
-  // Verifikator dan UPT Remunerasi adalah tim universitas (university-wide)
-  // Tidak terikat pada unit tertentu
   const unitLabel = "UPT Remunerasi"
 
   return (

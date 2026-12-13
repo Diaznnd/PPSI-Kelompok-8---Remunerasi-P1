@@ -23,9 +23,6 @@ class PenerbitanSlipController extends Controller
         }
     }
 
-    /**
-     * Status penerbitan slip P1 seluruh unit kerja
-     */
     public function index(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -116,9 +113,6 @@ class PenerbitanSlipController extends Controller
         ]);
     }
 
-    /**
-     * Terbitkan Slip P1 secara massal untuk unit kerja pada periode terpilih
-     */
     public function terbitkan(Request $request, string $pengajuanId): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -141,7 +135,6 @@ class PenerbitanSlipController extends Controller
             $pengajuan->status = 'selesai';
             $pengajuan->save();
 
-            // Jejak riwayat status
             RiwayatStatus::create([
                 'pengajuan_id' => $pengajuan->id,
                 'NIP' => $user->NIP,
@@ -151,7 +144,6 @@ class PenerbitanSlipController extends Controller
                 'dicatat_at' => $waktuTerbit,
             ]);
 
-            // Audit log
             AuditLog::create([
                 'NIP' => $user->NIP,
                 'unit_id' => $pengajuan->unit_id,

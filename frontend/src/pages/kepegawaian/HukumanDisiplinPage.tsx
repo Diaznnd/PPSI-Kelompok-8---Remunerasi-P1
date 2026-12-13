@@ -23,7 +23,6 @@ const KET_TINGKAT: Record<TingkatHukuman, string> = {
   Berat: "Pemberhentian 100%; turun/bebas jabatan sesuai jabatan baru",
 }
 
-/** Jenis hukuman berat yang P1-nya dibayar sesuai jabatan baru (bukan dipotong persentase). */
 const isPerubahanJabatan = (tingkat: TingkatHukuman, jenis: string) =>
   tingkat === "Berat" && /penurunan jabatan|pembebasan dari jabatan/i.test(jenis) && !/pemberhentian/i.test(jenis)
 
@@ -475,7 +474,6 @@ function DialogTinjauJabatan({ hukuman, onClose, onSuccess }: { hukuman: Hukuman
 
 type HasilUji = { dibuat: { id: number; pegawai: string; skenario: string }[]; dilewati: string[] }
 
-/** KHUSUS LOKAL (npm run dev): tombol membuat & menghapus data uji alur hukuman disiplin. */
 function PanelDataUji({ onSelesai }: { onSelesai: () => void }) {
   const [proses, setProses] = useState<"generate" | "hapus" | null>(null)
   const [hasil, setHasil] = useState<HasilUji | null>(null)

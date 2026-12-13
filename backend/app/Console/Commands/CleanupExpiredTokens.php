@@ -7,23 +7,10 @@ use Illuminate\Support\Facades\DB;
 
 class CleanupExpiredTokens extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
     protected $signature = 'tokens:cleanup';
 
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
     protected $description = 'Cleanup expired authentication tokens (older than 30 days)';
 
-    /**
-     * Execute the console command.
-     */
     public function handle()
     {
         $expiryDate = now()->subDays(30);

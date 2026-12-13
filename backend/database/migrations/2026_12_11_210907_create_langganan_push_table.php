@@ -6,9 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Langganan Web Push per perangkat/browser milik akun.
-     */
     public function up(): void
     {
         Schema::create('langganan_push', function (Blueprint $table) {

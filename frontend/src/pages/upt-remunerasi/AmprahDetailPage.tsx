@@ -7,11 +7,6 @@ import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { AmprahDokumenResmi } from "@/components/bendahara/AmprahDokumenResmi"
 import { downloadAmprahPdf } from "@/components/bendahara/amprahPdf"
 
-/**
- * Detail Amprah P1 (Bruto) untuk UPT Remunerasi.
- * Pratinjau, PDF, dan Excel memakai sumber & generator yang sama dengan Bendahara Unit / PJ Unit
- * agar dokumen yang beredar di semua peran identik.
- */
 export default function AmprahDetailPage() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()

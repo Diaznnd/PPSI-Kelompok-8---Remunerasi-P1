@@ -33,7 +33,6 @@ class KeamananHttpsTest extends TestCase
         TrustProxies::at('*');
 
         try {
-            // Seperti di Railway: proxy menerima HTTPS lalu meneruskan ke aplikasi lewat HTTP.
             $this->withHeaders(['X-Forwarded-Proto' => 'https', 'X-Forwarded-Port' => '443'])
                 ->postJson('http://localhost/api/login', [])
                 ->assertStatus(422);

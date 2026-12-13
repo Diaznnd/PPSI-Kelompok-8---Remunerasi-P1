@@ -16,10 +16,6 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
-/**
- * Setiap perubahan status, keputusan, penolakan, dan hasil pengaduan diberitahukan lewat notifikasi
- * kepada pihak yang terdampak.
- */
 class NotifikasiPerubahanStatusTest extends TestCase
 {
     use DatabaseTransactions;
@@ -118,7 +114,6 @@ class NotifikasiPerubahanStatusTest extends TestCase
         $pengaduan = $this->ajukanPengaduan();
         $this->assertContains('Pengaduan Absensi Baru', $this->judulNotifikasi($this->akunKepegawaian));
 
-        // Pegawai membalas: Kepegawaian diberi tahu
         $this->postJson("/api/pegawai/pengaduan/{$pengaduan->id}/pesan", ['teks' => 'Surat tugas sudah saya lampirkan.'])->assertCreated();
         $this->assertContains('Balasan Baru pada Pengaduan Absensi', $this->judulNotifikasi($this->akunKepegawaian));
 
@@ -130,7 +125,6 @@ class NotifikasiPerubahanStatusTest extends TestCase
         $judul = $this->judulNotifikasi($this->akunPegawai);
         $this->assertContains('Pengaduan Absensi Selesai: Tanpa Koreksi', $judul);
 
-        // Linimasa pengaduan pegawai menyebut hasilnya
         Sanctum::actingAs($this->akunPegawai, ['*']);
         $this->getJson("/api/pegawai/pengaduan/{$pengaduan->id}")
             ->assertOk()
@@ -180,7 +174,6 @@ class NotifikasiPerubahanStatusTest extends TestCase
         $notif = Notifikasi::where('akun_id', $this->akunPegawai->id)->where('judul', 'Rekap Absensi Disetujui: Pengaduan Ditutup')->sole();
         $this->assertStringContainsString('November 2026', $notif->pesan);
         $this->assertStringContainsString('pengajuan P1 (pencairan Desember 2026)', $notif->pesan);
-        // Pengaduan #{$pengaduan->id} masih diproses: ada keterangan tambahan
         $this->assertSame('Diajukan', $pengaduan->refresh()->status);
         $this->assertStringContainsString('masih diproses', $notif->pesan);
     }

@@ -1,15 +1,7 @@
 import type { Peran } from "./peran"
 
-/**
- * Ability format: resource:action
- * Contoh: pengajuan:create, pengajuan:read-all, dokumen:upload
- */
 export type Ability = string
 
-/**
- * Definisi abilities untuk setiap role
- * Harus sync dengan backend (AuthController::getAbilitiesForRole)
- */
 export const roleAbilities: Record<Peran, Ability[]> = {
   pegawai: [
     "pengajuan:create",
@@ -68,38 +60,22 @@ export const roleAbilities: Record<Peran, Ability[]> = {
   ],
 }
 
-/**
- * Cek apakah role memiliki ability tertentu
- */
 export function hasAbility(peran: Peran, ability: Ability): boolean {
   return roleAbilities[peran]?.includes(ability) ?? false
 }
 
-/**
- * Cek apakah role memiliki salah satu dari abilities yang diminta
- */
 export function hasAnyAbility(peran: Peran, abilities: Ability[]): boolean {
   return abilities.some((ability) => hasAbility(peran, ability))
 }
 
-/**
- * Cek apakah role memiliki semua abilities yang diminta
- */
 export function hasAllAbilities(peran: Peran, abilities: Ability[]): boolean {
   return abilities.every((ability) => hasAbility(peran, ability))
 }
 
-/**
- * Get semua abilities untuk role
- */
 export function getAbilities(peran: Peran): Ability[] {
   return roleAbilities[peran] ?? []
 }
 
-/**
- * Group abilities by resource
- * Contoh: { pengajuan: ['create', 'read-own'], dokumen: ['upload-own'] }
- */
 export function groupAbilitiesByResource(peran: Peran): Record<string, string[]> {
   const abilities = getAbilities(peran)
   const grouped: Record<string, string[]> = {}

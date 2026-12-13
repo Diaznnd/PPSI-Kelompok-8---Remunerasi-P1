@@ -78,7 +78,6 @@ class NotifikasiController extends Controller
             return strtolower($n->peran_tujuan) === $peran;
         }
 
-        // Fallback untuk data notifikasi lama sebelum kolom peran_tujuan ada
         if ($peran === 'pegawai') {
             return ! $this->isOperationalLegacyNotif($n);
         }
@@ -149,10 +148,6 @@ class NotifikasiController extends Controller
         ]);
     }
 
-    /**
-     * Ringkasan ringan untuk polling lonceng: jumlah belum dibaca dan id notifikasi terbaru.
-     * Frontend memuat daftar lengkap hanya bila terbaru_id berubah.
-     */
     public function ringkas(Request $request): JsonResponse
     {
         $akunId = $request->user()->id;

@@ -4,9 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Penyimpanan permanen pengaturan sistem (kunci => nilai JSON), pengganti Cache.
- */
 class KonfigurasiSistem extends Model
 {
     protected $table = 'konfigurasi_sistem';
@@ -24,9 +21,6 @@ class KonfigurasiSistem extends Model
         ];
     }
 
-    /**
-     * Ambil nilai konfigurasi; kembalikan $default bila belum pernah disimpan.
-     */
     public static function ambil(string $kunci, mixed $default = null): mixed
     {
         $baris = static::where('kunci', $kunci)->first();
@@ -34,9 +28,6 @@ class KonfigurasiSistem extends Model
         return $baris === null ? $default : ($baris->nilai['v'] ?? $default);
     }
 
-    /**
-     * Simpan (insert/update) nilai konfigurasi.
-     */
     public static function simpan(string $kunci, mixed $nilai, ?string $diubahOleh = null): void
     {
         static::updateOrCreate(

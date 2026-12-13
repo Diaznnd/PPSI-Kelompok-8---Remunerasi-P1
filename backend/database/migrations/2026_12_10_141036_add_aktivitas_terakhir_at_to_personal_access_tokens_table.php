@@ -6,10 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Waktu aktivitas pengguna terakhir per sesi (token), untuk batas sesi tanpa aktivitas.
-     * Berbeda dengan last_used_at milik Sanctum yang ikut diperbarui oleh request latar (polling).
-     */
     public function up(): void
     {
         Schema::table('personal_access_tokens', function (Blueprint $table) {

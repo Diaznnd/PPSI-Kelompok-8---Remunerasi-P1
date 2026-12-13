@@ -81,12 +81,8 @@ class VerifikatorApiTest extends TestCase
         ]);
     }
 
-    /**
-     * FR-21 & FR-22: Login & Logout Verifikator
-     */
     public function test_fr21_dan_fr22_login_logout_verifikator(): void
     {
-        // Login berhasil dengan akun Verifikator (dibuat khusus untuk pengujian)
         $username = 'verif-uji-'.uniqid();
         Akun::create([
             'username' => $username,
@@ -108,32 +104,25 @@ class VerifikatorApiTest extends TestCase
         $token = $resLogin->json('token');
         $this->assertNotEmpty($token);
 
-        // Akses endpoint beranda verifikator dengan token
         $resDashboard = $this->withHeader('Authorization', 'Bearer '.$token)
             ->getJson('/api/verifikator/dashboard');
         $resDashboard->assertStatus(200)
             ->assertJsonStructure(['statistik', 'antrean', 'jadwal_tahapan']);
 
-        // Logout
         $resLogout = $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/logout');
         $resLogout->assertStatus(200);
     }
 
-    /**
-     * FR-23: Memverifikasi Pengajuan P1 - List & Detail Pemeriksaan
-     */
     public function test_fr23_list_dan_detail_pemeriksaan_pengajuan(): void
     {
         $this->authenticateVerifikator();
         $pengajuan = $this->setupPengajuanUji();
 
-        // 1. List pengajuan
         $resList = $this->getJson('/api/verifikator/pengajuan');
         $resList->assertStatus(200)
             ->assertJsonStructure(['total', 'data']);
 
-        // 2. Detail pemeriksaan pengajuan
         $resDetail = $this->getJson("/api/verifikator/pengajuan/{$pengajuan->id}");
         $resDetail->assertStatus(200)
             ->assertJsonStructure([
@@ -149,9 +138,6 @@ class VerifikatorApiTest extends TestCase
             ]);
     }
 
-    /**
-     * FR-23: Memverifikasi Pengajuan P1 - Menyetujui dan meneruskan ke UPT Remunerasi
-     */
     public function test_fr23_setujui_pengajuan_p1(): void
     {
         $this->authenticateVerifikator();
@@ -181,20 +167,15 @@ class VerifikatorApiTest extends TestCase
         ]);
     }
 
-    /**
-     * FR-23: Memverifikasi Pengajuan P1 - Mengembalikan dengan catatan alasan wajib
-     */
     public function test_fr23_kembalikan_pengajuan_p1_dengan_dan_tanpa_catatan(): void
     {
         $this->authenticateVerifikator();
         $pengajuan = $this->setupPengajuanUji();
 
-        // 1. Pengembalian tanpa catatan alasan -> Wajib ditolak (422)
         $this->postJson("/api/verifikator/pengajuan/{$pengajuan->id}/kembalikan", [
             'alasan' => '',
         ])->assertStatus(422);
 
-        // 2. Pengembalian dengan catatan alasan yang sah -> Sukses (200)
         $res = $this->postJson("/api/verifikator/pengajuan/{$pengajuan->id}/kembalikan", [
             'alasan' => 'Periksa kembali data presensi pegawai yang belum diverifikasi.',
         ]);
@@ -213,20 +194,15 @@ class VerifikatorApiTest extends TestCase
         ]);
     }
 
-    /**
-     * FR-24: Memverifikasi Perubahan Jabatan/Grade - List & Detail
-     */
     public function test_fr24_list_dan_detail_usulan_jabatan(): void
     {
         $this->authenticateVerifikator();
         $usulan = $this->setupUsulanUji();
 
-        // 1. List usulan
         $resList = $this->getJson('/api/verifikator/jabatan');
         $resList->assertStatus(200)
             ->assertJsonStructure(['total', 'data']);
 
-        // 2. Detail usulan
         $resDetail = $this->getJson("/api/verifikator/jabatan/{$usulan->id}");
         $resDetail->assertStatus(200)
             ->assertJsonStructure([
@@ -242,9 +218,6 @@ class VerifikatorApiTest extends TestCase
             ]);
     }
 
-    /**
-     * FR-24: Usulan jabatan/grade kini disetujui oleh PJ Unit; Verifikator hanya dapat melihat (read-only).
-     */
     public function test_fr24_verifikator_tidak_dapat_menyetujui_atau_mengembalikan_usulan_jabatan(): void
     {
         $this->authenticateVerifikator();
@@ -269,29 +242,21 @@ class VerifikatorApiTest extends TestCase
         ]);
     }
 
-    /**
-     * FR-25: Memantau Status Pengajuan P1 (Read-Only)
-     */
     public function test_fr25_pantau_status_pengajuan(): void
     {
         $this->authenticateVerifikator();
         $this->setupPengajuanUji();
         $this->setupUsulanUji();
 
-        // Pantau tab P1
         $resP1 = $this->getJson('/api/verifikator/status?tab=p1');
         $resP1->assertStatus(200)
             ->assertJsonStructure(['tab', 'total', 'data']);
 
-        // Pantau tab JBG
         $resJbg = $this->getJson('/api/verifikator/status?tab=jbg');
         $resJbg->assertStatus(200)
             ->assertJsonStructure(['tab', 'total', 'data']);
     }
 
-    /**
-     * FR-26: Melihat Jejak Audit (Read-Only)
-     */
     public function test_fr26_melihat_jejak_audit(): void
     {
         $this->authenticateVerifikator();

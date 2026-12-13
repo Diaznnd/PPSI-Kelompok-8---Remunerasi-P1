@@ -9,19 +9,12 @@ use Illuminate\Database\Eloquent\Collection;
 
 class PresensiCalculationService
 {
-    /**
-     * Hitung menit terlambat berdasarkan jam masuk
-     *
-     * @param  string|null  $jamMasuk  Format HH:MM:SS atau HH:MM
-     * @return int Menit terlambat
-     */
     public function hitungMenitTerlambat(?string $jamMasuk): int
     {
         if (empty($jamMasuk)) {
             return 0;
         }
 
-        // Ambil jam kerja standar dari parameter
         $jamKerjaParam = ParameterRemunerasi::where('kode', 'JAM_KERJA_MASUK')->first();
         $jamKerjaMasuk = $jamKerjaParam?->jam_kerja_masuk ?? '07:30:00';
 
@@ -39,19 +32,12 @@ class PresensiCalculationService
         }
     }
 
-    /**
-     * Hitung menit pulang cepat berdasarkan jam pulang
-     *
-     * @param  string|null  $jamPulang  Format HH:MM:SS atau HH:MM
-     * @return int Menit pulang cepat
-     */
     public function hitungMenitPulangCepat(?string $jamPulang): int
     {
         if (empty($jamPulang)) {
             return 0;
         }
 
-        // Ambil jam kerja standar dari parameter
         $jamKerjaParam = ParameterRemunerasi::where('kode', 'JAM_KERJA_PULANG')->first();
         $jamKerjaPulang = $jamKerjaParam?->jam_kerja_pulang ?? '16:00:00';
 
@@ -69,11 +55,6 @@ class PresensiCalculationService
         }
     }
 
-    /**
-     * Format ringkasan rekap presensi untuk PJ Unit
-     *
-     * @param  Collection  $presensiBulanan
-     */
     public function formatRingkasanRekap($presensiBulanan): array
     {
         $totalPegawai = $presensiBulanan->count();
@@ -82,7 +63,6 @@ class PresensiCalculationService
         $totalTerlambat = $presensiBulanan->sum('menit_terlambat');
         $totalPulangCepat = $presensiBulanan->sum('menit_pulang_cepat');
 
-        // Hitung pegawai dengan pelanggaran
         $pegawaiTerlambat = $presensiBulanan->filter(function ($item) {
             return $item->menit_terlambat > 0;
         })->count();
@@ -91,7 +71,6 @@ class PresensiCalculationService
             return $item->menit_pulang_cepat > 0;
         })->count();
 
-        // Rata-rata
         $rataRataHadir = $totalPegawai > 0 ? round($totalHadir / $totalPegawai, 1) : 0;
         $rataRataTidakHadir = $totalPegawai > 0 ? round($totalTidakHadir / $totalPegawai, 1) : 0;
 
@@ -108,11 +87,6 @@ class PresensiCalculationService
         ];
     }
 
-    /**
-     * Format detail rekap presensi per pegawai untuk PJ Unit
-     *
-     * @param  Collection  $presensiBulanan
-     */
     public function formatDetailRekap($presensiBulanan): array
     {
         $toleransiTerlambat = ParameterRemunerasi::where('kode', 'TOLERANSI_TERLAMBAT')->first()?->toleransi_terlambat_menit ?? 15;
@@ -143,9 +117,6 @@ class PresensiCalculationService
         })->toArray();
     }
 
-    /**
-     * Hitung ulang menit terlambat dan pulang cepat untuk satu record PresensiBulanan
-     */
     public function recalculatePresensiBulanan(PresensiBulanan $presensiBulanan): void
     {
         $menitTerlambat = $this->hitungMenitTerlambat($presensiBulanan->jam_masuk);
@@ -157,11 +128,6 @@ class PresensiCalculationService
         ]);
     }
 
-    /**
-     * Hitung ulang semua presensi dalam satu report
-     *
-     * @return int Jumlah record yang dihitung ulang
-     */
     public function recalculateReport(int $presensiReportId): int
     {
         $presensiList = PresensiBulanan::where('presensi_report_id', $presensiReportId)->get();

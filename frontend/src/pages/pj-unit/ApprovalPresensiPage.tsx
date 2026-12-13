@@ -201,7 +201,6 @@ export default function ApprovalPresensiPage() {
 
   return (
     <div className="space-y-6 lg:p-6">
-      {/* Header */}
       <div>
         <h1 className="text-xl font-bold sm:text-2xl">Approval Rekap Absensi</h1>
         <p className="text-sm text-muted-foreground mt-1">
@@ -209,7 +208,6 @@ export default function ApprovalPresensiPage() {
         </p>
       </div>
 
-      {/* Stats Cards: setiap status menyebut pelakunya */}
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardContent className="p-4">
@@ -263,7 +261,6 @@ export default function ApprovalPresensiPage() {
         </Card>
       </div>
 
-      {/* Filters */}
       <div className="flex gap-4">
         <div className="flex-1">
           <Label className="text-xs">Periode</Label>
@@ -294,7 +291,6 @@ export default function ApprovalPresensiPage() {
         </div>
       </div>
 
-      {/* Table */}
       {loading ? (
         <div className="flex justify-center items-center py-12">
           <Loader2 className="size-8 animate-spin text-muted-foreground" />
@@ -399,7 +395,6 @@ export default function ApprovalPresensiPage() {
         </Card>
       )}
 
-      {/* Approve Modal */}
       <Dialog open={approveModalOpen} onOpenChange={setApproveModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader className="items-center text-center">
@@ -461,7 +456,6 @@ export default function ApprovalPresensiPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Reject Modal */}
       <Dialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader className="items-center text-center">

@@ -6,9 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Jam lembur (menit) per bulan: hari kerja normal dan hari libur, mengikuti rekap MyUnand.
-     */
     public function up(): void
     {
         Schema::table('presensi_bulanan', function (Blueprint $table) {

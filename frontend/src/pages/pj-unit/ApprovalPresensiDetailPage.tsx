@@ -76,7 +76,6 @@ interface DetailBaris {
   pulang_cepat: number
   tl_detail?: number[]
   psw_detail?: number[]
-  /** Jam lembur (HH:MM): hari kerja setelah 16:00 maks. 4 jam; hari libur maks. 8 jam. */
   lembur_normal?: string
   lembur_libur?: string
   lembur_total?: string
@@ -162,12 +161,10 @@ export default function ApprovalPresensiDetailPage() {
     return keys
   }, [report])
 
-  /** Periode P1 (YYYY-MM) = bulan absensi yang direkap. */
   const bulanAbsensi = useMemo(() => (/^\d{4}-\d{2}$/.test(String(report?.periode || "")) ? String(report?.periode) : ""), [report?.periode])
 
   const barisKalender = filteredDetail.find((r) => r.nip === nipKalender) ?? filteredDetail[0]
 
-  /** Rekap harian (H, DL, TL, C, I, S, A, Libur) untuk Dosen maupun Tendik; berkas tanpa sel harian memakai ringkasan. */
   const rekapBaris = (row: DetailBaris): RekapHarian => {
     const isTendik = String(row.jenis || "Dosen").toLowerCase() !== "dosen"
     if (row.daily_cells && Object.keys(row.daily_cells).length > 0 && bulanAbsensi) {
@@ -282,7 +279,6 @@ export default function ApprovalPresensiDetailPage() {
         <ArrowLeft className="size-3.5" /> Kembali ke Daftar Approval Absensi
       </Link>
 
-      {/* Header Berkas + Tombol Aksi Langsung */}
       <Card className="border-primary/20 shadow-xs">
         <CardContent className="p-6 space-y-5">
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
@@ -329,7 +325,6 @@ export default function ApprovalPresensiDetailPage() {
             )}
           </div>
 
-          {/* Metadata Berkas */}
           <div className="grid gap-4 border-t pt-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="flex items-start gap-2.5">
               <FileSpreadsheet className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -388,7 +383,6 @@ export default function ApprovalPresensiDetailPage() {
         </CardContent>
       </Card>
 
-      {/* Tabel Detail Kehadiran Pegawai */}
       <Card>
         <CardContent className="p-0">
           <div className="flex flex-col gap-3 border-b p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -655,7 +649,6 @@ export default function ApprovalPresensiDetailPage() {
         </CardContent>
       </Card>
 
-      {/* Dialog Setuju */}
       <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader className="items-center text-center">
@@ -703,7 +696,6 @@ export default function ApprovalPresensiDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Tolak */}
       <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader className="items-center text-center">

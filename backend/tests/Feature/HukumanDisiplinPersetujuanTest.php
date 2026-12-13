@@ -47,9 +47,6 @@ class HukumanDisiplinPersetujuanTest extends TestCase
         Sanctum::actingAs($akun, ['*']);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     private function dataHukuman(array $tambahan = []): array
     {
         return $tambahan + [
@@ -102,7 +99,6 @@ class HukumanDisiplinPersetujuanTest extends TestCase
         $this->assertSame(HukumanDisiplin::STATUS_DISETUJUI, $hukuman->refresh()->status);
         $this->assertSame($hukuman->id, HukumanDisiplin::terberatUntukPeriode($this->pegawai->NIP, '2027-07')?->id);
 
-        // Sudah disetujui: tidak bisa diubah, hanya dibatalkan dengan alasan
         $this->login('kepegawaian');
         $this->putJson("/api/kepegawaian/hukuman/{$hukuman->id}", ['tingkat' => 'Ringan'])->assertStatus(422);
         $this->postJson("/api/kepegawaian/hukuman/{$hukuman->id}/batalkan", ['alasan' => 'x'])->assertStatus(422);
@@ -135,7 +131,6 @@ class HukumanDisiplinPersetujuanTest extends TestCase
 
     public function test_hukuman_dihitung_per_periode_dan_memakai_yang_terberat(): void
     {
-        // Mulai 15 Juni selama 6 bulan: memotong periode Juli s.d. Desember (berlaku pada tanggal 1 bulan periode)
         $sedang = $this->buatHukuman([
             'tingkat' => 'sedang',
             'jenis' => 'Pemotongan tunjangan kinerja/P1 sebesar 25% selama 6 bulan',

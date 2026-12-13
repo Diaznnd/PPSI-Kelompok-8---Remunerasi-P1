@@ -21,9 +21,17 @@ import {
 } from "./components"
 import {
   dokumenConfigInitial,
-  dokumenTemplate,
   type PenandatanganConfig,
 } from "@/types/upt"
+
+type TemplateDokumenItem = {
+  kode: string
+  nama: string
+  tipe: string
+  revisi: string
+  ukuran: string
+  tanggal: string
+}
 import { Label } from "@/components/ui/label"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { getPeriodeSekarang, labelPencairan } from "@/lib/periode"
@@ -32,6 +40,8 @@ const PERIODE_BERJALAN = getPeriodeSekarang()
 
 export default function DokumenTemplatePage() {
   const [config, setConfig] = useState<PenandatanganConfig>(dokumenConfigInitial)
+  const [templates, setTemplates] = useState<TemplateDokumenItem[]>([])
+  const [downloadingKode, setDownloadingKode] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<"penandatangan" | "template">("penandatangan")
   const [previewModalOpen, setPreviewModalOpen] = useState(false)
   const [memuat, setMemuat] = useState(true)
@@ -42,6 +52,7 @@ export default function DokumenTemplatePage() {
       .getPengaturanDokumen()
       .then((res) => {
         if (res?.data) setConfig({ ...dokumenConfigInitial, ...res.data })
+        if (Array.isArray(res?.templates)) setTemplates(res.templates)
       })
       .catch(() => Toast.error("Gagal memuat pengaturan dokumen."))
       .finally(() => setMemuat(false))
@@ -76,7 +87,32 @@ export default function DokumenTemplatePage() {
     }
   }
 
-  const columnsTemplate: ColumnDef<(typeof dokumenTemplate)[0]>[] = [
+  const handleDownloadTemplate = async (item: TemplateDokumenItem) => {
+    setDownloadingKode(item.kode)
+    try {
+      const res = await uptRemunerasiService.unduhTemplateDokumen(item.kode)
+      const disposition = res.headers?.["content-disposition"] as string | undefined
+      const match = disposition?.match(/filename="?([^"]+)"?/)
+      const fallbackExt = item.tipe.toLowerCase() === "csv" ? "csv" : "pdf"
+      const filename = match?.[1] || `${item.kode}.${fallbackExt}`
+
+      const url = window.URL.createObjectURL(new Blob([res.data]))
+      const link = document.createElement("a")
+      link.href = url
+      link.setAttribute("download", filename)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+      Toast.success(`Berhasil mengunduh ${item.nama}`)
+    } catch {
+      Toast.error(`Gagal mengunduh berkas ${item.nama}.`)
+    } finally {
+      setDownloadingKode(null)
+    }
+  }
+
+  const columnsTemplate: ColumnDef<TemplateDokumenItem>[] = [
     { header: "Kode", accessorKey: "kode", className: "w-32 font-mono text-xs font-semibold" },
     {
       header: "Nama Dokumen / Regulasi",
@@ -98,9 +134,11 @@ export default function DokumenTemplatePage() {
           variant="outline"
           size="sm"
           className="h-8 gap-1.5 text-xs text-primary"
-          onClick={() => Toast.success(`Mengunduh berkas: ${item.nama}`)}
+          disabled={downloadingKode === item.kode}
+          onClick={() => handleDownloadTemplate(item)}
         >
-          <Download className="size-3.5" /> Unduh
+          {downloadingKode === item.kode ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+          {downloadingKode === item.kode ? "Mengunduh..." : "Unduh"}
         </Button>
       ),
       className: "w-28 text-right",
@@ -151,7 +189,7 @@ export default function DokumenTemplatePage() {
           }`}
         >
           <FileSpreadsheet className="size-4" />
-          Berkas Master & Template Resmi ({dokumenTemplate.length})
+          Berkas Master & Template Resmi ({templates.length})
         </button>
       </div>
 
@@ -363,7 +401,7 @@ export default function DokumenTemplatePage() {
 
       {activeTab === "template" && (
         <div className="space-y-4">
-          <DataTable columns={columnsTemplate} data={dokumenTemplate} />
+          <DataTable columns={columnsTemplate} data={templates} />
         </div>
       )}
 

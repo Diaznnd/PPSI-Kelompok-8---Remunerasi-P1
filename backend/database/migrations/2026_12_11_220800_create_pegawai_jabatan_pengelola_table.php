@@ -7,10 +7,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Riwayat jabatan pengelola (struktural/tugas tambahan) per pegawai. Seorang pegawai dapat merangkap
-     * lebih dari satu jabatan pengelola; P1 memakai grade tertinggi yang berlaku pada periode.
-     */
     public function up(): void
     {
         Schema::create('pegawai_jabatan_pengelola', function (Blueprint $table) {
@@ -37,7 +33,6 @@ return new class extends Migration
             $table->string('dicocokkan_sumber', 20)->nullable()->after('catatan_kepegawaian');
         });
 
-        // Pindahkan jabatan pengelola yang selama ini tersimpan di kolom master pegawai ke riwayat.
         JabatanP1Service::normalisasiDariMaster();
     }
 

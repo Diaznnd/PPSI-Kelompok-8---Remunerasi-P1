@@ -3,12 +3,19 @@
 namespace App\Http\Controllers\UptRemunerasi;
 
 use App\Http\Controllers\Controller;
+use App\Models\Amprah;
 use App\Models\AuditLog;
+use App\Models\HasilPerhitungan;
 use App\Models\KonfigurasiSistem;
 use App\Models\ParameterRemunerasi;
+use App\Models\PengajuanP1;
+use App\Models\PresensiReport;
+use App\Models\UnitKerja;
+use App\Services\PengaturanDokumenService;
 use App\Services\PeriodeLockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 
 class KonfigurasiController extends Controller
@@ -21,9 +28,6 @@ class KonfigurasiController extends Controller
         }
     }
 
-    /**
-     * Ambil konfigurasi sistem
-     */
     public function index(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -42,9 +46,6 @@ class KonfigurasiController extends Controller
         return response()->json($config);
     }
 
-    /**
-     * Update konfigurasi periode aktif
-     */
     public function updatePeriodeAktif(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -57,7 +58,6 @@ class KonfigurasiController extends Controller
 
         KonfigurasiSistem::simpan('periode_aktif', $validated['periode'], $request->user()->NIP);
 
-        // Audit log
         AuditLog::create([
             'NIP' => $request->user()->NIP,
             'aksi' => 'Update Periode Aktif',
@@ -75,9 +75,6 @@ class KonfigurasiController extends Controller
         ]);
     }
 
-    /**
-     * Update batas tanggal pengajuan
-     */
     public function updateBatasPengajuan(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -90,7 +87,6 @@ class KonfigurasiController extends Controller
 
         KonfigurasiSistem::simpan('batas_pengajuan', (int) $validated['tanggal'], $request->user()->NIP);
 
-        // Audit log
         AuditLog::create([
             'NIP' => $request->user()->NIP,
             'aksi' => 'Update Batas Pengajuan',
@@ -108,9 +104,6 @@ class KonfigurasiController extends Controller
         ]);
     }
 
-    /**
-     * Toggle mode sistem (normal/maintenance)
-     */
     public function toggleModeSistem(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -124,7 +117,6 @@ class KonfigurasiController extends Controller
 
         KonfigurasiSistem::simpan('mode_sistem', $validated['mode'], $request->user()->NIP);
 
-        // Audit log
         AuditLog::create([
             'NIP' => $request->user()->NIP,
             'aksi' => 'Ubah Mode Sistem',
@@ -142,9 +134,6 @@ class KonfigurasiController extends Controller
         ]);
     }
 
-    /**
-     * Toggle status fitur
-     */
     public function toggleFitur(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -158,7 +147,6 @@ class KonfigurasiController extends Controller
 
         KonfigurasiSistem::simpan("fitur_{$validated['fitur']}", (bool) $validated['aktif'], $request->user()->NIP);
 
-        // Audit log
         AuditLog::create([
             'NIP' => $request->user()->NIP,
             'aksi' => 'Toggle Fitur',
@@ -177,9 +165,6 @@ class KonfigurasiController extends Controller
         ]);
     }
 
-    /**
-     * Update parameter remunerasi batch
-     */
     public function updateParameterBatch(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -205,7 +190,6 @@ class KonfigurasiController extends Controller
                 'nilai_baru' => (float) $parameter->nilai,
             ];
 
-            // Audit log
             AuditLog::create([
                 'NIP' => $request->user()->NIP,
                 'aksi' => 'Update Parameter Batch',
@@ -224,9 +208,6 @@ class KonfigurasiController extends Controller
         ]);
     }
 
-    /**
-     * Backup konfigurasi
-     */
     public function backup(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -248,7 +229,6 @@ class KonfigurasiController extends Controller
             ]),
         ];
 
-        // Simpan backup permanen ke tabel konfigurasi_sistem
         $backupKey = 'backup_config_'.now()->timestamp;
         KonfigurasiSistem::simpan($backupKey, $backup, $request->user()->NIP);
 
@@ -259,9 +239,6 @@ class KonfigurasiController extends Controller
         ]);
     }
 
-    /**
-     * Kunci atau buka kunci periode pembayaran P1 oleh UPT Remunerasi
-     */
     public function kunciPeriode(Request $request, PeriodeLockService $periodeLock): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -271,7 +248,7 @@ class KonfigurasiController extends Controller
             'aksi' => 'required|string|in:kunci,buka',
         ]);
 
-        $statusBaru = $periodeLock->setOverride($validated['periode'], $validated['aksi']);
+        $statusBaru = $periodeLock->setOverride($validated['periode'], $validated['aksi'], $request->user()->NIP);
 
         AuditLog::create([
             'NIP' => $request->user()->NIP,
@@ -293,21 +270,332 @@ class KonfigurasiController extends Controller
         ]);
     }
 
-    /**
-     * Pengaturan penandatangan & pola penomoran dokumen (Dokumen Template).
-     * GET /api/upt-remunerasi/konfigurasi/dokumen
-     */
+    public function daftarPeriode(Request $request, PeriodeLockService $periodeLock): JsonResponse
+    {
+        $this->authorizeUpt($request);
+
+        $codes = [];
+        $sekarang = Carbon::createFromFormat('Y-m-d', PeriodeLockService::periodeBerjalan().'-01')->startOfMonth();
+        for ($i = 0; $i < 12; $i++) {
+            $codes[] = (clone $sekarang)->subMonths($i)->format('Y-m');
+        }
+
+        $codes = array_merge(
+            $codes,
+            [$this->getPeriodeAktif()],
+            $periodeLock->getRegisteredPeriodes(),
+            PengajuanP1::distinct()->pluck('periode')->all(),
+            PresensiReport::distinct()->pluck('periode')->all()
+        );
+
+        $codes = array_values(array_unique(array_filter(
+            $codes,
+            fn ($c) => is_string($c) && preg_match('/^\d{4}-\d{2}$/', $c)
+        )));
+        rsort($codes);
+
+        $units = UnitKerja::where('aktif', true)->orderBy('nama')->get();
+        if ($units->isEmpty()) {
+            $units = UnitKerja::orderBy('nama')->get();
+        }
+
+        $pengajuanAll = PengajuanP1::whereIn('periode', $codes)->orderByDesc('id')->get();
+        $pengajuanIds = $pengajuanAll->pluck('id')->all();
+
+        $amprahTerbitMap = $pengajuanIds === []
+            ? []
+            : array_flip(
+                Amprah::whereIn('pengajuan_id', $pengajuanIds)
+                    ->whereIn('status', ['terbit', 'selesai'])
+                    ->pluck('pengajuan_id')
+                    ->all()
+            );
+
+        $pegawaiCountMap = $pengajuanIds === []
+            ? []
+            : HasilPerhitungan::whereIn('pengajuan_id', $pengajuanIds)
+                ->selectRaw('pengajuan_id, COUNT(*) as cnt')
+                ->groupBy('pengajuan_id')
+                ->pluck('cnt', 'pengajuan_id')
+                ->all();
+
+        $jadwalTersimpan = KonfigurasiSistem::ambil(PeriodeLockService::CONFIG_KEY_JADWAL, []);
+        if (! is_array($jadwalTersimpan)) {
+            $jadwalTersimpan = [];
+        }
+
+        $data = array_map(
+            fn (string $kode) => $this->buildPeriodeDetailItem(
+                $kode,
+                $periodeLock,
+                $units,
+                $pengajuanAll->where('periode', $kode),
+                $amprahTerbitMap,
+                $pegawaiCountMap,
+                is_array($jadwalTersimpan[$kode] ?? null) ? $jadwalTersimpan[$kode] : null
+            ),
+            $codes
+        );
+
+        return response()->json([
+            'periode_aktif' => $this->getPeriodeAktif(),
+            'data' => $data,
+        ]);
+    }
+
+    public function bukaPeriodeBaru(Request $request, PeriodeLockService $periodeLock): JsonResponse
+    {
+        $this->authorizeUpt($request);
+
+        $validated = $request->validate([
+            'bulan' => 'required|integer|min:1|max:12',
+            'tahun' => 'required|integer|min:2020|max:2100',
+        ]);
+
+        $kode = sprintf('%04d-%02d', (int) $validated['tahun'], (int) $validated['bulan']);
+        $statusSekarang = $periodeLock->getStatusPeriode($kode);
+        $sudahTerdaftar = in_array($kode, $periodeLock->getRegisteredPeriodes(), true);
+
+        if ($sudahTerdaftar && empty($statusSekarang['terkunci'])) {
+            return response()->json([
+                'message' => "Periode {$statusSekarang['label']} sudah terbuka dalam sistem.",
+            ], 422);
+        }
+
+        $nip = $request->user()->NIP;
+        $periodeLock->registerPeriode($kode, $nip);
+        $statusBaru = $periodeLock->setOverride($kode, 'buka', $nip);
+
+        AuditLog::create([
+            'NIP' => $nip,
+            'aksi' => 'Buka Periode Baru',
+            'objek_type' => 'Periode',
+            'objek_id' => null,
+            'nilai_sebelum' => $statusSekarang,
+            'nilai_sesudah' => $statusBaru,
+            'alasan' => "UPT Remunerasi membuka periode {$statusBaru['label']}",
+            'dicatat_at' => Carbon::now(),
+        ]);
+
+        $units = UnitKerja::where('aktif', true)->orderBy('nama')->get();
+        if ($units->isEmpty()) {
+            $units = UnitKerja::orderBy('nama')->get();
+        }
+        $pengajuanPeriode = PengajuanP1::where('periode', $kode)->orderByDesc('id')->get();
+        $pengajuanIds = $pengajuanPeriode->pluck('id')->all();
+        $amprahTerbitMap = $pengajuanIds === []
+            ? []
+            : array_flip(
+                Amprah::whereIn('pengajuan_id', $pengajuanIds)
+                    ->whereIn('status', ['terbit', 'selesai'])
+                    ->pluck('pengajuan_id')
+                    ->all()
+            );
+        $pegawaiCountMap = $pengajuanIds === []
+            ? []
+            : HasilPerhitungan::whereIn('pengajuan_id', $pengajuanIds)
+                ->selectRaw('pengajuan_id, COUNT(*) as cnt')
+                ->groupBy('pengajuan_id')
+                ->pluck('cnt', 'pengajuan_id')
+                ->all();
+        $jadwalTersimpan = KonfigurasiSistem::ambil(PeriodeLockService::CONFIG_KEY_JADWAL, []);
+
+        return response()->json([
+            'message' => "Periode {$statusBaru['label']} berhasil dibuka.",
+            'data' => $this->buildPeriodeDetailItem(
+                $kode,
+                $periodeLock,
+                $units,
+                $pengajuanPeriode,
+                $amprahTerbitMap,
+                $pegawaiCountMap,
+                is_array($jadwalTersimpan[$kode] ?? null) ? $jadwalTersimpan[$kode] : null
+            ),
+        ], 201);
+    }
+
+    public function updateJadwalPeriode(Request $request, string $kode): JsonResponse
+    {
+        $this->authorizeUpt($request);
+
+        if (! preg_match('/^\d{4}-\d{2}$/', $kode)) {
+            return response()->json(['message' => 'Format kode periode tidak valid (harus YYYY-MM).'], 422);
+        }
+
+        $validated = $request->validate([
+            'tahapan' => 'required|array|min:1|max:10',
+            'tahapan.*.nama' => 'required|string|max:200',
+            'tahapan.*.jadwalDefault' => 'nullable|string|max:200',
+            'tahapan.*.tanggalMulai' => 'required|date',
+            'tahapan.*.tanggalSelesai' => 'required|date|after_or_equal:tahapan.*.tanggalMulai',
+            'tahapan.*.status' => 'nullable|string|max:50',
+            'tahapan.*.penanggungJawab' => 'nullable|string|max:200',
+        ], [
+            'tahapan.*.tanggalSelesai.after_or_equal' => 'Tanggal selesai tahapan tidak boleh lebih awal dari tanggal mulai.',
+        ]);
+
+        $jadwalSemua = KonfigurasiSistem::ambil(PeriodeLockService::CONFIG_KEY_JADWAL, []);
+        if (! is_array($jadwalSemua)) {
+            $jadwalSemua = [];
+        }
+
+        $sebelum = $jadwalSemua[$kode] ?? null;
+        $jadwalSemua[$kode] = $validated['tahapan'];
+
+        KonfigurasiSistem::simpan(PeriodeLockService::CONFIG_KEY_JADWAL, $jadwalSemua, $request->user()->NIP);
+
+        AuditLog::create([
+            'NIP' => $request->user()->NIP,
+            'aksi' => 'Update Jadwal Tahapan Periode',
+            'objek_type' => 'Periode',
+            'objek_id' => null,
+            'nilai_sebelum' => ['periode' => $kode, 'tahapan' => $sebelum],
+            'nilai_sesudah' => ['periode' => $kode, 'tahapan' => $validated['tahapan']],
+            'alasan' => "Pembaruan jadwal tahapan siklus periode {$kode}",
+            'dicatat_at' => Carbon::now(),
+        ]);
+
+        return response()->json([
+            'message' => 'Jadwal tahapan berhasil disimpan.',
+            'data' => $validated['tahapan'],
+        ]);
+    }
+
+    protected function buildPeriodeDetailItem(
+        string $kode,
+        PeriodeLockService $periodeLock,
+        $units,
+        $pengajuanCollection,
+        array $amprahTerbitMap,
+        array $pegawaiCountMap,
+        ?array $jadwalOverride
+    ): array {
+        $statusInfo = $periodeLock->getStatusPeriode($kode);
+        $tahun = (int) substr($kode, 0, 4);
+        $bulan = (int) substr($kode, 5, 2);
+
+        $carbonPeriode = Carbon::createFromDate($tahun, $bulan, 1);
+        $hariKalender = $carbonPeriode->daysInMonth;
+        $hariKerja = 0;
+        for ($d = 1; $d <= $hariKalender; $d++) {
+            if (! $carbonPeriode->copy()->day($d)->isWeekend()) {
+                $hariKerja++;
+            }
+        }
+
+        $unitStatusList = [];
+        $unitSelesai = 0;
+        $totalPengajuan = 0;
+        $totalPegawai = 0;
+        $totalNominal = 0.0;
+
+        foreach ($units as $unit) {
+            $p = $pengajuanCollection->firstWhere('unit_id', $unit->id);
+            $statusPengajuan = $p?->status ?? 'belum_ajukan';
+            $amprahTersedia = $p !== null && (
+                isset($amprahTerbitMap[$p->id])
+                || in_array($p->status, ['disahkan', 'netto_ditetapkan', 'amprah_tersedia', 'disetujui', 'selesai'], true)
+            );
+            $nominalBruto = (float) ($p?->total_bruto ?? 0);
+
+            if ($p && $p->status !== 'draft') {
+                $totalPengajuan++;
+            }
+            if ($p) {
+                $totalPegawai += (int) ($pegawaiCountMap[$p->id] ?? 0);
+            }
+            if ($amprahTersedia) {
+                $unitSelesai++;
+            }
+            $totalNominal += $nominalBruto;
+
+            $unitStatusList[] = [
+                'unit' => $unit->nama,
+                'statusPengajuan' => $statusPengajuan,
+                'amprahTersedia' => $amprahTersedia,
+                'nominalBruto' => $nominalBruto,
+            ];
+        }
+
+        $terkunci = ! empty($statusInfo['terkunci']);
+        $pencairan = $carbonPeriode->copy()->addMonthNoOverflow();
+        $pencairanBulanSingkat = mb_substr($statusInfo['bulan_pencairan'] ?? $pencairan->format('M Y'), 0, 3).' '.$pencairan->format('Y');
+        $pencairanYm = $pencairan->format('Y-m');
+
+        $defaultTahapan = [
+            [
+                'nama' => 'Tahap 1: Rekap Absensi & Pengajuan Unit',
+                'jadwalDefault' => "1 - 5 {$pencairanBulanSingkat}",
+                'tanggalMulai' => "{$pencairanYm}-01",
+                'tanggalSelesai' => "{$pencairanYm}-05",
+                'status' => $terkunci ? 'selesai' : ($totalPengajuan > 0 ? 'selesai' : 'berjalan'),
+                'penanggungJawab' => 'Bendahara & Kepegawaian Unit',
+            ],
+            [
+                'nama' => 'Tahap 2: Verifikasi & SK Penetapan Rektor',
+                'jadwalDefault' => "6 - 8 {$pencairanBulanSingkat}",
+                'tanggalMulai' => "{$pencairanYm}-06",
+                'tanggalSelesai' => "{$pencairanYm}-08",
+                'status' => $terkunci ? 'selesai' : ($totalPengajuan > 0 ? 'berjalan' : 'menunggu'),
+                'penanggungJawab' => 'Verifikator & Rektorat',
+            ],
+            [
+                'nama' => 'Tahap 3: Pengesahan Bruto, Amprah, & Pencairan',
+                'jadwalDefault' => "9 - 13 {$pencairanBulanSingkat}",
+                'tanggalMulai' => "{$pencairanYm}-09",
+                'tanggalSelesai' => "{$pencairanYm}-13",
+                'status' => $terkunci ? 'selesai' : ($unitSelesai > 0 ? 'berjalan' : 'menunggu'),
+                'penanggungJawab' => 'UPT Remunerasi & Bendahara (SAKU)',
+            ],
+        ];
+
+        return [
+            'id' => $kode,
+            'kode' => $kode,
+            'nama' => $statusInfo['label'],
+            'bulan' => $bulan,
+            'tahun' => $tahun,
+            'status' => $terkunci ? 'terkunci' : 'terbuka',
+            'terkunciOtomatis' => (bool) ($statusInfo['terkunci_otomatis'] ?? false),
+            'dibukaUpt' => (bool) ($statusInfo['dibuka_upt'] ?? false),
+            'alasanKunci' => $statusInfo['alasan_kunci'] ?? null,
+            'totalPengajuan' => $totalPengajuan,
+            'totalPegawai' => $totalPegawai,
+            'totalNominal' => $totalNominal,
+            'hariKalender' => $hariKalender,
+            'hariKerja' => $hariKerja,
+            'unitSelesai' => $unitSelesai,
+            'unitTotal' => count($unitStatusList),
+            'tahapan' => $jadwalOverride ?? $defaultTahapan,
+            'unitStatusList' => $unitStatusList,
+        ];
+    }
+
     public function dokumen(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
 
-        return response()->json(['data' => $this->getPengaturanDokumen()]);
+        return response()->json([
+            'data' => $this->getPengaturanDokumen(),
+            'templates' => PengaturanDokumenService::daftarTemplate(),
+        ]);
     }
 
-    /**
-     * Simpan pengaturan penandatangan & pola penomoran dokumen secara permanen.
-     * PUT /api/upt-remunerasi/konfigurasi/dokumen
-     */
+    public function unduhTemplate(Request $request, string $kode): Response|JsonResponse
+    {
+        $this->authorizeUpt($request);
+
+        $file = PengaturanDokumenService::buatFileTemplate($kode);
+        if (! $file) {
+            return response()->json(['message' => 'Template dokumen tidak ditemukan.'], 404);
+        }
+
+        return response($file['content'], 200, [
+            'Content-Type' => $file['mime'],
+            'Content-Disposition' => 'attachment; filename="'.$file['filename'].'"',
+        ]);
+    }
+
     public function updateDokumen(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -356,11 +644,7 @@ class KonfigurasiController extends Controller
         ]);
     }
 
-    // ==========================================
-    // HELPER METHODS
-    // ==========================================
-
-    protected function getPeriodeAktif(): string
+protected function getPeriodeAktif(): string
     {
         return (string) KonfigurasiSistem::ambil('periode_aktif', PeriodeLockService::periodeBerjalan());
     }
@@ -391,33 +675,8 @@ class KonfigurasiController extends Controller
         ])->toArray();
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     protected function getPengaturanDokumen(): array
     {
-        $bawaan = [
-            'kepalaUpt' => [
-                'nama' => '',
-                'nip' => '',
-                'jabatan' => 'Kepala UPT Remunerasi',
-                'pangkatGolongan' => '',
-                'nomorSk' => '',
-                'berlakuMulai' => null,
-            ],
-            'penanggungJawab' => [
-                'nama' => '',
-                'nip' => '',
-                'jabatan' => 'Wakil Rektor II (Bidang Keuangan & Umum)',
-                'pangkatGolongan' => '',
-                'nomorSk' => '',
-                'berlakuMulai' => null,
-            ],
-            'formatNomorAmprah' => 'AMP/P1/{TAHUN}/{BULAN}/{UNIT}/{URUT}',
-            'formatNomorRekap' => 'REKAP/P1/{TAHUN}/{BULAN}/{URUT}',
-            'kotaTandaTangan' => 'Padang',
-        ];
-
-        return array_replace_recursive($bawaan, (array) KonfigurasiSistem::ambil('pengaturan_dokumen', []));
+        return PengaturanDokumenService::ambil();
     }
 }

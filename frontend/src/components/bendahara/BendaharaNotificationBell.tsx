@@ -41,7 +41,6 @@ function saveReadIds(ids: Set<string>) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([...ids]))
   } catch {
-    // ignore storage errors
   }
 }
 
@@ -77,7 +76,6 @@ export function BendaharaNotificationBell() {
         const latestStatus = Array.isArray(statusData) ? statusData[0] : null
         const latestHistory = Array.isArray(latestStatus?.riwayat) ? latestStatus.riwayat[0] : null
 
-        // 1. Dokumen Amprah P1 Tersedia (prioritas terbaru/tertinggi di siklus P1)
         const amprahTersedia = Array.isArray(amprahList)
           ? amprahList.filter((a) => a.tersedia)
           : []
@@ -115,7 +113,6 @@ export function BendaharaNotificationBell() {
           })
         }
 
-        // 2. Pengajuan Dikembalikan / Revisi
         if (alur?.dikembalikan || latestStatus?.dikembalikan) {
           const id = `revisi-${periodeAktif.kode}-${latestHistory?.ke || 1}`
           items.push({
@@ -134,7 +131,6 @@ export function BendaharaNotificationBell() {
           })
         }
 
-        // 3. Pengajuan P1 Dikirim ke Verifikator / Sedang Diproses
         if (
           (alur?.status === "diajukan" ||
             (alur?.done_step && alur.done_step >= 3) ||
@@ -156,7 +152,6 @@ export function BendaharaNotificationBell() {
           })
         }
 
-        // 4. Data Presensi Periode Siap
         if (dash?.kesiapan?.presensi_siap) {
           const id = `presensi-${periodeAktif.kode}`
           items.push({
@@ -172,7 +167,6 @@ export function BendaharaNotificationBell() {
           })
         }
 
-        // Urutkan dari terbaru ke terlama (descending)
         items.sort((a, b) => {
           if (b.sortTime !== a.sortTime && b.sortTime > 0 && a.sortTime > 0) {
             return b.sortTime - a.sortTime
@@ -180,7 +174,6 @@ export function BendaharaNotificationBell() {
           return b.sortPriority - a.sortPriority
         })
       } catch {
-        // biarkan kosong jika API belum merespons
       }
 
       if (active) {

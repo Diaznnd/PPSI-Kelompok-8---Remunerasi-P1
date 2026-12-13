@@ -55,7 +55,6 @@ export default function BerandaPjUnitPage() {
 
       <div className="space-y-6">
         <BannerTunggakanPeriode tunggakan={dash?.tunggakan_periode} peran="pj_unit" />
-        {/* Banner Alert jika ada presensi menunggu approval */}
         {menungguCount > 0 && (
           <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-4 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
             <div className="flex flex-wrap items-center justify-between gap-3">

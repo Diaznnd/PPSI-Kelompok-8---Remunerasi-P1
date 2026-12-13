@@ -17,9 +17,6 @@ class NotifikasiController extends Controller
         }
     }
 
-    /**
-     * Daftar notifikasi untuk UPT Remunerasi
-     */
     public function index(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -28,7 +25,6 @@ class NotifikasiController extends Controller
 
         $query = Notifikasi::where('akun_id', $user->id);
 
-        // Filter berdasarkan status baca
         if ($request->filled('status')) {
             $status = $request->query('status');
             if ($status === 'belum_dibaca') {
@@ -38,7 +34,6 @@ class NotifikasiController extends Controller
             }
         }
 
-        // Filter berdasarkan kata kunci judul/kategori
         if ($request->filled('kategori') && $request->query('kategori') !== 'Semua') {
             $kat = $request->query('kategori');
             $query->where(function ($q) use ($kat) {
@@ -77,9 +72,6 @@ class NotifikasiController extends Controller
         ]);
     }
 
-    /**
-     * Tandai notifikasi sebagai dibaca
-     */
     public function markAsRead(Request $request, string $id): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -100,9 +92,6 @@ class NotifikasiController extends Controller
         ]);
     }
 
-    /**
-     * Tandai semua notifikasi sebagai dibaca
-     */
     public function markAllAsRead(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -122,9 +111,6 @@ class NotifikasiController extends Controller
         ]);
     }
 
-    /**
-     * Hapus notifikasi
-     */
     public function destroy(Request $request, string $id): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -144,9 +130,6 @@ class NotifikasiController extends Controller
         ]);
     }
 
-    /**
-     * Kirim notifikasi broadcast ke target pengguna
-     */
     public function broadcast(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);

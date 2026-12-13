@@ -15,8 +15,8 @@ return new class extends Migration
             $table->date('tanggal_dokumen')->nullable();
             $table->string('nama_file')->nullable();
             $table->string('file_path');
-            $table->string('jenis')->nullable(); // SK, SPMT, dll.
-            $table->string('jenis_dokumen')->nullable(); // SK Jabatan, SPMT, dll.
+            $table->string('jenis')->nullable();
+            $table->string('jenis_dokumen')->nullable();
             $table->unsignedInteger('ukuran_kb')->nullable();
             $table->timestamp('diunggah_at')->useCurrent();
             $table->timestamps();

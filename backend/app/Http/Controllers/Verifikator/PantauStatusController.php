@@ -10,21 +10,11 @@ use Illuminate\Support\Carbon;
 
 class PantauStatusController extends Controller
 {
-    /**
-     * PERBAIKAN ARSITEKTUR: Verifikator dan UPT Remunerasi adalah tim universitas
-     * yang menerima dan memverifikasi SEMUA pengajuan dari seluruh unit/fakultas.
-     * Method ini SELALU return null agar tidak ada filter unit.
-     */
     protected function getVerifikatorUnitId(Request $request): ?int
     {
-        // Verifikator bersifat university-wide, tidak terikat pada satu unit
         return null;
     }
 
-    /**
-     * Format status ke bentuk label yang sesuai untuk pemantauan
-     * "Ditetapkan" = status final (P1 bruto disahkan, amprah tersedia)
-     */
     protected function formatStatus(?string $status): string
     {
         $st = strtolower(trim($status ?? 'diajukan'));
@@ -37,9 +27,6 @@ class PantauStatusController extends Controller
         };
     }
 
-    /**
-     * FR-25: Memantau status pengajuan P1 unit kerja secara transparan
-     */
     public function index(Request $request): JsonResponse
     {
         $unitId = $this->getVerifikatorUnitId($request);
@@ -49,7 +36,6 @@ class PantauStatusController extends Controller
         $statusParam = $request->query('status');
 
         if (true) {
-            // Pemantauan Pengajuan P1
             $query = PengajuanP1::with(['unitKerja', 'riwayatStatus']);
             if ($unitId) {
                 $query->where('unit_id', $unitId);
@@ -70,7 +56,6 @@ class PantauStatusController extends Controller
             if ($statusParam && $statusParam !== 'semua') {
                 $st = strtolower($statusParam);
                 if ($st === 'diteruskan' || $st === 'diverifikasi') {
-                    // Yang sudah diverifikasi: cek dari riwayat ATAU status field
                     $query->where(function ($q) {
                         $q->whereIn('status', ['diverifikasi', 'terverifikasi'])
                             ->orWhereHas('riwayatStatus', fn ($r) => $r->where('ke_status', 'diverifikasi'));
@@ -78,13 +63,11 @@ class PantauStatusController extends Controller
                 } elseif ($st === 'dikembalikan') {
                     $query->whereIn('status', ['dikembalikan', 'ditolak']);
                 } elseif ($st === 'disetujui') {
-                    // Yang sudah disetujui: status disetujui/selesai/amprah ATAU ada riwayat disetujui
                     $query->where(function ($q) {
                         $q->whereIn('status', ['disetujui', 'selesai', 'netto_ditetapkan', 'amprah_tersedia'])
                             ->orWhereHas('riwayatStatus', fn ($r) => $r->whereIn('ke_status', ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia']));
                     });
                 } elseif ($st === 'diajukan') {
-                    // Yang masih diajukan: status diajukan DAN belum ada riwayat diverifikasi
                     $query->where('status', 'diajukan')
                         ->whereDoesntHave('riwayatStatus', fn ($r) => $r->where('ke_status', 'diverifikasi'));
                 }
@@ -96,12 +79,10 @@ class PantauStatusController extends Controller
                     $tglDiajukan = $p->diajukan_at ?? $p->created_at ?? Carbon::now();
                     $tglUpdated = $p->updated_at ?? $tglDiajukan;
 
-                    // Tentukan status berdasarkan riwayat (lebih akurat)
                     $sudahDiverifikasi = $p->riwayatStatus->contains(fn ($r) => strtolower($r->ke_status) === 'diverifikasi');
                     $sudahDisetujui = $p->riwayatStatus->contains(fn ($r) => in_array(strtolower($r->ke_status), ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia']));
                     $dikembalikan = strtolower($p->status) === 'dikembalikan';
 
-                    // Status untuk display - prioritas: Amprah Bruto Terbit > Dikembalikan > Diverifikasi > Diajukan
                     if ($sudahDisetujui || in_array(strtolower($p->status), ['disetujui', 'selesai', 'netto_ditetapkan', 'amprah_tersedia'])) {
                         $statusTampil = 'Amprah Bruto Terbit';
                     } elseif ($dikembalikan) {
@@ -112,17 +93,13 @@ class PantauStatusController extends Controller
                         $statusTampil = 'Diajukan';
                     }
 
-                    // Hitung hari tertahan hanya untuk pengajuan yang belum selesai
-                    // (Diajukan atau Dikembalikan). Jika sudah Diteruskan/Disetujui, tidak tertahan lagi
                     $hariTertahan = null;
                     if (! $sudahDiverifikasi && ! $sudahDisetujui && ! $dikembalikan) {
-                        // Hanya hitung untuk yang masih "Diajukan" (menunggu verifikasi)
                         $hari = max(0, (int) Carbon::parse($tglDiajukan)->diffInDays(Carbon::now()));
                         if ($hari > 0) {
                             $hariTertahan = $hari;
                         }
                     } elseif ($dikembalikan) {
-                        // Dikembalikan juga bisa tertahan (menunggu perbaikan dari bendahara)
                         $hari = max(0, (int) Carbon::parse($tglUpdated)->diffInDays(Carbon::now()));
                         if ($hari > 0) {
                             $hariTertahan = $hari;

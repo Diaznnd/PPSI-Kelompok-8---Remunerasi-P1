@@ -17,7 +17,6 @@ const PILIHAN = [
   { value: "system", label: "Ikuti Sistem", icon: Monitor },
 ] as const
 
-/** Tombol pemilih tema (Terang / Gelap / Ikuti Sistem) untuk header aplikasi. */
 export function ThemeToggle() {
   const { theme = "light", setTheme } = useTheme()
 

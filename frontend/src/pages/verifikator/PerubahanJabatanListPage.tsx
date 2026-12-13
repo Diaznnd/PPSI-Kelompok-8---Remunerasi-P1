@@ -63,7 +63,6 @@ export default function PerubahanJabatanListPage() {
       />
 
       <div className="space-y-6 pb-10">
-        {/* READ-ONLY Badge */}
         <div className="flex items-center justify-between gap-4 rounded-lg border border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-950/40 p-4">
           <div className="flex items-center gap-3">
             <div className="rounded-full bg-blue-100 dark:bg-blue-900/40 p-2">
@@ -80,7 +79,6 @@ export default function PerubahanJabatanListPage() {
             Audit Trail
           </Badge>
         </div>
-        {/* KPI Ringkasan - Updated untuk read-only */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Panel className="border-l-4 border-l-primary p-4">
             <p className="text-xs text-muted-foreground">Total Usulan</p>

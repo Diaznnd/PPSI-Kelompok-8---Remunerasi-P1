@@ -20,20 +20,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class VerifikasiPengajuanController extends Controller
 {
-    /**
-     * PERBAIKAN ARSITEKTUR: Verifikator dan UPT Remunerasi adalah tim universitas
-     * yang menerima dan memverifikasi SEMUA pengajuan dari seluruh unit/fakultas.
-     * Method ini SELALU return null agar tidak ada filter unit.
-     */
     protected function getVerifikatorUnitId(Request $request): ?int
     {
-        // Verifikator bersifat university-wide, tidak terikat pada satu unit
         return null;
     }
 
-    /**
-     * Resolusi pengajuan berdasarkan id numerik atau nomor_pengajuan string
-     */
     protected function resolvePengajuan(string|int $id, ?int $unitId = null): PengajuanP1
     {
         $query = PengajuanP1::with(['unitKerja', 'riwayatStatus', 'hasilPerhitungan.pegawai']);
@@ -54,7 +45,6 @@ class VerifikasiPengajuanController extends Controller
             return $found;
         }
 
-        // Coba cari dengan format nomor lain jika mengandung angka
         if (preg_match('/(\d+)$/', (string) $id, $matches)) {
             $numericId = (int) $matches[1];
             $found = (clone $query)->where('id', $numericId)->first();
@@ -66,10 +56,6 @@ class VerifikasiPengajuanController extends Controller
         return $query->findOrFail($id);
     }
 
-    /**
-     * Format status ke bentuk TitleCase untuk frontend
-     * "Ditetapkan" = status final (P1 bruto disahkan, amprah tersedia)
-     */
     protected function formatStatus(?string $status): string
     {
         $st = strtolower(trim($status ?? 'diajukan'));
@@ -82,11 +68,6 @@ class VerifikasiPengajuanController extends Controller
         };
     }
 
-    /**
-     * FR-23: Daftar Pengajuan P1 untuk diverifikasi
-     * Logic diperbaiki: menampilkan pengajuan yang belum ada riwayat verifikasi (status apapun)
-     * atau pengajuan yang statusnya memang diajukan
-     */
     public function index(Request $request): JsonResponse
     {
         $unitId = $this->getVerifikatorUnitId($request);
@@ -97,7 +78,6 @@ class VerifikasiPengajuanController extends Controller
             $query->where('unit_id', $unitId);
         }
 
-        // Filter unit (berdasarkan ID atau nama unit)
         if ($request->filled('unit') && $request->query('unit') !== 'semua') {
             $unitParam = $request->query('unit');
             if (is_numeric($unitParam)) {
@@ -107,16 +87,13 @@ class VerifikasiPengajuanController extends Controller
             }
         }
 
-        // Filter periode
         if ($request->filled('periode') && $request->query('periode') !== 'semua') {
             $query->where('periode', $request->query('periode'));
         }
 
-        // Filter status - dengan logic yang diperbaiki
         if ($request->filled('status') && $request->query('status') !== 'semua') {
             $st = strtolower($request->query('status'));
             if ($st === 'diverifikasi') {
-                // Sudah diverifikasi: ada riwayat verifikasi atau status diverifikasi
                 $query->where(function ($q) {
                     $q->whereIn('status', ['diverifikasi', 'terverifikasi'])
                         ->orWhereHas('riwayatStatus', fn ($r) => $r->where('ke_status', 'diverifikasi'));
@@ -126,7 +103,6 @@ class VerifikasiPengajuanController extends Controller
             } elseif ($st === 'disetujui') {
                 $query->whereIn('status', ['disetujui', 'selesai', 'netto_ditetapkan']);
             } elseif ($st === 'diajukan') {
-                // Menunggu verifikasi: status diajukan atau belum ada riwayat verifikasi
                 $query->where(function ($q) {
                     $q->where('status', 'diajukan')
                         ->orWhere(function ($sq) {
@@ -138,16 +114,6 @@ class VerifikasiPengajuanController extends Controller
                 $query->where('status', $st);
             }
         } else {
-            // Default: tampilkan SEMUA pengajuan (termasuk yang sudah diverifikasi)
-            // agar verifikator bisa melihat histori dan data real
-            // Jika ingin hanya yang belum diverifikasi, uncomment baris di bawah:
-            // $query->where(function ($q) {
-            //     $q->where('status', 'diajukan')
-            //       ->orWhere('status', 'dikembalikan')
-            //       ->orWhere(function ($sq) {
-            //           $sq->whereDoesntHave('riwayatStatus', fn($r) => $r->where('ke_status', 'diverifikasi'));
-            //       });
-            // });
         }
 
         $items = $query->orderByDesc('diajukan_at')->orderByDesc('id')->get()
@@ -156,7 +122,6 @@ class VerifikasiPengajuanController extends Controller
                 $nomor = $p->nomor_pengajuan ?: sprintf('P1-2026-09-%03d', $p->id);
                 $statusFormatted = $this->formatStatus($p->status);
 
-                // Cek apakah pengajuan sudah diverifikasi berdasarkan riwayat status
                 $sudahDiverifikasi = $p->riwayatStatus->contains(function ($r) {
                     return in_array(strtolower($r->ke_status ?? ''), ['diverifikasi', 'terverifikasi'], true);
                 });
@@ -165,24 +130,19 @@ class VerifikasiPengajuanController extends Controller
                 });
                 $dikembalikan = strtolower($p->status) === 'dikembalikan';
 
-                // Hitung hari tertahan hanya untuk pengajuan yang belum selesai
-                // (Diajukan atau Dikembalikan). Jika sudah Diverifikasi/Disetujui, tidak tertahan lagi
                 $hariTertahan = null;
                 if (! $sudahDiverifikasi && ! $sudahDisetujui && ! $dikembalikan) {
-                    // Hanya hitung untuk yang masih "Diajukan" (menunggu verifikasi)
                     $hari = max(0, (int) Carbon::parse($tglDiajukan)->diffInDays(Carbon::now()));
                     if ($hari > 0) {
                         $hariTertahan = $hari;
                     }
                 } elseif ($dikembalikan) {
-                    // Dikembalikan juga bisa tertahan (menunggu perbaikan dari bendahara)
                     $hari = max(0, (int) Carbon::parse($p->updated_at ?? $tglDiajukan)->diffInDays(Carbon::now()));
                     if ($hari > 0) {
                         $hariTertahan = $hari;
                     }
                 }
 
-                // Hitung riwayat kejadian
                 $riwayatList = $p->riwayatStatus->map(function ($r) use ($p) {
                     $judul = match (strtolower($r->ke_status ?? '')) {
                         'diverifikasi' => 'Disetujui dan Diteruskan',
@@ -262,9 +222,6 @@ class VerifikasiPengajuanController extends Controller
         ]);
     }
 
-    /**
-     * FR-23: Detail Pemeriksaan Pengajuan P1 beserta rincian per-pegawai dan ringkasan validasi
-     */
     public function show(Request $request, string|int $id): JsonResponse
     {
         $unitId = $this->getVerifikatorUnitId($request);
@@ -274,12 +231,10 @@ class VerifikasiPengajuanController extends Controller
         $nomor = $pengajuan->nomor_pengajuan ?: sprintf('P1-2026-09-%03d', $pengajuan->id);
         $statusFormatted = $this->formatStatus($pengajuan->status);
 
-        // Ambil data hasil perhitungan rincian per pegawai
         $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'pegawai.jabatan.grade', 'usulanJabatan.jabatan.grade', 'presensiBulanan', 'hukumanDisiplin'])
             ->where('pengajuan_id', $pengajuan->id)
             ->get();
 
-        // Jika belum ada hasil perhitungan terkait, ambil data pegawai di unit ini untuk pemeriksaan
         if ($hasilList->isEmpty()) {
             $hasilList = HasilPerhitungan::with(['pegawai.unitKerja', 'pegawai.jabatan.grade', 'usulanJabatan.jabatan.grade', 'presensiBulanan', 'hukumanDisiplin'])
                 ->whereHas('pegawai', fn ($p) => $p->where('unit_id', $pengajuan->unit_id))
@@ -288,7 +243,6 @@ class VerifikasiPengajuanController extends Controller
                 ->get();
         }
 
-        // Hitung rincian per pegawai dan deteksi kategori validasi
         $kategoriCount = [
             'kehadiran' => 0,
             'hukdis' => 0,
@@ -336,10 +290,8 @@ class VerifikasiPengajuanController extends Controller
             $gross = (float) ($h->p1_gross ?? $h->p1_pertimbang ?? 0);
             $setelah = (float) ($h->p1_setelah_potongan ?? 0);
 
-            // Deteksi kategori validasi
             $kategori = [];
 
-            // 1. Kehadiran < 50%
             if ($hariKerja > 0 && ($hadir / $hariKerja) < 0.5) {
                 $kategori[] = 'kehadiran';
                 $kategori[] = 'syarat';
@@ -347,14 +299,12 @@ class VerifikasiPengajuanController extends Controller
                 $kategoriCount['syarat']++;
             }
 
-            // 2. Hukuman disiplin aktif (batch lookup)
             $adaHukdis = $hukdisNips->has($nip);
             if ($adaHukdis || (float) $h->persen_hukdis > 0) {
                 $kategori[] = 'hukdis';
                 $kategoriCount['hukdis']++;
             }
 
-            // 3. Perubahan jabatan dalam periode ini (abaikan Penetapan Awal dari seeder, batch lookup)
             $adaUsulanBaru = $usulanBaruNips->has($nip);
             if ($adaUsulanBaru) {
                 $kategori[] = 'jabatan';
@@ -521,7 +471,6 @@ class VerifikasiPengajuanController extends Controller
                     'alfa' => (float) ($presensi?->alfa ?? ($cutiData['alfa'] ?? 0)),
                 ],
                 'kategori' => array_values(array_unique($kategori)),
-                // Rincian kalkulasi
                 'nilaiJabatan' => (int) round((float) ($h->nilai_jabatan ?? 0)),
                 'pir' => (int) round((float) ($h->pir ?? 0)),
                 'porsi' => (int) round((float) ($h->persen_p1 ?? 40)),
@@ -549,7 +498,6 @@ class VerifikasiPengajuanController extends Controller
             ];
         });
 
-        // Riwayat status dari DB
         $riwayatList = $pengajuan->riwayatStatus->map(function ($r) use ($pengajuan) {
             $judul = match (strtolower($r->ke_status ?? '')) {
                 'diverifikasi' => 'Disetujui dan Diteruskan',
@@ -594,7 +542,6 @@ class VerifikasiPengajuanController extends Controller
         $totalPotongan = (float) ($pengajuan->total_pengurangan ?? $hasilList->sum('potongan_total'));
         $totalSetelah = (float) ($pengajuan->total_bruto ?? max(0, $totalGross - $totalPotongan));
 
-        // Cek apakah sudah diverifikasi berdasarkan riwayat
         $sudahDiverifikasi = $pengajuan->riwayatStatus->contains(function ($r) {
             return in_array(strtolower($r->ke_status ?? ''), ['diverifikasi', 'terverifikasi'], true);
         });
@@ -626,7 +573,6 @@ class VerifikasiPengajuanController extends Controller
                 'status' => $statusFormatted,
                 'status_raw' => $pengajuan->status,
                 'ke' => (int) ($pengajuan->pengajuan_ke ?: 1),
-                // Bisa diputuskan jika: status diajukan ATAU belum pernah diverifikasi
                 'bisa_memutuskan' => strtolower($pengajuan->status ?? '') === 'diajukan'
                     || ! $sudahDiverifikasi,
                 'sudah_diverifikasi' => $sudahDiverifikasi,
@@ -638,17 +584,12 @@ class VerifikasiPengajuanController extends Controller
         ]);
     }
 
-    /**
-     * FR-23: Menyetujui Pengajuan P1 dan meneruskannya ke UPT Remunerasi
-     * Logic diperbaiki: bisa memverifikasi pengajuan dengan status apapun selama belum pernah diverifikasi
-     */
     public function setujui(Request $request, string|int $id): JsonResponse
     {
         $user = $request->user();
         $unitId = $this->getVerifikatorUnitId($request);
         $pengajuan = $this->resolvePengajuan($id, $unitId);
 
-        // Cek apakah sudah pernah diverifikasi
         $sudahDiverifikasi = $pengajuan->riwayatStatus()
             ->where('ke_status', 'diverifikasi')
             ->exists();
@@ -671,11 +612,7 @@ class VerifikasiPengajuanController extends Controller
             $pengajuan->status = 'diverifikasi';
             $pengajuan->save();
 
-            // ✅ Verifikator hanya memverifikasi, TIDAK menerbitkan slip/amprah
-            // Slip & Amprah akan diterbitkan oleh UPT Remunerasi saat pengesahan
-
-            // Catat Riwayat Status
-            RiwayatStatus::create([
+RiwayatStatus::create([
                 'pengajuan_id' => $pengajuan->id,
                 'NIP' => $user->NIP,
                 'dari_status' => $statusSebelum,
@@ -684,7 +621,6 @@ class VerifikasiPengajuanController extends Controller
                 'dicatat_at' => $now,
             ]);
 
-            // Catat Jejak Audit (FR-26 & NFR-05)
             AuditLog::create([
                 'NIP' => $user->NIP,
                 'unit_id' => $pengajuan->unit_id,
@@ -728,17 +664,12 @@ class VerifikasiPengajuanController extends Controller
         });
     }
 
-    /**
-     * FR-23: Mengembalikan Pengajuan P1 kepada Bendahara Unit disertai catatan alasan wajib
-     * Logic diperbaiki: bisa mengembalikan pengajuan dengan status apapun selama belum pernah diverifikasi
-     */
     public function kembalikan(Request $request, string|int $id): JsonResponse
     {
         $user = $request->user();
         $unitId = $this->getVerifikatorUnitId($request);
         $pengajuan = $this->resolvePengajuan($id, $unitId);
 
-        // Cek apakah sudah pernah diverifikasi
         $sudahDiverifikasi = $pengajuan->riwayatStatus()
             ->where('ke_status', 'diverifikasi')
             ->exists();
@@ -749,7 +680,6 @@ class VerifikasiPengajuanController extends Controller
             ], 422);
         }
 
-        // ATURAN KETAT FR-23: Catatan alasan pengembalian WAJIB diisi! Pengembalian tanpa catatan alasan ditolak (422).
         $validated = $request->validate([
             'alasan' => 'required_without:catatan|string|min:5|max:1000',
             'catatan' => 'required_without:alasan|string|min:5|max:1000',
@@ -768,7 +698,6 @@ class VerifikasiPengajuanController extends Controller
             $pengajuan->status = 'dikembalikan';
             $pengajuan->save();
 
-            // Catat Riwayat Status
             RiwayatStatus::create([
                 'pengajuan_id' => $pengajuan->id,
                 'NIP' => $user->NIP,
@@ -778,7 +707,6 @@ class VerifikasiPengajuanController extends Controller
                 'dicatat_at' => Carbon::now(),
             ]);
 
-            // Catat Jejak Audit (FR-26 & NFR-05)
             AuditLog::create([
                 'NIP' => $user->NIP,
                 'unit_id' => $pengajuan->unit_id,
@@ -817,9 +745,6 @@ class VerifikasiPengajuanController extends Controller
         });
     }
 
-    /**
-     * Unduh SK hukuman disiplin yang dipakai dalam perhitungan P1 (bukti untuk verifikasi).
-     */
     public function skHukumanDisiplin(string $id): StreamedResponse|JsonResponse
     {
         return HukumanDisiplinController::unduhSk(HukumanDisiplin::findOrFail((int) $id));

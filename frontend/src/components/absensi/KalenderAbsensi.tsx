@@ -6,10 +6,6 @@ import { cn } from "@/lib/utils"
 const NAMA_HARI = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
 const LEGENDA = ["H", "DL", "TL", "C", "I", "S", "A", "OFF"]
 
-/**
- * Kalender absensi harian satu pegawai untuk satu bulan absensi.
- * Dipakai di halaman Rekap Absensi Pegawai dan Presensi Kepegawaian.
- */
 export function KalenderAbsensi({
   bulanAbsensi,
   cells,
@@ -21,13 +17,10 @@ export function KalenderAbsensi({
 }: {
   bulanAbsensi: string
   cells: Record<string, string> | null | undefined
-  /** Tampilkan jam IN/OUT (Tendik). */
   tampilkanJam: boolean
   tanggalDipilih?: string
   onPilih?: (hari: HariKalender) => void
-  /** Batasi tanggal yang bisa diklik; default semua tanggal. */
   bisaDipilih?: (hari: HariKalender) => boolean
-  /** Penanda titik pada tanggal tertentu (pengaduan, koreksi Kepegawaian). */
   penanda?: (tanggal: string) => PenandaHari[] | undefined
 }) {
   const hari = useMemo(() => susunKalender(bulanAbsensi, cells), [bulanAbsensi, cells])

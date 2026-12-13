@@ -50,7 +50,6 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
     doc.addImage(logoDataUrl, "PNG", 14, 11, 22, 22)
   }
 
-  // Kop Surat Tengah
   const centerX = logoDataUrl ? pageWidth / 2 + 6 : pageWidth / 2
   doc.setFont("times", "bold")
   doc.setFontSize(10)
@@ -66,13 +65,11 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
   doc.text(kontak, centerX, 33, { align: "center" })
   doc.text(webEmail, centerX, 37, { align: "center" })
 
-  // Garis Ganda Kop Surat
   doc.setLineWidth(0.75)
   doc.line(12, 40, pageWidth - 12, 40)
   doc.setLineWidth(0.25)
   doc.line(12, 41.3, pageWidth - 12, 41.3)
 
-  // Judul Surat
   doc.setFont("times", "bold")
   doc.setFontSize(12)
   doc.text("DAFTAR AMPRAH REMUNERASI P1", pageWidth / 2, 48.5, { align: "center" })
@@ -86,7 +83,6 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
     doc.text(`Nomor: ${amprah.nomor}`, pageWidth / 2, 54.5, { align: "center" })
   }
 
-  // Metadata Dokumen
   doc.setFont("helvetica", "normal")
   doc.setFontSize(8.5)
   const metaY = 61
@@ -99,7 +95,6 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
     metaY + 13.5
   )
 
-  // Tabel Detail Pembayaran (hanya sampai nilai Bruto; pajak & netto diproses di luar sistem)
   autoTable(doc, {
     startY: metaY + 18,
     margin: { left: 12, right: 12 },

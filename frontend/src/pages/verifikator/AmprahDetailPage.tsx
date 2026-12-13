@@ -9,10 +9,6 @@ import { downloadAmprahPdf } from "@/components/bendahara/amprahPdf"
 import { verifikatorService } from "@/services/verifikatorService"
 import { aksiLunak } from "@/lib/aksi"
 
-/**
- * Dokumen Amprah P1 (Bruto) untuk Verifikator — hanya-baca.
- * Pratinjau, PDF, dan Excel identik dengan Bendahara Unit, PJ Unit, dan UPT Remunerasi.
- */
 export default function AmprahDetailPage() {
   const { id } = useParams<{ id: string }>()
   const [loading, setLoading] = useState(true)

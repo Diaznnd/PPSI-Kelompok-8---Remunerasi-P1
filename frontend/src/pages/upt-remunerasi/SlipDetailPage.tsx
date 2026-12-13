@@ -74,7 +74,6 @@ export default function SlipDetailPage() {
       if (found) {
         setPengajuan(found)
         
-        // Map pegawai list to rows
         const mappedRows: SlipPegawaiRow[] = (found.pegawai_list || []).map((p: any) => ({
           nip: p.NIP || p.nip,
           nama: p.nama,

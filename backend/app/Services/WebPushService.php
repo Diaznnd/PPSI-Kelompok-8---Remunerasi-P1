@@ -12,11 +12,6 @@ use Throwable;
 
 class WebPushService
 {
-    /**
-     * Halaman notifikasi frontend per peran tujuan.
-     *
-     * @var array<string, string>
-     */
     public const URL_PER_PERAN = [
         'pegawai' => '/pegawai/notifikasi',
         'kepegawaian' => '/kepegawaian/notifikasi',
@@ -46,12 +41,6 @@ class WebPushService
         ]);
     }
 
-    /**
-     * Kirim payload ke semua perangkat akun. Langganan yang kedaluwarsa dihapus.
-     *
-     * @param  array{judul: string, pesan: string, url: string, tag?: string}  $payload
-     * @return int jumlah perangkat yang berhasil dikirimi
-     */
     public function kirimKeAkun(int $akunId, array $payload): int
     {
         if (! self::aktif()) {

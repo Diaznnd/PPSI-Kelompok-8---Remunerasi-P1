@@ -20,7 +20,6 @@ const NAV: NavItem[] = [
   { to: "/kepegawaian/hukuman", label: "Hukuman Disiplin", icon: Gavel, grup: "SUMBER DATA P1" },
   { to: "/kepegawaian/pengaduan", label: "Pengaduan Pegawai", icon: MessageSquare, grup: "LAYANAN PEGAWAI" },
   { to: "/kepegawaian/pengajuan-grade", label: "Pengajuan Jabatan Pegawai", icon: TrendingUp, grup: "LAYANAN PEGAWAI" },
-  // Usulan jabatan langsung oleh Kepegawaian bukan tupoksi utama: disediakan sebagai fitur tambahan.
   { to: "/kepegawaian/usulan", label: "Usulan Jabatan/Grade", icon: Building2, grup: "FITUR TAMBAHAN" },
   { to: "/kepegawaian/peraturan", label: "Peraturan P1", icon: BookOpen, grup: "REFERENSI" },
 ]

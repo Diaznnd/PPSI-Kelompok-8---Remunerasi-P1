@@ -11,13 +11,6 @@ use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 
-/**
- * Pengajuan perubahan jabatan oleh pegawai sendiri (Kepegawaian Unit tidak selalu langsung mengetahui
- * pengangkatan/berakhirnya jabatan). Dasar: Peraturan Rektor Unand No. 2 Tahun 2026 — grade ditentukan jabatan.
- *
- * Alur: Pegawai mengajukan (diajukan_pegawai) → Kepegawaian Unit mencocokkan ke SISTER (dosen) / SIASN (tendik)
- * lalu meneruskan (menunggu_pj) atau menolak (ditolak_kepegawaian) → PJ Unit menyetujui (ditetapkan) atau menolak.
- */
 class PengajuanGradeService
 {
     public const JENIS_FUNGSIONAL = 'kenaikan_jabatan_fungsional';
@@ -32,13 +25,11 @@ class PengajuanGradeService
         self::JENIS_BERAKHIR => 'Berakhirnya Jabatan Pengelola (Struktural/Tugas Tambahan)',
     ];
 
-    /** Kategori master jabatan fungsional menurut jenis pegawai (Tabel 3.2, 3.3, 3.5). */
     public const KATEGORI_FUNGSIONAL = [
         'Dosen' => ['dosen_fungsional', 'dokter'],
         'Tendik' => ['tendik_fungsional_pelaksana', 'dokter'],
     ];
 
-    /** Kategori jabatan pengelola menurut jenis pegawai (Tabel 3.1, 3.4). */
     public const KATEGORI_PENGELOLA = [
         'Dosen' => ['pejabat_pengelola_dosen'],
         'Tendik' => ['pejabat_pengelola_tendik'],
@@ -59,10 +50,6 @@ class PengajuanGradeService
         return strtolower((string) $pegawai->jenis) === 'dosen' ? 'Dosen' : 'Tendik';
     }
 
-    /**
-     * Sumber data resmi untuk dicocokkan Kepegawaian: dosen → SISTER; tendik ASN (PNS/CPNS) → SIASN;
-     * tendik non-ASN (PT/CPT-PTNBH) tidak tercatat di SIASN → SK Rektor (data kepegawaian Unand).
-     */
     public function sumberResmi(Pegawai $pegawai): string
     {
         if ($this->jenisPegawai($pegawai) === 'Dosen') {
@@ -72,13 +59,6 @@ class PengajuanGradeService
         return in_array(StatusKepegawaianService::kode($pegawai->status_kepegawaian), ['PT', 'CPT'], true) ? 'SK Rektor' : 'SIASN';
     }
 
-    /**
-     * Jenis pengajuan yang boleh dibuat menurut status kepegawaian, beserta alasannya bila tidak boleh.
-     * - PTT bukan penerima P1 → tidak dapat mengajukan.
-     * - CPNS/CPT-PTNBH belum dapat diangkat ke jabatan fungsional/pengelola → hanya pengajuan berakhir.
-     *
-     * @return array<string, string|null> jenis => alasan penolakan (null = boleh)
-     */
     public function aturanStatus(Pegawai $pegawai): array
     {
         $kode = StatusKepegawaianService::kode($pegawai->status_kepegawaian);
@@ -104,12 +84,6 @@ class PengajuanGradeService
         return $pegawai->jabatanP1Tertinggi();
     }
 
-    /**
-     * Opsi kenaikan jabatan fungsional, dibandingkan dengan jabatan fungsional saat ini (bukan grade tertinggi,
-     * agar pejabat pengelola tetap bisa melaporkan kenaikan fungsionalnya). Jabatan akademik dosen naik 1 jenjang.
-     *
-     * @return Collection<int, Jabatan>
-     */
     public function opsiFungsional(Pegawai $pegawai): Collection
     {
         $jenis = $this->jenisPegawai($pegawai);
@@ -131,11 +105,6 @@ class PengajuanGradeService
         return $this->urutkan($lebihTinggi);
     }
 
-    /**
-     * Opsi pengangkatan jabatan pengelola sesuai jenis pegawai (selain yang sedang dijabat).
-     *
-     * @return Collection<int, Jabatan>
-     */
     public function opsiPengelola(Pegawai $pegawai): Collection
     {
         $dijabat = JabatanP1Service::pengelolaAktif($pegawai)->pluck('jabatan_id')->all();
@@ -146,9 +115,6 @@ class PengajuanGradeService
             ->get());
     }
 
-    /**
-     * Jabatan dasar P1 bila jabatan pengelola tertentu berakhir.
-     */
     public function jabatanSetelahBerakhir(Pegawai $pegawai, PegawaiJabatanPengelola $berakhir): ?Jabatan
     {
         return collect([JabatanP1Service::jabatanFungsional($pegawai)])
@@ -160,9 +126,6 @@ class PengajuanGradeService
             ->first();
     }
 
-    /**
-     * Keterangan bulan mulai berlaku untuk P1.
-     */
     public function keteranganBerlaku(string $jenis, ?Carbon $tanggal): ?string
     {
         if ($tanggal === null) {
@@ -176,10 +139,6 @@ class PengajuanGradeService
         return 'Dihitung mulai P1 '.JabatanP1Service::bulanBerlakuMulai($tanggal)->translatedFormat('F Y');
     }
 
-    /**
-     * @param  Collection<int, Jabatan>  $jabatan
-     * @return Collection<int, Jabatan>
-     */
     private function urutkan(Collection $jabatan): Collection
     {
         return $jabatan->sortBy(fn (Jabatan $j) => [(float) ($j->grade?->nilai ?? 0), $j->nama_jabatan])->values();
@@ -202,9 +161,6 @@ class PengajuanGradeService
         ]);
     }
 
-    /**
-     * Tambah satu langkah ke jejak usulan.
-     */
     public function catatJejak(UsulanJabatan $usulan, string $label, string $oleh): void
     {
         $jejak = is_array($usulan->jejak) ? $usulan->jejak : [];
@@ -212,9 +168,6 @@ class PengajuanGradeService
         $usulan->jejak = $jejak;
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public function format(UsulanJabatan $u): array
     {
         $u->loadMissing([

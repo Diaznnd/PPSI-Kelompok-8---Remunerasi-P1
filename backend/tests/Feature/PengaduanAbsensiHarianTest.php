@@ -44,7 +44,6 @@ class PengaduanAbsensiHarianTest extends TestCase
             'aktif' => true,
         ]);
 
-        // Rekap periode November 2026 = absensi November 2026 (21 hari kerja), dicairkan Desember 2026
         $this->report = PresensiReport::create([
             'unit_id' => $this->unit->id,
             'jenis_pegawai' => 'Dosen',
@@ -169,7 +168,6 @@ class PengaduanAbsensiHarianTest extends TestCase
         $this->assertSame('Selesai', $pengaduan->status);
         $this->assertTrue(AuditLog::where('aksi', 'Koreksi Absensi Harian (Tindak Lanjut Pengaduan)')->where('objek_id', $this->presensi->id)->exists());
 
-        // Riwayat tetap tersedia setelah selesai: utas pengaduan + tanggapan Kepegawaian
         $this->getJson("/api/kepegawaian/pengaduan/{$pengaduan->id}")
             ->assertOk()
             ->assertJsonPath('data.status', 'Selesai')
@@ -200,7 +198,6 @@ class PengaduanAbsensiHarianTest extends TestCase
             'jam_pulang' => '16:00',
         ], ['Accept' => 'application/json'])->assertCreated();
 
-        // Jam diabaikan untuk dosen (cukup satu kali presensi)
         $this->assertDatabaseHas('pengaduan', [
             'NIP' => $this->pegawai->NIP,
             'status_diajukan' => 'H',

@@ -3,12 +3,6 @@ export const rupiah = (n: number | undefined | null) => {
   return "Rp " + n.toLocaleString("id-ID")
 }
 
-/**
- * Format date to Indonesian format with WIB timezone
- * @param date Date string or Date object
- * @param format Format type: 'full', 'date', 'time', 'datetime'
- * @returns Formatted date string in WIB timezone
- */
 export const formatDateWIB = (
   date: string | Date | undefined | null,
   format: 'full' | 'date' | 'time' | 'datetime' = 'datetime'
@@ -55,19 +49,10 @@ export const formatDateWIB = (
   return d.toLocaleString('id-ID', options) + ' WIB'
 }
 
-/**
- * Get current date/time in WIB
- */
 export const nowWIB = (): Date => {
   return new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }))
 }
 
-/**
- * Generate a list of period strings in Indonesian format
- * @param count Number of periods to generate (default: 12)
- * @param includeCurrentMonth Whether to include current month (default: true)
- * @returns Array of period strings like ["November 2026", "Oktober 2026", ...]
- */
 export function generatePeriodeList(count = 12, includeCurrentMonth = true): string[] {
   const periods: string[] = [];
   const now = new Date();

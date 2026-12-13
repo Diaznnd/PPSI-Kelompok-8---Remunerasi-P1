@@ -10,7 +10,6 @@ import { buatDaftarPeriode, getPeriodeSekarang, labelKeKodePeriode } from "@/lib
 import { Download, FileText, TrendingUp, PieChart, Clock, Loader2, AlertCircle } from "lucide-react"
 import { toast } from "sonner"
 
-// Helper function untuk format tanggal
 const formatDate = (date: Date, format: string) => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -42,7 +41,6 @@ export default function LaporanPage() {
         throw new Error("Unknown export type")
       }
 
-      // Download file
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
@@ -117,7 +115,6 @@ export default function LaporanPage() {
 
   return (
     <div className="space-y-6 lg:p-8">
-      {/* Header */}
       <div>
         <h1 className="text-2xl font-bold sm:text-3xl">Laporan & Rekapitulasi</h1>
         <p className="text-muted-foreground mt-1">Generate berbagai jenis laporan dan rekapitulasi remunerasi</p>
@@ -143,7 +140,6 @@ export default function LaporanPage() {
           </TabsTrigger>
         </TabsList>
 
-        {/* Rekapitulasi Universitas */}
         <TabsContent value="rekapitulasi">
           <Card>
             <CardHeader>
@@ -191,7 +187,6 @@ export default function LaporanPage() {
           </Card>
         </TabsContent>
 
-        {/* Distribusi Grade */}
         <TabsContent value="distribusi">
           <Card>
             <CardHeader>
@@ -210,7 +205,6 @@ export default function LaporanPage() {
           </Card>
         </TabsContent>
 
-        {/* Tren Remunerasi */}
         <TabsContent value="tren">
           <Card>
             <CardHeader>
@@ -240,7 +234,6 @@ export default function LaporanPage() {
           </Card>
         </TabsContent>
 
-        {/* Laporan Keterlambatan */}
         <TabsContent value="keterlambatan">
           <Card>
             <CardHeader>
@@ -282,7 +275,6 @@ export default function LaporanPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Quick Export Actions */}
       <Card>
         <CardHeader>
           <CardTitle>Ekspor Data Cepat</CardTitle>

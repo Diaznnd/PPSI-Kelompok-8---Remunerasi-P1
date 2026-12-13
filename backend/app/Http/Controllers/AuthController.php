@@ -10,9 +10,6 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
-    /**
-     * Login user dan generate token
-     */
     public function login(Request $request)
     {
         $request->validate([
@@ -30,8 +27,6 @@ class AuthController extends Controller
             ]);
         }
 
-        // Generate token baru dengan abilities gabungan dari seluruh peran yang dimiliki akun
-        // TIDAK menghapus token lama untuk mendukung multi-tab multi-akun
         $roles = collect($akun->daftar_peran)->pluck('peran')->unique();
         $abilities = [];
         foreach ($roles as $role) {
@@ -65,9 +60,6 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Logout user
-     */
     public function logout(Request $request)
     {
         $request->user()->currentAccessToken()->delete();
@@ -77,9 +69,6 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Get authenticated user info
-     */
     public function me(Request $request)
     {
         $akun = $request->user();
@@ -108,10 +97,6 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Get abilities untuk setiap role
-     * Format: resource:action (contoh: pengajuan:create, pengajuan:read, dll)
-     */
     private function getAbilitiesForRole(string $peran): array
     {
         return match ($peran) {
@@ -174,9 +159,6 @@ class AuthController extends Controller
         };
     }
 
-    /**
-     * Check if user has specific ability
-     */
     public function checkAbility(Request $request, string $ability)
     {
         return response()->json([
@@ -184,9 +166,6 @@ class AuthController extends Controller
         ]);
     }
 
-    /**
-     * Update password user yang sedang login
-     */
     public function updatePassword(Request $request)
     {
         $request->validate([
@@ -203,14 +182,12 @@ class AuthController extends Controller
 
         $akun = $request->user();
 
-        // Verifikasi password lama
         if (! Hash::check($request->current_password, $akun->password)) {
             throw ValidationException::withMessages([
                 'current_password' => ['Kata sandi lama tidak sesuai.'],
             ]);
         }
 
-        // Update password
         $akun->password = Hash::make($request->new_password);
         $akun->save();
 

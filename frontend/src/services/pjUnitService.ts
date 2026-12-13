@@ -1,9 +1,6 @@
 import { api } from "@/lib/api"
 
 export const pjUnitService = {
-  // ==========================================
-  // APPROVAL REKAP ABSENSI
-  // ==========================================
   async getApprovalPresensiList(params?: { status_approval?: string; periode?: string }) {
     const res = await api.get("/pj-unit/approval-presensi", { params })
     return res.data
@@ -24,9 +21,6 @@ export const pjUnitService = {
     return res.data
   },
 
-  // ==========================================
-  // DASHBOARD & READ-ONLY VIEWS
-  // ==========================================
   async getDashboard() {
     const res = await api.get("/pj-unit/dashboard")
     return res.data
@@ -94,9 +88,6 @@ export const pjUnitService = {
     return res.data
   },
 
-  // ==========================================
-  // APPROVAL USULAN JABATAN/GRADE
-  // ==========================================
   async getUsulanJabatanList(params?: { status?: string; jenis?: string; q?: string }) {
     const res = await api.get("/pj-unit/usulan-jabatan", { params })
     return res.data
@@ -117,9 +108,6 @@ export const pjUnitService = {
     return res.data
   },
 
-  // ==========================================
-  // PERSETUJUAN HUKUMAN DISIPLIN
-  // ==========================================
   async getHukumanDisiplinList() {
     const res = await api.get("/pj-unit/hukuman-disiplin")
     return res.data

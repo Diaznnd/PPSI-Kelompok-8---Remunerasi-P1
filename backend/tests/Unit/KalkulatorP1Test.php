@@ -6,13 +6,6 @@ use App\Services\KalkulatorP1;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/**
- * Unit test engine kalkulasi P1 (aktivitas 22 / issue #35).
- *
- * Bagian pertama mencocokkan hasil engine dengan lembar acuan hitung manual 10 pegawai sampel
- * (dokumen-luaran/dokumen/backend/ACUAN_HITUNG_MANUAL_10_PEGAWAI_L0.md, periode Oktober 2026, 22 hari kerja,
- * PIR Rp 3.000, P1 40%). Bagian kedua menguji aturan khusus engine per pasal.
- */
 class KalkulatorP1Test extends TestCase
 {
     private const PIR = 3000;
@@ -22,10 +15,6 @@ class KalkulatorP1Test extends TestCase
         return new KalkulatorP1($param, $ambang);
     }
 
-    /**
-     * @return array<string, array{0: array<string, mixed>, 1: float, 2: float, 3: float}>
-     *                                                                                     [input, P1 gross, total pengurangan, P1 bruto]
-     */
     public static function sampelHitungManual(): array
     {
         $hk = ['hari_kerja' => 22];
@@ -74,9 +63,6 @@ class KalkulatorP1Test extends TestCase
         ];
     }
 
-    /**
-     * @param  array<string, mixed>  $sampel
-     */
     private function hitungSampel(KalkulatorP1 $engine, array $sampel): array
     {
         $nilai = $engine->nilaiJabatan('Jabatan Uji', null, (float) $sampel['poin']);
@@ -90,9 +76,6 @@ class KalkulatorP1Test extends TestCase
         ]);
     }
 
-    /**
-     * @param  array<string, mixed>  $sampel
-     */
     #[DataProvider('sampelHitungManual')]
     public function test_cocok_dengan_hitung_manual_10_pegawai_sampel(array $sampel, float $gross, float $pengurangan, float $bruto): void
     {
@@ -114,7 +97,6 @@ class KalkulatorP1Test extends TestCase
         foreach (self::sampelHitungManual() as [$sampel]) {
             $hasil = $this->hitungSampel($engine, $sampel);
             $totalBruto += $hasil['p1_bruto'];
-            // Acuan: potongan kehadiran pegawai > 50% dicatat sebesar seluruh P1-nya
             $totalHadir += $hasil['rem_nol'] ? $hasil['p1_gross'] : $hasil['pengurangan_hadir_rp'];
             $totalHukdis += $hasil['potong_disiplin_rp'];
         }
@@ -132,7 +114,6 @@ class KalkulatorP1Test extends TestCase
             'presensi' => ['hari_kerja' => 22, 'tl' => [1, 1, 1, 1, 1, 1], 'psw' => [2, 0, 0, 0, 0, 1]],
         ]);
 
-        // TL: 0,25+0,5+1+1,5+2+2,5 = 7,75%; PSW: 2×0,25 + 2,5 = 3%
         $this->assertEquals(7.75, $hasil['rincian']['persen_tl']);
         $this->assertEquals(3.0, $hasil['rincian']['persen_psw']);
         $this->assertEquals(round(2092800 * 10.75 / 100), $hasil['pengurangan_hadir_rp']);
@@ -156,7 +137,6 @@ class KalkulatorP1Test extends TestCase
             ],
         ]);
 
-        // 1 + 1 + 2 + 3 + 3 + 3 + 1,5 + 5 = 19,5% (8/22 hari = 36% < 50%)
         $this->assertEquals(19.5, $hasil['persen_potong_hadir']);
         $this->assertFalse($hasil['rem_nol']);
     }
@@ -242,9 +222,6 @@ class KalkulatorP1Test extends TestCase
         $this->assertEquals(round(1744 * 3500 * 0.30), $hasil['p1_gross']);
     }
 
-    /**
-     * @return array<string, array{0: mixed, 1: float}>
-     */
     public static function tabelCapaianSkp(): array
     {
         return [

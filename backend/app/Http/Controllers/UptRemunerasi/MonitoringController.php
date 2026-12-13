@@ -21,10 +21,6 @@ class MonitoringController extends Controller
         }
     }
 
-    /**
-     * Daftar read-only usulan perubahan jabatan & grade se-universitas untuk Pantau Status.
-     * GET /api/upt-remunerasi/monitoring/usulan-jabatan
-     */
     public function usulanJabatan(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -35,7 +31,6 @@ class MonitoringController extends Controller
                     ->orWhereNotIn('jenis_perubahan', ['Penetapan Awal', 'Penempatan Awal']);
             });
 
-        // Filter status usulan (terverifikasi, ditetapkan, ditolak, dll)
         if ($request->filled('status') && $request->query('status') !== 'semua') {
             $status = $request->query('status');
             if ($status === 'menunggu') {
@@ -45,12 +40,10 @@ class MonitoringController extends Controller
             }
         }
 
-        // Filter unit kerja
         if ($request->filled('unit_id') && $request->query('unit_id') !== 'semua') {
             $query->where('unit_id', $request->query('unit_id'));
         }
 
-        // Filter pencarian nama / NIP
         if ($request->filled('q')) {
             $q = $request->query('q');
             $query->whereHas('pegawai', function ($sub) use ($q) {
@@ -96,9 +89,6 @@ class MonitoringController extends Controller
         ]);
     }
 
-    /**
-     * Monitoring realtime status seluruh pengajuan unit
-     */
     public function statusPengajuan(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -149,7 +139,6 @@ class MonitoringController extends Controller
                 ];
             }
 
-            // Hitung progress berdasarkan status
             $progress = match ($pengajuan->status) {
                 'draft' => 10,
                 'diajukan' => 25,
@@ -211,9 +200,6 @@ class MonitoringController extends Controller
         ]);
     }
 
-    /**
-     * Detail timeline pengajuan satu unit
-     */
     public function timelinePengajuan(Request $request, string $pengajuanId): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -242,9 +228,6 @@ class MonitoringController extends Controller
         ]);
     }
 
-    /**
-     * Monitoring kinerja bendahara per unit
-     */
     public function kinerjaBendahara(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -285,9 +268,6 @@ class MonitoringController extends Controller
         ]);
     }
 
-    /**
-     * Alert dan peringatan untuk UPT
-     */
     public function alerts(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -296,7 +276,6 @@ class MonitoringController extends Controller
 
         $alerts = [];
 
-        // Unit yang belum mengajukan
         $pengajuanList = PengajuanP1::where('periode', $periode)->get();
         $unitMengajukan = $pengajuanList->pluck('unit_id');
         $unitBelumMengajukan = UnitKerja::where('aktif', true)
@@ -314,7 +293,6 @@ class MonitoringController extends Controller
             ];
         }
 
-        // Pengajuan tertahan > 7 hari di satu status
         $pengajuanTertahan = PengajuanP1::with('unitKerja')
             ->where('periode', $periode)
             ->whereNotIn('status', ['selesai', 'amprah_tersedia', 'ditolak'])
@@ -336,7 +314,6 @@ class MonitoringController extends Controller
             ];
         }
 
-        // Usulan jabatan menunggu > 14 hari
         $usulanMenunggu = UsulanJabatan::whereIn('status', ['diverifikasi', 'terverifikasi'])
             ->where('created_at', '<', now()->subDays(14))
             ->count();

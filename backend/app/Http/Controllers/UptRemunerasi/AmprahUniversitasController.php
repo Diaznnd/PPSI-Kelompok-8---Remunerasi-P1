@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Amprah;
 use App\Models\HasilPerhitungan;
 use App\Services\AmprahDokumenService;
+use App\Services\PengaturanDokumenService;
 use App\Services\PeriodeLockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,9 +22,6 @@ class AmprahUniversitasController extends Controller
         }
     }
 
-    /**
-     * Daftar dokumen amprah pembayaran P1 tingkat universitas
-     */
     public function index(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -53,9 +51,6 @@ class AmprahUniversitasController extends Controller
         ]);
     }
 
-    /**
-     * Susun payload detail amprah untuk API JSON maupun ekspor PDF/CSV
-     */
     protected function buildAmprahData(Request $request, string $id): array
     {
         $amprah = Amprah::with('pengajuanP1.unitKerja')->find($id);
@@ -124,19 +119,20 @@ class AmprahUniversitasController extends Controller
                 'nip' => $amprah?->bendahara_nip ?? '-',
                 'jabatan' => 'Bendahara Pengeluaran Pembantu',
             ],
-            'kepala_upt' => [
-                'nama' => $amprah?->psk_nama ?? ($request->user()?->nama ?? 'Ketua UPT Remunerasi'),
-                'nip' => $amprah?->psk_nip ?? ($request->user()?->NIP ?? '-'),
-                'jabatan' => 'Ketua UPT Remunerasi Universitas Andalas',
-            ],
+            'kepala_upt' => (function () use ($amprah, $request) {
+                $kepala = PengaturanDokumenService::kepalaUpt($request->user());
+
+                return [
+                    'nama' => $amprah?->psk_nama ?: $kepala['nama'],
+                    'nip' => $amprah?->psk_nip ?: $kepala['nip'],
+                    'jabatan' => $kepala['jabatan'],
+                ];
+            })(),
         ];
 
         return [$payloadData, $daftarPegawai];
     }
 
-    /**
-     * Detail satu dokumen amprah universitas
-     */
     public function show(Request $request, string $id, AmprahDokumenService $dokumen): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -150,15 +146,10 @@ class AmprahUniversitasController extends Controller
             'data' => $payloadData,
             'amprah' => $payloadData,
             'daftar_pegawai' => $daftarPegawai,
-            // Payload dokumen resmi yang identik dengan Bendahara Unit (pratinjau & PDF)
             'dokumen' => $amprah ? $dokumen->susunDokumen($amprah) : null,
         ]);
     }
 
-    /**
-     * Unduh Excel amprah: format Rekapitulasi Pengurangan yang sama dengan Bendahara Unit & PJ Unit.
-     * PDF dibuat di frontend dengan generator yang sama untuk semua peran.
-     */
     public function downloadExcel(Request $request, string $id, AmprahDokumenService $dokumen): StreamedResponse
     {
         $this->authorizeUpt($request);

@@ -15,23 +15,10 @@ use Illuminate\Support\Facades\Route as RouteFacade;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
-/**
- * Unit & Feature Test: Penanggung Jawab Unit Modul Read-Only
- *
- * Menguji bahwa:
- * 1. PJ Unit memiliki hak akses baca (GET) pada data pegawai, status pengajuan, dan rekapitulasi.
- * 2. PJ Unit DITOLAK (HTTP 403 Forbidden) ketika mencoba mengubah/memutasi data:
- *    - Tambah pegawai baru (POST /api/kepegawaian/pegawai)
- *    - Ubah data pegawai (PUT /api/kepegawaian/pegawai/{nip})
- *    - Hapus pegawai (DELETE /api/kepegawaian/pegawai/{nip})
- *    - Usulan mutasi/kenaikan jabatan (POST /api/kepegawaian/usulan-jabatan)
- *    - Eksekusi perhitungan remunerasi (POST /api/bendahara/hitung)
- */
 class PenanggungJawabReadOnlyTest extends TestCase
 {
     use DatabaseTransactions;
 
-    /** Satu-satunya aksi tulis PJ Unit: persetujuan/penolakan (bukan mengubah isi data). */
     private const AKSI_PERSETUJUAN_PJ = [
         'approve', 'reject', 'setujui', 'tolak', 'kembalikan',
     ];
@@ -112,14 +99,12 @@ class PenanggungJawabReadOnlyTest extends TestCase
         $pj = $this->getPjUnitUser();
         Sanctum::actingAs($pj);
 
-        // Uji ke endpoint internal PJ Unit yang dicegah (rejectWriteAction)
         $resInternal = $this->postJson('/api/pj-unit/pegawai', [
             'NIP' => '199999999999999999',
             'nama' => 'Pegawai Ilegal',
         ]);
         $this->assertEquals(403, $resInternal->getStatusCode(), 'POST /api/pj-unit/pegawai harus ditolak 403');
 
-        // Uji ke endpoint Kepegawaian yang dibatasi middleware RBAC peran:kepegawaian
         $resKepegawaian = $this->postJson('/api/kepegawaian/pegawai', [
             'NIP' => '199999999999999999',
             'nama' => 'Pegawai Ilegal',
@@ -134,13 +119,11 @@ class PenanggungJawabReadOnlyTest extends TestCase
 
         $pegawai = Pegawai::first();
 
-        // Uji ke endpoint internal PJ Unit
         $resInternal = $this->putJson("/api/pj-unit/pegawai/{$pegawai->NIP}", [
             'nama' => 'Nama Diubah PJ Unit Secara Ilegal',
         ]);
         $this->assertEquals(403, $resInternal->getStatusCode(), 'PUT /api/pj-unit/pegawai/{nip} harus ditolak 403');
 
-        // Uji ke endpoint Kepegawaian
         $resKepegawaian = $this->putJson("/api/kepegawaian/pegawai/{$pegawai->NIP}", [
             'nama' => 'Nama Diubah PJ Unit Secara Ilegal',
         ]);
@@ -179,13 +162,11 @@ class PenanggungJawabReadOnlyTest extends TestCase
         $pj = $this->getPjUnitUser();
         Sanctum::actingAs($pj);
 
-        // Uji ke endpoint internal PJ Unit
         $resInternal = $this->postJson('/api/pj-unit/hitung', [
             'periode' => '2026-10',
         ]);
         $this->assertEquals(403, $resInternal->getStatusCode(), 'POST /api/pj-unit/hitung harus ditolak 403');
 
-        // Uji ke endpoint Bendahara
         $resBendahara = $this->postJson('/api/bendahara/hitung', [
             'periode' => '2026-10',
         ]);
@@ -232,7 +213,6 @@ class PenanggungJawabReadOnlyTest extends TestCase
         $sebelum = $baris->only(['hari_kerja', 'hadir', 'tidak_hadir', 'alfa', 's1', 'daily_cells']);
 
         Sanctum::actingAs($pj);
-        // Data angka yang ikut dikirim diabaikan: PJ hanya memberi keputusan
         $this->postJson("/api/pj-unit/approval-presensi/{$report->id}/approve", ['catatan' => 'Sesuai', 'hadir' => 21, 'alfa' => 0])
             ->assertSuccessful();
 
@@ -240,7 +220,6 @@ class PenanggungJawabReadOnlyTest extends TestCase
         $this->assertEquals($sebelum, $baris->refresh()->only(array_keys($sebelum)));
         $this->assertTrue(AuditLog::where('objek_type', 'PresensiReport')->where('objek_id', (string) $report->id)->where('aksi', 'Menyetujui Rekap Absensi')->exists());
 
-        // Keputusan tidak bisa diulang/diubah setelah disetujui
         $this->postJson("/api/pj-unit/approval-presensi/{$report->id}/reject", ['alasan' => 'Batal'])->assertStatus(400);
     }
 

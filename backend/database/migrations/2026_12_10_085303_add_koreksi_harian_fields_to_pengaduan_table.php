@@ -6,10 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Pengaduan absensi terstruktur: tanggal yang dikeluhkan, status tercatat,
-     * status yang diajukan pegawai, dan penanda koreksi sudah diterapkan Kepegawaian.
-     */
     public function up(): void
     {
         Schema::table('pengaduan', function (Blueprint $table) {

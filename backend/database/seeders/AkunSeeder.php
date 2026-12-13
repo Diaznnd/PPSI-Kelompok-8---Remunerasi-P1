@@ -11,15 +11,10 @@ use Illuminate\Support\Facades\Hash;
 
 class AkunSeeder extends Seeder
 {
-    /**
-     * Seed akun Verifikator & UPT Remunerasi (level universitas)
-     * Akun pegawai per-unit sudah dibuat oleh PegawaiRoleSeeder
-     */
     public function run(): void
     {
         $passwordHash = Hash::make('password123');
 
-        // Unit UPT Remunerasi untuk admin UPT & Verifikator
         $unitUpt = UnitKerja::where('nama', 'UPT Remunerasi')->first();
 
         if (! $unitUpt) {
@@ -28,7 +23,6 @@ class AkunSeeder extends Seeder
             return;
         }
 
-        // 1. Akun Verifikator Universitas (scope: seluruh universitas, unit_id = NULL)
         $pegVerifikator = Pegawai::where('NIP', '197801012005011001')->first();
 
         if (! $pegVerifikator) {
@@ -50,7 +44,7 @@ class AkunSeeder extends Seeder
                     'peran' => 'verifikator',
                 ],
                 [
-                    'unit_id' => null, // Verifikator scope universitas
+                    'unit_id' => null,
                     'aktif' => true,
                 ]
             );
@@ -58,7 +52,6 @@ class AkunSeeder extends Seeder
             $this->command->info('✅ Akun Verifikator (username: verifikator) berhasil dibuat');
         }
 
-        // 2. Akun UPT Remunerasi
         $pegUpt = Pegawai::where('NIP', '197501012000031001')->first();
 
         if (! $pegUpt) {

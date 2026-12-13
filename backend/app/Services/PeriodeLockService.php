@@ -3,13 +3,17 @@
 namespace App\Services;
 
 use App\Models\Amprah;
+use App\Models\KonfigurasiSistem;
 use App\Models\PengajuanP1;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 
 class PeriodeLockService
 {
-    public const CACHE_KEY = 'periode_kunci_override';
+    public const CONFIG_KEY_OVERRIDE = 'periode_kunci_override';
+
+    public const CONFIG_KEY_TERDAFTAR = 'periode_terdaftar';
+
+    public const CONFIG_KEY_JADWAL = 'jadwal_tahapan';
 
     protected const NAMA_BULAN = [
         1 => 'Januari',
@@ -26,26 +30,16 @@ class PeriodeLockService
         12 => 'Desember',
     ];
 
-    /**
-     * Periode yang sedang diolah: bulan absensi terakhir yang sudah lengkap (bulan lalu).
-     * Periode P1 = bulan absensi yang direkap; pencairannya dilakukan bulan berikutnya.
-     */
     public static function periodeBerjalan(): string
     {
         return Carbon::now()->startOfMonth()->subMonthNoOverflow()->format('Y-m');
     }
 
-    /**
-     * Bulan pencairan P1 untuk sebuah periode (bulan absensi + 1).
-     */
     public static function bulanPencairan(string $kodePeriode): Carbon
     {
         return Carbon::createFromFormat('Y-m-d', $kodePeriode.'-01')->startOfMonth()->addMonthNoOverflow();
     }
 
-    /**
-     * Ambil status kunci dan jadwal input untuk satu periode (format YYYY-MM)
-     */
     public function getStatusPeriode(string $kodePeriode): array
     {
         $tahun = (int) substr($kodePeriode, 0, 4);
@@ -53,17 +47,14 @@ class PeriodeLockService
         $namaBulan = self::NAMA_BULAN[$bulan] ?? 'Oktober';
         $label = "{$namaBulan} {$tahun}";
 
-        // Periode P1 = bulan absensi yang direkap (mis. November 2026). Rekapnya diinput pada
-        // 1-5 bulan berikutnya (Desember 2026), sekaligus bulan pencairan P1-nya.
         $carbonPeriode = Carbon::createFromDate($tahun ?: (int) date('Y'), $bulan ?: (int) date('n'), 1);
         $pencairan = (clone $carbonPeriode)->addMonthNoOverflow();
         $labelPencairan = (self::NAMA_BULAN[(int) $pencairan->format('n')] ?? 'Desember').' '.$pencairan->format('Y');
         $jadwalInput = "Rekap absensi {$label} diinput pada 1–5 {$labelPencairan} (pencairan {$labelPencairan})";
 
-        $overrides = Cache::get(self::CACHE_KEY, []);
+        $overrides = KonfigurasiSistem::ambil(self::CONFIG_KEY_OVERRIDE, []);
         $override = is_array($overrides) ? ($overrides[$kodePeriode] ?? null) : null;
 
-        // Cek otomatis apakah amprah periode ini sudah terbit dan seluruh pengajuan P1 sudah selesai
         $adaAmprahTerbit = Amprah::whereIn('status', ['terbit', 'selesai'])
             ->whereHas('pengajuanP1', fn ($q) => $q->where('periode', $kodePeriode))
             ->exists();
@@ -74,7 +65,6 @@ class PeriodeLockService
 
         $terkunciOtomatis = $adaAmprahTerbit && ! $adaPengajuanBelumSelesai;
 
-        // Periode yang diolah saat ini = bulan absensi terakhir yang lengkap (mis. Desember 2026 → 2026-11)
         $periodeBerjalan = self::periodeBerjalan();
         $isLampau = $kodePeriode < $periodeBerjalan;
         $isBelumJadwal = $kodePeriode > $periodeBerjalan;
@@ -118,9 +108,6 @@ class PeriodeLockService
         ];
     }
 
-    /**
-     * Ambil daftar status periode untuk beberapa bulan terakhir
-     */
     public function getDaftarPeriodeStatus(int $jumlahBulan = 6): array
     {
         $hasil = [];
@@ -134,25 +121,42 @@ class PeriodeLockService
         return $hasil;
     }
 
-    /**
-     * Setel kunci/buka kunci periode secara manual oleh UPT Remunerasi
-     */
-    public function setOverride(string $kodePeriode, string $aksi): array
+    public function setOverride(string $kodePeriode, string $aksi, ?string $diubahOleh = null): array
     {
-        $overrides = Cache::get(self::CACHE_KEY, []);
+        $overrides = KonfigurasiSistem::ambil(self::CONFIG_KEY_OVERRIDE, []);
         if (! is_array($overrides)) {
             $overrides = [];
         }
 
         $overrides[$kodePeriode] = $aksi === 'buka' ? 'terbuka' : 'terkunci';
-        Cache::forever(self::CACHE_KEY, $overrides);
+        KonfigurasiSistem::simpan(self::CONFIG_KEY_OVERRIDE, $overrides, $diubahOleh);
 
         return $this->getStatusPeriode($kodePeriode);
     }
 
     /**
-     * Periksa apakah mutasi pada periode diizinkan; kembalikan pesan alasan jika terkunci atau null jika terbuka.
+     * @return list<string>
      */
+    public function getRegisteredPeriodes(): array
+    {
+        $daftar = KonfigurasiSistem::ambil(self::CONFIG_KEY_TERDAFTAR, []);
+        if (! is_array($daftar)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter($daftar, fn ($p) => is_string($p) && preg_match('/^\d{4}-\d{2}$/', $p))));
+    }
+
+    public function registerPeriode(string $kodePeriode, ?string $diubahOleh = null): void
+    {
+        $daftar = $this->getRegisteredPeriodes();
+        if (! in_array($kodePeriode, $daftar, true)) {
+            $daftar[] = $kodePeriode;
+            rsort($daftar);
+            KonfigurasiSistem::simpan(self::CONFIG_KEY_TERDAFTAR, $daftar, $diubahOleh);
+        }
+    }
+
     public function guardMutation(string $kodePeriode, string $aksi = 'mengubah data'): ?string
     {
         $status = $this->getStatusPeriode($kodePeriode);

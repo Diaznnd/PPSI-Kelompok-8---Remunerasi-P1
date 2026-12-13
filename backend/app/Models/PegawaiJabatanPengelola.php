@@ -5,9 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/**
- * Satu jabatan pengelola (struktural/tugas tambahan) yang dijabat pegawai pada rentang TMT tertentu.
- */
 class PegawaiJabatanPengelola extends Model
 {
     protected $table = 'pegawai_jabatan_pengelola';

@@ -6,15 +6,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Definisi periode berubah: dari "bulan pencairan P1" menjadi "bulan absensi yang diolah".
- * Data lama (periode = bulan pencairan) digeser mundur satu bulan agar tetap menunjuk absensi yang sama.
- */
 return new class extends Migration
 {
-    /**
-     * @var list<string>
-     */
     private array $tabel = ['presensi_report', 'pengajuan_p1', 'hasil_perhitungan', 'pengaduan'];
 
     public function up(): void
@@ -38,14 +31,12 @@ return new class extends Migration
                 continue;
             }
 
-            // Urutan baris menjaga indeks unik (unit_id, periode) tidak bentrok selama pergeseran.
             $jumlahDigeser += DB::update("UPDATE `{$tabel}`
                 SET periode = DATE_FORMAT({$interval}(STR_TO_DATE(CONCAT(periode, '-01'), '%Y-%m-%d'), INTERVAL 1 MONTH), '%Y-%m')
                 WHERE periode REGEXP '^[0-9]{4}-[0-9]{2}$'
                 ORDER BY periode {$urutan}");
         }
 
-        // Database kosong (mis. migrate:fresh): tidak ada data lama, jadi pengaturan periode tidak ikut digeser.
         if ($jumlahDigeser === 0) {
             return;
         }

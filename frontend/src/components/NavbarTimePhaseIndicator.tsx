@@ -23,13 +23,11 @@ export function NavbarTimePhaseIndicator() {
     .format(now)
     .replace(/\./g, ":")
 
-  // Periode = bulan absensi yang diolah (bulan lalu); pencairan pada bulan berikutnya.
   const periode = getPeriodeSekarang()
   const pencairan = labelPencairan(periode.kode)
 
   return (
     <div className="flex min-w-0 items-center gap-2.5 text-xs">
-      {/* Indikator Periode & Tanggal Lengkap */}
       <div
         className="flex min-w-0 items-center gap-2 rounded-lg border bg-muted/40 px-2.5 py-1.5 text-foreground sm:px-3"
         title={`Periode diolah (bulan absensi) ${periode.label} — pencairan ${pencairan}`}
@@ -43,7 +41,6 @@ export function NavbarTimePhaseIndicator() {
         </span>
       </div>
 
-      {/* Jam Real-time */}
       <div className="hidden items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-mono text-foreground xl:flex">
         <Clock className="size-3.5 text-primary shrink-0" />
         <span>{jam} WIB</span>

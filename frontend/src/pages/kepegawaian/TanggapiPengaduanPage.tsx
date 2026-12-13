@@ -100,7 +100,6 @@ export default function TanggapiPengaduanPage() {
   const adaKoreksi = !!a.tanggal_absensi
   const rekapTerkunci = ["menunggu_approval", "diajukan", "disetujui"].includes(String(presensi?.status_approval ?? ""))
   const akanTerapkan = adaKoreksi && terapkan && !rekapTerkunci
-  // Rekap yang masih menunggu PJ Unit bisa ditarik kembali; yang sudah disetujui tidak
   const bisaBatalkanRekap = ["menunggu_approval", "diajukan"].includes(String(presensi?.status_approval ?? ""))
   const periodeRekap = String(presensi?.periode ?? a.periode ?? "")
 

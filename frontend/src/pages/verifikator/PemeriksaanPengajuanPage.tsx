@@ -251,7 +251,6 @@ export function PemeriksaanPengajuanPage() {
         desc={`${p.unit} • Periode ${formatPeriode(p.periode)} • Diajukan oleh ${p.bendahara} (${p.waktuDiajukan})`}
       />
 
-      {/* Alert untuk pengajuan yang sudah diverifikasi */}
       {!bisaMemutuskan && p.status !== "Diajukan" && (
         <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 p-4 shadow-xs dark:border-emerald-900/60 dark:bg-emerald-950/30">
           <div className="flex items-start gap-3">
@@ -287,7 +286,6 @@ export function PemeriksaanPengajuanPage() {
         </div>
       )}
 
-      {/* Ringkasan Nominal */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border bg-card p-4">
           <p className="text-xs font-medium text-muted-foreground">Jumlah Pegawai</p>
@@ -315,7 +313,6 @@ export function PemeriksaanPengajuanPage() {
         </div>
       </div>
 
-      {/* Ringkasan Validasi Otomatis */}
       <Panel>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Ringkasan Validasi Data Pegawai</h2>
@@ -355,7 +352,6 @@ export function PemeriksaanPengajuanPage() {
         </div>
       </Panel>
 
-      {/* Tabel Rincian Per Pegawai */}
       <Panel className="overflow-hidden p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-border px-5 py-4">
           <div>
@@ -542,10 +538,8 @@ export function PemeriksaanPengajuanPage() {
         </div>
       </Panel>
 
-      {/* Daftar Periksa & Keputusan */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Panel className={`lg:col-span-2 ${!bisaMemutuskan ? "relative overflow-hidden" : ""}`}>
-          {/* Watermark untuk pengajuan yang sudah diverifikasi */}
           {!bisaMemutuskan && p.status !== "Diajukan" && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <div className="rotate-[-15deg] select-none text-6xl font-black uppercase tracking-wider text-emerald-600/10 dark:text-emerald-400 sm:text-8xl">
@@ -661,7 +655,6 @@ export function PemeriksaanPengajuanPage() {
         </Panel>
       </div>
 
-      {/* Modal Detail Kalkulasi Pegawai */}
       {detailPegawai && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white dark:bg-card p-6 shadow-xl">
@@ -682,7 +675,6 @@ export function PemeriksaanPengajuanPage() {
             </div>
 
             <div className="mt-4 space-y-4 text-sm">
-              {/* 1. Dasar Perhitungan */}
               <div className="rounded-xl border border-slate-200 dark:border-border p-4">
                 <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Dasar Perhitungan P1
@@ -715,7 +707,6 @@ export function PemeriksaanPengajuanPage() {
                 </dl>
               </div>
 
-              {/* 2. Rekap Kehadiran (Sumber Presensi Bulanan) */}
               <div className="rounded-xl border border-slate-200 dark:border-border p-4">
                 <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Rekap Kehadiran Bulanan
@@ -775,7 +766,6 @@ export function PemeriksaanPengajuanPage() {
                 )}
               </div>
 
-              {/* 3. Rincian Potongan */}
               <div className="rounded-xl border border-slate-200 dark:border-border p-4">
                 <div className="mb-2.5 flex items-center justify-between">
                   <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -829,7 +819,6 @@ export function PemeriksaanPengajuanPage() {
                 )}
               </div>
 
-              {/* 4. Ringkasan P1 */}
               <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/40 p-4 space-y-1.5">
                 <div className="flex justify-between text-xs text-slate-600 dark:text-slate-300">
                   <span>P1 Gross</span>
@@ -856,7 +845,6 @@ export function PemeriksaanPengajuanPage() {
         </div>
       )}
 
-      {/* Modal Konfirmasi Keputusan */}
       {aksiModal !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-card p-6 shadow-xl">

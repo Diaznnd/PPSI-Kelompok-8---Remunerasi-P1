@@ -118,7 +118,6 @@ export default function UsulanJabatanPjPage() {
         desc="Tinjau dan putuskan usulan perubahan jabatan pegawai yang diajukan oleh Bidang Kepegawaian."
       />
 
-      {/* Ringkasan Status */}
       <div className="grid gap-4 sm:grid-cols-3">
         <button
           type="button"
@@ -187,7 +186,6 @@ export default function UsulanJabatanPjPage() {
         </button>
       </div>
 
-      {/* Filter & Tabel Usulan */}
       <Panel className="space-y-4 p-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-60 max-w-sm flex-1">

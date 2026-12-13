@@ -17,16 +17,16 @@ return new class extends Migration
             $table->foreignId('grade_id')->nullable()->constrained('grade')->cascadeOnDelete();
             $table->string('nama');
             $table->string('email')->nullable();
-            $table->string('jenis')->nullable(); // Dosen / Tenaga Kependidikan
-            $table->string('status_kepegawaian')->nullable(); // PNS, Pegawai Tetap, CPNS, CPT-PTNBH
-            $table->string('status_tugas_belajar', 30)->default('aktif'); // aktif / tugas_belajar (dikelola Kepegawaian)
+            $table->string('jenis')->nullable();
+            $table->string('status_kepegawaian')->nullable();
+            $table->string('status_tugas_belajar', 30)->default('aktif');
             $table->string('sk_tugas_belajar')->nullable();
             $table->date('tgl_mulai_tubel')->nullable();
             $table->date('tgl_selesai_tubel')->nullable();
             $table->string('pangkat_golongan')->nullable();
             $table->date('tmt')->nullable();
             $table->string('npwp', 50)->nullable();
-            $table->string('nowo')->nullable(); // Nomor Wajib Online
+            $table->string('nowo')->nullable();
             $table->string('status_skp')->nullable();
             $table->string('no_rekening')->nullable();
             $table->boolean('aktif')->default(true);

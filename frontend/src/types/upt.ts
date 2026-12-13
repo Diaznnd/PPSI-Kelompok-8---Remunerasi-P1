@@ -3,14 +3,7 @@ export const FEATURES = {
 }
 
 export const PIR_DEFAULT = 3000
-export const PERSENTASE_P1_DEFAULT = 40 // atau 0.4
-
-// REMOVED: periodeUPT array - Use dynamic generation instead
-// Helper to generate periode list dynamically:
-// const periods = Array.from({ length: 12 }, (_, i) => {
-//   const d = new Date(); d.setMonth(d.getMonth() - i);
-//   return d.toLocaleDateString('id-ID', { year: 'numeric', month: 'long' });
-// });
+export const PERSENTASE_P1_DEFAULT = 40
 
 export type UPTStatus =
   | "draft"
@@ -245,7 +238,6 @@ export type JejakAuditItem = {
   pelaku: string
   peran: string
   unit: string
-  /** Teks aksi asli sebagaimana dicatat oleh peran pelaku */
   aksi: string
   objek: string
   detail: string
@@ -538,8 +530,6 @@ export const matrixHakAksesDetail: MatriksHakAksesRow[] = [
   },
 ]
 
-// dokumenTemplate removed - fetch from appropriate API endpoint
-
 export const dokumenConfigInitial: PenandatanganConfig = {
   kepalaUpt: {
     nama: "Dewi Anggraini, S.Kom., M.T.",
@@ -562,13 +552,6 @@ export const dokumenConfigInitial: PenandatanganConfig = {
   kotaTandaTangan: "Padang",
 }
 
-
-// penugasanUnitListInitial, personilNonUnitList, and anggotaUptInitial removed
-// Fetch from appropriate API endpoints instead
-
-// ========================================
-// FALLBACK EXPORTS (for legacy/static imports until API migration completes)
-// ========================================
 export const auditUPT: JejakAuditItem[] = []
 export const akunPenggunaInitial: AkunUserItem[] = []
 export const daftarPegawai: any[] = []

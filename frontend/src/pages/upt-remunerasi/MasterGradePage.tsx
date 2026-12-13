@@ -151,7 +151,6 @@ export default function MasterGradePage() {
 
   const isNilaiOutOfRange =
     formNilaiBerlaku < formMinPoin || formNilaiBerlaku > formMaxPoin
-  // Persentase P1 disimpan sebagai angka persen (mis. 40), sehingga dibagi 100
   const previewP1 = Math.round((formNilaiBerlaku * pirAktif * persenP1) / 100)
 
   const handleSaveGrade = async () => {
@@ -170,7 +169,6 @@ export default function MasterGradePage() {
       toast.success(`Grade ${editingGrade.grade} berhasil diperbarui.`)
       setGradeFormOpen(false)
       
-      // Reload data
       await loadData()
     } catch (error: any) {
       console.error("Error updating grade:", error)

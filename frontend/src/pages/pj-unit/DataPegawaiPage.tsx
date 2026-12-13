@@ -40,10 +40,8 @@ export default function DataPegawaiPage() {
   useEffect(() => {
     pjUnitService.getPegawaiList().then((res) => {
       if (res?.data?.length) {
-        // Map API response untuk include objek jabatan/grade lengkap
         const mappedData = res.data.map((p: any) => ({
           ...p,
-          // Jika ada jabatanObj, gunakan untuk display
           jabatan: p.jabatanObj?.nama_jabatan || p.jabatan || "Belum ada",
           grade: p.gradeObj?.kode_grade ? parseInt(p.gradeObj.kode_grade.replace(/\D/g, '')) : (p.grade || 10),
           kode_grade: p.gradeObj?.kode_grade || p.kode_grade || `Grade ${p.grade || 10}`,
@@ -68,7 +66,6 @@ export default function DataPegawaiPage() {
   const mulai = (halaman - 1) * UKURAN
   const tampil = hasil.slice(mulai, mulai + UKURAN)
 
-  // setiap filter berubah, kembali ke halaman 1
   const filter = (set: (v: string) => void) => (v: string) => { set(v); setHal(1) }
 
   return (

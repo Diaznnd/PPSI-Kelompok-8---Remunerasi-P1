@@ -17,20 +17,11 @@ use Illuminate\Support\Facades\Storage;
 
 class VerifikasiJabatanController extends Controller
 {
-    /**
-     * PERBAIKAN ARSITEKTUR: Verifikator dan UPT Remunerasi adalah tim universitas
-     * yang menerima dan memverifikasi SEMUA pengajuan dari seluruh unit/fakultas.
-     * Method ini SELALU return null agar tidak ada filter unit.
-     */
     protected function getVerifikatorUnitId(Request $request): ?int
     {
-        // Verifikator bersifat university-wide, tidak terikat pada satu unit
         return null;
     }
 
-    /**
-     * Resolusi usulan jabatan berdasarkan id numerik atau kode JBG-YYYY-MM-XXXX
-     */
     protected function resolveUsulan(string|int $id, ?int $unitId = null): UsulanJabatan
     {
         $query = UsulanJabatan::with([
@@ -64,11 +55,6 @@ class VerifikasiJabatanController extends Controller
         return $query->findOrFail($id);
     }
 
-    /**
-     * Format status ke bentuk TitleCase untuk frontend
-     * "Ditetapkan" = status final (usulan sudah ditetapkan oleh sistem setelah PJ approve)
-     * Verifikator & UPT READ-ONLY - hanya melihat log audit usulan
-     */
     protected function formatStatus(?string $status): string
     {
         $st = strtolower(trim($status ?? 'diajukan'));
@@ -84,11 +70,6 @@ class VerifikasiJabatanController extends Controller
         };
     }
 
-    /**
-     * FR-24: Daftar Usulan Perubahan Jabatan/Grade (READ-ONLY LOG AUDIT)
-     * Verifikator & UPT Remunerasi hanya melihat log usulan yang sudah diproses PJ Unit
-     * Approval flow baru: Kepegawaian → PJ Unit → Auto Penetapan
-     */
     public function index(Request $request): JsonResponse
     {
         $unitId = $this->getVerifikatorUnitId($request);
@@ -105,7 +86,6 @@ class VerifikasiJabatanController extends Controller
             $query->where('unit_id', $unitId);
         }
 
-        // Filter Unit
         if ($request->filled('unit') && $request->query('unit') !== 'semua') {
             $unitParam = $request->query('unit');
             if (is_numeric($unitParam)) {
@@ -115,12 +95,10 @@ class VerifikasiJabatanController extends Controller
             }
         }
 
-        // Filter Jenis Perubahan
         if ($request->filled('jenis') && $request->query('jenis') !== 'semua') {
             $query->where('jenis_perubahan', 'like', "%{$request->query('jenis')}%");
         }
 
-        // Filter Status
         if ($request->filled('status') && $request->query('status') !== 'semua') {
             $st = strtolower($request->query('status'));
             if ($st === 'diverifikasi') {
@@ -185,10 +163,6 @@ class VerifikasiJabatanController extends Controller
         ]);
     }
 
-    /**
-     * FR-24: Detail Usulan Perubahan Jabatan/Grade (READ-ONLY LOG AUDIT)
-     * Verifikator & UPT hanya melihat detail log tanpa action buttons
-     */
     public function show(Request $request, string|int $id): JsonResponse
     {
         $unitId = $this->getVerifikatorUnitId($request);
@@ -211,10 +185,8 @@ class VerifikasiJabatanController extends Controller
         $nilaiLama = (int) round((float) ($usulan->jabatanLama?->grade?->nilai ?? 5232000));
         $berlakuLama = '1 Januari 2024';
 
-        // Hitung dampak perubahan nilai jabatan
         $dampak = $nilaiBaru - $nilaiLama;
 
-        // Dokumen Pendukung asli yang diunggah Kepegawaian (SK & SPMT)
         $formatDok = function (?DokumenPendukung $doc, string $labelDefault) {
             if (! $doc) {
                 return null;
@@ -236,7 +208,6 @@ class VerifikasiJabatanController extends Controller
         $dokSpmt = $formatDok($usulan->dokumenSpmt, 'SPMT');
         $dokumenData = $dokSk ?? $dokSpmt;
 
-        // Validasi Otomatis (Penanda)
         $penanda = [
             [
                 'tipe' => 'ok',
@@ -258,7 +229,6 @@ class VerifikasiJabatanController extends Controller
             ];
         }
 
-        // Riwayat status
         $riwayat = [
             [
                 'ke' => 1,
@@ -322,16 +292,13 @@ class VerifikasiJabatanController extends Controller
                 'dampak' => $dampak,
                 'catatan_verifikator' => $usulan->catatan_verifikator,
                 'catatan_pj' => $usulan->catatan_pj,
-                'bisa_memutuskan' => false, // Verifikator READ-ONLY, tidak bisa approve/reject
+                'bisa_memutuskan' => false,
                 'diperbarui' => Carbon::parse($usulan->updated_at ?? $tglDiajukan)->translatedFormat('d F Y, H.i').' WIB',
                 'riwayat' => $riwayat,
             ],
         ]);
     }
 
-    /**
-     * FR-24: Preview / Unduh dokumen PDF SK atau SPMT asli yang diunggah Kepegawaian
-     */
     public function previewDokumen(Request $request, int $dokumenId)
     {
         $dokumen = DokumenPendukung::findOrFail($dokumenId);
@@ -361,16 +328,12 @@ class VerifikasiJabatanController extends Controller
         );
     }
 
-    /**
-     * FR-24: Menyetujui usulan perubahan jabatan/grade dan meneruskannya ke UPT Remunerasi untuk ditetapkan (FR-31)
-     */
     public function setujui(Request $request, string|int $id): JsonResponse
     {
         $user = $request->user();
         $unitId = $this->getVerifikatorUnitId($request);
         $usulan = $this->resolveUsulan($id, $unitId);
 
-        // Hanya usulan berstatus 'diajukan' yang dapat disetujui
         if (strtolower($usulan->status ?? '') !== 'diajukan') {
             return response()->json([
                 'message' => "Usulan perubahan jabatan dengan status '{$usulan->status}' tidak dapat diverifikasi kembali.",
@@ -389,7 +352,6 @@ class VerifikasiJabatanController extends Controller
             $usulan->catatan_verifikator = $catatanAlasan;
             $usulan->save();
 
-            // Catat Jejak Audit (FR-26 & NFR-05)
             AuditLog::create([
                 'NIP' => $user->NIP,
                 'unit_id' => $usulan->unit_id,
@@ -427,23 +389,18 @@ class VerifikasiJabatanController extends Controller
         });
     }
 
-    /**
-     * FR-24: Mengembalikan usulan perubahan jabatan/grade kepada Bidang Kepegawaian disertai catatan alasan wajib
-     */
     public function kembalikan(Request $request, string|int $id): JsonResponse
     {
         $user = $request->user();
         $unitId = $this->getVerifikatorUnitId($request);
         $usulan = $this->resolveUsulan($id, $unitId);
 
-        // Hanya usulan berstatus 'diajukan' yang dapat dikembalikan
         if (strtolower($usulan->status ?? '') !== 'diajukan') {
             return response()->json([
                 'message' => "Usulan perubahan jabatan dengan status '{$usulan->status}' tidak dapat dikembalikan.",
             ], 422);
         }
 
-        // ATURAN KETAT FR-24: Catatan alasan pengembalian usulan WAJIB diisi! Pengembalian tanpa catatan alasan ditolak (422).
         $validated = $request->validate([
             'alasan' => 'required_without:catatan|string|min:5|max:1000',
             'catatan' => 'required_without:alasan|string|min:5|max:1000',
@@ -463,7 +420,6 @@ class VerifikasiJabatanController extends Controller
             $usulan->catatan_verifikator = $alasanFinal;
             $usulan->save();
 
-            // Catat Jejak Audit (FR-26 & NFR-05)
             AuditLog::create([
                 'NIP' => $user->NIP,
                 'unit_id' => $usulan->unit_id,

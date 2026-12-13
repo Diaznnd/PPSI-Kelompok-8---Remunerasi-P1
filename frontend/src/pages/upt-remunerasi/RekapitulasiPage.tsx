@@ -66,6 +66,16 @@ export default function RekapitulasiUPTPage() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const [isExportOpen, setIsExportOpen] = useState(false)
   const [isPrintOpen, setIsPrintOpen] = useState(false)
+  const [nomorRekap, setNomorRekap] = useState<string>("")
+  const [dokConfig, setDokConfig] = useState<{
+    kota_tanda_tangan: string
+    kepala_upt: { nama: string; nip: string; jabatan: string }
+    penanggung_jawab: { nama: string; nip: string; jabatan: string }
+  }>({
+    kota_tanda_tangan: dokumenConfigInitial.kotaTandaTangan,
+    kepala_upt: dokumenConfigInitial.kepalaUpt,
+    penanggung_jawab: dokumenConfigInitial.penanggungJawab,
+  })
 
   useEffect(() => {
     loadRekapitulasi()
@@ -94,6 +104,8 @@ export default function RekapitulasiUPTPage() {
       setKelompokRows(Array.isArray(res?.per_kelompok) ? res.per_kelompok : [])
       setTrenBulanan(Array.isArray(res?.tren_bulanan) ? res.tren_bulanan : [])
       if (res?.tahun) setTahunTren(String(res.tahun))
+      if (res?.nomor_rekap) setNomorRekap(String(res.nomor_rekap))
+      if (res?.dokumen_config) setDokConfig(res.dokumen_config)
     } catch (error: any) {
       console.error("Error loading rekapitulasi:", error)
       toast.error(error?.response?.data?.message || "Gagal memuat data rekapitulasi")
@@ -165,6 +177,7 @@ export default function RekapitulasiUPTPage() {
         <p className="text-sm font-bold uppercase tracking-wide text-[#065f46]">
           REKAPITULASI REMUNERASI P1 PER UNIT KERJA
         </p>
+        {nomorRekap && <p className="font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">Nomor: {nomorRekap}</p>}
         <p className="text-xs text-slate-600 dark:text-slate-300">Periode: {selectedPeriode} • Dicetak pada {todayFormatted}</p>
       </div>
 
@@ -207,21 +220,21 @@ export default function RekapitulasiUPTPage() {
         <div className="space-y-12">
           <div>
             <p>Menyetujui,</p>
-            <p className="font-semibold">{dokumenConfigInitial.penanggungJawab.jabatan}</p>
+            <p className="font-semibold">{dokConfig.penanggung_jawab.jabatan}</p>
           </div>
           <div>
-            <p className="font-bold underline">{dokumenConfigInitial.penanggungJawab.nama}</p>
-            <p className="font-mono">NIP. {dokumenConfigInitial.penanggungJawab.nip}</p>
+            <p className="font-bold underline">{dokConfig.penanggung_jawab.nama}</p>
+            <p className="font-mono">NIP. {dokConfig.penanggung_jawab.nip}</p>
           </div>
         </div>
         <div className="space-y-12">
           <div>
-            <p>{dokumenConfigInitial.kotaTandaTangan}, {todayFormatted}</p>
-            <p className="font-semibold">{dokumenConfigInitial.kepalaUpt.jabatan}</p>
+            <p>{dokConfig.kota_tanda_tangan}, {todayFormatted}</p>
+            <p className="font-semibold">{dokConfig.kepala_upt.jabatan}</p>
           </div>
           <div>
-            <p className="font-bold underline">{dokumenConfigInitial.kepalaUpt.nama}</p>
-            <p className="font-mono">NIP. {dokumenConfigInitial.kepalaUpt.nip}</p>
+            <p className="font-bold underline">{dokConfig.kepala_upt.nama}</p>
+            <p className="font-mono">NIP. {dokConfig.kepala_upt.nip}</p>
           </div>
         </div>
       </div>
@@ -245,7 +258,6 @@ export default function RekapitulasiUPTPage() {
         }
       />
 
-      {/* Filter Periode, Unit Kerja, & Status */}
       <div className="rounded-xl border bg-card p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="space-y-1">
@@ -295,7 +307,6 @@ export default function RekapitulasiUPTPage() {
         </div>
       </div>
 
-      {/* Tab Pemisahan Rekapitulasi */}
       <div className="flex overflow-x-auto border-b">
         <button
           onClick={() => setActiveTab("unit")}
@@ -329,7 +340,6 @@ export default function RekapitulasiUPTPage() {
         </button>
       </div>
 
-      {/* Ringkasan KPI */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border bg-card p-3.5">
           <p className="text-[11px] text-muted-foreground">Total Pegawai</p>

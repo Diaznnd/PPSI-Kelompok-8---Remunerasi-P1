@@ -25,7 +25,6 @@ interface PasswordErrors {
   confirmPass?: string
 }
 
-/** Pemetaan nama field validasi backend ke field form. */
 const FIELD_SERVER: Record<string, keyof PasswordErrors> = {
   current_password: "oldPass",
   new_password: "newPass",

@@ -145,7 +145,6 @@ export default function AmprahListPage() {
             />
 
             <div className="space-y-5 pb-10">
-              {/* Toolbar Pemilih Periode & Aksi */}
               <Panel className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
@@ -207,7 +206,6 @@ export default function AmprahListPage() {
                 </div>
               </Panel>
 
-              {/* Tabel Daftar Amprah */}
               <Panel className="overflow-x-auto p-0">
                 <table className="w-full min-w-[56rem] text-xs">
                   <thead className="bg-muted/50 text-left text-[11px] font-semibold text-muted-foreground">
@@ -320,7 +318,6 @@ export default function AmprahListPage() {
             </div>
           </div>
 
-          {/* Template Cetak Resmi (Hanya tampil saat @media print) */}
           {printAmprah && (
             <div className="hidden print:block">
               <AmprahDokumenResmi amprah={printAmprah} unitNamaFallback={unitNama} />

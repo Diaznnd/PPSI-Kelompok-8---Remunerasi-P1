@@ -13,11 +13,10 @@ return new class extends Migration
             $table->string('NIP', 30)->nullable();
             $table->string('username')->unique();
             $table->string('password');
-            $table->string('peran'); // enum stored as string
+            $table->string('peran');
             $table->boolean('aktif')->default(true);
             $table->timestamps();
 
-            // Foreign key akan ditambahkan setelah tabel pegawai dibuat
         });
     }
 

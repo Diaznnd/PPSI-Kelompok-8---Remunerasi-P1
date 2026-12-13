@@ -39,7 +39,6 @@ export default function RekapitulasiPage() {
   })
   const [trenData, setTrenData] = useState<TrenBrutoItem[]>([])
   const [rows, setRows] = useState<any[]>([])
-  // Rincian lengkap per pegawai (format Hasil Perhitungan P1) untuk detail satu pengajuan
   const [rowsLengkap, setRowsLengkap] = useState<PegawaiP1[]>([])
   const [daftarPengajuan, setDaftarPengajuan] = useState<any[]>([])
   const [selectedPengajuanId, setSelectedPengajuanId] = useState<string | number | null>(null)
@@ -210,7 +209,6 @@ export default function RekapitulasiPage() {
           />
 
           <div className="space-y-6 pb-10">
-            {/* Navigasi Tab & Filter */}
             <Panel className="space-y-4 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -291,7 +289,6 @@ export default function RekapitulasiPage() {
               )}
             </Panel>
 
-            {/* Kartu Statistik Bruto P1 (hanya saat melihat detail pengajuan) */}
             {tab === "periode" && selectedPengajuanId && !tampilFormatPerhitungan ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Panel className="p-5">
@@ -402,7 +399,6 @@ export default function RekapitulasiPage() {
               </div>
             ) : null}
 
-            {/* Detail pengajuan memakai format yang sama dengan halaman Perhitungan P1 */}
             {tampilFormatPerhitungan ? (
               <HasilPerhitunganView
                 data={rowsLengkap}
@@ -418,7 +414,6 @@ export default function RekapitulasiPage() {
                 }
               />
             ) : (
-            /* Tabel Utama: Riwayat Pengajuan P1 atau Detail Rekapitulasi */
             <Panel className="overflow-x-auto p-0">
               {tab === "periode" && !selectedPengajuanId ? (
                 <table className="w-full min-w-[56rem] text-xs">
@@ -567,7 +562,6 @@ export default function RekapitulasiPage() {
             </Panel>
             )}
 
-            {/* Grafik Tren & Komposisi */}
             <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
               <Panel className="p-5">
                 <div className="flex items-start justify-between gap-2">
@@ -588,7 +582,6 @@ export default function RekapitulasiPage() {
                 ) : (
                   <div className="mt-4 border-t pt-6">
                     <div className="relative flex h-[260px] gap-3">
-                      {/* Skala Sumbu Y */}
                       <div className="flex h-full flex-col justify-between pb-6 text-right text-[10px] tabular-nums text-muted-foreground">
                         {[1, 0.75, 0.5, 0.25, 0].map((ratio) => (
                           <span key={ratio} className="leading-none">
@@ -597,9 +590,7 @@ export default function RekapitulasiPage() {
                         ))}
                       </div>
 
-                      {/* Area Chart dengan Tinggi Eksplisit */}
                       <div className="relative flex h-full flex-1 items-end gap-2 sm:gap-4">
-                        {/* Garis Grid Horizontal */}
                         <div className="pointer-events-none absolute inset-x-0 top-0 bottom-6 flex flex-col justify-between">
                           {[0, 1, 2, 3, 4].map((idx) => (
                             <div
@@ -629,7 +620,6 @@ export default function RekapitulasiPage() {
                               className="group relative z-10 flex h-full flex-1 cursor-pointer flex-col items-center justify-end outline-none"
                               aria-label={`${item.bulan} ${labelTahun}: ${rupiah(nilai)}`}
                             >
-                              {/* Tooltip Interaktif */}
                               {isHovered && (
                                 <div className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
                                   <p className="font-semibold text-foreground">
@@ -644,7 +634,6 @@ export default function RekapitulasiPage() {
                                 </div>
                               )}
 
-                              {/* Area Track Batang */}
                               <div className="flex w-full flex-1 flex-col items-center justify-end pb-0">
                                 <span className="mb-1 whitespace-nowrap text-[10px] font-medium tabular-nums text-muted-foreground">
                                   {nilai > 0
@@ -663,7 +652,6 @@ export default function RekapitulasiPage() {
                                 </div>
                               </div>
 
-                              {/* Label Sumbu X */}
                               <span className="mt-2 h-4 text-[11px] font-medium text-muted-foreground">
                                 {item.bulan}
                               </span>

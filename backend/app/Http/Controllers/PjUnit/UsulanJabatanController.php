@@ -25,9 +25,6 @@ class UsulanJabatanController extends Controller
         $this->usulanService = $usulanService;
     }
 
-    /**
-     * Get PJ Unit dari user yang sedang login
-     */
     protected function getPjUnitRole(Request $request): ?RoleUnit
     {
         $user = $request->user();
@@ -42,9 +39,6 @@ class UsulanJabatanController extends Controller
             ->first();
     }
 
-    /**
-     * Resolve usulan by id
-     */
     protected function resolveUsulan(string|int $id, ?int $unitId = null): UsulanJabatan
     {
         $query = UsulanJabatan::with([
@@ -68,7 +62,6 @@ class UsulanJabatanController extends Controller
             return $query->findOrFail((int) $id);
         }
 
-        // Try to extract numeric ID from formatted code like JBG-2026-10-0001
         if (preg_match('/(\d+)$/', (string) $id, $matches)) {
             $numericId = (int) $matches[1];
 
@@ -78,9 +71,6 @@ class UsulanJabatanController extends Controller
         return $query->findOrFail($id);
     }
 
-    /**
-     * Format status untuk frontend
-     */
     protected function formatStatus(?string $status): string
     {
         $st = strtolower(trim($status ?? 'diajukan'));
@@ -94,9 +84,6 @@ class UsulanJabatanController extends Controller
         };
     }
 
-    /**
-     * Format usulan untuk response
-     */
     protected function formatUsulan(UsulanJabatan $u): array
     {
         $nomor = sprintf('JBG-%s-%04d', date('Y-m'), $u->id);
@@ -122,7 +109,6 @@ class UsulanJabatanController extends Controller
             $cutoffMutasi = $this->usulanService->hitungCutoffMutasi($u->tanggal_berlaku);
         }
 
-        // Format dokumen SK dan SPMT dengan URL download
         $dokumenSk = null;
         if ($u->dokumen) {
             $dokumenSk = [
@@ -159,7 +145,7 @@ class UsulanJabatanController extends Controller
             'unit_baru_id' => $u->unit_baru_id,
             'effective_unit' => $effectiveUnitNama,
             'effective_unit_id' => $u->effective_unit_id,
-            'cutoff_mutasi' => $cutoffMutasi, // 'awal' (1-15, unit baru) atau 'akhir' (16-31, unit lama)
+            'cutoff_mutasi' => $cutoffMutasi,
             'statusKepegawaian' => $pegawai?->status_kepegawaian ?? 'PNS',
             'jenis' => PengajuanGradeService::LABEL_JENIS[$u->jenis_perubahan] ?? ($u->jenis_perubahan ?? '-'),
             'nomor_pak' => $u->nomor_pak,
@@ -187,7 +173,6 @@ class UsulanJabatanController extends Controller
             'rejected_by_pj' => $u->rejectedByPj?->pegawai?->nama,
             'rejected_by_pj_at' => $u->rejected_by_pj_at?->translatedFormat('d F Y, H.i').' WIB',
             'ditetapkan_at' => $u->ditetapkan_at?->translatedFormat('d F Y, H.i').' WIB',
-            // Pelaku keputusan PJ (setuju/tolak) dalam ISO agar kartu statistik dapat menampilkan keputusan terakhir.
             'diputuskan_oleh' => $u->approvedByPj?->pegawai?->nama ?? $u->rejectedByPj?->pegawai?->nama,
             'diputuskan_at' => ($u->approved_by_pj_at ?? $u->rejected_by_pj_at)?->format('Y-m-d H:i:s'),
             'bisa_memutuskan' => strtolower($u->status ?? '') === 'menunggu_pj',
@@ -198,15 +183,6 @@ class UsulanJabatanController extends Controller
         ];
     }
 
-    /**
-     * List usulan jabatan yang perlu approval PJ Unit
-     * GET /api/pj-unit/usulan-jabatan
-     */
-    /**
-     * Keputusan PJ terakhir (nama & waktu) untuk keterangan kartu statistik.
-     *
-     * @return array{nama: ?string, waktu: ?string}|null
-     */
     protected function keputusanTerakhir(int $unitId, callable $filter, string $kolomWaktu, string $relasi): ?array
     {
         $usulan = UsulanJabatan::with("{$relasi}.pegawai")
@@ -235,7 +211,6 @@ class UsulanJabatanController extends Controller
         $unitId = $roleUnit->unit_id;
         $unitNama = $roleUnit->unitKerja?->nama ?? 'Unit';
 
-        // Penetapan awal tidak perlu persetujuan; pengajuan pegawai yang masih di Kepegawaian belum terlihat PJ.
         $excludePenetapanAwal = function ($q) {
             $q->where(fn ($s) => $s->whereNull('jenis_perubahan')->orWhere('jenis_perubahan', '!=', 'Penetapan Awal'))
                 ->whereNotIn('status', UsulanJabatan::STATUS_TAHAP_KEPEGAWAIAN);
@@ -254,7 +229,6 @@ class UsulanJabatanController extends Controller
         ])->where('unit_id', $unitId)
             ->where($excludePenetapanAwal);
 
-        // Filter status
         if ($request->filled('status') && $request->query('status') !== 'semua') {
             $status = strtolower($request->query('status'));
             if ($status === 'menunggu') {
@@ -268,12 +242,10 @@ class UsulanJabatanController extends Controller
             }
         }
 
-        // Filter jenis perubahan
         if ($request->filled('jenis') && $request->query('jenis') !== 'semua') {
             $query->where('jenis_perubahan', $request->query('jenis'));
         }
 
-        // Search
         if ($request->filled('q')) {
             $q = $request->query('q');
             $query->where(function ($sub) use ($q) {
@@ -306,10 +278,6 @@ class UsulanJabatanController extends Controller
         ]);
     }
 
-    /**
-     * Detail usulan jabatan
-     * GET /api/pj-unit/usulan-jabatan/{id}
-     */
     public function show(Request $request, string|int $id): JsonResponse
     {
         $roleUnit = $this->getPjUnitRole($request);
@@ -328,10 +296,6 @@ class UsulanJabatanController extends Controller
         ]);
     }
 
-    /**
-     * Pratinjau / unduh dokumen pendukung (SK / SPMT) usulan jabatan milik unit PJ.
-     * GET /api/pj-unit/usulan-jabatan/{id}/dokumen/{dokumenId}?download=1
-     */
     public function dokumen(Request $request, string|int $id, int $dokumenId): Response
     {
         $roleUnit = $this->getPjUnitRole($request);
@@ -374,10 +338,6 @@ class UsulanJabatanController extends Controller
         ]);
     }
 
-    /**
-     * Approve usulan jabatan oleh PJ Unit
-     * POST /api/pj-unit/usulan-jabatan/{id}/setujui
-     */
     public function setujui(Request $request, string|int $id): JsonResponse
     {
         $user = $request->user();
@@ -391,7 +351,6 @@ class UsulanJabatanController extends Controller
 
         $usulan = $this->resolveUsulan($id, $roleUnit->unit_id);
 
-        // Validasi status
         if (strtolower($usulan->status ?? '') !== 'menunggu_pj') {
             return response()->json([
                 'message' => "Usulan dengan status '{$usulan->status}' tidak dapat disetujui.",
@@ -406,7 +365,6 @@ class UsulanJabatanController extends Controller
             $statusSebelum = $usulan->status;
             $catatan = $validated['catatan'] ?? 'Usulan perubahan jabatan telah diperiksa dan disetujui.';
 
-            // Jika mutasi ke unit lain, teruskan ke Kepegawaian unit tujuan untuk persetujuan penerimaan
             $isMutasiLuarUnit = $usulan->unit_baru_id && (int) $usulan->unit_baru_id !== (int) $usulan->unit_id;
             if ($isMutasiLuarUnit) {
                 $usulan->update([
@@ -452,7 +410,6 @@ class UsulanJabatanController extends Controller
                 ]);
             }
 
-            // Non-mutasi / internal unit: langsung update status & tetapkan ke data master
             $usulan->update([
                 'status' => 'disetujui_pj',
                 'approved_by_pj_id' => $user->id,
@@ -460,7 +417,6 @@ class UsulanJabatanController extends Controller
                 'catatan_pj' => $catatan,
             ]);
 
-            // Log audit approval PJ
             AuditLog::create([
                 'NIP' => $user->NIP,
                 'unit_id' => $usulan->unit_id,
@@ -473,7 +429,6 @@ class UsulanJabatanController extends Controller
                 'dicatat_at' => now(),
             ]);
 
-            // Auto penetapan usulan
             $this->usulanService->tetapkanUsulan($usulan);
 
             return response()->json([
@@ -484,10 +439,6 @@ class UsulanJabatanController extends Controller
         });
     }
 
-    /**
-     * Reject usulan jabatan oleh PJ Unit
-     * POST /api/pj-unit/usulan-jabatan/{id}/tolak
-     */
     public function tolak(Request $request, string|int $id): JsonResponse
     {
         $user = $request->user();
@@ -501,14 +452,12 @@ class UsulanJabatanController extends Controller
 
         $usulan = $this->resolveUsulan($id, $roleUnit->unit_id);
 
-        // Validasi status
         if (strtolower($usulan->status ?? '') !== 'menunggu_pj') {
             return response()->json([
                 'message' => "Usulan dengan status '{$usulan->status}' tidak dapat ditolak.",
             ], 422);
         }
 
-        // Alasan wajib diisi
         $validated = $request->validate([
             'alasan' => 'required|string|min:10|max:1000',
             'catatan' => 'nullable|string|max:1000',
@@ -529,7 +478,6 @@ class UsulanJabatanController extends Controller
                 'catatan_pj' => $alasan,
             ]);
 
-            // Log audit rejection
             AuditLog::create([
                 'NIP' => $user->NIP,
                 'unit_id' => $usulan->unit_id,
@@ -542,7 +490,6 @@ class UsulanJabatanController extends Controller
                 'dicatat_at' => now(),
             ]);
 
-            // Kirim notifikasi penolakan ke Kepegawaian
             $this->usulanService->kirimNotifikasiPenolakan($usulan, $alasan);
 
             return response()->json([

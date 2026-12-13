@@ -17,10 +17,6 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
-/**
- * Regression test modul perhitungan P1 (aktivitas 25 / issue #38).
- * Setiap test mengunci perilaku yang pernah salah atau mudah rusak saat engine diubah.
- */
 class RegresiPerhitunganTest extends TestCase
 {
     use DatabaseTransactions;
@@ -51,9 +47,6 @@ class RegresiPerhitunganTest extends TestCase
         Sanctum::actingAs($akun);
     }
 
-    /**
-     * @param  array<string, mixed>  $presensi
-     */
     private function pegawai(array $presensi = [], bool $aktif = true, string $namaJabatan = 'Pranata Uji', int $poin = 1312): Pegawai
     {
         $grade = Grade::create(['kode_grade' => 'UJI-'.uniqid(), 'nilai' => $poin, 'aktif' => true]);
@@ -90,7 +83,6 @@ class RegresiPerhitunganTest extends TestCase
         $pegawai = $this->pegawai();
         $this->postJson('/api/bendahara/hitung', ['periode' => self::PERIODE])->assertSuccessful();
 
-        // Koreksi presensi lalu hitung ulang
         PresensiBulanan::where('NIP', $pegawai->NIP)->update(['alfa' => 2, 'tidak_hadir' => 2, 'hadir' => 19]);
         $this->postJson('/api/bendahara/hitung', ['periode' => self::PERIODE])->assertSuccessful();
 
@@ -138,7 +130,6 @@ class RegresiPerhitunganTest extends TestCase
         $hasil = $this->hasil($kasubbag);
         $this->assertEquals(3936000, (float) $hasil->nilai_jabatan, 'Kasubbag memakai Grade 8-S.');
         $this->assertSame('8-S', $hasil->rincian_potongan['grade_kode']);
-        // 2 × TL.1 (0,25%) + 1 × PSW.6 (2,5%) = 3%
         $this->assertEquals(3.0, (float) $hasil->persen_potongan_hadir);
         $this->assertEquals(1574400 - round(1574400 * 0.03), (float) $hasil->p1_setelah_potongan);
     }

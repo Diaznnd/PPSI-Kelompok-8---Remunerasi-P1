@@ -22,13 +22,6 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
-/**
- * Integration test antarmodul (aktivitas 23 / issue #36):
- * impor presensi (Kepegawaian) → persetujuan PJ Unit → kalkulasi & pengajuan (Bendahara)
- * → verifikasi (Verifikator) → pengesahan & amprah (UPT) → slip P1 (Pegawai).
- *
- * Seluruh langkah melewati endpoint HTTP yang sama dengan frontend, dengan akun tiap peran.
- */
 class AlurP1TerintegrasiTest extends TestCase
 {
     use DatabaseTransactions;
@@ -37,10 +30,8 @@ class AlurP1TerintegrasiTest extends TestCase
 
     private UnitKerja $unit;
 
-    /** @var array<string, Akun> */
     private array $akun = [];
 
-    /** @var array<string, Pegawai> */
     private array $pegawai = [];
 
     protected function setUp(): void
@@ -59,7 +50,6 @@ class AlurP1TerintegrasiTest extends TestCase
         foreach (['kepegawaian', 'penanggung_jawab', 'bendahara'] as $peran) {
             $this->akun[$peran] = $this->buatAkunUnit($peran);
         }
-        // PJ Unit (Wakil Dekan) adalah dosen pada unit tersebut
         $this->akun['penanggung_jawab']->update(['NIP' => $this->pegawai['dosen']->NIP]);
         $this->akun['verifikator'] = Akun::where('username', 'verifikator')->firstOrFail();
         $this->akun['upt'] = Akun::where('username', 'upt')->firstOrFail();
@@ -101,10 +91,6 @@ class AlurP1TerintegrasiTest extends TestCase
         return $akun;
     }
 
-    /**
-     * Berkas rekap kehadiran harian November 2026 berformat matriks MyUnand.
-     * Tendik PNS: terlambat 30 menit pada 3 hari (TL.1) dan 1 hari Tidak Datang (alfa).
-     */
     private function berkasPresensi(): UploadedFile
     {
         $spreadsheet = new Spreadsheet;
@@ -143,7 +129,6 @@ class AlurP1TerintegrasiTest extends TestCase
 
     public function test_alur_lengkap_presensi_kalkulasi_verifikasi_amprah_dan_slip(): void
     {
-        // 1. Kepegawaian mengimpor rekap presensi lalu mengajukannya ke PJ Unit
         Sanctum::actingAs($this->akun['kepegawaian']);
         $this->post('/api/kepegawaian/presensi/import', [
             'periode' => self::PERIODE,
@@ -156,7 +141,6 @@ class AlurP1TerintegrasiTest extends TestCase
         $this->assertEquals(3, (float) $presensiTendik->s1, 'Terlambat 30 menit tanpa diganti → TL.1');
         $this->assertEquals(1, (float) $presensiTendik->alfa, 'TD dihitung alfa');
 
-        // Bendahara belum bisa menghitung sebelum PJ menyetujui rekap
         Sanctum::actingAs($this->akun['bendahara']);
         $this->postJson('/api/bendahara/hitung', ['periode' => self::PERIODE])->assertStatus(400)->assertJson(['reason' => 'not_approved']);
 
@@ -164,13 +148,11 @@ class AlurP1TerintegrasiTest extends TestCase
         $this->postJson('/api/kepegawaian/presensi/ajukan-approval', ['periode' => self::PERIODE])->assertSuccessful();
         $this->assertSame('menunggu_approval', $report->refresh()->status_approval);
 
-        // 2. PJ Unit menyetujui rekap presensi
         Sanctum::actingAs($this->akun['penanggung_jawab']);
         $this->postJson("/api/pj-unit/approval-presensi/{$report->id}/approve", ['catatan' => 'Sesuai'])->assertSuccessful();
         $this->assertSame('disetujui', $report->refresh()->status_approval);
         $this->assertTrue((bool) $report->siap_perhitungan);
 
-        // 3. Bendahara menjalankan kalkulasi P1 dan mengajukan ke Verifikator
         Sanctum::actingAs($this->akun['bendahara']);
         $this->postJson('/api/bendahara/hitung', ['periode' => self::PERIODE])
             ->assertSuccessful()
@@ -178,37 +160,30 @@ class AlurP1TerintegrasiTest extends TestCase
 
         $hasil = fn (string $kunci): HasilPerhitungan => HasilPerhitungan::where('NIP', $this->pegawai[$kunci]->NIP)->where('periode', self::PERIODE)->firstOrFail();
 
-        // Dosen Lektor G10 (1.744 poin × Rp 3.000) × 40% tanpa potongan
         $this->assertEquals(2092800, (float) $hasil('dosen')->p1_gross);
         $this->assertEquals(2092800, (float) $hasil('dosen')->p1_setelah_potongan);
-        // Tendik G8: 3 × TL.1 (0,25%) + 1 alfa (5%) = 5,75% dari Rp 1.574.400
         $this->assertEquals(5.75, (float) $hasil('tendik')->persen_potongan_hadir);
         $this->assertEquals(1574400 - round(1574400 * 0.0575), (float) $hasil('tendik')->p1_setelah_potongan);
-        // CPNS 80%
         $this->assertEquals(1259520, (float) $hasil('cpns')->p1_setelah_potongan);
 
         $this->postJson('/api/bendahara/ajukan', ['periode' => self::PERIODE])->assertSuccessful();
         $pengajuan = PengajuanP1::where('unit_id', $this->unit->id)->where('periode', self::PERIODE)->firstOrFail();
         $this->assertSame('diajukan', $pengajuan->status);
 
-        // Setelah diajukan, kalkulasi dikunci (tidak bisa dihitung ulang)
         $this->postJson('/api/bendahara/hitung', ['periode' => self::PERIODE])->assertStatus(409);
 
-        // 4. Verifikator memeriksa rincian yang sama lalu memverifikasi
         Sanctum::actingAs($this->akun['verifikator']);
         $detail = $this->getJson("/api/verifikator/pengajuan/{$pengajuan->id}")->assertOk();
         $this->assertCount(3, $detail->json('data.pegawai'));
         $this->postJson("/api/verifikator/pengajuan/{$pengajuan->id}/setujui", ['catatan' => 'Lengkap'])->assertSuccessful();
         $this->assertContains($pengajuan->refresh()->status, ['diverifikasi', 'terverifikasi']);
 
-        // 5. UPT Remunerasi mengesahkan P1 Bruto → amprah terbit
         Sanctum::actingAs($this->akun['upt']);
         $this->postJson("/api/upt-remunerasi/pengesahan/{$pengajuan->id}/sahkan", ['catatan' => 'Disahkan'])->assertSuccessful();
         $amprah = Amprah::where('pengajuan_id', $pengajuan->id)->firstOrFail();
         $totalBruto = HasilPerhitungan::where('pengajuan_id', $pengajuan->id)->sum('p1_setelah_potongan');
         $this->assertEquals((float) $totalBruto, (float) $pengajuan->refresh()->total_bruto);
 
-        // Dokumen amprah identik untuk Bendahara, PJ Unit, dan UPT
         $ringkasanUpt = $this->getJson("/api/upt-remunerasi/amprah/{$amprah->id}")->assertOk()->json('dokumen.ringkasan');
         $this->assertEquals((float) $totalBruto, (float) $ringkasanUpt['bruto']);
         Sanctum::actingAs($this->akun['bendahara']);
@@ -219,7 +194,6 @@ class AlurP1TerintegrasiTest extends TestCase
         $this->assertEquals($ringkasanUpt, $ringkasanBendahara);
         $this->assertEquals($ringkasanUpt, $ringkasanPj);
 
-        // 6. UPT menerbitkan slip → pegawai melihat slip P1 miliknya
         Sanctum::actingAs($this->akun['upt']);
         $this->postJson("/api/upt-remunerasi/penerbitan-slip/{$pengajuan->id}/terbitkan")->assertSuccessful();
 
@@ -253,7 +227,6 @@ class AlurP1TerintegrasiTest extends TestCase
         $this->postJson("/api/verifikator/pengajuan/{$pengajuan->id}/kembalikan", ['alasan' => 'Data kehadiran perlu dicek ulang'])->assertSuccessful();
         $this->assertSame('dikembalikan', $pengajuan->refresh()->status);
 
-        // Regresi: hitung ulang memakai pengajuan yang sama (sebelumnya galat 500 duplikat hasil_perhitungan)
         Sanctum::actingAs($this->akun['bendahara']);
         $this->postJson('/api/bendahara/hitung', ['periode' => self::PERIODE])
             ->assertSuccessful()

@@ -6,7 +6,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 
 const KUNCI_AKTIVITAS = "aktivitas_terakhir"
 const PERINGATAN_MS = 2 * 60 * 1000
-/** Selang minimum ping ke server selama pengguna aktif, agar sesi server ikut diperpanjang. */
 const JEDA_PING_MS = 5 * 60 * 1000
 const PERIKSA_MS = 5 * 1000
 const EVENT_AKTIVITAS = ["mousedown", "keydown", "scroll", "touchstart", "mousemove"] as const
@@ -15,10 +14,6 @@ function bacaAktivitas(): number {
   return Number(sessionStorage.getItem(KUNCI_AKTIVITAS)) || Date.now()
 }
 
-/**
- * Mengakhiri sesi setelah `batasMenit` tanpa aktivitas pengguna (sejalan dengan batas di server).
- * Menampilkan peringatan 2 menit sebelum berakhir, dan menjaga sesi server tetap hidup selama pengguna aktif.
- */
 export function PengawasSesi({ batasMenit, onBerakhir }: { batasMenit: number; onBerakhir: () => void }) {
   const batasMs = batasMenit * 60 * 1000
   const [sisaMs, setSisaMs] = useState<number | null>(null)
@@ -43,7 +38,6 @@ export function PengawasSesi({ batasMenit, onBerakhir }: { batasMenit: number; o
 
     let terakhirDicatat = 0
     const onAktivitas = () => {
-      // Saat peringatan tampil, sesi hanya diperpanjang lewat tombol agar pengguna sadar.
       if (Date.now() - terakhirDicatat < 1000) return
       terakhirDicatat = Date.now()
       if (Date.now() - bacaAktivitas() < batasMs - PERINGATAN_MS) catatAktivitas()
@@ -63,7 +57,6 @@ export function PengawasSesi({ batasMenit, onBerakhir }: { batasMenit: number; o
 
       setSisaMs(diam >= batasMs - PERINGATAN_MS ? batasMs - diam : null)
 
-      // Pengguna aktif sejak ping terakhir → beri tahu server supaya token tidak kedaluwarsa.
       if (aktivitas > pingTerakhir.current && Date.now() - pingTerakhir.current >= JEDA_PING_MS) {
         pingTerakhir.current = Date.now()
         api.get("/me", { headers: { "X-Silent-Load": "1" } }).catch(() => {})

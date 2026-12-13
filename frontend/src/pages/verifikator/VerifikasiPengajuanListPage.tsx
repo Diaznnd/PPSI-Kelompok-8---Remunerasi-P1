@@ -22,7 +22,6 @@ export function VerifikasiPengajuanListPage() {
   );
 
   const stats = useMemo(() => {
-    // Gunakan field sudah_diverifikasi dari backend jika tersedia
     const menunggu = list.filter((p) => {
       if ('sudah_diverifikasi' in p) {
         return !p.sudah_diverifikasi && p.status !== "Dikembalikan";
@@ -33,11 +32,9 @@ export function VerifikasiPengajuanListPage() {
     const dikembalikan = list.filter((p) => p.status === "Dikembalikan").length;
     
     const diverifikasi = list.filter((p) => {
-      // Jika ada field sudah_diverifikasi, gunakan itu
       if ('sudah_diverifikasi' in p) {
         return p.sudah_diverifikasi === true;
       }
-      // Fallback ke status
       return p.status === "Diverifikasi" || p.status === "Disetujui" || p.status === "Diteruskan";
     }).length;
     
@@ -78,7 +75,6 @@ export function VerifikasiPengajuanListPage() {
         desc="Periksa kelengkapan, kesesuaian nominal, dan validasi perhitungan remunerasi P1 yang diajukan Bendahara unit."
       />
 
-      {/* Ringkasan KPI */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
@@ -125,7 +121,6 @@ export function VerifikasiPengajuanListPage() {
         </div>
       </div>
 
-      {/* Filter & Pencarian */}
       <Panel>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-1 flex-wrap items-end gap-3">
@@ -169,7 +164,6 @@ export function VerifikasiPengajuanListPage() {
         </div>
       </Panel>
 
-      {/* Tabel Pengajuan */}
       <Panel className="overflow-hidden p-0">
         <div className="overflow-x-auto">
           <table className="w-full min-w-max border-collapse text-left text-sm [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
@@ -196,7 +190,6 @@ export function VerifikasiPengajuanListPage() {
                 </tr>
               ) : (
                 rows.map((p) => {
-                  // Tentukan apakah benar-benar menunggu verifikasi berdasarkan riwayat status
                   const benarMenunggu = ('sudah_diverifikasi' in p) 
                     ? !p.sudah_diverifikasi && p.status !== "Dikembalikan"
                     : p.status === "Diajukan";

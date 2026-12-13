@@ -19,9 +19,6 @@ use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    /**
-     * Dapatkan unit kerja aktif milik bendahara (Isolasi Unit Kerja Ketat)
-     */
     protected function getBendaharaUnit($user): ?UnitKerja
     {
         $roleUnit = RoleUnit::where('role_id', $user->id)
@@ -36,9 +33,6 @@ class DashboardController extends Controller
         return UnitKerja::find($roleUnit->unit_id);
     }
 
-    /**
-     * Menampilkan data ringkasan beranda bendahara untuk unit kerjanya
-     */
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -52,24 +46,20 @@ class DashboardController extends Controller
 
         $periodeAktif = $request->query('periode', PeriodeLockService::periodeBerjalan());
 
-        // Ambil presensi report terlebih dahulu untuk pengecekan step
         $presensiReport = PresensiReport::where('unit_id', $unit->id)
             ->where('periode', $periodeAktif)
             ->first();
 
-        // Cari pengajuan P1 unit untuk periode ini
         $pengajuan = PengajuanP1::where('unit_id', $unit->id)
             ->where('periode', $periodeAktif)
             ->latest('id')
             ->first();
 
-        // Tentukan tahapan stepper dan catatan pengembalian
         $statusLabel = $pengajuan ? $pengajuan->status : 'belum_mulai';
-        $doneStep = 0; // Default: belum ada langkah selesai
+        $doneStep = 0;
         $dikembalikan = false;
         $catatanPengembalian = null;
 
-        // Step 1: Data Presensi Siap - hanya selesai jika presensi_report ada dan siap_perhitungan = true
         $presensiSiap = $presensiReport && $presensiReport->siap_perhitungan === true;
         if ($presensiSiap) {
             $doneStep = 1;
@@ -77,15 +67,15 @@ class DashboardController extends Controller
 
         if ($pengajuan) {
             if ($pengajuan->status === 'draft') {
-                $doneStep = 2; // Step 2: Perhitungan selesai
+                $doneStep = 2;
             } elseif ($pengajuan->status === 'diajukan') {
-                $doneStep = 3; // Step 3: Pengajuan ke verifikator
+                $doneStep = 3;
             } elseif ($pengajuan->status === 'diverifikasi' || $pengajuan->status === 'terverifikasi') {
-                $doneStep = 4; // Step 4: Verifikasi selesai
+                $doneStep = 4;
             } elseif (in_array($pengajuan->status, ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia'])) {
-                $doneStep = 5; // Step 5: Amprah tersedia
+                $doneStep = 5;
             } elseif ($pengajuan->status === 'dikembalikan') {
-                $doneStep = 2; // Kembali ke step 2 untuk perbaikan
+                $doneStep = 2;
                 $dikembalikan = true;
                 $riwayatTerakhir = RiwayatStatus::where('pengajuan_id', $pengajuan->id)
                     ->where('ke_status', 'dikembalikan')
@@ -95,18 +85,14 @@ class DashboardController extends Controller
             }
         }
 
-        // Statistik unit kerja (hanya untuk pegawai pada unit kerja bendahara)
         $pegawaiQuery = Pegawai::where('unit_id', $unit->id);
         $totalPegawaiAktif = (clone $pegawaiQuery)->where('aktif', true)->count();
         $nipList = (clone $pegawaiQuery)->where('aktif', true)->pluck('NIP');
 
-        // Presensi lengkap (presensi_report sudah diambil di atas)
-
-        $presensiLengkapCount = PresensiBulanan::whereIn('NIP', $nipList)
+$presensiLengkapCount = PresensiBulanan::whereIn('NIP', $nipList)
             ->when($presensiReport, fn ($q) => $q->where('presensi_report_id', $presensiReport->id))
             ->count();
 
-        // Usulan jabatan baru / perubahan tahun ini (abaikan Penetapan Awal dari seeder)
         $perubahanJabatanCount = UsulanJabatan::where('unit_id', $unit->id)
             ->where(function ($q) {
                 $q->whereNull('jenis_perubahan')
@@ -115,7 +101,6 @@ class DashboardController extends Controller
             ->whereYear('created_at', now()->year)
             ->count();
 
-        // Hukuman disiplin aktif
         $hukdisCount = HukumanDisiplin::whereIn('NIP', $nipList)
             ->disetujui()
             ->berlakuPada(now())

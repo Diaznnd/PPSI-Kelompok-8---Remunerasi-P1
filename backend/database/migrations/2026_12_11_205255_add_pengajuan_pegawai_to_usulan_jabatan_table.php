@@ -6,13 +6,10 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Pengajuan kenaikan grade oleh pegawai: pegawai → Kepegawaian Unit (diteruskan/ditolak) → PJ Unit.
-     */
     public function up(): void
     {
         Schema::table('usulan_jabatan', function (Blueprint $table) {
-            $table->string('sumber', 20)->default('kepegawaian')->after('jenis_perubahan'); // kepegawaian | pegawai
+            $table->string('sumber', 20)->default('kepegawaian')->after('jenis_perubahan');
             $table->string('nomor_sk', 100)->nullable()->after('sumber');
             $table->foreignId('diteruskan_kepegawaian_id')->nullable()->after('nomor_sk')->constrained('akun')->nullOnDelete();
             $table->timestamp('diteruskan_kepegawaian_at')->nullable()->after('diteruskan_kepegawaian_id');

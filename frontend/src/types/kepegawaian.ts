@@ -224,7 +224,6 @@ export type Hukuman = {
   ada_sk?: boolean
   sk_nama?: string | null
   diputuskan_at?: string | null
-  /** Nama PJ Unit yang menyetujui/menolak. */
   diputuskan_oleh_nama?: string | null
   catatan_keputusan?: string | null
   dibatalkan_at?: string | null
@@ -239,7 +238,6 @@ export type Hukuman = {
 
 export type JabatanRingkas = { id: number; nama: string; grade?: string | null; nilai?: number }
 
-/** Kategori jabatan non-pengelola: tujuan "pembebasan dari jabatan" (selaras HukumanDisiplin::KATEGORI_PELAKSANA). */
 export const KATEGORI_PELAKSANA = ["dosen_fungsional", "tendik_fungsional_pelaksana", "dokter"]
 
 const LABEL_PERSETUJUAN: Partial<Record<StatusPersetujuanHukuman, StatusHukuman>> = {
@@ -248,7 +246,6 @@ const LABEL_PERSETUJUAN: Partial<Record<StatusPersetujuanHukuman, StatusHukuman>
   dibatalkan: "Dibatalkan",
 }
 
-/** Status hukuman: hanya yang disetujui PJ Unit yang bisa Aktif/Akan berlaku/Berakhir. */
 export const statusHukuman = (hOrMulai: any, tglSelesai?: string): StatusHukuman => {
   const persetujuan = typeof hOrMulai === "object" ? (hOrMulai?.status_persetujuan as StatusPersetujuanHukuman | undefined) : undefined
   if (persetujuan && LABEL_PERSETUJUAN[persetujuan]) return LABEL_PERSETUJUAN[persetujuan]!

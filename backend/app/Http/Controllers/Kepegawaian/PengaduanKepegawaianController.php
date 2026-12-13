@@ -116,9 +116,6 @@ class PengaduanKepegawaianController extends Controller
         ];
     }
 
-    /**
-     * FR-08: Daftar pengaduan pegawai pada unit kerja Kepegawaian
-     */
     public function index(Request $request): JsonResponse
     {
         $unitId = $this->getKepegawaianUnitId($request);
@@ -152,9 +149,6 @@ class PengaduanKepegawaianController extends Controller
         ]);
     }
 
-    /**
-     * FR-08: Detail pengaduan beserta data diagnosis sumber (riwayat jabatan/grade, presensi, hukuman disiplin, rincian P1)
-     */
     public function show(Request $request, string $id): JsonResponse
     {
         $unitId = $this->getKepegawaianUnitId($request);
@@ -238,9 +232,6 @@ class PengaduanKepegawaianController extends Controller
         ]);
     }
 
-    /**
-     * FR-08: Tanggapi dan selesaikan pengaduan di unit atau teruskan (eskalasi) ke UPT Remunerasi (FR-40)
-     */
     public function tanggapi(Request $request, string $id): JsonResponse
     {
         $user = $request->user();
@@ -271,11 +262,9 @@ class PengaduanKepegawaianController extends Controller
             'tanggapan.min' => 'Tanggapan minimal 10 karakter.',
         ]);
 
-        /** @var JsonResponse $response */
         $response = DB::transaction(function () use ($pengaduan, $validated, $user, $unitId): JsonResponse {
             $statusSebelum = $pengaduan->status;
 
-            // Tindak lanjut: terapkan koreksi ke absensi harian (ringkasan rekap ikut dihitung ulang)
             if (! empty($validated['terapkan_koreksi'])) {
                 if (! $pengaduan->tanggal_absensi) {
                     throw ValidationException::withMessages([
@@ -349,10 +338,6 @@ class PengaduanKepegawaianController extends Controller
         return $response;
     }
 
-    /**
-     * L0: Hitung manual 10 pegawai sampel acuan uji engine P1
-     * Berdasarkan Peraturan Rektor Universitas Andalas Nomor 2 Tahun 2026 (Bagian 2.4.2 butir 4 Dokumen A2)
-     */
     public function acuanUjiP1(): JsonResponse
     {
         $sampelAcuan = [
@@ -630,9 +615,6 @@ class PengaduanKepegawaianController extends Controller
         ]);
     }
 
-    /**
-     * Unduh / tampilkan berkas lampiran pengaduan untuk petugas Kepegawaian Unit.
-     */
     public function downloadLampiran(Request $request, string $id)
     {
         $unitId = $this->getKepegawaianUnitId($request);

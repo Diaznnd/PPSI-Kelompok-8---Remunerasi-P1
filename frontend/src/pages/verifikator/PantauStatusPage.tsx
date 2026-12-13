@@ -86,7 +86,6 @@ export default function PantauStatusPage() {
         </div>
       </Panel>
 
-      {/* Modal Popup Riwayat */}
       <Dialog open={!!pilih} onOpenChange={(o) => !o && setPilih(null)}>
         <DialogContent 
           className="max-h-[85vh] p-0 gap-0" 
@@ -95,7 +94,6 @@ export default function PantauStatusPage() {
         >
           {pilih && (
             <>
-              {/* Close Button - Fixed di luar scroll area */}
               <button
                 onClick={() => setPilih(null)}
                 className="absolute top-4 right-4 z-50 rounded-md p-2 bg-background/80 backdrop-blur-sm border shadow-sm text-muted-foreground hover:bg-muted hover:text-foreground hover:border-primary/50 transition-all duration-200"
@@ -104,10 +102,8 @@ export default function PantauStatusPage() {
                 <X className="size-4" />
               </button>
 
-              {/* Scrollable Content */}
               <div className="overflow-y-auto max-h-[85vh] px-6 py-6">
                 <DialogHeader className="space-y-4 pr-10">
-                  {/* Header dengan Status Badge */}
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1 min-w-0">
                       <p className="text-[10px] font-semibold tracking-wide text-primary mb-2">RIWAYAT PENGAJUAN</p>
@@ -115,13 +111,11 @@ export default function PantauStatusPage() {
                       <DialogDescription className="mt-1.5">{pilih.sub}</DialogDescription>
                     </div>
                     
-                    {/* Status Badge - Posisi kanan atas */}
                     <div className="flex-shrink-0 pt-6">
                       <StatusVerifBadge status={pilih.status} />
                     </div>
                   </div>
                   
-                  {/* Info Ringkas dengan Icon */}
                   <div className="grid grid-cols-2 gap-4 pt-3 border-t">
                     <div className="flex items-start gap-2">
                       <div className="rounded-md bg-primary/10 p-2 text-primary">
@@ -152,7 +146,6 @@ export default function PantauStatusPage() {
                   </div>
                 </DialogHeader>
 
-              {/* Timeline Riwayat */}
               <div className="space-y-6 py-2">
                 {ke.map((k) => (
                   <div key={k}>
@@ -163,7 +156,6 @@ export default function PantauStatusPage() {
                     <ol className="space-y-6 border-l-2 border-border/60 pl-0 ml-4">
                       {pilih.riwayat.filter((r) => r.ke === k).map((r, i) => (
                         <li key={i} className="relative flex gap-4 pl-7">
-                          {/* Icon Status dengan Shadow */}
                           <span className={cn(
                             "absolute -left-4 flex size-8 items-center justify-center rounded-full text-white shadow-md border-2 border-background",
                             r.selesai 
@@ -173,7 +165,6 @@ export default function PantauStatusPage() {
                             {r.selesai ? <Check className="size-4" /> : <RotateCcw className="size-4" />}
                           </span>
                           
-                          {/* Konten dengan Card Style */}
                           <div className="flex-1 pb-2">
                             <div className="rounded-lg border bg-card p-4 shadow-sm hover:shadow-md transition-shadow">
                               <p className="font-semibold text-foreground text-base">{r.judul}</p>
@@ -217,7 +208,6 @@ export default function PantauStatusPage() {
                 ))}
               </div>
 
-              {/* Footer dengan Gradient */}
               <div className="flex items-center justify-between gap-3 pt-5 border-t bg-gradient-to-r from-muted/30 to-muted/10 px-6 py-4 -mx-6 -mb-6 mt-4 rounded-b-xl">
                 <p className="text-xs text-muted-foreground">
                   <span className="font-medium">{ke.length}</span> pengajuan • 
@@ -228,7 +218,6 @@ export default function PantauStatusPage() {
                 </Button>
               </div>
               </div>
-              {/* End Scrollable Content */}
             </>
           )}
         </DialogContent>

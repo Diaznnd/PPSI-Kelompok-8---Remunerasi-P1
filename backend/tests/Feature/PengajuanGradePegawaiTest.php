@@ -38,7 +38,6 @@ class PengajuanGradePegawaiTest extends TestCase
         $this->kepegawaian = Akun::where('username', 'kepegawaian1.fti')->firstOrFail();
         $unitId = RoleUnit::where('role_id', $this->pj->id)->where('peran', 'penanggung_jawab')->value('unit_id');
 
-        // Dosen biasa di unit PJ, fungsional Asisten Ahli/Lektor (masih bisa naik), tanpa jabatan pengelola & usulan aktif.
         $this->akunPegawai = Akun::with('pegawai.jabatanFungsional.grade')
             ->where('peran', 'pegawai')
             ->get()
@@ -55,9 +54,6 @@ class PengajuanGradePegawaiTest extends TestCase
         $this->pegawai = $this->akunPegawai->pegawai;
     }
 
-    /**
-     * @param  array<string, mixed>  $isian
-     */
     private function kirim(array $isian): TestResponse
     {
         return $this->actingAs($this->akunPegawai, 'sanctum')->post('/api/pegawai/kenaikan-grade', $isian + [
@@ -68,9 +64,6 @@ class PengajuanGradePegawaiTest extends TestCase
         ], ['Accept' => 'application/json']);
     }
 
-    /**
-     * @param  array<string, mixed>  $isian
-     */
     private function ajukanDanTetapkan(array $isian): UsulanJabatan
     {
         $this->kirim($isian)->assertCreated()->assertJsonPath('data.status', 'diajukan_pegawai');
@@ -104,14 +97,12 @@ class PengajuanGradePegawaiTest extends TestCase
         $this->assertCount(1, $opsi->pluck('grade.nilai')->unique(), 'Jabatan akademik dosen hanya boleh naik satu jenjang.');
         $tujuan = $opsi->first();
 
-        // Lompat jenjang ditolak.
         $guruBesar = Jabatan::where('kategori', 'dosen_fungsional')->where('nama_jabatan', 'like', 'Guru Besar%')->firstOrFail();
         if ($tujuan->id !== $guruBesar->id) {
             $this->kirim(['jenis' => PengajuanGradeService::JENIS_FUNGSIONAL, 'jabatan_id' => $guruBesar->id])
                 ->assertUnprocessable()->assertJsonValidationErrors('jabatan_id');
         }
 
-        // SPMT wajib (Pasal 16 ayat 4).
         $this->actingAs($this->akunPegawai, 'sanctum')->post('/api/pegawai/kenaikan-grade', [
             'jenis' => PengajuanGradeService::JENIS_FUNGSIONAL,
             'jabatan_id' => $tujuan->id,
@@ -123,7 +114,6 @@ class PengajuanGradePegawaiTest extends TestCase
         $this->kirim(['jenis' => PengajuanGradeService::JENIS_FUNGSIONAL, 'jabatan_id' => $tujuan->id])->assertCreated();
         $usulan = UsulanJabatan::where('NIP', $this->pegawai->NIP)->latest('id')->firstOrFail();
 
-        // Pengajuan belum terlihat PJ sebelum diteruskan; Kepegawaian wajib mencocokkan ke SISTER.
         $daftarPj = $this->actingAs($this->pj, 'sanctum')->getJson('/api/pj-unit/usulan-jabatan?status=semua')->assertOk();
         $this->assertNull(collect($daftarPj->json('data'))->firstWhere('raw_id', $usulan->id));
 
@@ -153,13 +143,11 @@ class PengajuanGradePegawaiTest extends TestCase
             ->first(fn (Jabatan $j) => (float) $j->grade->nilai < (float) $wakilDekan->grade->nilai
                 && (float) $j->grade->nilai > (float) (JabatanP1Service::jabatanFungsional($this->pegawai)->grade->nilai ?? 0));
 
-        // Wakil Dekan, SPMT tanggal 20 → baru dihitung bulan berikutnya.
         $this->ajukanDanTetapkan([
             'jenis' => PengajuanGradeService::JENIS_PENGANGKATAN,
             'jabatan_id' => $wakilDekan->id,
             'tanggal_berlaku' => '2026-10-20',
         ]);
-        // Jabatan pengelola kedua yang lebih rendah tetap boleh diajukan dan disimpan.
         $this->ajukanDanTetapkan([
             'jenis' => PengajuanGradeService::JENIS_PENGANGKATAN,
             'jabatan_id' => $kaprodi->id,
@@ -173,8 +161,6 @@ class PengajuanGradePegawaiTest extends TestCase
         $this->assertSame($kaprodi->nama_jabatan, $this->jabatanP1('2026-10'));
         $this->assertSame($wakilDekan->nama_jabatan, $this->jabatanP1('2026-11'));
 
-        // Wakil Dekan berakhir per TMT 20 Februari 2027 (lewat batas tanggal 15) → Februari masih dihitung,
-        // mulai Maret kembali ke jabatan pengelola lain.
         $baris = PegawaiJabatanPengelola::where('NIP', $this->pegawai->NIP)->where('jabatan_id', $wakilDekan->id)->firstOrFail();
         $this->actingAs($this->akunPegawai, 'sanctum')->post('/api/pegawai/kenaikan-grade', [
             'jenis' => PengajuanGradeService::JENIS_BERAKHIR,
@@ -193,10 +179,8 @@ class PengajuanGradePegawaiTest extends TestCase
 
         $this->assertSame($wakilDekan->nama_jabatan, $this->jabatanP1('2027-02'));
         $this->assertSame($kaprodi->nama_jabatan, $this->jabatanP1('2027-03'));
-        // TMT berakhir masih di masa depan: data master tetap mencatat Wakil Dekan sampai tanggalnya tiba.
         $this->assertSame($wakilDekan->id, (int) Pegawai::findOrFail($this->pegawai->NIP)->jabatan_struktural_id);
 
-        // TMT berakhir tanggal 1 s.d. 15 → bulan itu sudah tidak dihitung.
         $barisKaprodi = PegawaiJabatanPengelola::where('NIP', $this->pegawai->NIP)->where('jabatan_id', $kaprodi->id)->firstOrFail();
         $this->ajukanDanTetapkan([
             'jenis' => PengajuanGradeService::JENIS_BERAKHIR,
@@ -224,7 +208,6 @@ class PengajuanGradePegawaiTest extends TestCase
         $this->kirim(['jenis' => PengajuanGradeService::JENIS_FUNGSIONAL, 'jabatan_id' => $tujuan->id])
             ->assertUnprocessable()->assertJsonValidationErrors('jenis');
 
-        // Tendik Pegawai Tetap (non-ASN) dicocokkan dengan SK Rektor, bukan SIASN.
         $this->pegawai->update(['status_kepegawaian' => 'PT', 'jenis' => 'Tendik']);
         $this->assertSame('SK Rektor', app(PengajuanGradeService::class)->sumberResmi($this->pegawai->fresh()));
     }
@@ -260,12 +243,10 @@ class PengajuanGradePegawaiTest extends TestCase
             'tanggal_berlaku' => $tmtBerakhir->format('Y-m-d'),
         ]);
 
-        // Sebelum TMT masih menjabat, tidak bisa diajukan berakhir dua kali.
         $pegawai = Pegawai::findOrFail($this->pegawai->NIP);
         $this->assertSame($wakilDekan->id, (int) $pegawai->jabatan_struktural_id);
         $this->assertTrue(JabatanP1Service::pengelolaBelumDiakhiri($pegawai)->isEmpty());
 
-        // Pada TMT jabatan berakhir; sinkronisasi harian memperbarui data master.
         $this->travelTo($tmtBerakhir->copy()->addHour());
         $this->artisan('jabatan:sinkronkan')->assertSuccessful();
         $this->assertNull(Pegawai::findOrFail($this->pegawai->NIP)->jabatan_struktural_id);

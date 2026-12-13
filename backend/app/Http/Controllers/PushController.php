@@ -10,9 +10,6 @@ use Illuminate\Support\Str;
 
 class PushController extends Controller
 {
-    /**
-     * Kunci publik VAPID untuk pushManager.subscribe di browser.
-     */
     public function kunci(): JsonResponse
     {
         return response()->json([

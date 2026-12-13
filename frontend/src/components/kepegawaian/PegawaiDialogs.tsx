@@ -11,7 +11,6 @@ import { nonaktifkanPegawai, tambahPegawai, ubahPegawai, useKepeg } from "@/data
 import { kepegawaianService } from "@/services/kepegawaianService"
 import { useAuth } from "@/context/AuthContext"
 
-// Dipasang bersyarat oleh halaman induk ({form && <FormPegawaiDialog ... />}) sehingga isiannya selalu segar.
 export function FormPegawaiDialog({ pegawai, onClose, onSuccess }: { pegawai?: PegawaiKep; onClose: () => void; onSuccess?: () => void }) {
   const { akun } = useAuth()
   const { pegawai: daftar } = useKepeg()
@@ -200,7 +199,6 @@ export function TugasBelajarDialog({
   async function simpan() {
     setLoading(true)
     try {
-      // Import kepegawaianService dynamically or call local update
       const { kepegawaianService } = await import("@/services/kepegawaianService")
       await kepegawaianService.updateStatusTugasBelajar(pegawai.nip, {
         status_tugas_belajar: statusTubel,
@@ -214,7 +212,6 @@ export function TugasBelajarDialog({
           : `Status ${pegawai.nama} dikembalikan menjadi Aktif (Hak P1: 100%).`
       )
     } catch {
-      // Fallback local state
       ubahPegawai(pegawai.nip, {
         status_tugas_belajar: statusTubel,
         sk_tugas_belajar: statusTubel === "tugas_belajar" ? sk : undefined,

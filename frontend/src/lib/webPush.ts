@@ -1,6 +1,5 @@
 import { api, EVENT_SEGARKAN_NOTIFIKASI, HEADER_LATAR } from "@/lib/api"
 
-/** Status notifikasi perangkat (Web Push) di browser ini. */
 export type StatusPush = "memuat" | "tidak-didukung" | "server-nonaktif" | "ditolak" | "nonaktif" | "aktif"
 
 const KUNCI_TAWARAN = "siremun:tawaran-push-ditutup"
@@ -28,7 +27,6 @@ let pendaftaran: Promise<ServiceWorkerRegistration> | null = null
 function daftarkanServiceWorker(): Promise<ServiceWorkerRegistration> {
   if (!pendaftaran) {
     pendaftaran = navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready)
-    // Pesan dari service worker saat push masuk ketika tab terbuka: segarkan lonceng.
     navigator.serviceWorker.addEventListener("message", (e) => {
       if (e.data?.jenis === "notifikasi-baru") window.dispatchEvent(new Event(EVENT_SEGARKAN_NOTIFIKASI))
     })
@@ -45,10 +43,6 @@ async function kirimLangganan(sub: PushSubscription): Promise<void> {
   await api.post("/push/langganan", sub.toJSON(), { headers: HEADER_LATAR })
 }
 
-/**
- * Cek status sekaligus menyinkronkan langganan yang sudah ada ke akun yang sedang login
- * (misal setelah ganti akun di perangkat yang sama).
- */
 export async function siapkanPush(): Promise<StatusPush> {
   if (!pushDidukung()) return "tidak-didukung"
   try {
@@ -66,7 +60,6 @@ export async function siapkanPush(): Promise<StatusPush> {
   }
 }
 
-/** Minta izin ke pengguna lalu daftarkan perangkat. Harus dipanggil dari klik pengguna. */
 export async function aktifkanPush(): Promise<StatusPush> {
   if (!pushDidukung()) return "tidak-didukung"
   const izin = await Notification.requestPermission()
@@ -96,10 +89,6 @@ export async function nonaktifkanPush(): Promise<StatusPush> {
   return "nonaktif"
 }
 
-/**
- * Saat logout: lepaskan perangkat dari akun di server agar pengguna berikutnya di perangkat
- * yang sama tidak menerima notifikasi akun sebelumnya. Izin browser tetap disimpan.
- */
 export async function lepasPushSaatLogout(): Promise<void> {
   if (!pushDidukung() || !navigator.serviceWorker.controller) return
   try {
@@ -109,7 +98,6 @@ export async function lepasPushSaatLogout(): Promise<void> {
       await api.delete("/push/langganan", { data: { endpoint: sub.endpoint }, headers: HEADER_LATAR })
     }
   } catch {
-    // abaikan: logout tetap dilanjutkan
   }
 }
 

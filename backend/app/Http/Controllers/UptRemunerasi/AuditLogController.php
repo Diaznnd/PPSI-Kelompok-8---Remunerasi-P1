@@ -18,9 +18,6 @@ class AuditLogController extends Controller
         }
     }
 
-    /**
-     * Menampilkan daftar jejak audit aktivitas sistem
-     */
     public function index(Request $request, AuditLogFormatter $formatter): JsonResponse
     {
         $this->authorizeUpt($request);

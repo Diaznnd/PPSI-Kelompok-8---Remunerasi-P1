@@ -57,7 +57,6 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
         id="amprah-dokumen-resmi"
         className="tema-kertas mx-auto min-w-[64rem] bg-white dark:bg-card p-8 text-[11px] text-black shadow-sm print:min-w-0 print:p-0 print:shadow-none"
       >
-        {/* KOP SURAT */}
         <div className="flex items-start gap-4 border-b-2 border-black pb-3 font-serif">
           <img
             src="/LOGO UNAND.svg"
@@ -75,7 +74,6 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
         </div>
         <div className="mt-0.5 mb-6 h-0.5 bg-black" />
 
-        {/* JUDUL SURAT */}
         <div className="mb-6 text-center font-serif">
           <h2 className="text-base font-bold tracking-wider uppercase underline underline-offset-4 sm:text-lg">
             DAFTAR AMPRAH REMUNERASI P1
@@ -195,10 +193,11 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
         )}
 
         <div className="mt-8 text-center">
+          <p>{amprah.kota_tanda_tangan || "Padang"}, {amprah.terbit || "-"}</p>
           <p>Mengetahui/Setuju Bayar,</p>
-          <p className="font-bold">Pejabat Pembuat Komitmen (PPK)</p>
-          <p>Belanja Operasional Rutin, Remunerasi</p>
-          <p className="mt-14 font-bold underline">{amprah.ppk_nama || "Pejabat Pembuat Komitmen (PPK)"}</p>
+          <p className="font-bold">{amprah.ppk_jabatan || "Kepala UPT Remunerasi"}</p>
+          <p>Universitas Andalas</p>
+          <p className="mt-14 font-bold underline">{amprah.ppk_nama || "Ketua UPT Remunerasi"}</p>
           <p>NIP {amprah.ppk_nip || "-"}</p>
           <p className="mt-1 text-[9px] text-gray-500 dark:text-slate-400">Pejabat penandatangan diatur oleh UPT Remunerasi.</p>
         </div>

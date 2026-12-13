@@ -2,19 +2,7 @@
 
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Third Party Services
-    |--------------------------------------------------------------------------
-    |
-    | This file is for storing the credentials for third party services such
-    | as Resend, Postmark, AWS, and more. This file provides the de facto
-    | location for this type of information, allowing packages to have
-    | a conventional file to locate the various service credentials.
-    |
-    */
-
-    'postmark' => [
+'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
@@ -35,10 +23,6 @@ return [
         ],
     ],
 
-    /*
-    | Web Push (VAPID). Buat pasangan kunci sekali dengan `php artisan webpush:vapid`
-    | lalu isi di .env / variables hosting. Jika kosong, web push nonaktif.
-    */
     'webpush' => [
         'public_key' => env('VAPID_PUBLIC_KEY'),
         'private_key' => env('VAPID_PRIVATE_KEY'),

@@ -89,7 +89,6 @@ export default function UsulanJabatanDetailPage() {
   const [catatan, setCatatan] = useState("")
   const [alasan, setAlasan] = useState("")
   
-  // PDF viewer state
   const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false)
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null)
   const [loadingPdf, setLoadingPdf] = useState(false)
@@ -249,7 +248,6 @@ export default function UsulanJabatanDetailPage() {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Header with Back Button */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
           <Button variant="ghost" size="sm" asChild>
@@ -271,7 +269,6 @@ export default function UsulanJabatanDetailPage() {
         {getStatusBadge(usulan.status)}
       </div>
 
-      {/* Alert - Bisa Memutuskan */}
       {usulan.bisa_memutuskan && (
         <Card className="border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/40">
           <CardContent className="pt-6">
@@ -288,7 +285,6 @@ export default function UsulanJabatanDetailPage() {
         </Card>
       )}
 
-      {/* Identity Section */}
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">Identitas Pegawai</CardTitle>
@@ -329,14 +325,12 @@ export default function UsulanJabatanDetailPage() {
         </CardContent>
       </Card>
 
-      {/* Comparison Section */}
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">Perbandingan Jabatan & Grade</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid gap-6 md:grid-cols-2">
-            {/* Current Position */}
             <div className="rounded-lg border bg-muted/30 p-6">
               <div className="text-sm font-medium text-muted-foreground mb-4">Jabatan Saat Ini</div>
               <div className="space-y-4">
@@ -356,7 +350,6 @@ export default function UsulanJabatanDetailPage() {
               </div>
             </div>
 
-            {/* New Position */}
             <div className="rounded-lg border-2 border-green-200 dark:border-green-800/60 bg-green-50/50 dark:bg-green-950/40 p-6">
               <div className="text-sm font-medium text-green-700 dark:text-green-300 mb-4 flex items-center gap-2">
                 <TrendingUp className="size-4" />
@@ -389,7 +382,6 @@ export default function UsulanJabatanDetailPage() {
         </CardContent>
       </Card>
 
-      {/* Mutasi Section */}
       {usulan.unit_baru && (
         <Card className="border-blue-200 dark:border-blue-800/60 bg-blue-50/30 dark:bg-blue-950/40">
           <CardHeader>
@@ -446,13 +438,11 @@ export default function UsulanJabatanDetailPage() {
         </Card>
       )}
 
-      {/* Documents Section */}
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">Dokumen Pendukung</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* SK Dokumen */}
           {usulan.dokumen_sk && (
             <div className="rounded-lg border p-4">
               <div className="flex items-center justify-between">
@@ -496,7 +486,6 @@ export default function UsulanJabatanDetailPage() {
             </div>
           )}
 
-          {/* SPMT Dokumen */}
           {usulan.dokumen_spmt && (
             <div className="rounded-lg border p-4">
               <div className="flex items-center justify-between">
@@ -571,7 +560,6 @@ export default function UsulanJabatanDetailPage() {
         </Card>
       )}
 
-      {/* Alasan */}
       {usulan.alasan && (
         <Card>
           <CardHeader>
@@ -583,7 +571,6 @@ export default function UsulanJabatanDetailPage() {
         </Card>
       )}
 
-      {/* Status History */}
       {(usulan.approved_by_pj || usulan.rejected_by_pj || usulan.ditetapkan_at) && (
         <Card>
           <CardHeader>
@@ -648,7 +635,6 @@ export default function UsulanJabatanDetailPage() {
         </Card>
       )}
 
-      {/* Action Buttons */}
       {usulan.bisa_memutuskan && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-5 py-4">
           <div className="text-sm text-muted-foreground">
@@ -671,7 +657,6 @@ export default function UsulanJabatanDetailPage() {
         </div>
       )}
 
-      {/* PDF Viewer Modal */}
       <Dialog open={pdfPreviewOpen} onOpenChange={setPdfPreviewOpen}>
         <DialogContent className="flex h-[85vh] flex-col sm:max-w-4xl">
           <DialogHeader>
@@ -704,7 +689,6 @@ export default function UsulanJabatanDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Approve Modal */}
       <Dialog open={approveModalOpen} onOpenChange={setApproveModalOpen}>
         <DialogContent className="sm:max-w-lg p-6">
           <DialogHeader className="space-y-1.5">
@@ -776,7 +760,6 @@ export default function UsulanJabatanDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Reject Modal */}
       <Dialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
         <DialogContent className="sm:max-w-lg p-6">
           <DialogHeader className="space-y-1.5">

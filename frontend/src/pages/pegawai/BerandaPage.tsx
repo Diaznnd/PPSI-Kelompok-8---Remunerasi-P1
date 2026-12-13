@@ -76,7 +76,6 @@ export default function BerandaPage() {
         desc={`Ringkasan identitas kepegawaian dan remunerasi P1 Anda untuk periode ${slip?.Periode || periode}.`}
       />
 
-      {/* Identitas Pegawai */}
       <Panel>
         <PanelTitle
           icon={User}
@@ -105,7 +104,6 @@ export default function BerandaPage() {
         </div>
       </Panel>
 
-      {/* Rekap Absensi Terbaru (Draft vs ACC PJ Unit) */}
       <Panel>
         <PanelTitle
           icon={CalendarCheck2}
@@ -238,7 +236,6 @@ export default function BerandaPage() {
         )}
       </Panel>
 
-      {/* Slip P1 Terbaru & Pengaduan Saya */}
       <div className="grid gap-6 lg:grid-cols-12">
         <Panel className="flex flex-col justify-between lg:col-span-7">
           <div>
@@ -361,7 +358,6 @@ export default function BerandaPage() {
         </Panel>
       </div>
 
-      {/* Informasi Pembayaran P1 */}
       <div className="flex items-start gap-3.5 rounded-xl border bg-slate-50/70 p-5 text-sm dark:bg-slate-900/40">
         <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border bg-card text-slate-600 dark:text-slate-300">
           <Info className="size-4" />

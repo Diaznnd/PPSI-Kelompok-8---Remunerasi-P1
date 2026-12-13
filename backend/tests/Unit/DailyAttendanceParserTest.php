@@ -7,12 +7,10 @@ use Tests\TestCase;
 
 class DailyAttendanceParserTest extends TestCase
 {
-    /** @var array{month: int, year: int} */
     private array $november2026 = ['month' => 11, 'year' => 2026];
 
     public function test_td_dihitung_tidak_datang_dan_dl_dihitung_hadir_dinas(): void
     {
-        // 2–4 November 2026 = Senin–Rabu
         $summary = DailyAttendanceParser::calculateSummary([
             '02 Nov' => 'TD',
             '03 Nov' => 'DL',
@@ -54,7 +52,6 @@ class DailyAttendanceParserTest extends TestCase
 
     public function test_lembur_tendik_dihitung_setelah_jam_16_maksimal_4_jam_per_hari(): void
     {
-        // 2–5 Nov 2026 = Senin–Kamis, 7 Nov = Sabtu
         $summary = DailyAttendanceParser::calculateSummary([
             '02 Nov' => "H(4X)\nWFO\nIN 07:02\nOUT 18:34",
             '03 Nov' => "H(4X)\nWFO\nIN 07:18\nOUT 21:01",
@@ -64,13 +61,11 @@ class DailyAttendanceParserTest extends TestCase
         ], $this->november2026, true);
 
         $this->assertSame(154 + 240, $summary['menit_lembur_normal']);
-        // Sabtu 09:00–17:00 = 8 jam lembur hari libur
         $this->assertSame(480, $summary['menit_lembur_libur']);
     }
 
     public function test_lembur_hari_libur_maksimal_8_jam(): void
     {
-        // 8 Nov 2026 = Minggu, 06:30–19:00 = 12,5 jam → tetap 8 jam
         $summary = DailyAttendanceParser::calculateSummary([
             '08 Nov' => "OFF(2X)\nWFO\nIN 06:30\nOUT 19:00",
         ], $this->november2026, true);

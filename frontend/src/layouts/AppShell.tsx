@@ -19,7 +19,6 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 
 const PERIODE_AKTIF_APP = getPeriodeSekarang().label
 
-// Map label menu ke ikon Lucide
 const menuIcon: Record<string, React.ReactNode> = {
   "Dashboard": <LayoutGrid size={16} />,
   "Beranda":   <LayoutGrid size={16} />,
@@ -53,7 +52,6 @@ export default function AppShell() {
   function renderSidebar(tutup?: () => void) {
     return (
       <>
-        {/* Logo */}
         <div className="flex items-center gap-3 px-5 py-5">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 dark:bg-card/10 p-1">
             <img
@@ -70,7 +68,6 @@ export default function AppShell() {
 
         <div className="mx-4 border-t border-sidebar-border" />
 
-        {/* Nav */}
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-widest text-sidebar-foreground/40">
             {akun.peran === "pegawai" ? "Menu Utama" : `TUGAS UNIT (${labelPeran[akun.peran].toUpperCase()})`}
@@ -98,7 +95,6 @@ export default function AppShell() {
             ))}
           </ul>
 
-          {/* Menu Portal Pegawai (Jika pengguna memiliki peran operasional unit) */}
           {akun.peran !== "pegawai" && (
             <>
               <p className="mb-2 mt-6 px-2 text-[10px] font-semibold uppercase tracking-widest text-sidebar-foreground/40">
@@ -141,7 +137,6 @@ export default function AppShell() {
           </button>
         </nav>
 
-        {/* Periode aktif */}
         <div className="border-t border-sidebar-border px-5 py-4">
           <p className="text-[10px] text-sidebar-foreground/40">Periode aktif</p>
           <p className="mt-0.5 text-sm font-semibold text-white">{periode}</p>
@@ -152,12 +147,10 @@ export default function AppShell() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* ===== SIDEBAR (desktop ≥1024px) ===== */}
       <aside className="hidden w-60 flex-shrink-0 flex-col bg-sidebar text-sidebar-foreground lg:flex">
         {renderSidebar()}
       </aside>
 
-      {/* ===== DRAWER (tablet & HP) ===== */}
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="left" showCloseButton={false} className="w-[85vw] max-w-60 gap-0 border-0 bg-sidebar p-0 text-sidebar-foreground">
           <SheetTitle className="sr-only">Menu navigasi</SheetTitle>
@@ -165,9 +158,7 @@ export default function AppShell() {
         </SheetContent>
       </Sheet>
 
-      {/* ===== MAIN AREA ===== */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Header */}
         <header className="flex h-14 flex-shrink-0 items-center justify-between gap-2 border-b bg-card px-3 sm:gap-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <Button variant="outline" size="icon" className="shrink-0 lg:hidden" onClick={() => setMenuOpen(true)} aria-label="Buka menu navigasi">
@@ -200,13 +191,11 @@ export default function AppShell() {
           </div>
         </header>
 
-        {/* Content */}
         <main className="flex-1 overflow-x-hidden overflow-y-auto bg-background px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
           <Outlet />
         </main>
       </div>
 
-      {/* Logout Dialog */}
       <Dialog open={logoutOpen} onOpenChange={setLogoutOpen}>
         <DialogContent className="text-center sm:max-w-sm">
           <DialogHeader className="items-center">

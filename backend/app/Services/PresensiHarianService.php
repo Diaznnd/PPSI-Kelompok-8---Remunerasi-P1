@@ -10,22 +10,12 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Koreksi absensi harian (per tanggal) yang terintegrasi dengan ringkasan rekap.
- * Setiap perubahan sel harian menghitung ulang ringkasan dengan rumus yang sama
- * seperti saat impor (DailyAttendanceParser::calculateSummary).
- */
 class PresensiHarianService
 {
-    /**
-     * Status harian yang dapat dipilih (kode sel => label).
-     *
-     * @var array<string, string>
-     */
     public const STATUS = [
         'H' => 'Hadir',
         'DL' => 'Dinas Luar / Tugas Dinas',
-        'TD' => 'Alpa (Tanpa Keterangan)', // kode lama mesin presensi, bermakna sama dengan A
+        'TD' => 'Alpa (Tanpa Keterangan)',
         'TL' => 'Terlambat',
         'C' => 'Cuti',
         'I' => 'Izin',
@@ -34,18 +24,8 @@ class PresensiHarianService
         'OFF' => 'Libur',
     ];
 
-    /**
-     * Status yang wajib disertai lampiran bukti saat diajukan pegawai (surat tugas, surat sakit, surat cuti/izin).
-     *
-     * @var list<string>
-     */
     public const WAJIB_LAMPIRAN = ['H', 'TL', 'DL', 'S', 'C', 'I'];
 
-    /**
-     * Status yang klaim jam masuk/pulangnya wajib diisi oleh tenaga kependidikan.
-     *
-     * @var list<string>
-     */
     public const WAJIB_JAM_TENDIK = ['H', 'TL'];
 
     private const BULAN = [
@@ -55,12 +35,6 @@ class PresensiHarianService
 
     public function __construct(private PeriodeLockService $periodeLock) {}
 
-    /**
-     * Penanda per tanggal untuk kalender absensi: pengaduan pegawai dan koreksi oleh Kepegawaian.
-     *
-     * @param  iterable<PresensiBulanan>  $presensiList
-     * @return array<int, array<string, array{pengaduan?: string, pengaduan_id?: int, dikoreksi?: bool, tanpa_jam_pulang?: bool}>>
-     */
     public function penandaHarian(iterable $presensiList): array
     {
         $baris = collect($presensiList);
@@ -75,7 +49,6 @@ class PresensiHarianService
             $penanda[$presensi->id] = [];
             $idPerKunci[$presensi->presensi_report_id.'|'.$presensi->NIP] = $presensi->id;
 
-            // Tidak absen pulang (jam OUT kosong) → perlu tindakan Kepegawaian
             $periode = (string) ($periodeReport[$presensi->presensi_report_id] ?? '');
             if (preg_match('/^\d{4}-\d{2}$/', $periode)) {
                 foreach ((array) ($presensi->daily_cells ?? []) as $kunci => $sel) {
@@ -117,9 +90,6 @@ class PresensiHarianService
         return $penanda;
     }
 
-    /**
-     * Bulan absensi yang direkap = periode rekap itu sendiri.
-     */
     public function bulanAbsensi(PresensiReport $report): Carbon
     {
         return Carbon::createFromFormat('Y-m-d', $report->periode.'-01')->startOfMonth();
@@ -132,11 +102,6 @@ class PresensiHarianService
         return strtolower((string) $jenis) !== 'dosen';
     }
 
-    /**
-     * Status sel pada tanggal tertentu, mis. ['kode' => 'A', 'label' => 'Alpa (Tanpa Keterangan)', 'sel' => 'A'].
-     *
-     * @return array{kode: string, label: string, sel: string}
-     */
     public function statusPadaTanggal(PresensiBulanan $presensi, Carbon $tanggal): array
     {
         $sel = (string) (($presensi->daily_cells ?? [])[$this->kunciTanggal($presensi, $tanggal)] ?? '');
@@ -149,9 +114,6 @@ class PresensiHarianService
         ];
     }
 
-    /**
-     * Pastikan tanggal berada di bulan absensi rekap dan merupakan hari kerja (Senin–Jumat).
-     */
     public function validasiTanggal(PresensiReport $report, Carbon $tanggal, string $field = 'tanggal'): void
     {
         $bulan = $this->bulanAbsensi($report);
@@ -168,9 +130,6 @@ class PresensiHarianService
         }
     }
 
-    /**
-     * Rekap yang sudah diajukan ke / disetujui PJ Unit, atau periodenya terkunci, tidak boleh diubah.
-     */
     public function pastikanDapatDiubah(PresensiReport $report): void
     {
         if (in_array($report->status_approval, ['menunggu_approval', 'diajukan'], true)) {
@@ -188,11 +147,6 @@ class PresensiHarianService
         }
     }
 
-    /**
-     * Ubah status satu tanggal lalu hitung ulang ringkasan rekap pegawai tersebut.
-     *
-     * @return array{sebelum: array<string, mixed>, sesudah: array<string, mixed>}
-     */
     public function ubahSel(
         PresensiBulanan $presensi,
         Carbon $tanggal,
@@ -223,8 +177,6 @@ class PresensiHarianService
 
         DB::transaction(function () use ($presensi, $report, $kunci, $selBaru, $isTendik, $tanggal, $statusLama, $status, $alasan) {
             $cells = $presensi->daily_cells ?? [];
-            // Rekap Presensi V2 (sel berisi jam masuk saja, mis. "06:43") memakai kolom lembur dari berkas;
-            // berkas matriks IN/OUT menghitung ulang lembur dari jam OUT.
             $lemburDariJamOut = ! collect($cells)->contains(fn ($sel) => preg_match('/^\s*\d{1,2}:\d{2}\s*$/', (string) $sel) === 1);
             $cells[$kunci] = $selBaru;
 
@@ -235,7 +187,6 @@ class PresensiHarianService
                 $isTendik,
             );
 
-            // Sama seperti impor: hari kerja yang tidak tercatat dianggap hadir
             if (! $summary['is_complete']) {
                 $sisa = $summary['hari_kerja'] - ($summary['hadir'] + $summary['tidak_hadir'] + $summary['cuti'] + $summary['izin'] + $summary['sakit'] + $summary['off']);
                 if ($sisa > 0) {
@@ -295,9 +246,6 @@ class PresensiHarianService
         return ['sebelum' => $sebelum, 'sesudah' => $sesudah];
     }
 
-    /**
-     * Kunci sel tanggal di daily_cells ("08 nov"); memakai kunci yang sudah ada bila tersedia.
-     */
     public function kunciTanggal(PresensiBulanan $presensi, Carbon $tanggal): string
     {
         $hari = $tanggal->format('d');
@@ -324,9 +272,6 @@ class PresensiHarianService
         return $status;
     }
 
-    /**
-     * @return array<string, float|int>
-     */
     private function ringkasan(PresensiBulanan $p): array
     {
         return [

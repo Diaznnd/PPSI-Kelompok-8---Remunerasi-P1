@@ -95,7 +95,6 @@ type Props = {
   unitNama?: string
   locked?: boolean
   onSaveKoreksi?: (nip: string, draft: Presensi) => Promise<void>
-  /** Sumber unduhan Excel rekap format lama; bawaan endpoint Bendahara (PJ Unit memakai endpoint miliknya). */
   unduhRekapExcel?: (periodeKode: string) => Promise<Blob>
 }
 
@@ -330,7 +329,6 @@ export function HasilPerhitunganView({
   return (
     <>
       <div className="space-y-6">
-        {/* 4 Ringkasan Kartu Utama (Hanya sampai Bruto) */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {kartu.map(([l, v, sub], idx) => (
             <Panel
@@ -356,7 +354,6 @@ export function HasilPerhitunganView({
           ))}
         </div>
 
-        {/* Peringatan Kepatuhan */}
         <div className="grid gap-3 sm:grid-cols-3">
           {[
             [AlertTriangle, ringkasanApi.fisik50 || rows.filter((r) => r.h.remNol).length, "Ketidakhadiran fisik > 50% hari kerja (P1 Rp 0)", "text-amber-600 dark:text-amber-400"],
@@ -379,7 +376,6 @@ export function HasilPerhitunganView({
         </div>
 
         <Panel className="space-y-4 p-4 sm:p-5">
-          {/* Header Bar Kontrol */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
             <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium select-none">
               <button
@@ -428,7 +424,6 @@ export function HasilPerhitunganView({
             </div>
           </div>
 
-          {/* Filter & Pencarian */}
           <div className="flex flex-wrap gap-3">
             <div className="min-w-60 flex-1 space-y-1">
               <p className="text-xs font-medium text-muted-foreground">Pencarian Pegawai</p>
@@ -474,7 +469,6 @@ export function HasilPerhitunganView({
             </div>
           </div>
 
-          {/* Tabel Pratinjau (Hanya sampai Jumlah Bruto) */}
           <div className="overflow-x-auto rounded-lg border bg-background">
             {!lengkap ? (
               <table className="w-full min-w-max text-xs [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
@@ -606,7 +600,6 @@ export function HasilPerhitunganView({
                       </tr>
                     )
                   })}
-                  {/* Baris Total */}
                   <tr className="border-t bg-muted/40 font-bold">
                     <td className="px-3 py-3" colSpan={6}>
                       TOTAL KESELURUHAN ({totalPegawai} Pegawai)
@@ -623,7 +616,6 @@ export function HasilPerhitunganView({
                 </tbody>
               </table>
             ) : (
-              /* TABEL REKAP LENGKAP FORM.XLSX UPT (Hanya sampai Jumlah Bruto) */
               <table className="w-full min-w-max text-[11px] [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
                 <thead className="bg-muted/70 text-left text-muted-foreground">
                   <tr>
@@ -759,7 +751,6 @@ export function HasilPerhitunganView({
         </Panel>
       </div>
 
-      {/* Sheet Rincian Perhitungan Pegawai (Hanya sampai Bruto) */}
       <Sheet open={!!pRincian} onOpenChange={(o) => !o && setRincian(null)}>
         <SheetContent className="overflow-y-auto sm:max-w-3xl!">
           {pRincian && hRincian && (
@@ -894,7 +885,6 @@ export function HasilPerhitunganView({
         </SheetContent>
       </Sheet>
 
-      {/* Koreksi data presensi sumber dinonaktifkan: wewenang Kepegawaian */}
     </>
   )
 }

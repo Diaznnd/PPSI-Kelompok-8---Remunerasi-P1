@@ -38,44 +38,31 @@ class Akun extends Authenticatable
         ];
     }
 
-    /**
-     * Relasi ke role_unit (daftar peran dan unit kerja yang dimiliki akun)
-     */
     public function roleUnits(): HasMany
     {
         return $this->hasMany(RoleUnit::class, 'role_id');
     }
 
-    /**
-     * Cek apakah akun memiliki peran tertentu (baik dari kolom peran langsung maupun tabel role_unit)
-     */
     public function hasRole(string $roleName): bool
     {
         $roleName = strtolower(trim($roleName));
 
-        // Cek peran utama akun
         $currentPeran = is_object($this->peran) ? $this->peran->value : (string) $this->peran;
         if (strtolower($currentPeran) === $roleName) {
             return true;
         }
 
-        // Jika memiliki NIP, otomatis juga merupakan pegawai
         if ($roleName === 'pegawai' && !empty($this->NIP)) {
             return true;
         }
 
-        // Cek tabel role_unit
         return $this->roleUnits()->where('aktif', true)->where('peran', $roleName)->exists();
     }
 
-    /**
-     * Dapatkan semua peran aktif akun beserta unit kerjanya
-     */
     public function getDaftarPeranAttribute(): array
     {
         $roles = [];
 
-        // Peran default/utama
         $currentPeran = is_object($this->peran) ? $this->peran->value : (string) $this->peran;
         if (!empty($currentPeran)) {
             $roles[$currentPeran] = [
@@ -85,7 +72,6 @@ class Akun extends Authenticatable
             ];
         }
 
-        // Jika ada NIP, selalu sertakan peran 'pegawai'
         if (!empty($this->NIP)) {
             $roles['pegawai'] = [
                 'peran' => 'pegawai',
@@ -94,7 +80,6 @@ class Akun extends Authenticatable
             ];
         }
 
-        // Ambil dari role_unit
         $assigned = $this->roleUnits()->with('unitKerja')->where('aktif', true)->get();
         foreach ($assigned as $ru) {
             $roles[$ru->peran . '_' . ($ru->unit_id ?? 'all')] = [
@@ -107,49 +92,31 @@ class Akun extends Authenticatable
         return array_values($roles);
     }
 
-    /**
-     * Relasi ke biodata Pegawai berdasarkan NIP
-     */
     public function pegawai(): BelongsTo
     {
         return $this->belongsTo(Pegawai::class, 'NIP', 'NIP');
     }
 
-    /**
-     * Relasi many-to-many ke Unit Kerja (via role_unit)
-     */
     public function unitKerja(): BelongsToMany
     {
         return $this->belongsToMany(UnitKerja::class, 'role_unit', 'role_id', 'unit_id');
     }
 
-    /**
-     * Notifikasi milik akun ini
-     */
     public function notifikasi(): HasMany
     {
         return $this->hasMany(Notifikasi::class, 'akun_id');
     }
 
-    /**
-     * Dokumen pendukung yang diunggah akun ini
-     */
     public function dokumenPendukung(): HasMany
     {
         return $this->hasMany(DokumenPendukung::class, 'akun_id');
     }
 
-    /**
-     * Usulan jabatan yang diajukan oleh/untuk akun ini
-     */
     public function usulanJabatan(): HasMany
     {
         return $this->hasMany(UsulanJabatan::class, 'akun_id');
     }
 
-    /**
-     * Catatan hukuman disiplin terkait akun ini
-     */
     public function hukumanDisiplin(): HasMany
     {
         return $this->hasMany(HukumanDisiplin::class, 'akun_id');

@@ -207,7 +207,6 @@ class UsulanJabatanController extends Controller
             'catatan_verifikator' => $u->catatan_pj ?? $u->catatan_verifikator,
             'catatanKembali' => $u->catatan_pj ?? $u->catatan_verifikator,
             'diajukan_at' => $u->diajukan_at?->format('Y-m-d H:i:s'),
-            // Pelaku keputusan PJ Unit (setuju/tolak) untuk keterangan status "oleh siapa & kapan".
             'diputuskan_oleh' => $u->approvedByPj?->pegawai?->nama ?? $u->rejectedByPj?->pegawai?->nama,
             'diputuskan_at' => ($u->approved_by_pj_at ?? $u->rejected_by_pj_at)?->format('Y-m-d H:i:s'),
             'sk' => $skNama,
@@ -232,9 +231,6 @@ class UsulanJabatanController extends Controller
         ];
     }
 
-    /**
-     * Dapatkan dashboard stats untuk beranda kepegawaian
-     */
     public function dashboard(Request $request): JsonResponse
     {
         $roleUnit = $this->getKepegawaianRoleUnit($request);
@@ -262,14 +258,12 @@ class UsulanJabatanController extends Controller
         $usulanDisetujui = (clone $usulanQuery)->whereIn('status', ['disetujui_verifikator', 'diverifikasi', 'terverifikasi'])->count();
         $usulanDitetapkan = (clone $usulanQuery)->where('status', 'ditetapkan')->count();
 
-        // Pengaduan menunggu diagnosis di unit
         $pengaduanQuery = Pengaduan::query();
         if ($unitId) {
             $pengaduanQuery->where('unit_id', $unitId);
         }
         $pengaduanMenunggu = $pengaduanQuery->whereIn('status', ['Diajukan', 'diajukan', 'Menunggu', 'menunggu'])->count();
 
-        // Hukuman disiplin aktif di unit
         $hariIni = now()->format('Y-m-d');
         $hukumanQuery = HukumanDisiplin::query();
         if ($unitId) {
@@ -282,7 +276,6 @@ class UsulanJabatanController extends Controller
             ->berlakuPada($hariIni)
             ->count();
 
-        // Rekap presensi terkini & status approval
         $presensiTerkini = PresensiReport::where('unit_id', $unitId)
             ->latest('id')
             ->first();
@@ -313,16 +306,12 @@ class UsulanJabatanController extends Controller
         ]);
     }
 
-    /**
-     * FR-04 (L5): Daftar usulan perubahan jabatan/grade
-     */
     public function index(Request $request): JsonResponse
     {
         $roleUnit = $this->getKepegawaianRoleUnit($request);
         $unitId = $roleUnit?->unit_id ?? $request->user()?->pegawai?->unit_id;
 
         $query = UsulanJabatan::with(['pegawai', 'jabatan.grade', 'jabatanLama.grade', 'unitKerja', 'unitBaru', 'dokumen', 'dokumenSpmt', 'approvedByPj.pegawai', 'rejectedByPj.pegawai'])
-            // Pengajuan pegawai yang belum diteruskan punya antrean sendiri (Pengajuan Kenaikan Grade).
             ->whereNotIn('status', UsulanJabatan::STATUS_TAHAP_KEPEGAWAIAN)
             ->where(function ($q) {
                 $q->whereNull('jenis_perubahan')
@@ -382,9 +371,6 @@ class UsulanJabatanController extends Controller
         ]);
     }
 
-    /**
-     * FR-04 & FR-05 (L5 & L6): Detail satu usulan jabatan beserta dokumen dan riwayat jabatan resmi pegawai
-     */
     public function show(Request $request, string $id): JsonResponse
     {
         $roleUnit = $this->getKepegawaianRoleUnit($request);
@@ -401,7 +387,6 @@ class UsulanJabatanController extends Controller
         $formatted = $this->formatUsulan($usulan);
         $pegawai = $usulan->pegawai;
 
-        // Ambil seluruh riwayat jabatan resmi pegawai (FR-31: riwayat sebelumnya tidak ditimpa)
         $riwayatResmi = UsulanJabatan::with('jabatan.grade')
             ->where('NIP', $usulan->NIP)
             ->whereIn('status', ['ditetapkan', 'diverifikasi'])
@@ -435,9 +420,6 @@ class UsulanJabatanController extends Controller
         return response()->json($formatted);
     }
 
-    /**
-     * Validasi berkas PDF maks 5 MB (FR-05 & NFR-11 - L6)
-     */
     protected function validatePdfUpload(Request $request, string $fieldName): ?JsonResponse
     {
         if ($request->hasFile($fieldName)) {
@@ -468,23 +450,18 @@ class UsulanJabatanController extends Controller
         return null;
     }
 
-    /**
-     * FR-04 & FR-05 & NFR-11 (L5 & L6): Buat usulan perubahan jabatan/grade baru beserta unggah SK/SPMT PDF maks 5 MB
-     */
     public function store(Request $request): JsonResponse
     {
         $user = $request->user();
         $roleUnit = $this->getKepegawaianRoleUnit($request);
         $unitId = $roleUnit?->unit_id ?? $user?->pegawai?->unit_id;
 
-        // Validasi eksplisit berkas PDF maks 5 MB (L6: FR-05 & NFR-11)
         foreach (['dokumen_sk', 'dokumen_spmt', 'file_sk', 'file_spmt'] as $fileField) {
             if ($errResponse = $this->validatePdfUpload($request, $fileField)) {
                 return $errResponse;
             }
         }
 
-        // Validasi nama file string jika dikirim tanpa binary upload
         foreach (['sk', 'spmt'] as $strField) {
             if ($request->filled($strField) && is_string($request->input($strField))) {
                 $val = trim($request->input($strField));
@@ -511,8 +488,6 @@ class UsulanJabatanController extends Controller
             default => $jenisRaw,
         };
 
-        // Resolusi jabatan_id dari master data UPT Remunerasi (FR-04 & FR-30)
-        // Penentuan grade dilakukan otomatis oleh sistem berdasarkan master Jabatan -> Grade
         $jabatanId = $request->input('jabatan_id');
         if (! $jabatanId && ($request->filled('jabatan_baru') || $request->filled('jabatanBaru'))) {
             $namaJabatan = trim((string) ($request->input('jabatan_baru') ?? $request->input('jabatanBaru')));
@@ -575,7 +550,6 @@ class UsulanJabatanController extends Controller
             ], 422);
         }
 
-        // Cek apakah pegawai masih memiliki usulan yang sedang berjalan (belum ditetapkan)
         $usulanMenggantung = UsulanJabatan::where('NIP', $pegawai->NIP)
             ->whereIn('status', ['diajukan', 'diajukan_pegawai', 'menunggu_pj', 'disetujui_pj', 'menunggu_kepegawaian_tujuan'])
             ->exists();
@@ -613,7 +587,6 @@ class UsulanJabatanController extends Controller
             ], 422);
         }
 
-        // Cari jabatan resmi saat ini sebagai jabatan_lama_id dan pastikan ada perubahan (jabatan/grade atau unit tujuan)
         $usulanResmiTerakhir = UsulanJabatan::where('NIP', $pegawai->NIP)
             ->whereIn('status', ['ditetapkan', 'diverifikasi'])
             ->orderByDesc('tanggal_berlaku')
@@ -630,9 +603,7 @@ class UsulanJabatanController extends Controller
             ], 422);
         }
 
-        /** @var JsonResponse $response */
         $response = DB::transaction(function () use ($validated, $pegawai, $user, $request, $usulanResmiTerakhir): JsonResponse {
-            // Simpan dokumen SK
             $dokumenSkId = null;
             $skFile = $request->file('dokumen_sk') ?? $request->file('file_sk');
             if ($skFile) {
@@ -661,7 +632,6 @@ class UsulanJabatanController extends Controller
                 $dokumenSkId = $dokumenSk->id;
             }
 
-            // Simpan dokumen SPMT
             $dokumenSpmtId = null;
             $spmtFile = $request->file('dokumen_spmt') ?? $request->file('file_spmt');
             if ($spmtFile) {
@@ -705,7 +675,6 @@ class UsulanJabatanController extends Controller
 
             $unitBaruId = ! empty($validated['unit_baru_id']) ? (int) $validated['unit_baru_id'] : null;
 
-            // FR-04: Usulan tersimpan dengan status 'menunggu_pj' menunggu approval PJ Unit
             $tanggalBerlakuCarbon = Carbon::parse($validated['tanggal_berlaku']);
             $effectiveUnitIdFinal = $this->usulanService->tentukanEffectiveUnit(
                 $pegawai->unit_id,
@@ -755,7 +724,6 @@ class UsulanJabatanController extends Controller
                 'dicatat_at' => now(),
             ]);
 
-            // Kirim notifikasi ke PJ Unit
             $this->usulanService->kirimNotifikasiKepadaPj($usulan);
 
             return response()->json([
@@ -767,9 +735,6 @@ class UsulanJabatanController extends Controller
         return $response;
     }
 
-    /**
-     * FR-04 & FR-05 (L5 & L6): Perbaiki dan ajukan ulang usulan jabatan (hanya jika status diajukan atau dikembalikan)
-     */
     public function update(Request $request, string $id): JsonResponse
     {
         $user = $request->user();
@@ -824,7 +789,6 @@ class UsulanJabatanController extends Controller
             'dokumen_spmt' => ['nullable', 'file', 'mimes:pdf', 'max:5120'],
         ]);
 
-        /** @var JsonResponse $response */
         $response = DB::transaction(function () use ($validated, $usulan, $user, $request): JsonResponse {
             $statusLama = $usulan->status;
 
@@ -871,7 +835,6 @@ class UsulanJabatanController extends Controller
                 $usulan->tanggal_berlaku = $validated['tanggal_berlaku'];
             }
             if ($usulan->unit_baru_id && $usulan->tanggal_berlaku) {
-                // Pasal 16 ayat (4): tanggal 1-15 -> P1 bulan berjalan di unit baru; 16-31 -> masih unit lama
                 $usulan->effective_unit_id = $this->usulanService->tentukanEffectiveUnit(
                     $usulan->unit_id,
                     $usulan->unit_baru_id,
@@ -944,9 +907,6 @@ class UsulanJabatanController extends Controller
         return $response;
     }
 
-    /**
-     * FR-05 & NFR-11 (L6): Unggah dokumen pendukung SK atau SPMT (PDF maks. 5 MB) pada usulan jabatan
-     */
     public function uploadDokumen(Request $request, string $id): JsonResponse
     {
         $user = $request->user();
@@ -961,7 +921,6 @@ class UsulanJabatanController extends Controller
             ], 403);
         }
 
-        // Cek file yang dikirim (bisa 'file', 'dokumen_sk', atau 'dokumen_spmt')
         $fileKey = $request->hasFile('file') ? 'file' : ($request->hasFile('dokumen_spmt') ? 'dokumen_spmt' : 'dokumen_sk');
         if (! $request->hasFile($fileKey)) {
             return response()->json([
@@ -1028,9 +987,6 @@ class UsulanJabatanController extends Controller
         ], 201);
     }
 
-    /**
-     * FR-05 (L6): Lihat atau unduh kembali dokumen pendukung SK/SPMT (PDF)
-     */
     public function downloadDokumen(Request $request, int $dokumenId)
     {
         $dokumen = DokumenPendukung::findOrFail($dokumenId);
@@ -1043,7 +999,6 @@ class UsulanJabatanController extends Controller
             );
         }
 
-        // Jika dokumen berasal dari seeder (belum ada file fisik di disk), buat PDF valid on-the-fly
         $namaFile = $dokumen->nama_file ?: "Dokumen_{$dokumen->id}.pdf";
         $judul = $dokumen->jenis_dokumen ?? $dokumen->jenis ?? 'SK / SPMT Jabatan';
         $pdfContent = "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
@@ -1060,9 +1015,6 @@ class UsulanJabatanController extends Controller
         ]);
     }
 
-    /**
-     * Hapus usulan (hanya jika status masih diajukan atau dikembalikan)
-     */
     public function destroy(Request $request, string $id): JsonResponse
     {
         $user = $request->user();
@@ -1084,7 +1036,6 @@ class UsulanJabatanController extends Controller
             ], 422);
         }
 
-        /** @var JsonResponse $response */
         $response = DB::transaction(function () use ($usulan): JsonResponse {
             foreach ([$usulan->dokumen_id, $usulan->dokumen_spmt_id] as $dokId) {
                 if ($dokId) {
@@ -1106,9 +1057,6 @@ class UsulanJabatanController extends Controller
         return $response;
     }
 
-    /**
-     * FR-04 & FR-30: Daftar master jabatan dan grade yang dikelola UPT Remunerasi
-     */
     public function listJabatan(Request $request): JsonResponse
     {
         $jabatanList = Jabatan::with('grade')
@@ -1150,9 +1098,6 @@ class UsulanJabatanController extends Controller
         ]);
     }
 
-    /**
-     * Kepegawaian Unit Tujuan menyetujui mutasi masuk -> tetapkan ke data master pegawai
-     */
     public function terimaMutasi(Request $request, string $id): JsonResponse
     {
         $roleUnit = $this->getKepegawaianRoleUnit($request);
@@ -1178,9 +1123,6 @@ class UsulanJabatanController extends Controller
         ]);
     }
 
-    /**
-     * Kepegawaian Unit Tujuan menolak mutasi masuk
-     */
     public function tolakMutasi(Request $request, string $id): JsonResponse
     {
         $roleUnit = $this->getKepegawaianRoleUnit($request);

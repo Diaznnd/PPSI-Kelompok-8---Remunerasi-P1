@@ -32,9 +32,6 @@ class ApprovalPresensiController extends Controller
         return [$user, $pegawai, $unitId ? (int) $unitId : null];
     }
 
-    /**
-     * Get list of attendance reports waiting for approval by this unit head
-     */
     public function index(Request $request): JsonResponse
     {
         [, $pegawai, $unitId] = $this->resolvePjUnitAndPegawai($request);
@@ -60,12 +57,10 @@ class ApprovalPresensiController extends Controller
             ->where('status', 'valid')
             ->whereIn('status_approval', ['menunggu_approval', 'disetujui', 'ditolak']);
 
-        // Filter by approval status
         if ($request->filled('status_approval') && $request->status_approval !== 'semua') {
             $query->where('status_approval', $request->status_approval);
         }
 
-        // Filter by period
         if ($request->filled('periode') && $request->periode !== 'semua') {
             $query->where('periode', $request->periode);
         }
@@ -107,9 +102,6 @@ class ApprovalPresensiController extends Controller
         ]);
     }
 
-    /**
-     * Get detail of a specific attendance report
-     */
     public function show(Request $request, $id): JsonResponse
     {
         [, $pegawai, $unitId] = $this->resolvePjUnitAndPegawai($request);
@@ -121,7 +113,6 @@ class ApprovalPresensiController extends Controller
         $report = PresensiReport::with(['unitKerja', 'pegawai', 'approver', 'presensiBulanan.pegawai'])
             ->findOrFail($id);
 
-        // Check if user is penanggung jawab of this unit
         if ((int) $report->unit_id !== $unitId) {
             return response()->json(['message' => 'Anda tidak berwenang melihat laporan ini'], 403);
         }
@@ -207,9 +198,6 @@ class ApprovalPresensiController extends Controller
         ]);
     }
 
-    /**
-     * Approve attendance report
-     */
     public function approve(Request $request, $id): JsonResponse
     {
         $request->validate([
@@ -224,12 +212,10 @@ class ApprovalPresensiController extends Controller
 
         $report = PresensiReport::findOrFail($id);
 
-        // Check if user is penanggung jawab of this unit
         if ((int) $report->unit_id !== $unitId) {
             return response()->json(['message' => 'Anda tidak berwenang menyetujui laporan ini'], 403);
         }
 
-        // Check if can be approved
         if (! $report->canBeApproved()) {
             return response()->json([
                 'message' => 'Laporan ini tidak dapat disetujui. Status saat ini: '.$report->status_approval,
@@ -246,7 +232,6 @@ class ApprovalPresensiController extends Controller
                 'siap_perhitungan' => true,
             ]);
 
-            // Log audit
             AuditLog::create([
                 'NIP' => $pegawai->NIP,
                 'unit_id' => $pegawai->unit_id,
@@ -290,9 +275,6 @@ class ApprovalPresensiController extends Controller
         }
     }
 
-    /**
-     * Reject attendance report
-     */
     public function reject(Request $request, $id): JsonResponse
     {
         $request->validate([
@@ -307,12 +289,10 @@ class ApprovalPresensiController extends Controller
 
         $report = PresensiReport::findOrFail($id);
 
-        // Check if user is penanggung jawab of this unit
         if ((int) $report->unit_id !== $unitId) {
             return response()->json(['message' => 'Anda tidak berwenang menolak laporan ini'], 403);
         }
 
-        // Check if can be rejected
         if (! $report->canBeApproved()) {
             return response()->json([
                 'message' => 'Laporan ini tidak dapat ditolak. Status saat ini: '.$report->status_approval,
@@ -329,7 +309,6 @@ class ApprovalPresensiController extends Controller
                 'siap_perhitungan' => false,
             ]);
 
-            // Log audit
             AuditLog::create([
                 'NIP' => $pegawai->NIP,
                 'unit_id' => $pegawai->unit_id,

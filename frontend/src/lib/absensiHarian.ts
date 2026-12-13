@@ -1,6 +1,3 @@
-/**
- * Helper absensi harian — selaras dengan backend (PresensiHarianService & DailyAttendanceParser).
- */
 
 export const STATUS_HARIAN: { kode: string; label: string }[] = [
   { kode: "H", label: "Hadir" },
@@ -13,13 +10,10 @@ export const STATUS_HARIAN: { kode: string; label: string }[] = [
   { kode: "OFF", label: "Libur" },
 ]
 
-/** Status yang wajib disertai lampiran bukti (selaras PresensiHarianService::WAJIB_LAMPIRAN). */
 export const WAJIB_LAMPIRAN = ["H", "TL", "DL", "S", "C", "I"]
 
-/** Status yang klaim jam masuk/pulangnya wajib diisi Tendik (selaras PresensiHarianService::WAJIB_JAM_TENDIK). */
 export const WAJIB_JAM_TENDIK = ["H", "TL"]
 
-/** Jenis bukti yang diharapkan untuk setiap status yang diajukan. */
 export function buktiPengaduan(kode: string, isDosen: boolean): string {
   switch (kode) {
     case "H":
@@ -43,15 +37,10 @@ export function buktiPengaduan(kode: string, isDosen: boolean): string {
 export const labelStatusHarian = (kode: string) =>
   STATUS_HARIAN.find((s) => s.kode === (kode === "TD" ? "A" : kode))?.label ?? (kode ? kode : "Tidak tercatat")
 
-/**
- * Teks sel harian untuk ditampilkan: kode lama "TD" (Tidak Datang) ditampilkan sebagai "A" (Alpa)
- * karena keduanya bermakna sama dan dihitung sama.
- */
 export const tampilSel = (raw?: string | null): string => String(raw ?? "").replace(/\bTD\b/g, "A")
 
 const BULAN = ["jan", "feb", "mar", "apr", "mei", "jun", "jul", "agu", "sep", "okt", "nov", "des"]
 
-/** Kode status dari isi sel harian, mis. "WFH H" → "H", "H\nIN 07:30\nOUT 16:00" → "H". Kode lama TD dibaca sebagai A. */
 export function parseStatusSel(raw?: string | null): string {
   const v = String(raw ?? "").trim()
   if (!v || v === "-") return ""
@@ -68,7 +57,6 @@ export function parseStatusSel(raw?: string | null): string {
   return awal[1] === "TD" ? "A" : awal[1]
 }
 
-/** Jam IN/OUT dari sel Tendik. */
 export function jamSel(raw?: string | null): { masuk: string; pulang: string } {
   const v = String(raw ?? "")
   const masuk = v.match(/IN\s+(\d{1,2}:\d{2})/i)?.[1] ?? (v.trim().match(/^(\d{1,2}:\d{2})$/)?.[1] ?? "")
@@ -76,7 +64,6 @@ export function jamSel(raw?: string | null): { masuk: string; pulang: string } {
   return { masuk: masuk.padStart(5, "0"), pulang: pulang ? pulang.padStart(5, "0") : "" }
 }
 
-/** Ambil isi sel untuk tanggal (YYYY-MM-DD) dari daily_cells berkunci "08 nov". */
 export function selPadaTanggal(cells: Record<string, string> | null | undefined, tanggal: string): string {
   if (!cells) return ""
   const hari = tanggal.slice(8, 10)
@@ -84,12 +71,10 @@ export function selPadaTanggal(cells: Record<string, string> | null | undefined,
   return kunci ? cells[kunci] : ""
 }
 
-/** Tanggal (YYYY-MM-DD) dari kunci sel "08 nov" pada bulan absensi "YYYY-MM". */
 export function tanggalDariKunci(kunci: string, bulanAbsensi: string): string {
   return `${bulanAbsensi}-${kunci.slice(0, 2)}`
 }
 
-/** Daftar hari kerja (Senin–Jumat) pada bulan absensi "YYYY-MM". */
 export function hariKerjaBulan(bulanAbsensi: string): { tanggal: string; label: string }[] {
   const [th, bl] = bulanAbsensi.split("-").map(Number)
   if (!th || !bl) return []
@@ -106,7 +91,6 @@ export function hariKerjaBulan(bulanAbsensi: string): { tanggal: string; label: 
   return hasil
 }
 
-/** Bulan absensi "YYYY-MM" dari kunci sel pertama ("01 nov") + tahun periode pencairan. */
 export function bulanDariKunci(kunci: string, periodeKode: string): string {
   const idx = BULAN.indexOf(kunci.slice(3, 6).toLowerCase())
   const [th, bl] = periodeKode.split("-").map(Number)
@@ -115,28 +99,24 @@ export function bulanDariKunci(kunci: string, periodeKode: string): string {
   return `${tahun}-${String(idx + 1).padStart(2, "0")}`
 }
 
-/** Jam IN/OUT yang benar-benar tercatat (format HH:MM), string kosong bila tidak ada. */
 export function jamTercatat(raw?: string | null): { masuk: string; pulang: string } {
   const { masuk, pulang } = jamSel(raw)
   const bersih = (j: string) => (/^\d{2}:\d{2}$/.test(j) ? j : "")
   return { masuk: bersih(masuk), pulang: bersih(pulang) }
 }
 
-/** Label tanggal panjang Indonesia dari "YYYY-MM-DD", mis. "Senin, 2 November 2026". */
 export function labelTanggalPanjang(tanggal: string): string {
   const [th, bl, tg] = tanggal.split("-").map(Number)
   if (!th || !bl || !tg) return tanggal
   return new Date(th, bl - 1, tg).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
 }
 
-/** Label bulan dari "YYYY-MM", mis. "November 2026". */
 export function labelBulanAbsensi(bulanAbsensi: string): string {
   const [th, bl] = bulanAbsensi.split("-").map(Number)
   if (!th || !bl) return bulanAbsensi
   return new Date(th, bl - 1, 1).toLocaleDateString("id-ID", { month: "long", year: "numeric" })
 }
 
-/** Kolom rekap harian yang ditampilkan ke PJ. TD (Tidak Datang) digabung ke A. */
 export const KOLOM_REKAP_HARIAN = ["H", "DL", "TL", "C", "I", "S", "A", "Libur"] as const
 export type KolomRekapHarian = (typeof KOLOM_REKAP_HARIAN)[number]
 export type RekapHarian = Record<KolomRekapHarian, number>
@@ -146,10 +126,6 @@ const menit = (jam: string) => {
   return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null
 }
 
-/**
- * Terlambat (TL) menurut aturan yang sama dengan DailyAttendanceParser (Tendik):
- * masuk setelah 07:30 dan tidak diganti pada hari yang sama (≤ 60 menit dengan pulang ≥ 16:00 + keterlambatan).
- */
 function terlambatTendik(raw: string): boolean {
   const { masuk, pulang } = jamTercatat(raw)
   const mIn = masuk ? menit(masuk) : null
@@ -160,10 +136,6 @@ function terlambatTendik(raw: string): boolean {
   return !(telat <= 60 && mOut !== null && mOut >= 16 * 60 + telat)
 }
 
-/**
- * Rekap harian satu pegawai dari sel absensi sebulan (kunci "08 nov").
- * Sabtu/Minggu dan sel OFF/Libur dihitung Libur; TD dan A dihitung A.
- */
 export function hitungRekapHarian(
   cells: Record<string, string> | null | undefined,
   bulanAbsensi: string,
@@ -201,10 +173,6 @@ export function hitungRekapHarian(
   return rekap
 }
 
-/**
- * Simbol satu sel harian tanpa jam IN/OUT maupun keterangan WFO/WFH:
- * H, DL, TL, C, I, S, A (TD dihitung A), Libur, atau "-" bila tidak tercatat.
- */
 export function simbolSel(raw: string | null | undefined, isTendik: boolean): string {
   const kode = parseStatusSel(raw)
   if (kode === "OFF") return "Libur"

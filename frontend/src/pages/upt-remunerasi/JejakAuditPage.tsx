@@ -23,7 +23,6 @@ import type { JejakAuditItem } from "@/types/upt"
 import { Badge } from "@/components/ui/badge"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 
-/** Warna badge berdasarkan jenis tindakan pada teks aksi asli */
 function aksiBadgeStyle(aksi: string): string {
   const a = aksi.toLowerCase()
   if (/(mengembalikan|menolak|batalkan|nonaktifkan|pencabutan|kunci periode)/.test(a))
@@ -66,7 +65,6 @@ export default function JejakAuditUPTPage() {
       setLoading(true)
       const res = await uptRemunerasiService.getAuditLogs()
       
-      // Map API response to component format
       const mapped: JejakAuditItem[] = (res.data || []).map((item: any) => ({
         id: item.id.toString(),
         waktu: item.waktu || item.created_at || "-",
@@ -85,7 +83,6 @@ export default function JejakAuditUPTPage() {
     } catch (error: any) {
       console.error("Error loading audit logs:", error)
       toast.error("Gagal memuat jejak audit")
-      // Fallback to empty data
       setAuditData([])
     } finally {
       setLoading(false)

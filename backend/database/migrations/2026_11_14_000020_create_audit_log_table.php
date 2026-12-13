@@ -10,11 +10,11 @@ return new class extends Migration
     {
         Schema::create('audit_log', function (Blueprint $table) {
             $table->id();
-            $table->string('NIP', 30)->nullable(); // Pelaku aksi
+            $table->string('NIP', 30)->nullable();
             $table->foreign('NIP')->references('NIP')->on('pegawai')->nullOnDelete();
             $table->foreignId('unit_id')->nullable()->constrained('unit_kerja')->nullOnDelete();
-            $table->string('aksi');               // create, update, delete, approve, dll.
-            $table->string('objek_type');         // Nama model: Pengajuan, Pegawai, dll.
+            $table->string('aksi');
+            $table->string('objek_type');
             $table->unsignedBigInteger('objek_id')->nullable();
             $table->json('nilai_sebelum')->nullable();
             $table->json('nilai_sesudah')->nullable();

@@ -15,9 +15,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AmprahController extends Controller
 {
-    /**
-     * Dapatkan unit kerja aktif milik bendahara (Isolasi Unit Kerja Ketat)
-     */
     protected function getBendaharaUnit($user): ?UnitKerja
     {
         $roleUnit = RoleUnit::where('role_id', $user->id)
@@ -32,9 +29,6 @@ class AmprahController extends Controller
         return UnitKerja::find($roleUnit->unit_id);
     }
 
-    /**
-     * Daftar dokumen amprah P1 untuk unit kerja bendahara
-     */
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -71,9 +65,6 @@ class AmprahController extends Controller
         ]);
     }
 
-    /**
-     * Detail satu dokumen amprah beserta daftar pegawai penerima
-     */
     public function show(Request $request, string $id, AmprahDokumenService $dokumen): JsonResponse
     {
         $unit = $this->getBendaharaUnit($request->user());
@@ -90,9 +81,6 @@ class AmprahController extends Controller
         return response()->json($dokumen->susunDokumen($amprah, $unit->id));
     }
 
-    /**
-     * Unduh Excel amprah (format Rekapitulasi Pengurangan, sama dengan UPT Remunerasi)
-     */
     public function excel(Request $request, string $id, AmprahDokumenService $dokumen): StreamedResponse|JsonResponse
     {
         $unit = $this->getBendaharaUnit($request->user());

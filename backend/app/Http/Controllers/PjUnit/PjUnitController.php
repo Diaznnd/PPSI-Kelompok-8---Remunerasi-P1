@@ -15,6 +15,7 @@ use App\Models\RoleUnit;
 use App\Models\UnitKerja;
 use App\Models\UsulanJabatan;
 use App\Services\AmprahDokumenService;
+use App\Services\PengaturanDokumenService;
 use App\Services\PeriodeLockService;
 use App\Services\RincianHasilPerhitungan;
 use App\Services\TunggakanPeriodeService;
@@ -28,12 +29,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PjUnitController extends Controller
 {
-    /**
-     * Dapatkan unit kerja milik Penanggung Jawab Remunerasi (Isolasi Unit Kerja Ketat)
-     */
     protected function getPjUnit(Request $request): ?UnitKerja
     {
-        /** @var Akun|null $user */
         $user = $request->user();
         if (! $user) {
             return null;
@@ -52,9 +49,6 @@ class PjUnitController extends Controller
         return UnitKerja::find($unitId);
     }
 
-    /**
-     * Konversi input periode ("Oktober 2026" atau "2026-10") menjadi kode "YYYY-MM" dan label "Bulan YYYY"
-     */
     protected function parsePeriodeWithLabel(?string $input): array
     {
         $map = [
@@ -92,9 +86,6 @@ class PjUnitController extends Controller
         return ['kode' => '2026-10', 'label' => 'Oktober 2026'];
     }
 
-    /**
-     * Beranda Penanggung Jawab Remunerasi Unit/Fakultas (Hanya Baca)
-     */
     public function dashboard(Request $request): JsonResponse
     {
         $unit = $this->getPjUnit($request);
@@ -112,7 +103,6 @@ class PjUnitController extends Controller
             ->whereIn('status', ['menunggu_pj', 'diajukan', 'dikembalikan', 'disetujui_verifikator', 'diverifikasi'])
             ->count();
 
-        // Rekap presensi yang menunggu approval PJ Unit
         $presensiMenungguApproval = PresensiReport::where('unit_id', $unit->id)
             ->where('status_approval', 'menunggu_approval')
             ->count();
@@ -192,9 +182,6 @@ class PjUnitController extends Controller
         ]);
     }
 
-    /**
-     * L7 (FR-20): Memantau Data Pegawai dan Jabatan pada unit atau fakultasnya (Hanya Baca)
-     */
     public function pegawai(Request $request): JsonResponse
     {
         $unit = $this->getPjUnit($request);
@@ -208,7 +195,6 @@ class PjUnitController extends Controller
             ->get()
             ->values()
             ->map(function ($p, $idx) {
-                // Gunakan relasi langsung jabatan_id dan grade_id dari pegawai
                 $kodeGrade = $p->grade?->kode_grade ?? 'Grade 10';
                 $gradeNum = (int) preg_replace('/\D/', '', $kodeGrade);
 
@@ -231,7 +217,6 @@ class PjUnitController extends Controller
                     'status_tugas_belajar' => $p->status_tugas_belajar ?? 'aktif',
                     'sejak' => $p->tmt ? Carbon::parse($p->tmt)->translatedFormat('j F Y') : '1 Januari 2026',
                     'aktif' => (bool) $p->aktif,
-                    // Tambahkan objek lengkap untuk frontend
                     'jabatanObj' => $p->jabatan ? [
                         'id' => $p->jabatan->id,
                         'nama_jabatan' => $p->jabatan->nama_jabatan,
@@ -245,7 +230,6 @@ class PjUnitController extends Controller
                 ];
             });
 
-        // Hitung distribusi grade dari seluruh pegawai di unit
         $distribusiGrade = [];
         foreach ([6, 7, 8, 9, 10, 11, 12, 13, 14] as $g) {
             $distribusiGrade["Grade {$g}"] = $allUnitPegawai->where('grade', $g)->count();
@@ -295,9 +279,6 @@ class PjUnitController extends Controller
         ]);
     }
 
-    /**
-     * L8 (FR-18): Memantau Status Pengajuan P1 unit secara terpusat (Hanya Baca)
-     */
     public function statusPengajuan(Request $request): JsonResponse
     {
         $unit = $this->getPjUnit($request);
@@ -322,7 +303,6 @@ class PjUnitController extends Controller
                     default => 'Amprah Bruto Terbit',
                 };
 
-                // Status yang menyebut pelakunya, mis. "Dikembalikan Verifikator", "Disahkan UPT Remunerasi".
                 $statusPelaku = match ($statusLabel) {
                     'Draft' => 'Draft Bendahara Unit',
                     'Diajukan' => 'Menunggu Verifikator',
@@ -390,9 +370,6 @@ class PjUnitController extends Controller
         ]);
     }
 
-    /**
-     * L9 (FR-19): Melihat Rekapitulasi P1 unitnya per periode secara hanya-baca
-     */
     public function rekapitulasi(Request $request): JsonResponse
     {
         $unit = $this->getPjUnit($request);
@@ -478,7 +455,6 @@ class PjUnitController extends Controller
         $totalPengurangan = (float) $rows->sum('pengurangan');
         $totalBruto = (float) $rows->sum('bruto');
 
-        // Tren bulanan 12 bulan (Jan-Des) pada tahun terpilih dari data real di database
         $namaBulanSingkat = [
             '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
             '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu',
@@ -564,14 +540,10 @@ class PjUnitController extends Controller
             'komposisi_potongan' => $komposisi,
             'daftar_pengajuan' => $daftarPengajuan,
             'data' => $rows,
-            // Rincian lengkap (format Hasil Perhitungan P1) hanya saat membuka detail satu pengajuan.
             'data_lengkap' => $pengajuanIdParam ? $hasilList->map(fn (HasilPerhitungan $h) => RincianHasilPerhitungan::baris($h))->values() : [],
         ]);
     }
 
-    /**
-     * L9 (FR-19): Ekspor CSV Rekapitulasi P1 unit yang sama persis dengan data tampilan
-     */
     public function exportRekapitulasi(Request $request): StreamedResponse
     {
         $jsonResponse = $this->rekapitulasi($request);
@@ -625,9 +597,6 @@ class PjUnitController extends Controller
         ]);
     }
 
-    /**
-     * L10 (FR-18, FR-19, FR-20, NFR-04): Tolak setiap percobaan modifikasi data oleh Penanggung Jawab (Hanya Baca)
-     */
     public function rejectWriteAction(): JsonResponse
     {
         return response()->json([
@@ -635,9 +604,6 @@ class PjUnitController extends Controller
         ], 403);
     }
 
-    /**
-     * Daftar dokumen amprah P1 untuk unit kerja Penanggung Jawab (Hanya Baca)
-     */
     public function amprahIndex(Request $request): JsonResponse
     {
         $unit = $this->getPjUnit($request);
@@ -679,9 +645,6 @@ class PjUnitController extends Controller
         ]);
     }
 
-    /**
-     * Detail satu dokumen amprah beserta daftar pegawai penerima untuk PJ Unit (Hanya Baca)
-     */
     public function amprahShow(Request $request, string $id, AmprahDokumenService $dokumen): JsonResponse
     {
         $unit = $this->getPjUnit($request);
@@ -697,9 +660,6 @@ class PjUnitController extends Controller
         return response()->json(array_merge($dokumen->susunDokumen($amprah, $unit->id), ['readonly' => true]));
     }
 
-    /**
-     * Unduh Excel amprah (format sama dengan Bendahara Unit & UPT Remunerasi)
-     */
     public function amprahExcel(Request $request, string $id, AmprahDokumenService $dokumen): StreamedResponse|JsonResponse
     {
         $unit = $this->getPjUnit($request);
@@ -723,9 +683,6 @@ class PjUnitController extends Controller
             ->first();
     }
 
-    /**
-     * Ekspor Rekapitulasi Pengurangan Remunerasi P1 (.xlsx) untuk PJ Unit
-     */
     public function eksporExcel(Request $request): StreamedResponse|JsonResponse
     {
         $unit = $this->getPjUnit($request);
@@ -754,9 +711,6 @@ class PjUnitController extends Controller
         ]);
     }
 
-    /**
-     * Susun payload Lembar Verifikasi untuk pengajuan P1 milik unit PJ Unit
-     */
     protected function buildLembarVerifikasiPayload(UnitKerja $unit, string $id): ?array
     {
         $pengajuan = PengajuanP1::with(['unitKerja', 'hasilPerhitungan.pegawai', 'riwayatStatus'])
@@ -800,11 +754,7 @@ class PjUnitController extends Controller
                 'web_email' => 'Website: www.unand.ac.id  e-mail : sekretariatrektor@unand.ac.id',
             ],
             'judul' => 'LEMBAR VERIFIKASI',
-            'pejabat' => [
-                'nama' => 'Ketua UPT Remunerasi',
-                'nip' => '-',
-                'jabatan' => 'Ketua UPT Remunerasi Universitas Andalas',
-            ],
+            'pejabat' => PengaturanDokumenService::kepalaUpt(),
             'pengajuan' => [
                 'id' => $pengajuan->id,
                 'nomor_pengajuan' => $pengajuan->nomor_pengajuan ?? ('P1-'.$pengajuan->id),
@@ -830,15 +780,12 @@ class PjUnitController extends Controller
                     : '-',
             ],
             'titimangsa' => [
-                'tempat' => 'Padang',
+                'tempat' => PengaturanDokumenService::kotaTandaTangan(),
                 'tanggal' => $tglVerif,
             ],
         ];
     }
 
-    /**
-     * Lihat Lembar Verifikasi pengajuan P1 milik unit PJ Unit (Hanya Baca)
-     */
     public function lembarVerifikasi(Request $request, string $id): JsonResponse
     {
         $unit = $this->getPjUnit($request);
@@ -858,9 +805,6 @@ class PjUnitController extends Controller
         ]);
     }
 
-    /**
-     * Unduh PDF Lembar Verifikasi pengajuan P1 milik unit PJ Unit
-     */
     public function exportLembarVerifikasiPdf(Request $request, string $id): Response|JsonResponse
     {
         $unit = $this->getPjUnit($request);

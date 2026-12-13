@@ -56,7 +56,6 @@ export default function SlipP1Page() {
   const [statusFilter, setStatusFilter] = useState("semua")
   const [search, setSearch] = useState("")
 
-  // Generate period list dynamically
   const periodeUPT = useMemo(() => buatDaftarPeriode(12), [])
 
   useEffect(() => {

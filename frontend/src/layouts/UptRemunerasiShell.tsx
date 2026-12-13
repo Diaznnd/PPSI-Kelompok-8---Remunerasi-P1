@@ -62,8 +62,6 @@ export default function UptRemunerasiShell() {
       .join("")
       .toUpperCase() || "UR"
 
-  // UPT Remunerasi adalah tim universitas (university-wide)
-  // Tidak terikat pada unit tertentu
   const user = {
     nama,
     inisial,

@@ -67,26 +67,24 @@ async function renderKopSurat(doc: jsPDF, unitKerja: string): Promise<number> {
   }
 
   const centerX = logoDataUrl ? pageWidth / 2 + 5 : pageWidth / 2
-  // Warna formal netral (hitam / abu-abu gelap)
   doc.setFont("helvetica", "bold")
   doc.setFontSize(9.5)
-  doc.setTextColor(17, 24, 39) // #111827
+  doc.setTextColor(17, 24, 39)
   doc.text("KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI", centerX, 13, { align: "center" })
 
   doc.setFontSize(13)
-  doc.setTextColor(17, 24, 39) // #111827 (netral formal, tidak hijau mencolok)
+  doc.setTextColor(17, 24, 39)
   doc.text("UNIVERSITAS ANDALAS", centerX, 18.5, { align: "center" })
 
   doc.setFontSize(9.5)
-  doc.setTextColor(31, 41, 55) // #1f2937
+  doc.setTextColor(31, 41, 55)
   doc.text(unitKerja.toUpperCase(), centerX, 23, { align: "center" })
 
   doc.setFont("helvetica", "normal")
   doc.setFontSize(7.5)
-  doc.setTextColor(75, 85, 99) // #4b5563
+  doc.setTextColor(75, 85, 99)
   doc.text("Kampus Limau Manis, Padang, Sumatera Barat 25163 | Laman: unand.ac.id", centerX, 27, { align: "center" })
 
-  // Garis ganda hitam formal
   doc.setDrawColor(17, 24, 39)
   doc.setLineWidth(0.7)
   doc.line(14, 30.5, pageWidth - 14, 30.5)
@@ -100,27 +98,22 @@ function renderSectionHeader(doc: jsPDF, y: number, title: string): number {
   const pageWidth = doc.internal.pageSize.getWidth()
   const width = pageWidth - 28
 
-  // Kotak header section netral (#f1f5f9) + border (#cbd5e1) + aksen kiri slate gelap (#334155)
   doc.setFillColor(241, 245, 249)
   doc.setDrawColor(203, 213, 225)
   doc.setLineWidth(0.2)
   doc.rect(14, y, width, 6, "FD")
 
-  doc.setFillColor(51, 65, 85) // #334155 slate-700
+  doc.setFillColor(51, 65, 85)
   doc.rect(14, y, 1.3, 6, "F")
 
   doc.setFont("helvetica", "bold")
   doc.setFontSize(8.5)
-  doc.setTextColor(15, 23, 42) // #0f172a
+  doc.setTextColor(15, 23, 42)
   doc.text(title.toUpperCase(), 17.5, y + 4.1)
 
   return y + 7.5
 }
 
-/**
- * Template Lengkap PDF Slip P1 (struktur & seluruh field sama persis dengan template asli,
- * dengan aksen warna formal netral hitam/abu-abu gelap/slate).
- */
 export async function downloadSlipP1Pdf(slip: any) {
   const pegawai = slip?.pegawai || {}
   const absensi = slip?.absensi || {}
@@ -156,7 +149,6 @@ export async function downloadSlipP1Pdf(slip: any) {
 
   let y = await renderKopSurat(doc, unitKerja)
 
-  // Judul Dokumen
   doc.setFont("helvetica", "bold")
   doc.setFontSize(11.5)
   doc.setTextColor(17, 24, 39)
@@ -168,7 +160,6 @@ export async function downloadSlipP1Pdf(slip: any) {
   doc.text(`Nomor: ${nomorSlip}  •  Periode: ${periode}`, pageWidth / 2, y, { align: "center" })
   y += 5
 
-  // 1. IDENTITAS PEGAWAI & PERIODE PEMBAYARAN
   y = renderSectionHeader(doc, y, "1. IDENTITAS PEGAWAI & PERIODE PEMBAYARAN")
   autoTable(doc, {
     startY: y,
@@ -198,7 +189,6 @@ export async function downloadSlipP1Pdf(slip: any) {
 
   y = (doc as any).lastAutoTable.finalY + 4
 
-  // 2. DASAR PERHITUNGAN REMUNERASI P1
   y = renderSectionHeader(doc, y, "2. DASAR PERHITUNGAN REMUNERASI P1")
   autoTable(doc, {
     startY: y,
@@ -246,7 +236,6 @@ export async function downloadSlipP1Pdf(slip: any) {
   )
   y += 3.5
 
-  // 3. REKAPITULASI PENGURANGAN KEHADIRAN & DISIPLIN
   y = renderSectionHeader(doc, y, "3. REKAPITULASI PENGURANGAN KEHADIRAN & DISIPLIN")
 
   const komponenRows: any[] = [
@@ -317,7 +306,6 @@ export async function downloadSlipP1Pdf(slip: any) {
 
   y = (doc as any).lastAutoTable.finalY + 4
 
-  // 4. RINCIAN PEMBAYARAN (BRUTO)
   y = renderSectionHeader(doc, y, "4. RINCIAN PEMBAYARAN (BRUTO)")
 
   autoTable(doc, {
@@ -355,9 +343,8 @@ export async function downloadSlipP1Pdf(slip: any) {
 
   y = (doc as any).lastAutoTable.finalY + 4
 
-  // KOTAK SOROTAN TOTAL BRUTO (formal netral slate)
-  doc.setFillColor(248, 250, 252) // slate-50
-  doc.setDrawColor(51, 65, 85) // slate-700
+  doc.setFillColor(248, 250, 252)
+  doc.setDrawColor(51, 65, 85)
   doc.setLineWidth(0.45)
   doc.roundedRect(14, y, pageWidth - 28, 18, 1.5, 1.5, "FD")
 
@@ -381,12 +368,10 @@ export async function downloadSlipP1Pdf(slip: any) {
 
   y += 23
 
-  // PENGESAHAN RESMI & FOOTER
   const waktuCetak = new Date().toLocaleString("id-ID")
   const tanggalSurat = new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })
   const kodeVerifikasi = buatKodeVerifikasi(`${nomorSlip}-${nip}`)
 
-  // Kiri: Catatan Resmi (dibatasi lebar 100mm agar tidak bertabrakan dengan blok TTD kanan)
   const leftMaxWidth = 100
   let leftY = y
   doc.setFont("helvetica", "bold")
@@ -412,7 +397,6 @@ export async function downloadSlipP1Pdf(slip: any) {
   doc.text(note2Lines, 14, leftY)
   leftY += note2Lines.length * 3.5
 
-  // Kanan: Blok Tanda Tangan Proporsional
   const ttdCenterX = pageWidth - 52
   const ttdMaxWidth = 74
   let rightY = y
@@ -429,7 +413,7 @@ export async function downloadSlipP1Pdf(slip: any) {
 
   const unitLines = doc.splitTextToSize(unitKerja, ttdMaxWidth)
   doc.text(unitLines, ttdCenterX, rightY, { align: "center" })
-  rightY += unitLines.length * 3.8 + 14 // spasi tanda tangan proporsional
+  rightY += unitLines.length * 3.8 + 14
 
   const namaPenandatangan = "Dekan / Pimpinan Unit"
   doc.setFont("helvetica", "bold")
@@ -447,7 +431,6 @@ export async function downloadSlipP1Pdf(slip: any) {
   doc.setTextColor(100, 116, 139)
   doc.text("Disahkan secara elektronik (SIREMUN-P1)", ttdCenterX, rightY, { align: "center" })
 
-  // Baris meta cetak kiri sejajar dengan baris pengesahan elektronik di kanan
   const footerBaselineY = Math.max(leftY + 4, rightY)
   doc.setFont("helvetica", "normal")
   doc.setFontSize(7)
@@ -458,11 +441,6 @@ export async function downloadSlipP1Pdf(slip: any) {
   doc.save(`Slip-P1-Resmi-${nomorBersih}.pdf`)
 }
 
-/**
- * Laporan Rekapitulasi Kehadiran Pegawai (PDF):
- * Format laporan formal standar yang bersih dan minimalis (kop surat Unand + garis ganda hitam,
- * tabel biasa ber-border tipis dengan header abu-abu lembut/putih, tanpa blok header navy/warna mencolok).
- */
 export async function downloadAbsensiPegawaiPdf(slip: any) {
   const pegawai = slip?.pegawai || {}
   const absensi = slip?.absensi || {}
@@ -475,7 +453,6 @@ export async function downloadAbsensiPegawaiPdf(slip: any) {
 
   let y = await renderKopSurat(doc, unitNama)
 
-  // Judul Laporan
   doc.setTextColor(17, 24, 39)
   doc.setFont("helvetica", "bold")
   doc.setFontSize(11.5)
@@ -492,7 +469,6 @@ export async function downloadAbsensiPegawaiPdf(slip: any) {
   )
   y += 6
 
-  // Identitas Pegawai (tabel biasa border tipis, header abu-abu lembut)
   autoTable(doc, {
     startY: y,
     margin: { left: 14, right: 14 },
@@ -532,7 +508,6 @@ export async function downloadAbsensiPegawaiPdf(slip: any) {
 
   y = (doc as any).lastAutoTable.finalY + 6
 
-  // Rekapitulasi Kehadiran Bulanan (header abu-abu lembut, tanpa blok navy)
   autoTable(doc, {
     startY: y,
     margin: { left: 14, right: 14 },
@@ -570,7 +545,6 @@ export async function downloadAbsensiPegawaiPdf(slip: any) {
 
   y = (doc as any).lastAutoTable.finalY + 6
 
-  // Rincian Komponen Pengurangan Kehadiran (header abu-abu lembut)
   autoTable(doc, {
     startY: y,
     margin: { left: 14, right: 14 },

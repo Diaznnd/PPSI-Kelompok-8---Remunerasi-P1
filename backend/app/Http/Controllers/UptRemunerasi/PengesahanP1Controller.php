@@ -9,6 +9,7 @@ use App\Models\HasilPerhitungan;
 use App\Models\PengajuanP1;
 use App\Models\RiwayatStatus;
 use App\Services\NotifikasiService;
+use App\Services\PengaturanDokumenService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,11 +19,6 @@ use Illuminate\Support\Facades\DB;
 
 class PengesahanP1Controller extends Controller
 {
-    /**
-     * Status pengajuan yang boleh disahkan UPT (sudah diverifikasi Verifikator).
-     *
-     * @var list<string>
-     */
     public const STATUS_SIAP_DISAHKAN = ['diverifikasi', 'terverifikasi'];
 
     protected function authorizeUpt(Request $request): void
@@ -33,9 +29,6 @@ class PengesahanP1Controller extends Controller
         }
     }
 
-    /**
-     * Daftar pengajuan unit kerja untuk proses pengesahan dan penerbitan amprah
-     */
     public function index(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -81,9 +74,6 @@ class PengesahanP1Controller extends Controller
         ]);
     }
 
-    /**
-     * Rincian perhitungan P1 bruto per pegawai untuk satu pengajuan unit kerja
-     */
     public function detail(Request $request, string $id): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -240,9 +230,6 @@ class PengesahanP1Controller extends Controller
         ]);
     }
 
-    /**
-     * Menetapkan pengesahan resmi pengajuan P1 dan menerbitkan amprah
-     */
     public function sahkan(Request $request, string $id): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -266,20 +253,17 @@ class PengesahanP1Controller extends Controller
 
             foreach ($hasilList as $h) {
                 $bruto = (float) $h->p1_setelah_potongan;
-                // Sesuai alur bisnis UNAND: UPT memverifikasi hingga Bruto; PPh 21 dihitung BPP di SAKU
 
-                $h->slip_terbit_at = $now; // Penerbitan Slip P1 Bruto otomatis saat disahkan
+                $h->slip_terbit_at = $now;
                 $h->slip_file_path = 'slips/'.$pengajuan->periode.'_'.$h->NIP.'.pdf';
                 $h->amprah_terbit_at = $now;
                 $h->save();
             }
 
             $statusSebelum = $pengajuan->status;
-            // Status amprah_tersedia: pengesahan UPT sekaligus menerbitkan slip P1 bruto & amprah resmi
             $pengajuan->status = 'amprah_tersedia';
             $pengajuan->save();
 
-            // Otomatis susun/perbarui dokumen Amprah untuk pengajuan unit ini
             $jenisList = $hasilList
                 ->map(fn ($h) => $h->pegawai?->jenis_pegawai ?? $h->pegawai?->status_kepegawaian)
                 ->filter()
@@ -288,8 +272,12 @@ class PengesahanP1Controller extends Controller
                 ->all();
             $kelompokAmprah = count($jenisList) > 0 ? implode(' / ', $jenisList) : 'Semua Pegawai';
 
-            $periodeClean = preg_replace('/[^0-9]/', '', (string) $pengajuan->periode) ?: $now->format('Ym');
-            $nomorAmprah = 'AMP'.$periodeClean.str_pad((string) $pengajuan->id, 6, '0', STR_PAD_LEFT);
+            $nomorAmprah = PengaturanDokumenService::formatNomorAmprah(
+                (string) $pengajuan->periode,
+                $pengajuan->unitKerja?->kode ?? $pengajuan->unitKerja?->nama,
+                (int) $pengajuan->id
+            );
+            $kepalaUpt = PengaturanDokumenService::kepalaUpt($user);
 
             $amprah = Amprah::updateOrCreate(
                 ['pengajuan_id' => $pengajuan->id],
@@ -302,13 +290,12 @@ class PengesahanP1Controller extends Controller
                     'total_bruto' => (float) $pengajuan->total_bruto,
                     'jumlah_pegawai' => $hasilList->count(),
                     'tanggal_terbit' => $now,
-                    'psk_nama' => $user->nama ?? 'Ketua UPT Remunerasi',
-                    'psk_nip' => $user->NIP,
+                    'psk_nama' => $kepalaUpt['nama'],
+                    'psk_nip' => $kepalaUpt['nip'],
                     'bendahara_nama' => $pengajuan->bendahara_nama ?? 'Bendahara Unit',
                 ]
             );
 
-            // Catat riwayat status
             RiwayatStatus::create([
                 'pengajuan_id' => $pengajuan->id,
                 'NIP' => $user->NIP,
@@ -318,7 +305,6 @@ class PengesahanP1Controller extends Controller
                 'dicatat_at' => $now,
             ]);
 
-            // Catat audit log
             AuditLog::create([
                 'NIP' => $user->NIP,
                 'unit_id' => $pengajuan->unit_id,
@@ -334,7 +320,6 @@ class PengesahanP1Controller extends Controller
                 'dicatat_at' => $now,
             ]);
 
-            // Kirim notifikasi ke Bendahara, PJ Unit, dan seluruh Pegawai terkait
             $periode = $pengajuan->periode;
             $nomor = $pengajuan->nomor_pengajuan ?: "#{$pengajuan->id}";
             $unitNama = $pengajuan->unitKerja?->nama ?? 'Unit Kerja';
@@ -380,9 +365,6 @@ class PengesahanP1Controller extends Controller
         });
     }
 
-    /**
-     * Susun payload Lembar Verifikasi Resmi UPT dari data database
-     */
     protected function buildLembarVerifikasiPayload(Request $request, string $id): array
     {
         $pengajuan = PengajuanP1::with(['unitKerja', 'hasilPerhitungan.pegawai', 'riwayatStatus'])->findOrFail($id);
@@ -394,7 +376,6 @@ class PengesahanP1Controller extends Controller
         $totalPotongan = (float) ($pengajuan->total_pengurangan ?? $hasil->sum('pengurangan_rp'));
         $totalKotor = (float) ($pengajuan->total_bruto ?? $hasil->sum('p1_setelah_potongan'));
 
-        // Tentukan kelompok pegawai secara dinamis dari data hasil perhitungan
         $jenisList = $hasil
             ->map(fn ($h) => $h->pegawai?->jenis_pegawai ?? $h->pegawai?->status_kepegawaian)
             ->filter()
@@ -403,9 +384,10 @@ class PengesahanP1Controller extends Controller
             ->all();
         $kelompok = count($jenisList) > 0 ? implode(' / ', $jenisList) : 'Pegawai Universitas Andalas';
 
-        $namaKetua = $user->nama ?? 'Ketua UPT Remunerasi';
-        $nipKetua = $user->NIP ?? '-';
-        $jabatanKetua = 'Ketua UPT Remunerasi Universitas Andalas';
+        $kepalaUpt = PengaturanDokumenService::kepalaUpt($user);
+        $namaKetua = $kepalaUpt['nama'];
+        $nipKetua = $kepalaUpt['nip'];
+        $jabatanKetua = $kepalaUpt['jabatan'];
 
         $periodeStr = $this->formatPeriodeLabel((string) $pengajuan->periode);
         $tglVerif = Carbon::parse($pengajuan->disahkan_at ?? $pengajuan->updated_at ?? now())
@@ -455,15 +437,12 @@ class PengesahanP1Controller extends Controller
                     : '-',
             ],
             'titimangsa' => [
-                'tempat' => 'Padang',
+                'tempat' => PengaturanDokumenService::kotaTandaTangan(),
                 'tanggal' => $tglVerif,
             ],
         ];
     }
 
-    /**
-     * Data Lembar Verifikasi Resmi UPT (Format Page 1 PDF)
-     */
     public function lembarVerifikasi(Request $request, string $id): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -474,9 +453,6 @@ class PengesahanP1Controller extends Controller
         ]);
     }
 
-    /**
-     * Export Lembar Verifikasi Resmi UPT sebagai Real PDF (hanya surat)
-     */
     public function exportLembarVerifikasiPdf(Request $request, string $id): Response
     {
         $this->authorizeUpt($request);

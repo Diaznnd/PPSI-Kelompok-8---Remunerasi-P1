@@ -78,7 +78,6 @@ export default function SlipListPage() {
         </div>
       </div>
 
-      {/* KPI Ringkasan Nilai Bisnis */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Panel className="border-l-4 border-l-emerald-500">
           <div className="flex items-center justify-between text-xs text-muted-foreground">

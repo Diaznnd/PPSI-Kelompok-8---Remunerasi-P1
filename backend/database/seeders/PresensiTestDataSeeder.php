@@ -7,14 +7,10 @@ use Illuminate\Database\Seeder;
 
 class PresensiTestDataSeeder extends Seeder
 {
-    /**
-     * Seed parameter remunerasi untuk jam kerja standar
-     */
     public function run(): void
     {
         $this->command->info('Seeding parameter jam kerja...');
 
-        // Jam kerja standar
         ParameterRemunerasi::firstOrCreate(
             ['kode' => 'JAM_KERJA_MASUK'],
             [

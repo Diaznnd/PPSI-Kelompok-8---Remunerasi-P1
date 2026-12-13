@@ -43,7 +43,6 @@ export default function PengaduanDetailPage() {
         setP(result)
 
         if (result?.tanggapan && Array.isArray(result.tanggapan)) {
-          // Tampilkan tanggapan resmi dari Bidang Kepegawaian (tipe === "jawaban" atau pengirim bukan pegawai/anda)
           const filtered = result.tanggapan
             .filter((t: any) => {
               if (t?.tipe === "jawaban") return true
@@ -124,7 +123,6 @@ export default function PengaduanDetailPage() {
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-12">
-        {/* Linimasa Status */}
         <Panel className="lg:col-span-4">
           <h2 className="font-semibold text-foreground">Linimasa Pengaduan</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">Progres penanganan tiket oleh petugas.</p>
@@ -181,9 +179,7 @@ export default function PengaduanDetailPage() {
           </ol>
         </Panel>
 
-        {/* Kolom Kanan: 1 Kartu Detail Pengaduan + 1 Kartu Tanggapan Petugas */}
         <div className="space-y-6 lg:col-span-8">
-          {/* 1 Kartu Detail Pengaduan */}
           <Panel className="space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
               <div className="flex items-center gap-3">
@@ -276,7 +272,6 @@ export default function PengaduanDetailPage() {
             )}
           </Panel>
 
-          {/* Kartu Tanggapan Petugas */}
           <Panel className="space-y-4">
             <div className="flex items-center justify-between border-b pb-3.5">
               <div className="flex items-center gap-2.5">

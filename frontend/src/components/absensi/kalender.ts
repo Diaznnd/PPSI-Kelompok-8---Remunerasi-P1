@@ -4,13 +4,10 @@ export interface HariKalender {
   tanggal: string
   hari: number
   akhirPekan: boolean
-  /** Isi sel mentah dari mesin absensi. */
   raw: string
-  /** Kode status (H, DL, TL, C, I, S, A, OFF; kode lama TD dibaca A) atau "" bila tidak tercatat. */
   kode: string
 }
 
-/** Warna sel kalender & chip per kode status harian. */
 export const GAYA_STATUS: Record<string, { sel: string; chip: string }> = {
   H: {
     sel: "border-emerald-200 bg-emerald-50/60 dark:border-emerald-800/60 dark:bg-emerald-950/30",
@@ -46,7 +43,6 @@ export const GAYA_STATUS: Record<string, { sel: string; chip: string }> = {
 
 export const gayaStatus = (kode: string) => GAYA_STATUS[kode] ?? GAYA_STATUS[""]
 
-/** Susun hari-hari kalender bulan absensi (null = padding awal pekan, Senin sebagai hari pertama). */
 export function susunKalender(
   bulanAbsensi: string,
   cells: Record<string, string> | null | undefined
@@ -66,12 +62,10 @@ export function susunKalender(
   return hasil
 }
 
-/** Data penanda per tanggal dari server (`penanda_harian`). */
 export interface PenandaServer {
   pengaduan?: string
   pengaduan_id?: number
   dikoreksi?: boolean
-  /** Sel tendik "IN hh:mm" tanpa "OUT hh:mm" — perlu tindakan Kepegawaian (tanpa potongan PSW). */
   tanpa_jam_pulang?: boolean
 }
 
@@ -82,7 +76,6 @@ export interface PenandaHari {
   label: string
 }
 
-/** Warna titik & teks legenda per jenis penanda kalender. */
 export const GAYA_PENANDA: Record<JenisPenanda, { titik: string; legenda: string }> = {
   tanpa_jam_pulang: { titik: "bg-rose-600 dark:bg-rose-400", legenda: "Jam pulang (OUT) belum ada" },
   pengaduan: { titik: "bg-amber-500", legenda: "Pengaduan diproses" },
@@ -92,7 +85,6 @@ export const GAYA_PENANDA: Record<JenisPenanda, { titik: string; legenda: string
 
 const STATUS_PENGADUAN_SELESAI = ["selesai", "ditolak"]
 
-/** Ubah penanda server satu tanggal menjadi daftar titik kalender. */
 export function penandaDariServer(p: PenandaServer | undefined): PenandaHari[] {
   if (!p) return []
   const hasil: PenandaHari[] = []
@@ -110,7 +102,6 @@ export function penandaDariServer(p: PenandaServer | undefined): PenandaHari[] {
   return hasil
 }
 
-/** Jenis penanda yang muncul dalam sebulan (untuk titik di daftar pegawai). */
 export function jenisPenandaBulan(penanda: Record<string, PenandaServer> | null | undefined): PenandaHari[] {
   const peta = new Map<JenisPenanda, PenandaHari>()
   Object.values(penanda ?? {}).forEach((p) =>

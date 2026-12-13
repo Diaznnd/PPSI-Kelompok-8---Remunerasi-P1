@@ -14,15 +14,15 @@ return new class extends Migration
             $table->foreign('NIP')->references('NIP')->on('pegawai')->nullOnDelete();
             $table->foreignId('unit_id')->nullable()->constrained('unit_kerja')->nullOnDelete();
             $table->foreignId('hasil_id')->nullable()->constrained('hasil_perhitungan')->nullOnDelete();
-            $table->string('kategori')->nullable(); // Potongan, Nilai Jabatan, Presensi, dll.
+            $table->string('kategori')->nullable();
             $table->string('judul');
             $table->text('uraian')->nullable();
             $table->string('lampiran_path')->nullable();
-            $table->string('tingkat')->nullable(); // unit, fakultas, universitas
-            $table->string('status')->default('baru'); // baru, diproses, selesai, ditolak
+            $table->string('tingkat')->nullable();
+            $table->string('status')->default('baru');
             $table->timestamp('diajukan_at')->nullable();
             $table->timestamp('diselesaikan_at')->nullable();
-            $table->string('periode')->nullable(); // Format: YYYY-MM
+            $table->string('periode')->nullable();
             $table->timestamps();
         });
     }

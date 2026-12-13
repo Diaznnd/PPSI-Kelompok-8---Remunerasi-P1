@@ -155,7 +155,6 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          {/* Card Identitas & Validasi Real-Time */}
           <div className="rounded-xl border bg-muted/25 p-4 space-y-3">
             {isBarisGagal ? (
               <div className="grid gap-4 sm:grid-cols-2">
@@ -182,7 +181,6 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
             )}
           </div>
 
-          {/* Card 1: Rekap Kehadiran Harian */}
           <div className="rounded-xl border bg-card p-4 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               1. Rekap Kehadiran Harian
@@ -209,7 +207,6 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
             )}
           </div>
 
-          {/* Card 2: Jam IN/OUT & TL/PSW khusus Tendik, atau Info untuk Dosen */}
           {!isBarisGagal && (
             isDosen ? (
               <div className="rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/40 p-4 text-xs text-sky-900 dark:text-sky-200">
@@ -260,7 +257,6 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
             )
           )}
 
-          {/* Card 3: Alasan Koreksi */}
           <div className="rounded-xl border bg-card p-4 space-y-2">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -280,7 +276,6 @@ function KoreksiDialog({ baris, periode, reportId, isBarisGagal, onClose, onSucc
 
 type EditSel = { baris: any; kunci: string; tanggal: string; sel: string; isTendik: boolean }
 
-/** Edit manual satu tanggal absensi harian; ringkasan rekap dihitung ulang oleh server. */
 function HarianDialog({ edit, onClose, onSuccess }: { edit: EditSel; onClose: () => void; onSuccess: () => void }) {
   const lama = parseStatusSel(edit.sel)
   const jamLama = jamSel(edit.sel)
@@ -940,7 +935,6 @@ export default function PresensiCutiPage() {
     return Array.from(keys)
   }, [rows])
 
-  /** Periode P1 = bulan absensi yang diolah. */
   const bulanAbsensiPeriode = useMemo(() => (/^\d{4}-\d{2}$/.test(labelKeKodePeriode(periode)) ? labelKeKodePeriode(periode) : ""), [periode])
   const barisKalender = useMemo(
     () => (rows.find(({ r }) => r.nip === nipKalender) ?? rows[0])?.r as any,
@@ -1012,7 +1006,6 @@ export default function PresensiCutiPage() {
             )}
           </div>
         )}
-        {/* Banner Status Draft (Belum Diajukan ke PJ Unit) */}
         {statusApproval === "draft" && daftarPresensi.length > 0 && (
           <div className="rounded-lg border border-border border-l-4 border-l-emerald-600 bg-card px-4 py-3.5 shadow-2xs space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1078,7 +1071,6 @@ export default function PresensiCutiPage() {
           </div>
         )}
 
-        {/* Banner Status Approval PJ Unit */}
         {statusApproval === "ditolak" && (
           <div className="rounded-lg border border-border border-l-4 border-l-rose-500 bg-card px-4 py-3.5 shadow-2xs space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1662,7 +1654,6 @@ export default function PresensiCutiPage() {
         />
       )}
 
-      {/* Dialog Konfirmasi Ajukan ke PJ Unit */}
       <Dialog open={confirmAjukanOpen} onOpenChange={setConfirmAjukanOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -1688,7 +1679,6 @@ export default function PresensiCutiPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Konfirmasi Batalkan Pengajuan */}
       <Dialog open={confirmBatalOpen} onOpenChange={setConfirmBatalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

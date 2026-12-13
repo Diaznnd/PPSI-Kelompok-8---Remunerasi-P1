@@ -176,7 +176,6 @@ export default function PersiapanPerhitunganPage() {
     }
   }
 
-  // Daftar cek kesiapan
   const cekItems = useMemo(() => {
     const raw = kesiapanData?.kesiapan
     if (Array.isArray(raw)) {
@@ -197,7 +196,6 @@ export default function PersiapanPerhitunganPage() {
   const pirValue = Number(kesiapanData?.parameter?.pir) || PIR
   const persenP1Value = Number(kesiapanData?.parameter?.persen_p1) || PERSEN_P1
 
-  // Normalisasi Parameter Grade (mendukung array of object maupun array of tuple)
   const gradeParam: GradeItem[] = useMemo(() => {
     let raw = kesiapanData?.parameter?.grades || kesiapanData?.parameter?.grade || GRADE_PARAM
     if (raw && typeof raw === "object" && !Array.isArray(raw)) raw = Object.values(raw)
@@ -221,11 +219,9 @@ export default function PersiapanPerhitunganPage() {
         p1: Math.round((nilai * persenP1Value) / 100),
       }
     })
-      // Urutan alami: Grade 1, 2, …, 10 (bukan urutan teks 1, 10, 11, …, 2)
       .sort((a: GradeItem, b: GradeItem) => a.grade.localeCompare(b.grade, "id", { numeric: true }))
   }, [kesiapanData, persenP1Value])
 
-  // Normalisasi TL.1 s.d TL.6 (mencegah [object Object])
   const tlTier: TlItem[] = useMemo(() => {
     let raw = kesiapanData?.parameter?.tl_tier || TL_TIER
     if (raw && typeof raw === "object" && !Array.isArray(raw)) raw = Object.values(raw)
@@ -250,7 +246,6 @@ export default function PersiapanPerhitunganPage() {
     })
   }, [kesiapanData])
 
-  // Normalisasi Tarif Cuti & Alfa (mencegah [object Object])
   const cutiTarif: CutiItem[] = useMemo(() => {
     let raw = kesiapanData?.parameter?.cuti_tarif || CUTI_TARIF
     if (raw && typeof raw === "object" && !Array.isArray(raw)) raw = Object.values(raw)
@@ -290,7 +285,6 @@ export default function PersiapanPerhitunganPage() {
           />
 
           <div className="space-y-6 pb-12">
-            {/* Banner Status Approval PJ Unit & Blocking Notifier */}
             {statusApproval === "menunggu_approval" && (
               <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-4 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
                 <div className="flex items-start gap-3">
@@ -459,7 +453,6 @@ export default function PersiapanPerhitunganPage() {
               </Panel>
             </div>
 
-            {/* Rekap Absensi yang Diunggah Kepegawaian */}
             <Panel className="p-0">
               <div className="flex flex-col gap-3 border-b p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -563,7 +556,6 @@ export default function PersiapanPerhitunganPage() {
                 PSW.1–PSW.6 memakai rentang dan tarif yang sama dengan TL.1–TL.6.
               </p>
               
-              {/* Grid TL.1 s.d TL.6 */}
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 {tlTier.map((item, index) => (
                   <div key={`${item.kode}-${index}`} className="rounded-lg bg-primary/5 p-3 text-center border border-primary/10">
@@ -574,7 +566,6 @@ export default function PersiapanPerhitunganPage() {
                 ))}
               </div>
 
-              {/* Grid Tarif Cuti & Alfa */}
               <div className="mt-4 grid gap-x-8 rounded-lg border sm:grid-cols-2 bg-muted/5">
                 {cutiTarif.map((item, index) => (
                   <div

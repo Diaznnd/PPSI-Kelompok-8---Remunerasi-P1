@@ -3,7 +3,6 @@ import { CircleCheck, CircleMinus, type LucideIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
-// Type definition untuk status pengaduan
 type StatusPengaduan = "Diajukan" | "Ditindaklanjuti" | "Diteruskan" | "Selesai"
 
 export function Panel({ className, children }: { className?: string; children: ReactNode }) {
@@ -61,7 +60,6 @@ const warnaStatus: Record<StatusPengaduan, string> = {
   Selesai: "border-emerald-200/70 bg-emerald-50/70 text-emerald-700/80 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300/70",
 }
 
-/** Label status pengaduan yang menyebut pelakunya. */
 const labelStatusPengaduan: Record<StatusPengaduan, string> = {
   Diajukan: "Diajukan · Menunggu Kepegawaian",
   Ditindaklanjuti: "Ditindaklanjuti Kepegawaian",
@@ -77,11 +75,6 @@ export function StatusBadge({ status }: { status: StatusPengaduan }) {
   )
 }
 
-/**
- * Pembeda hasil pengaduan absensi yang sudah selesai: absensi benar-benar dikoreksi,
- * atau diselesaikan tanpa koreksi (mis. rekap sudah disetujui PJ Unit / pengaduan tidak diterima).
- * Tidak tampil untuk pengaduan yang masih diproses atau yang tidak menyangkut tanggal absensi.
- */
 export function HasilPengaduanBadge({
   status,
   koreksiDiterapkan,

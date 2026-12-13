@@ -234,7 +234,6 @@ export default function BuatUsulanPage() {
     }
   }
 
-  // Validasi otomatis Pasal 16 ayat (4): tanggal 1-15 awal bulan -> bulan berjalan, 16-31 -> bulan berikutnya
   const infoPasal16 = useMemo(() => {
     if (!mulai) return null
     const day = Number(mulai.split("-")[2] || 0)
@@ -349,7 +348,6 @@ export default function BuatUsulanPage() {
 
       <div className="grid items-start gap-6 pb-8 lg:grid-cols-[1fr_18rem]">
         <div className="space-y-5">
-          {/* 1. Pilih Pegawai */}
           <div ref={pegawaiSectionRef}>
             <Panel className="space-y-4">
               <h2 className="text-sm font-semibold">1. Pilih Pegawai</h2>
@@ -450,7 +448,6 @@ export default function BuatUsulanPage() {
             </Panel>
           </div>
 
-          {/* 2. Jenis Perubahan & Detail */}
           <Panel className="space-y-4">
             <h2 className="text-sm font-semibold">2. Jenis Perubahan &amp; Detail Jabatan</h2>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -582,7 +579,6 @@ export default function BuatUsulanPage() {
               </p>
             )}
 
-            {/* Mutasi Unit Kerja: Wajib pilih Unit Tujuan | Promosi/Tugas Tambahan: Opsional centang pindah unit */}
             {(isMutasiUnit || isPromosiTugas) && (
               <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
                 <div className="flex items-center justify-between gap-2">
@@ -694,7 +690,6 @@ export default function BuatUsulanPage() {
               </div>
             )}
 
-            {/* Validasi Otomatis Pasal 16 ayat (4) */}
             {infoPasal16 && (
               <div
                 className={`flex items-start gap-2.5 rounded-lg border p-3.5 text-xs ${infoPasal16.efektifBerjalan
@@ -722,7 +717,6 @@ export default function BuatUsulanPage() {
             </div>
           </Panel>
 
-          {/* 3. Unggah Dokumen SK & SPMT */}
           <div ref={dokumenSectionRef}>
             <Panel className="space-y-4">
               <div>
@@ -764,7 +758,6 @@ export default function BuatUsulanPage() {
           </div>
         </div>
 
-        {/* Ringkasan */}
         <Panel className="space-y-3 lg:sticky lg:top-24">
           <h2 className="text-sm font-semibold">Ringkasan Usulan</h2>
           <div className="rounded-lg bg-muted/60 p-3 text-xs">

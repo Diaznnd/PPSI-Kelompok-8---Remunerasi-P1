@@ -45,7 +45,6 @@ const BADGE_AMBER = "border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:
 const BADGE_SKY = "border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300"
 const BADGE_EMERALD = "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
 
-/** Badge teks status kepegawaian khusus & kondisi perhitungan untuk kolom Status & Keterangan. */
 function badgeKeterangan(item: PegawaiHitungP1Item): { label: string; className: string }[] {
   const badges: { label: string; className: string }[] = []
   const pengali = Number(item.pengaliStatus ?? 100)
@@ -93,7 +92,6 @@ export default function PengesahanP1DetailPage() {
   const [isConfirmTetapkanOpen, setIsConfirmTetapkanOpen] = useState(false)
   const [menyahkan, setMenyahkan] = useState(false)
 
-  // Fetch detail data from API
   useEffect(() => {
     const fetchDetail = async () => {
       try {

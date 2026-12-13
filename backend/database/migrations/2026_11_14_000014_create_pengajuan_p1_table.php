@@ -12,17 +12,17 @@ return new class extends Migration
             $table->id();
             $table->foreignId('unit_id')->constrained('unit_kerja')->cascadeOnDelete();
             $table->string('nomor_pengajuan')->unique()->nullable();
-            $table->integer('pengajuan_ke')->nullable(); // Urutan pengajuan ke-N untuk unit di periode ini
-            $table->string('status')->default('draft'); // draft, diajukan, diproses, selesai, ditolak
+            $table->integer('pengajuan_ke')->nullable();
+            $table->string('status')->default('draft');
             $table->decimal('total_remunerasi', 20, 2)->default(0);
             $table->decimal('total_pengurangan', 20, 2)->default(0);
             $table->decimal('total_bruto', 20, 2)->default(0);
-            $table->string('psk_nama')->nullable();  // Pejabat Pembuat Komitmen
+            $table->string('psk_nama')->nullable();
             $table->string('psk_nip')->nullable();
             $table->string('bendahara_nama')->nullable();
             $table->string('bendahara_nip')->nullable();
             $table->timestamp('diajukan_at')->nullable();
-            $table->string('periode')->nullable(); // Format: YYYY-MM
+            $table->string('periode')->nullable();
             $table->timestamps();
         });
     }
