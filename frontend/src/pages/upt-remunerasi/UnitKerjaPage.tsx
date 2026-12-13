@@ -62,7 +62,6 @@ export default function UnitKerjaPage() {
       setLoading(true)
       const res = await uptRemunerasiService.getMasterUnits()
       
-      // Map API response
       const mapped: UnitKerjaItem[] = (res.data || []).map((item: any) => ({
         id: item.id?.toString() || `unit-${Date.now()}`,
         kode: item.kode || item.kode_unit || "-",

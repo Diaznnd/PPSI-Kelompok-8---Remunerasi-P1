@@ -7,10 +7,6 @@ use App\Models\HukumanDisiplin;
 use App\Services\NotifikasiService;
 use Illuminate\Console\Command;
 
-/**
- * Ingatkan Kepegawaian meninjau jabatan pegawai setelah masa hukdis penurunan/pembebasan jabatan berakhir.
- * Sejak hari setelah tanggal berakhir, P1 kembali dihitung dari jabatan master pegawai.
- */
 class IngatkanPemulihanJabatanHukdis extends Command
 {
     protected $signature = 'hukdis:ingatkan-pemulihan';

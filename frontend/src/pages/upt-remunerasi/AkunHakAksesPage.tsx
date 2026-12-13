@@ -97,7 +97,7 @@ const mockImportPreview = [
 ]
 
 export default function AkunHakAksesPage() {
-  const { akun } = useAuth() // Get logged-in user from AuthContext
+  const { akun } = useAuth()
   const [activeMainTab, setActiveMainTab] = useState<"semua" | "penugasan" | "matriks">("semua")
   const [data, setData] = useState<AkunUserItem[]>([])
   const [pegawaiList, setPegawaiList] = useState<PegawaiOption[]>([])
@@ -108,7 +108,6 @@ export default function AkunHakAksesPage() {
   const [unitFilter, setUnitFilter] = useState("semua")
   const [statusFilter, setStatusFilter] = useState("semua")
 
-  // Use logged-in user's email instead of hardcoded
   const currentEmail = akun?.email || ""
 
   const mapAkunItems = (rawList: any[]): AkunUserItem[] =>
@@ -151,7 +150,6 @@ export default function AkunHakAksesPage() {
     setData(mapAkunItems(rawList))
   }
 
-  // Fetch akun, pegawai, and unit list from API
   useEffect(() => {
     const fetchInitial = async () => {
       try {
@@ -476,7 +474,6 @@ export default function AkunHakAksesPage() {
       if (response?.success || typeof response?.aktif === "boolean") {
         const nextStatus: StatusEntitas = selectedAkun.status === "aktif" ? "nonaktif" : "aktif"
         
-        // Update local state
         setData((prev) =>
           prev.map((a) => (a.id === selectedAkun.id ? { ...a, status: nextStatus } : a))
         )

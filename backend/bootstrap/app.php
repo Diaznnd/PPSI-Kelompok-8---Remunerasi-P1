@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CatatAktivitasSesi;
+use App\Http\Middleware\CekModeSistem;
 use App\Http\Middleware\CekPeran;
 use App\Http\Middleware\CheckAbility;
 use App\Http\Middleware\CheckPresensiLock;
@@ -26,7 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // Catat aktivitas pengguna per sesi untuk batas sesi tanpa aktivitas (config sanctum.idle_timeout)
-        $middleware->api(append: [CatatAktivitasSesi::class]);
+        $middleware->api(append: [CatatAktivitasSesi::class, CekModeSistem::class]);
 
         // HTTPS produksi: percayai proxy/load balancer (TRUSTED_PROXIES, mis. "*" atau daftar IP dipisah koma)
         // agar Laravel mengenali koneksi HTTPS asli lewat header X-Forwarded-*.

@@ -10,10 +10,6 @@ use Illuminate\Http\Request;
 
 class AuditLogVerifikatorController extends Controller
 {
-    /**
-     * FR-26: Melihat log jejak audit seluruh aktivitas sistem (Read-Only).
-     * Verifikator bersifat lintas unit, sehingga tidak ada filter unit.
-     */
     public function index(Request $request, AuditLogFormatter $formatter): JsonResponse
     {
         $query = AuditLog::with(['pegawai.unitKerja', 'pegawai.akun', 'unitKerja']);

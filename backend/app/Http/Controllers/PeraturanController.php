@@ -6,10 +6,6 @@ use App\Models\Grade;
 use App\Models\ParameterRemunerasi;
 use Illuminate\Http\JsonResponse;
 
-/**
- * Data halaman "Peraturan Remunerasi P1" untuk semua peran: nilai parameter dan tabel grade
- * diambil langsung dari konfigurasi aktif agar penjelasan selalu sama dengan perhitungan.
- */
 class PeraturanController extends Controller
 {
     public function index(): JsonResponse

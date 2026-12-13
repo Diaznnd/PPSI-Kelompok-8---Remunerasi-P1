@@ -26,17 +26,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StatusPegawaiController extends Controller
 {
-    /**
-     * Alasan sah penonaktifan pegawai. Tugas belajar tidak termasuk karena
-     * pegawai tugas belajar tetap aktif (ditangani lewat status tugas belajar).
-     *
-     * @var list<string>
-     */
     public const ALASAN_NONAKTIF = ['Pensiun', 'Pemberhentian', 'Meninggal dunia', 'Mutasi keluar instansi'];
 
-    /**
-     * Dapatkan RoleUnit aktif untuk pengguna Kepegawaian
-     */
     protected function getKepegawaianRoleUnit(Request $request): ?RoleUnit
     {
         $user = $request->user();
@@ -51,14 +42,10 @@ class StatusPegawaiController extends Controller
             ->first();
     }
 
-    /**
-     * Format data pegawai untuk respons API & kompatibilitas frontend
-     */
     protected function formatPegawai(Pegawai $p): array
     {
         $persenP1 = StatusKepegawaianService::persenP1($p);
 
-        // ✅ Ambil jabatan & grade langsung dari pegawai (relasi baru)
         $jabatan = $p->jabatan;
         $grade = $p->grade;
 
@@ -92,7 +79,6 @@ class StatusPegawaiController extends Controller
             'alasan_nonaktif' => $p->alasan_nonaktif,
             'alasanNonaktif' => $p->alasan_nonaktif,
 
-            // ✅ Jabatan & Grade objects (relasi lengkap: aktif, fungsional, struktural)
             'jabatan_id' => $p->jabatan_id,
             'jabatan_fungsional_id' => $p->jabatan_fungsional_id ?? $p->jabatan_id,
             'jabatan_struktural_id' => $p->jabatan_struktural_id,
@@ -120,7 +106,6 @@ class StatusPegawaiController extends Controller
                 'kode_grade' => $p->jabatanStruktural->grade?->kode_grade,
                 'nilai' => (float) ($p->jabatanStruktural->grade?->nilai ?? 0),
             ] : null,
-            // Seluruh jabatan pengelola yang sedang dijabat (rangkap), grade tertinggi lebih dulu.
             'jabatan_pengelola' => JabatanP1Service::pengelolaAktif($p)->map(fn (PegawaiJabatanPengelola $r) => [
                 'id' => $r->id,
                 'nama_jabatan' => $r->jabatan->nama_jabatan,
@@ -136,16 +121,12 @@ class StatusPegawaiController extends Controller
                 'nilai' => (float) $grade->nilai,
             ] : null,
 
-            // Backward compatibility
             'jabatan_nama' => $jabatanNama,
             'grade_kode' => $kodeGrade,
             'grade_nilai' => $nilaiGrade,
         ];
     }
 
-    /**
-     * Bangun query pegawai terfilter sesuai isolasi unit kerja kepegawaian
-     */
     protected function buildFilteredPegawaiQuery(Request $request)
     {
         $roleUnit = $this->getKepegawaianRoleUnit($request);
@@ -191,9 +172,6 @@ class StatusPegawaiController extends Controller
         return [$query, $roleUnit];
     }
 
-    /**
-     * FR-03 (L1): Dapatkan daftar pegawai pada unit kerja kepegawaian (Isolasi Unit Kerja)
-     */
     public function index(Request $request): JsonResponse
     {
         [$query, $roleUnit] = $this->buildFilteredPegawaiQuery($request);
@@ -207,9 +185,6 @@ class StatusPegawaiController extends Controller
         ]);
     }
 
-    /**
-     * Ekspor daftar pegawai unit kerja ke format Excel (.xlsx) berlogo & kop resmi UNAND
-     */
     public function exportExcel(Request $request): StreamedResponse
     {
         [$query, $roleUnit] = $this->buildFilteredPegawaiQuery($request);
@@ -249,7 +224,6 @@ class StatusPegawaiController extends Controller
         $sheet->setTitle('Data Pegawai');
         $sheet->setShowGridlines(true);
 
-        // Lebar kolom (A - J)
         $colWidths = [
             'A' => 6,
             'B' => 23,
@@ -266,7 +240,6 @@ class StatusPegawaiController extends Controller
             $sheet->getColumnDimension($col)->setWidth($width);
         }
 
-        // Logo UNAND di kolom A1:A5
         $logoPath = public_path('images/logo_unand.png');
         if (! file_exists($logoPath)) {
             $logoPath = public_path('logo_unand.png');
@@ -283,7 +256,6 @@ class StatusPegawaiController extends Controller
             $drawing->setWorksheet($sheet);
         }
 
-        // Kop Resmi Universitas Andalas (B1:J5)
         $kopBaris = [
             1 => ['KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI', 10, false, '1F2937', 16],
             2 => ['UNIVERSITAS ANDALAS', 14, true, '065F46', 20],
@@ -310,13 +282,11 @@ class StatusPegawaiController extends Controller
             ]);
         }
 
-        // Garis pembatas kop surat
         $sheet->getStyle('A5:J5')->getBorders()->getBottom()
             ->setBorderStyle(Border::BORDER_MEDIUM)
             ->getColor()->setRGB('065F46');
         $sheet->getRowDimension(6)->setRowHeight(8);
 
-        // Judul Dokumen
         $sheet->mergeCells('A7:J7');
         $sheet->setCellValue('A7', 'DAFTAR DATA PEGAWAI UNIT KERJA');
         $sheet->getRowDimension(7)->setRowHeight(22);
@@ -325,7 +295,6 @@ class StatusPegawaiController extends Controller
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
         ]);
 
-        // Keterangan Metadata Dokumen (Baris 8 - 10)
         $metaRows = [
             8 => ['Unit Kerja', $unitNama, 'Tanggal Ekspor', $tanggalCetak],
             9 => ['Dicetak Oleh', "{$namaPencetak} (NIP. {$nipPencetak})", 'Filter Aktif', $filterKeterangan],
@@ -352,7 +321,6 @@ class StatusPegawaiController extends Controller
 
         $sheet->getRowDimension(11)->setRowHeight(8);
 
-        // Header Tabel (Baris 12)
         $headers = [
             'A' => 'No',
             'B' => 'NIP',
@@ -394,10 +362,8 @@ class StatusPegawaiController extends Controller
             ],
         ]);
 
-        // Freeze header agar tetap terlihat saat di-scroll
         $sheet->freezePane('A13');
 
-        // Isi Data Pegawai
         $row = 13;
         $totalAktif = 0;
         $totalNonaktif = 0;
@@ -449,7 +415,6 @@ class StatusPegawaiController extends Controller
                 $sheet->getStyle("{$centerCol}{$row}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             }
 
-            // Warna badge teks status aktif/nonaktif
             $sheet->getStyle("J{$row}")->getFont()->setBold(true)->getColor()
                 ->setRGB($isAktif ? '065F46' : '991B1B');
 
@@ -468,7 +433,6 @@ class StatusPegawaiController extends Controller
             $row++;
         }
 
-        // Baris Ringkasan
         $sheet->mergeCells("A{$row}:J{$row}");
         $sheet->setCellValue(
             "A{$row}",
@@ -482,7 +446,6 @@ class StatusPegawaiController extends Controller
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'A7F3D0']]],
         ]);
 
-        // Blok Tanda Tangan Resmi
         $ttdRow = $row + 2;
         $sheet->mergeCells("H{$ttdRow}:J{$ttdRow}");
         $sheet->setCellValue("H{$ttdRow}", "Padang, {$tanggalSurat}");
@@ -499,7 +462,6 @@ class StatusPegawaiController extends Controller
         ]);
         $sheet->getStyle('H'.($ttdRow + 5))->getFont()->setBold(true)->setUnderline(true);
 
-        // Pengaturan cetak Landscape A4 agar rapi saat di-print
         $sheet->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
             ->setPaperSize(PageSetup::PAPERSIZE_A4)
@@ -518,9 +480,6 @@ class StatusPegawaiController extends Controller
         ]);
     }
 
-    /**
-     * FR-03 (L1): Detail satu pegawai beserta riwayat jabatan, hukuman disiplin, dan presensi
-     */
     public function show(Request $request, string $nip): JsonResponse
     {
         $roleUnit = $this->getKepegawaianRoleUnit($request);
@@ -541,12 +500,8 @@ class StatusPegawaiController extends Controller
         ]);
     }
 
-    /**
-     * FR-03 (L1): Tambah pegawai baru, tolak NIP ganda, dan tolak pengubahan jabatan/grade langsung
-     */
     public function store(Request $request): JsonResponse
     {
-        // FR-03: Jabatan dan grade tidak dapat diubah/diisi langsung melalui fitur Data Pegawai
         if ($request->filled('jabatan_id') || ($request->filled('jabatan') && $request->input('jabatan') !== '') || ($request->filled('grade') && (int) $request->input('grade') > 0)) {
             return response()->json([
                 'message' => 'Jabatan dan grade tidak dapat ditetapkan atau diubah melalui fitur Data Pegawai, melainkan harus melalui fitur Usulan Perubahan Jabatan/Grade (FR-04).',
@@ -563,7 +518,6 @@ class StatusPegawaiController extends Controller
             'email' => $emailInput,
         ]);
 
-        // Cek NIP ganda secara eksplisit (FR-03: Tolak NIP ganda)
         if ($nipInput !== '' && Pegawai::where('NIP', $nipInput)->exists()) {
             return response()->json([
                 'message' => 'NIP sudah terdaftar. Sistem menolak penambahan NIP ganda (FR-03).',
@@ -619,7 +573,6 @@ class StatusPegawaiController extends Controller
             'aktif' => true,
         ]);
 
-        // NFR-05: Catat Jejak Audit
         AuditLog::create([
             'NIP' => $user?->NIP,
             'unit_id' => $unitId,
@@ -647,12 +600,8 @@ class StatusPegawaiController extends Controller
         ], 201);
     }
 
-    /**
-     * FR-03 (L1): Ubah data identitas pegawai (tolak perubahan jabatan/grade langsung)
-     */
     public function update(Request $request, string $nip): JsonResponse
     {
-        // FR-03: Jabatan dan grade tidak dapat diubah dari fitur ini, melainkan harus melalui FR-04
         if ($request->filled('jabatan_id') || ($request->has('jabatan') && ! empty($request->input('jabatan'))) || ($request->has('grade') && ! empty($request->input('grade')))) {
             return response()->json([
                 'message' => 'Jabatan dan grade tidak dapat diubah dari fitur Data Pegawai, melainkan harus melalui fitur Mengajukan Perubahan Jabatan/Grade (FR-04).',
@@ -712,8 +661,6 @@ class StatusPegawaiController extends Controller
         if (isset($validated['status_kepegawaian']) || isset($validated['status'])) {
             $pegawai->status_kepegawaian = $validated['status_kepegawaian'] ?? $validated['status'];
 
-            // Perubahan status (mis. CPNS → PNS) dicatat beserta TMT-nya; hak P1 per periode mengikuti
-            // batas tanggal Pasal 16 ayat (4) (lihat StatusKepegawaianService::statusUntukPeriode).
             if (StatusKepegawaianService::kode($statusLama) !== StatusKepegawaianService::kode($pegawai->status_kepegawaian)) {
                 RiwayatStatusKepegawaian::create([
                     'NIP' => $pegawai->NIP,
@@ -739,7 +686,6 @@ class StatusPegawaiController extends Controller
 
         $pegawai->save();
 
-        // NFR-05: Catat Jejak Audit
         AuditLog::create([
             'NIP' => $user?->NIP,
             'unit_id' => $pegawai->unit_id,
@@ -768,9 +714,6 @@ class StatusPegawaiController extends Controller
         ]);
     }
 
-    /**
-     * FR-03 (L1): Nonaktifkan pegawai (pegawai nonaktif tidak ikut dihitung pada P1)
-     */
     public function nonaktifkan(Request $request, string $nip): JsonResponse
     {
         $pegawai = Pegawai::where('NIP', $nip)->firstOrFail();
@@ -821,9 +764,6 @@ class StatusPegawaiController extends Controller
         ]);
     }
 
-    /**
-     * FR-03 (L1): Aktifkan kembali pegawai
-     */
     public function aktifkan(Request $request, string $nip): JsonResponse
     {
         $pegawai = Pegawai::where('NIP', $nip)->firstOrFail();
@@ -863,9 +803,6 @@ class StatusPegawaiController extends Controller
         ]);
     }
 
-    /**
-     * Update status kepegawaian dari aktif menjadi tugas belajar atau sebaliknya
-     */
     public function updateStatusTugasBelajar(Request $request, string $nip): JsonResponse
     {
         if (

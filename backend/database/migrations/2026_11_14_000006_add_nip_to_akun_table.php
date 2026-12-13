@@ -6,9 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Tambahkan foreign key NIP → pegawai.NIP setelah tabel pegawai dibuat
-     */
     public function up(): void
     {
         Schema::table('akun', function (Blueprint $table) {

@@ -17,15 +17,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/**
- * Persetujuan hukuman disiplin oleh Penanggung Jawab Unit.
- * Hukuman baru berdampak pada P1 setelah disetujui di sini.
- */
 class HukumanDisiplinController extends Controller
 {
     protected function unitPj(Request $request): ?int
     {
-        /** @var Akun|null $user */
         $user = $request->user();
         if (! $user) {
             return null;
@@ -54,9 +49,6 @@ class HukumanDisiplinController extends Controller
         return $hukuman;
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     protected function format(HukumanDisiplin $h): array
     {
         return [
@@ -108,9 +100,6 @@ class HukumanDisiplinController extends Controller
         ]);
     }
 
-    /**
-     * Detail satu hukuman: data pegawai, periode P1 terdampak, estimasi dampak nominal, riwayat proses, dan riwayat hukuman pegawai.
-     */
     public function show(Request $request, string $id): JsonResponse
     {
         $hukuman = $this->hukumanUnit($request, $id);
@@ -169,11 +158,6 @@ class HukumanDisiplinController extends Controller
         ]);
     }
 
-    /**
-     * Periode pembayaran P1 yang terdampak: bulan yang tanggal 1-nya masih dalam masa hukuman.
-     *
-     * @return array{daftar: list<string>, jumlah: int|null, keterangan: string}
-     */
     protected function periodeTerdampak(HukumanDisiplin $h): array
     {
         if (! $h->tanggal_mulai) {
@@ -199,11 +183,6 @@ class HukumanDisiplinController extends Controller
         ];
     }
 
-    /**
-     * Estimasi dampak per periode terhadap P1 Gross (sebelum potongan kehadiran & lainnya).
-     *
-     * @return array{p1_gross_asal: float, p1_gross_tujuan: float|null, pengurangan_per_periode: float, keterangan: string}|null
-     */
     protected function estimasiDampak(HukumanDisiplin $h, ?Jabatan $asal): ?array
     {
         $param = ParameterRemunerasi::pluck('nilai', 'kode');
@@ -283,7 +262,6 @@ class HukumanDisiplinController extends Controller
             return response()->json(['message' => 'Hukuman disiplin ini tidak sedang menunggu persetujuan.'], 422);
         }
 
-        /** @var Akun $user */
         $user = $request->user();
         $disetujui = $statusBaru === HukumanDisiplin::STATUS_DISETUJUI;
 

@@ -22,7 +22,6 @@ class AmprahExport implements FromCollection, WithHeadings, WithMapping, WithSty
 
     public function collection(): \Illuminate\Support\Enumerable
     {
-        // Convert to collection if it's an array, or keep as collection if already one
         return $this->daftarPegawai instanceof \Illuminate\Support\Collection 
             ? $this->daftarPegawai 
             : collect($this->daftarPegawai);
@@ -73,7 +72,6 @@ class AmprahExport implements FromCollection, WithHeadings, WithMapping, WithSty
 
     public function styles(Worksheet $sheet): ?array
     {
-        // Header styling
         $sheet->getStyle('A1:N1')->applyFromArray([
             'font' => [
                 'bold' => true,
@@ -89,23 +87,19 @@ class AmprahExport implements FromCollection, WithHeadings, WithMapping, WithSty
             ],
         ]);
 
-        // Auto-width untuk semua kolom
         foreach (range('A', 'R') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
-        // Get row count
         $collection = $this->daftarPegawai instanceof \Illuminate\Support\Collection 
             ? $this->daftarPegawai 
             : collect($this->daftarPegawai);
         $lastRow = $collection->count() + 1;
 
-        // Format currency untuk kolom nilai
         if ($lastRow > 1) {
             $sheet->getStyle("J2:P{$lastRow}")->getNumberFormat()
                 ->setFormatCode('#,##0');
 
-            // Border untuk seluruh tabel
             $sheet->getStyle("A1:R{$lastRow}")->applyFromArray([
                 'borders' => [
                     'allBorders' => [
@@ -116,12 +110,12 @@ class AmprahExport implements FromCollection, WithHeadings, WithMapping, WithSty
             ]);
         }
 
-        return []; // Must return array or null
+        return [];
     }
 
     public function title(): string
     {
         $nomor = preg_replace('/[^A-Za-z0-9\-]/', '', $this->amprahData['nomor'] ?? 'Amprah');
-        return substr($nomor, 0, 31); // Excel sheet title max 31 chars
+        return substr($nomor, 0, 31);
     }
 }

@@ -10,18 +10,10 @@ use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/**
- * Uji hak akses lintas peran (NFR-04, issue #146 Y9 & #144 L10).
- *
- * Seluruh endpoint per peran dibaca langsung dari daftar route, sehingga endpoint baru otomatis ikut diuji:
- * - tanpa login → 401;
- * - akun yang tidak memiliki peran pemilik endpoint → 403 dari middleware peran (sebelum controller berjalan).
- */
 class AksesLintasPeranTest extends TestCase
 {
     use DatabaseTransactions;
 
-    /** Prefix route → peran pemilik. */
     private const PREFIX_PERAN = [
         'kepegawaian' => 'kepegawaian',
         'pj-unit' => 'penanggung_jawab',
@@ -31,7 +23,6 @@ class AksesLintasPeranTest extends TestCase
         'pegawai' => 'pegawai',
     ];
 
-    /** Akun hasil seeder untuk tiap peran. */
     private const AKUN_PERAN = [
         'kepegawaian' => 'kepegawaian1.fti',
         'penanggung_jawab' => 'pj.fti',
@@ -40,9 +31,6 @@ class AksesLintasPeranTest extends TestCase
         'upt_remunerasi' => 'upt',
     ];
 
-    /**
-     * @return list<array{method: string, uri: string}>
-     */
     private function endpointPrefix(string $prefix): array
     {
         return collect(RouteFacade::getRoutes()->getRoutes())
@@ -55,9 +43,6 @@ class AksesLintasPeranTest extends TestCase
             ->all();
     }
 
-    /**
-     * @return array<string, array{0: string}>
-     */
     public static function peranAkun(): array
     {
         return collect(array_keys(self::AKUN_PERAN))
@@ -68,7 +53,6 @@ class AksesLintasPeranTest extends TestCase
     private function akun(string $peran): Akun
     {
         if ($peran === 'pegawai') {
-            // Akun pegawai biasa (login dengan NIP) yang tidak memegang peran unit apa pun
             return Akun::where('peran', 'pegawai')->whereDoesntHave('roleUnits', fn ($q) => $q->where('peran', '!=', 'pegawai'))->whereNotNull('NIP')->firstOrFail();
         }
 

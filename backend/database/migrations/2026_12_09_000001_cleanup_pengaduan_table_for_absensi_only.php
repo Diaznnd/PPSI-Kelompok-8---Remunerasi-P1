@@ -27,7 +27,6 @@ return new class extends Migration
             $table->string('status')->default('Diajukan')->change();
         });
 
-        // Bersihkan data lama yang masih berkategori selain absensi atau status legacy
         DB::table('pengaduan')
             ->whereNull('kategori')
             ->orWhere('kategori', '!=', 'Kesalahan data presensi/absensi')

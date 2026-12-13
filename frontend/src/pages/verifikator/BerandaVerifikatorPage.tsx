@@ -50,7 +50,6 @@ export default function BerandaVerifikatorPage() {
     )
   }
 
-  // Filter pengajuan yang benar-benar menunggu verifikasi
   const p1Menunggu = pengajuan.filter((p) => {
     if ('sudah_diverifikasi' in p) {
       return !p.sudah_diverifikasi && p.status !== "Dikembalikan";
@@ -88,7 +87,6 @@ export default function BerandaVerifikatorPage() {
       <div className="space-y-6 pb-10">
         <BannerTunggakanPeriode tunggakan={tunggakan} peran="verifikator" tampilkanUnit />
 
-        {/* Banner Indikator Aksi Diperlukan */}
         {totalMenunggu > 0 ? (
           <div className="rounded-lg border border-border border-l-4 border-l-amber-500 bg-card px-4 py-3.5 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -125,7 +123,6 @@ export default function BerandaVerifikatorPage() {
           </div>
         )}
 
-        {/* Statistik Pengajuan P1 */}
         <div>
           <div className="mb-3 flex items-center gap-2">
             <FileCheck2 className="h-5 w-5 text-sky-600 dark:text-sky-400" />
@@ -173,7 +170,6 @@ export default function BerandaVerifikatorPage() {
           </div>
         </div>
 
-        {/* Antrean Menunggu Verifikasi */}
         <div className="grid gap-6 lg:grid-cols-1">
           <Panel className="p-0">
             <div className="flex items-center justify-between border-b bg-gradient-to-r from-slate-50 dark:from-muted/40 to-transparent p-5">
@@ -239,7 +235,6 @@ export default function BerandaVerifikatorPage() {
           </Panel>
         </div>
 
-        {/* Pintasan Menu */}
         <Panel className="p-6">
           <div className="mb-4 flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-primary" />

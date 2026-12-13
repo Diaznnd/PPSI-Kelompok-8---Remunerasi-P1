@@ -7,9 +7,6 @@ use Tests\TestCase;
 
 class AmprahRemunerasiP1ExportTest extends TestCase
 {
-    /**
-     * @return array<string, mixed>
-     */
     private function baris(string $nip, string $nama): array
     {
         return [

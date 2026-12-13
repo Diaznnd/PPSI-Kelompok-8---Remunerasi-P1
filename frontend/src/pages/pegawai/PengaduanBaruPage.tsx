@@ -111,7 +111,6 @@ export default function PengaduanBaruPage() {
     (!lampiranWajib || !!berkas) &&
     jamLengkap
 
-  /** Ganti tanggal sekaligus isi awal jam dari catatan mesin (bila ada) agar pegawai cukup melengkapi yang kosong. */
   function gantiTanggal(nilai: string) {
     setTanggal(nilai)
     const jam = nilai && !isDosen ? jamTercatat(selPadaTanggal(aktifPeriod?.daily_cells, nilai)) : { masuk: "", pulang: "" }

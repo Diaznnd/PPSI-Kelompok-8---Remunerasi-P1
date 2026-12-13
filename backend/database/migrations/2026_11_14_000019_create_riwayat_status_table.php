@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('riwayat_status', function (Blueprint $table) {
             $table->id();
             $table->foreignId('pengajuan_id')->constrained('pengajuan_p1')->cascadeOnDelete();
-            $table->string('NIP', 30)->nullable(); // Pegawai yang mengubah status
+            $table->string('NIP', 30)->nullable();
             $table->foreign('NIP')->references('NIP')->on('pegawai')->nullOnDelete();
             $table->string('dari_status')->nullable();
             $table->string('ke_status');

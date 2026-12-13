@@ -14,9 +14,6 @@ use Illuminate\Http\Request;
 
 class RekapitulasiController extends Controller
 {
-    /**
-     * Dapatkan unit kerja aktif milik bendahara atau penanggung jawab unit (Isolasi Unit Kerja Ketat)
-     */
     protected function getUnitForUser($user): ?UnitKerja
     {
         if (! $user) {
@@ -37,12 +34,8 @@ class RekapitulasiController extends Controller
         return UnitKerja::find($unitId);
     }
 
-    /**
-     * Rekapitulasi P1 unit kerja per periode dan tren tahunan
-     */
     public function index(Request $request): JsonResponse
     {
-        /** @var Akun|null $user */
         $user = $request->user();
         if (! $user || (! $user->hasRole('bendahara') && ! $user->hasRole('penanggung_jawab') && ! $user->hasRole('upt_remunerasi'))) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
@@ -129,7 +122,6 @@ class RekapitulasiController extends Controller
         $totalPengurangan = (float) $rows->sum('pengurangan');
         $totalBruto = (float) $rows->sum('bruto');
 
-        // Tren bulanan 12 bulan (Jan-Des) pada tahun terpilih dari data real di database
         $namaBulanSingkat = [
             '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
             '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu',
@@ -160,7 +152,6 @@ class RekapitulasiController extends Controller
             ];
         }
 
-        // Komposisi potongan real dari hasil perhitungan periode ini
         $totalPotHadir = (float) $hasilList->sum(function ($h) {
             $rinc = is_array($h->rincian_potongan) ? $h->rincian_potongan : [];
             if (isset($rinc['pengurangan_hadir_rp'])) {
@@ -219,7 +210,6 @@ class RekapitulasiController extends Controller
             'komposisi_potongan' => $komposisi,
             'daftar_pengajuan' => $daftarPengajuan,
             'data' => $rows,
-            // Rincian lengkap (format Hasil Perhitungan P1) hanya saat membuka detail satu pengajuan.
             'data_lengkap' => $pengajuanIdParam ? $hasilList->map(fn (HasilPerhitungan $h) => RincianHasilPerhitungan::baris($h))->values() : [],
         ]);
     }

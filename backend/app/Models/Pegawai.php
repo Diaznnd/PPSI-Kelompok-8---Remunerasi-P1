@@ -74,9 +74,6 @@ class Pegawai extends Model
         return $this->belongsTo(Jabatan::class, 'jabatan_struktural_id');
     }
 
-    /**
-     * Riwayat jabatan pengelola (struktural/tugas tambahan); bisa lebih dari satu sekaligus.
-     */
     public function jabatanPengelola(): HasMany
     {
         return $this->hasMany(PegawaiJabatanPengelola::class, 'NIP', 'NIP');
@@ -107,9 +104,6 @@ class Pegawai extends Model
         return $this->hasMany(UsulanJabatan::class, 'NIP', 'NIP');
     }
 
-    /**
-     * Jabatan dengan grade tertinggi yang dipakai sebagai dasar P1 (jabatan, struktural, fungsional, usulan terakhir).
-     */
     public function jabatanP1Tertinggi(): ?Jabatan
     {
         return JabatanP1Service::untukPeriode($this);

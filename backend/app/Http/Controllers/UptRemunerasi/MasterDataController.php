@@ -23,9 +23,6 @@ class MasterDataController extends Controller
         }
     }
 
-    // ==========================================
-    // 1. MASTER UNIT KERJA
-    // ==========================================
     public function listUnits(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -108,9 +105,6 @@ class MasterDataController extends Controller
         ]);
     }
 
-    // ==========================================
-    // 2. MASTER GRADE & JABATAN
-    // ==========================================
     public function listGrades(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -118,7 +112,6 @@ class MasterDataController extends Controller
         $pir = (float) (ParameterRemunerasi::where('kode', 'PIR')->value('nilai') ?? 3000);
         $persenP1 = (float) (ParameterRemunerasi::where('kode', 'PERSEN_P1')->value('nilai') ?? 40);
 
-        // Rentang poin resmi Peraturan Rektor UNAND No. 2 Tahun 2026 (Tabel 3.1 - 3.5)
         $rentangPoin = [
             17 => ['min' => 6264, 'max' => 7517, 'mean' => 6891],
             16 => ['min' => 5219, 'max' => 6263, 'mean' => 5741],
@@ -231,7 +224,6 @@ class MasterDataController extends Controller
         $grade->nilai = $nilaiBaru;
         $grade->save();
 
-        // Audit log
         AuditLog::create([
             'NIP' => $request->user()->NIP,
             'aksi' => 'Perubahan Nilai Grade',
@@ -246,11 +238,6 @@ class MasterDataController extends Controller
         return response()->json(['message' => 'Nilai grade berhasil diperbarui.', 'data' => $grade]);
     }
 
-    /**
-     * Aktifkan / nonaktifkan grade. Penonaktifan ditolak bila grade masih dipakai
-     * pegawai aktif atau masih menjadi grade dari jabatan.
-     * PATCH /api/upt-remunerasi/master/grade/{id}/toggle
-     */
     public function toggleGradeStatus(Request $request, string $id): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -294,9 +281,6 @@ class MasterDataController extends Controller
         ]);
     }
 
-    // ==========================================
-    // 3. PARAMETER REMUNERASI
-    // ==========================================
     public function listParameters(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -332,7 +316,6 @@ class MasterDataController extends Controller
                 ];
             });
 
-            // Versi awal: nilai sebelum revisi pertama (atau nilai berlaku bila belum pernah diubah)
             $revisiPertama = $logs->last();
             $nilaiAwal = $revisiPertama ? (($revisiPertama->nilai_sebelum['nilai'] ?? null) ?? $p->nilai) : $p->nilai;
             $riwayat->push([
@@ -427,9 +410,6 @@ class MasterDataController extends Controller
         return response()->json(['message' => 'Parameter remunerasi berhasil diperbarui.', 'data' => $param]);
     }
 
-    // ==========================================
-    // 5. DIREKTORI PEGAWAI (READ-ONLY LINTAS UNIT)
-    // ==========================================
     public function listPegawai(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);

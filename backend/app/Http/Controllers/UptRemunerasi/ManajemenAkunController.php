@@ -37,9 +37,6 @@ class ManajemenAkunController extends Controller
         };
     }
 
-    /**
-     * Daftar seluruh akun pengguna beserta penugasan peran dan unit kerjanya
-     */
     public function index(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -61,7 +58,6 @@ class ManajemenAkunController extends Controller
             ->pluck('last_login', 'tokenable_id');
 
         $list = $query->orderBy('username')->get()->map(function ($acc) use ($lastLogins) {
-            // Pegawai info jika ada
             $pegawai = Pegawai::with('unitKerja')->where('NIP', $acc->NIP)->first();
 
             $peranUtama = is_object($acc->peran) ? $acc->peran->value : (string) $acc->peran;
@@ -107,9 +103,6 @@ class ManajemenAkunController extends Controller
         ]);
     }
 
-    /**
-     * Buat akun baru atau tambah penugasan peran unit
-     */
     public function store(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -120,7 +113,7 @@ class ManajemenAkunController extends Controller
             'password' => 'nullable|string|min:4',
             'peran' => 'required|string|max:50',
             'unit_id' => 'nullable|exists:unit_kerja,id',
-            'roles' => 'nullable|array', // Multi-role assignments
+            'roles' => 'nullable|array',
         ]);
 
         return DB::transaction(function () use ($validated, $request) {
@@ -135,7 +128,6 @@ class ManajemenAkunController extends Controller
                 'aktif' => true,
             ]);
 
-            // Buat penugasan peran unit utama jika bukan hanya pegawai
             if ($peran !== 'pegawai') {
                 RoleUnit::create([
                     'role_id' => $akun->id,
@@ -145,7 +137,6 @@ class ManajemenAkunController extends Controller
                 ]);
             }
 
-            // Jika ada multi-roles tambahan
             if (!empty($validated['roles'])) {
                 foreach ($validated['roles'] as $r) {
                     RoleUnit::firstOrCreate([
@@ -156,7 +147,6 @@ class ManajemenAkunController extends Controller
                 }
             }
 
-            // Jika memiliki NIP, tambahkan peran pegawai otomatis
             if (!empty($validated['NIP'])) {
                 $pegawai = Pegawai::where('NIP', $validated['NIP'])->first();
                 RoleUnit::firstOrCreate([
@@ -166,7 +156,6 @@ class ManajemenAkunController extends Controller
                 ], ['aktif' => true]);
             }
 
-            // Audit log
             AuditLog::create([
                 'NIP' => $user->NIP,
                 'aksi' => 'Pembuatan Akun Pengguna',
@@ -186,9 +175,6 @@ class ManajemenAkunController extends Controller
         });
     }
 
-    /**
-     * Perbarui penugasan peran dan unit kerja akun
-     */
     public function update(Request $request, string $id): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -210,7 +196,6 @@ class ManajemenAkunController extends Controller
                 $akun->save();
             }
 
-            // Jika diberikan array roles baru atau peran+unit_id, sinkronkan RoleUnit
             if (isset($validated['roles'])) {
                 RoleUnit::where('role_id', $akun->id)->delete();
 
@@ -237,7 +222,6 @@ class ManajemenAkunController extends Controller
                 }
             }
 
-            // Tetap pastikan peran pegawai terpasang jika ada NIP
             if ($akun->NIP) {
                 $peg = Pegawai::where('NIP', $akun->NIP)->first();
                 RoleUnit::firstOrCreate([
@@ -247,7 +231,6 @@ class ManajemenAkunController extends Controller
                 ], ['aktif' => true]);
             }
 
-            // Audit log
             AuditLog::create([
                 'NIP' => $user->NIP,
                 'aksi' => 'Perubahan Hak Akses / Multi-Role Akun',
@@ -265,9 +248,6 @@ class ManajemenAkunController extends Controller
         });
     }
 
-    /**
-     * Aktif / Nonaktifkan status akun
-     */
     public function toggleStatus(Request $request, string $id): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -283,9 +263,6 @@ class ManajemenAkunController extends Controller
         ]);
     }
 
-    /**
-     * Reset password akun
-     */
     public function resetPassword(Request $request, string $id): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -301,9 +278,6 @@ class ManajemenAkunController extends Controller
         ]);
     }
 
-    /**
-     * Tugaskan / ganti pejabat unit kerja (bendahara, kepegawaian, penanggung_jawab)
-     */
     public function assignUnitRole(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -323,7 +297,6 @@ class ManajemenAkunController extends Controller
             $peran = $validated['peran'];
             $unitId = (int) $validated['unit_id'];
 
-            // Cari atau buat akun untuk pegawai terpilih
             $akun = Akun::where('NIP', $pegawai->NIP)->first();
             if (!$akun) {
                 $baseUsername = strtolower(preg_replace('/[^a-z0-9]/i', '.', explode(',', $pegawai->nama)[0]));
@@ -341,12 +314,10 @@ class ManajemenAkunController extends Controller
                 ]);
             }
 
-            // Cek konflik tugas: Bendahara tidak boleh merangkap Verifikator aktif
             if ($peran === 'bendahara' && $akun->hasRole('verifikator')) {
                 abort(422, 'Bendahara Unit tidak boleh merangkap sebagai Verifikator aktif.');
             }
 
-            // Cabut pemegang peran sebelumnya di unit yang sama
             $previousRoles = RoleUnit::where('unit_id', $unitId)
                 ->where('peran', $peran)
                 ->where('role_id', '!=', $akun->id)
@@ -366,7 +337,6 @@ class ManajemenAkunController extends Controller
                 }
             }
 
-            // Pasang peran baru
             RoleUnit::updateOrCreate(
                 [
                     'role_id' => $akun->id,
@@ -376,7 +346,6 @@ class ManajemenAkunController extends Controller
                 ['aktif' => true]
             );
 
-            // Pastikan peran pegawai juga ada
             RoleUnit::firstOrCreate([
                 'role_id' => $akun->id,
                 'unit_id' => $pegawai->unit_id,
@@ -409,9 +378,6 @@ class ManajemenAkunController extends Controller
         });
     }
 
-    /**
-     * Tambah atau cabut peran tingkat universitas (verifikator / upt_remunerasi)
-     */
     public function manageSystemRole(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -448,7 +414,6 @@ class ManajemenAkunController extends Controller
                     ]);
                 }
 
-                // Pemisahan tugas: Verifikator tidak boleh merangkap Bendahara atau UPT Remunerasi
                 if ($peran === 'verifikator' && ($akun->hasRole('bendahara') || $akun->hasRole('upt_remunerasi'))) {
                     abort(422, 'Verifikator tidak boleh merangkap sebagai Bendahara atau Admin UPT Remunerasi.');
                 }
@@ -486,7 +451,6 @@ class ManajemenAkunController extends Controller
                 ]);
             }
 
-            // Revoke
             if (!$akun) {
                 abort(404, 'Akun pegawai tidak ditemukan.');
             }

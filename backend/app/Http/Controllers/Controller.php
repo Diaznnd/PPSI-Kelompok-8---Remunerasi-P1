@@ -6,9 +6,6 @@ use App\Services\PeriodeLockService;
 
 abstract class Controller
 {
-    /**
-     * Normalisasi input periode ("Desember 2026" atau "2026-12" atau null) ke format "YYYY-MM".
-     */
     protected function normalizePeriode(?string $input): string
     {
         $val = trim((string) ($input ?? ''));
@@ -34,9 +31,6 @@ abstract class Controller
         return PeriodeLockService::periodeBerjalan();
     }
 
-    /**
-     * Konversi kode periode "YYYY-MM" menjadi label "Bulan YYYY".
-     */
     protected function formatPeriodeLabel(string $kode): string
     {
         if (! preg_match('/^(\d{4})-(\d{2})$/', $kode, $m)) {

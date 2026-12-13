@@ -2,10 +2,6 @@ import { useEffect, useState } from "react"
 import { verifikatorService } from "@/services/verifikatorService"
 import type { Audit, PengajuanP1, UsulanJabatan } from "@/types/verifikator"
 
-/**
- * Keputusan verifikator atas pengajuan P1. Usulan jabatan/grade kini disetujui PJ Unit,
- * sehingga Verifikator hanya melihat usulan (read-only).
- */
 export function putuskan(a: { jenis: "pengajuan"; id: string; status: "Diverifikasi" | "Dikembalikan"; alasan?: string }) {
   if (a.status === "Diverifikasi") {
     return verifikatorService.setujuiPengajuan(a.id, { catatan: a.alasan || "Disetujui verifikator." })
@@ -14,7 +10,6 @@ export function putuskan(a: { jenis: "pengajuan"; id: string; status: "Diverifik
 }
 
 export function resetDemo() {
-  // No-op for real backend
 }
 
 export function usePengajuanState(): { data: PengajuanP1[]; loading: boolean } {

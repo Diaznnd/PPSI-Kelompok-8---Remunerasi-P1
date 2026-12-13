@@ -22,7 +22,6 @@ class HukumanDisiplinController extends Controller
 {
     protected function getKepegawaianUnitId(Request $request): ?int
     {
-        /** @var Akun|null $user */
         $user = $request->user();
         if (! $user) {
             return null;
@@ -109,9 +108,6 @@ class HukumanDisiplinController extends Controller
         ];
     }
 
-    /**
-     * @return array{id: int, nama: string, grade: ?string, nilai: float}|null
-     */
     protected function ringkasJabatan(?Jabatan $jabatan): ?array
     {
         return $jabatan ? [
@@ -122,11 +118,6 @@ class HukumanDisiplinController extends Controller
         ] : null;
     }
 
-    /**
-     * Tentukan jabatan asal & tujuan untuk hukdis penurunan/pembebasan jabatan.
-     *
-     * @return array{jabatan_asal_id: ?int, jabatan_tujuan_id: ?int}|JsonResponse
-     */
     protected function jabatanHukuman(Pegawai $pegawai, string $tingkat, ?string $jenis, mixed $jabatanTujuanId): array|JsonResponse
     {
         $hukuman = new HukumanDisiplin(['tingkat' => strtolower($tingkat), 'jenis' => $jenis]);
@@ -144,9 +135,6 @@ class HukumanDisiplinController extends Controller
         return ['jabatan_asal_id' => $asal?->id, 'jabatan_tujuan_id' => $tujuan->id];
     }
 
-    /**
-     * Tandai jabatan pegawai sudah ditinjau setelah masa hukuman penurunan/pembebasan jabatan berakhir.
-     */
     public function tinjauPemulihan(Request $request, string $id): JsonResponse
     {
         $hukuman = HukumanDisiplin::with(['pegawai', 'pemutus', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->findOrFail($this->idNumerik($id));
@@ -161,7 +149,6 @@ class HukumanDisiplinController extends Controller
             return response()->json(['message' => 'Hukuman ini tidak memerlukan peninjauan jabatan.'], 422);
         }
 
-        /** @var Akun|null $user */
         $user = $request->user();
         $hukuman->update([
             'pemulihan_ditinjau_at' => now(),
@@ -187,11 +174,6 @@ class HukumanDisiplinController extends Controller
         ]);
     }
 
-    /**
-     * Simpan berkas SK hukuman (PDF/JPG/PNG) ke disk privat.
-     *
-     * @return array{sk_path: string, sk_nama: string}
-     */
     public static function simpanSk(UploadedFile $file): array
     {
         $nama = $file->getClientOriginalName();
@@ -204,9 +186,6 @@ class HukumanDisiplinController extends Controller
         ];
     }
 
-    /**
-     * Unduh berkas SK hukuman disiplin (hanya unit sendiri).
-     */
     public function sk(Request $request, string $id): StreamedResponse|JsonResponse
     {
         $hukuman = HukumanDisiplin::with(['pegawai', 'pemutus', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->findOrFail($this->idNumerik($id));
@@ -232,9 +211,6 @@ class HukumanDisiplinController extends Controller
         return is_numeric($id) ? (int) $id : (int) preg_replace('/^HKD-\d{4}-0*/', '', $id);
     }
 
-    /**
-     * Batalkan hukuman (salah input / dicabut). Data tetap tersimpan sebagai riwayat; tidak mengubah P1 yang sudah dihitung.
-     */
     public function batalkan(Request $request, string $id): JsonResponse
     {
         $hukuman = HukumanDisiplin::with(['pegawai', 'pemutus', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->findOrFail($this->idNumerik($id));
@@ -254,7 +230,6 @@ class HukumanDisiplinController extends Controller
             return response()->json(['message' => 'Hukuman dengan status ini tidak dapat dibatalkan.'], 422);
         }
 
-        /** @var Akun|null $user */
         $user = $request->user();
         $statusSebelum = $hukuman->status;
         $hukuman->update([
@@ -291,9 +266,6 @@ class HukumanDisiplinController extends Controller
         ]);
     }
 
-    /**
-     * FR-06 (L2): Daftar catatan hukuman disiplin pegawai pada unit kerja
-     */
     public function index(Request $request): JsonResponse
     {
         $unitId = $this->getKepegawaianUnitId($request);
@@ -337,9 +309,6 @@ class HukumanDisiplinController extends Controller
         ]);
     }
 
-    /**
-     * FR-06 (L2): Tambah catatan hukuman disiplin baru dengan validasi logis rentang tanggal
-     */
     public function store(Request $request): JsonResponse
     {
         $nip = trim((string) ($request->input('NIP') ?? $request->input('nip') ?? ''));
@@ -357,7 +326,6 @@ class HukumanDisiplinController extends Controller
             'nomor_sk' => $nomorSk,
         ]);
 
-        // Validasi eksplisit rentang tanggal tidak logis: tidak boleh lebih awal ATAU di tanggal yang sama (FR-06)
         if ($mulai && $berakhir && strtotime($berakhir) <= strtotime($mulai)) {
             return response()->json([
                 'message' => 'Rentang tanggal tidak logis: Tanggal berakhir harus setelah tanggal mulai (tidak boleh tanggal yang sama atau lebih awal) (FR-06).',
@@ -418,7 +386,6 @@ class HukumanDisiplinController extends Controller
             return $jabatanHukuman;
         }
 
-        // Cek duplikasi nomor SK pada pegawai yang sama
         if (HukumanDisiplin::where('NIP', $pegawai->NIP)->where('nomor_sk', $validated['nomor_sk'])->exists()) {
             return response()->json([
                 'message' => 'Nomor SK hukuman disiplin tersebut sudah pernah dicatat untuk pegawai ini.',
@@ -428,7 +395,6 @@ class HukumanDisiplinController extends Controller
             ], 422);
         }
 
-        /** @var Akun|null $user */
         $user = $request->user();
         $tingkatDb = strtolower($validated['tingkat']);
 
@@ -480,9 +446,6 @@ class HukumanDisiplinController extends Controller
         ], 201);
     }
 
-    /**
-     * FR-06 (L2): Ubah catatan hukuman disiplin dengan validasi logis rentang tanggal
-     */
     public function update(Request $request, string $id): JsonResponse
     {
         $hukuman = HukumanDisiplin::with(['pegawai', 'pemutus', 'jabatanAsal.grade', 'jabatanTujuan.grade'])->findOrFail($this->idNumerik($id));
@@ -515,7 +478,6 @@ class HukumanDisiplinController extends Controller
             'nomor_sk' => $nomorSk,
         ]);
 
-        // Validasi eksplisit: tanggal berakhir wajib setelah tanggal mulai (tidak boleh sama atau lebih awal)
         if ($mulai && $berakhir && strtotime($berakhir) <= strtotime($mulai)) {
             return response()->json([
                 'message' => 'Rentang tanggal tidak logis: Tanggal berakhir harus setelah tanggal mulai (tidak boleh tanggal yang sama atau lebih awal) (FR-06).',
@@ -605,7 +567,6 @@ class HukumanDisiplinController extends Controller
             }
         }
 
-        // Revisi (termasuk setelah ditolak) kembali menunggu persetujuan PJ Unit
         $ditolakSebelumnya = $hukuman->status === HukumanDisiplin::STATUS_DITOLAK;
         $hukuman->status = HukumanDisiplin::STATUS_MENUNGGU;
 
@@ -620,7 +581,6 @@ class HukumanDisiplinController extends Controller
             );
         }
 
-        /** @var Akun|null $user */
         $user = $request->user();
         AuditLog::create([
             'NIP' => $user?->NIP,

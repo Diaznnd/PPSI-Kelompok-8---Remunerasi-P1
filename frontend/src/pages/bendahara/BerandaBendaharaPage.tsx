@@ -38,7 +38,7 @@ export default function BerandaBendaharaPage() {
 
         const alurApi = res?.alur_bulan_ini ?? {}
         const statusAlur = String(alurApi.status || "").toLowerCase()
-        const doneStep = Number(alurApi.done_step ?? 0) // Default 0 jika belum ada data
+        const doneStep = Number(alurApi.done_step ?? 0)
         const dikembalikan = Boolean(alurApi.dikembalikan)
         const presensiSiap = Boolean(res?.kesiapan?.presensi_siap)
 
@@ -71,7 +71,6 @@ export default function BerandaBendaharaPage() {
               const judulLower = String(j.judul || "").toLowerCase()
               let dynamicStatus = String(j.status || "Menunggu")
 
-              // Step 1: Presensi
               if (idx === 0 || judulLower.includes("absensi") || judulLower.includes("presensi")) {
                 if (presensiSiap && doneStep >= 1) {
                   dynamicStatus = "Selesai"
@@ -81,7 +80,6 @@ export default function BerandaBendaharaPage() {
                   dynamicStatus = "Menunggu"
                 }
               } 
-              // Step 2: Perhitungan & Pengajuan
               else if (
                 idx === 1 ||
                 judulLower.includes("perhitungan") ||
@@ -106,7 +104,6 @@ export default function BerandaBendaharaPage() {
                   dynamicStatus = "Terkunci"
                 }
               } 
-              // Step 3: Verifikasi & Amprah
               else if (
                 idx === 2 ||
                 judulLower.includes("verifikasi") ||
@@ -148,7 +145,7 @@ export default function BerandaBendaharaPage() {
   const unitNama = data?.unit?.nama || akun?.unit_nama || "Unit Kerja"
   const alur = data?.alur_bulan_ini ?? {
     status: "belum_mulai",
-    done_step: 0, // Default 0 jika belum ada presensi
+    done_step: 0,
     dikembalikan: false,
     catatan_pengembalian: null,
   }

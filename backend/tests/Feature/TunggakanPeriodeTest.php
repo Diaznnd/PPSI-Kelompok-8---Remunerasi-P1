@@ -19,7 +19,7 @@ class TunggakanPeriodeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Carbon::setTestNow('2027-01-10 09:00:00'); // periode diolah: Desember 2026
+        Carbon::setTestNow('2027-01-10 09:00:00');
         $this->unit = UnitKerja::create(['nama' => 'Unit Uji Tunggakan '.uniqid(), 'jenis' => 'Fakultas', 'aktif' => true]);
     }
 
@@ -55,13 +55,13 @@ class TunggakanPeriodeTest extends TestCase
 
     public function test_menandai_proses_periode_lampau_yang_belum_tuntas_beserta_pihak_yang_harus_bertindak(): void
     {
-        $this->rekap('2026-08', 'menunggu_approval');             // presensi tertahan di PJ
-        $this->rekap('2026-09', 'disetujui');                     // presensi siap, P1 belum dihitung
+        $this->rekap('2026-08', 'menunggu_approval');
+        $this->rekap('2026-09', 'disetujui');
         $this->rekap('2026-10', 'disetujui');
-        $this->pengajuan('2026-10', 'diajukan');                  // menunggu verifikator
+        $this->pengajuan('2026-10', 'diajukan');
         $this->rekap('2026-11', 'disetujui');
-        $this->pengajuan('2026-11', 'disahkan');                  // sudah tuntas → tidak ditandai
-        $this->rekap('2026-12', 'draft');                         // periode berjalan → bukan tunggakan
+        $this->pengajuan('2026-11', 'disahkan');
+        $this->rekap('2026-12', 'draft');
 
         $hasil = collect(app(TunggakanPeriodeService::class)->daftar($this->unit->id))
             ->map(fn (array $t) => [$t['periode'], $t['pihak'], $t['status']])

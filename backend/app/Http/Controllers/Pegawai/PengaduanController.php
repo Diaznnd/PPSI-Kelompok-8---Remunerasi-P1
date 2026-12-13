@@ -19,9 +19,6 @@ use Illuminate\Support\Str;
 
 class PengaduanController extends Controller
 {
-    /**
-     * FR-44: Daftar pengaduan milik pegawai yang login
-     */
     public function index(Request $request): JsonResponse
     {
         $akun = $request->user();
@@ -62,7 +59,6 @@ class PengaduanController extends Controller
                 'langkahSelesai' => $langkahSelesai,
                 'uraian' => $p->uraian,
                 'lampiran' => $p->lampiran_path ? url('/storage/'.$p->lampiran_path) : null,
-                // PascalCase keys (digunakan oleh PengaduanListPage.tsx & PengaduanDetailPage.tsx)
                 'IDPengaduan' => $p->id,
                 'NomorPengaduan' => $nomor,
                 'TanggalPengaduan' => $tglIso,
@@ -80,9 +76,6 @@ class PengaduanController extends Controller
         ]);
     }
 
-    /**
-     * FR-44: Buat pengaduan absensi baru oleh pegawai (hanya terbuka sebelum rekap disetujui PJ Unit)
-     */
     public function store(Request $request, PresensiHarianService $harian): JsonResponse
     {
         $request->validate([
@@ -116,7 +109,6 @@ class PengaduanController extends Controller
         $pegawai = $akun->pegawai ?? Pegawai::where('NIP', $nip)->first();
         $unitId = $pegawai?->unit_id ?? $pegawai?->usulanJabatanTerakhir?->unit_id ?? 1;
 
-        // Rekap absensi milik pegawai ini pada periode yang dipilih (atau yang terbaru)
         $periodeInput = trim((string) $request->input('periode', ''));
         $presensi = PresensiBulanan::with(['presensiReport', 'pegawai'])
             ->where('NIP', $nip)
@@ -150,7 +142,6 @@ class PengaduanController extends Controller
             ], 422);
         }
 
-        // Tendik yang mengklaim hadir/terlambat wajib menyebutkan jam masuk & pulang sebenarnya
         $isTendik = $harian->isTendik($presensi);
         $jamMasuk = $isTendik ? $request->input('jam_masuk') : null;
         $jamPulang = $isTendik ? $request->input('jam_pulang') : null;
@@ -213,7 +204,6 @@ class PengaduanController extends Controller
             'diajukan_at' => Carbon::now(),
         ]);
 
-        // Catat pesan awal dalam utas pengaduan
         TanggapanPengaduan::create([
             'pengaduan_id' => $pengaduan->id,
             'NIP' => $nip,
@@ -223,7 +213,6 @@ class PengaduanController extends Controller
             'dikirim_at' => Carbon::now(),
         ]);
 
-        // Catat Jejak Audit (FR-26 & NFR-05)
         AuditLog::create([
             'NIP' => $nip,
             'unit_id' => $unitId,
@@ -266,10 +255,6 @@ class PengaduanController extends Controller
         ], 201);
     }
 
-    /**
-     * FR-44: Detail pengaduan beserta linimasa dan riwayat tanggapan (real-time tracking)
-     * Pegawai hanya dapat melihat pengaduannya sendiri (Isolasi data / 403 jika milik orang lain)
-     */
     public function show(Request $request, $id): JsonResponse
     {
         $akun = $request->user();
@@ -292,7 +277,6 @@ class PengaduanController extends Controller
             ], 404);
         }
 
-        // UJI ISOLASI AKSES: Jika mencoba mengakses pengaduan milik pegawai lain -> DITOLAK (403)
         if ($pengaduan->NIP !== $nip) {
             return response()->json([
                 'status' => 'error',
@@ -350,7 +334,6 @@ class PengaduanController extends Controller
                 'teks' => $t->isi,
                 'lampiran' => $t->lampiran_path ? basename($t->lampiran_path) : null,
                 'lampiran_url' => $t->lampiran_path ? url('/storage/'.$t->lampiran_path) : null,
-                // PascalCase keys
                 'DariRole' => $pengirim,
                 'TanggalTanggapan' => ($t->dikirim_at ?: $t->created_at ?: now())->toIso8601String(),
                 'Isi' => $t->isi,
@@ -382,7 +365,6 @@ class PengaduanController extends Controller
                 'percacapan' => $tanggapanList,
                 'tanggapan' => $tanggapanList,
                 'riwayat_status' => $riwayatStatus,
-                // PascalCase keys
                 'IDPengaduan' => $pengaduan->id,
                 'NomorPengaduan' => $nomor,
                 'TanggalPengaduan' => $tglDiajukanIso,
@@ -395,9 +377,6 @@ class PengaduanController extends Controller
         ]);
     }
 
-    /**
-     * FR-44: Kirim balasan pesan pada tiket pengaduan oleh pegawai
-     */
     public function storeTanggapan(Request $request, $id): JsonResponse
     {
         $request->validate([
@@ -425,7 +404,6 @@ class PengaduanController extends Controller
             ], 404);
         }
 
-        // UJI ISOLASI AKSES: Tidak dapat membalas tiket milik pegawai lain
         if ($pengaduan->NIP !== $nip) {
             return response()->json([
                 'status' => 'error',
@@ -475,9 +453,6 @@ class PengaduanController extends Controller
         ], 201);
     }
 
-    /**
-     * Unduh / tampilkan berkas lampiran pengaduan milik pegawai secara terautentikasi.
-     */
     public function downloadLampiran(Request $request, $id)
     {
         $akun = $request->user();

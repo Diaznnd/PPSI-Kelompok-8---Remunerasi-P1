@@ -70,7 +70,6 @@ export default function DetailUsulanJabatanPage() {
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null)
   const [loadingPdf, setLoadingPdf] = useState(false)
   const [pdfError, setPdfError] = useState<string | null>(null)
-  // Dialogs dihapus - read-only mode
 
   const loadDetail = useCallback(async () => {
     if (!id) return
@@ -175,16 +174,13 @@ export default function DetailUsulanJabatanPage() {
       .catch(() => toast.error("Gagal mengunduh dokumen PDF."))
   }
 
-
-
-  return (
+return (
     <>
       <Link to="/verifikator/jabatan" className={aksiLunak("primary", "mb-3 text-xs")}>
         <ArrowLeft className="size-3" /> Kembali Detail Usulan Perubahan Jabatan/Grade
       </Link>
       <PageHeading title="Detail Usulan Perubahan Jabatan/Grade" desc={u.id} action={<StatusVerifBadge status={u.status} />} />
 
-      {/* READ-ONLY INFO BANNER */}
       <div className="mb-4 rounded-lg border border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-950/40 p-4">
         <div className="flex items-start gap-3">
           <div className="rounded-full bg-blue-100 dark:bg-blue-900/40 p-2">
@@ -355,7 +351,6 @@ export default function DetailUsulanJabatanPage() {
         )}
       </div>
 
-      {/* READ-ONLY: No action buttons, hanya tombol kembali */}
       <div className="sticky bottom-0 -mx-4 flex justify-between border-t bg-card px-4 py-3 md:-mx-8 md:px-8">
         <Button variant="outline" onClick={() => navigate("/verifikator/jabatan")}>
           <ArrowLeft /> Kembali ke Log Usulan
@@ -366,7 +361,6 @@ export default function DetailUsulanJabatanPage() {
         </div>
       </div>
 
-      {/* Dialogs dihapus - tidak digunakan lagi */}
     </>
   )
 }

@@ -93,7 +93,6 @@ export default function StatusPengajuanPage() {
           />
 
           <div className="space-y-6 pb-10">
-            {/* Kartu Status Utama Bersih & Minimalis */}
             <Panel
               className={cn(
                 "border-l-4 p-5 sm:p-6",
@@ -160,7 +159,6 @@ export default function StatusPengajuanPage() {
               </div>
             </Panel>
 
-            {/* Filter & Summary Cards */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Panel className="flex flex-col justify-between p-5">
                 <p className="text-[11px] font-medium text-muted-foreground">Periode Dipantau</p>
@@ -231,7 +229,6 @@ export default function StatusPengajuanPage() {
               </Panel>
             </div>
 
-            {/* Timeline Progres */}
             <Panel className="p-0">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
                 <div>
@@ -276,7 +273,6 @@ export default function StatusPengajuanPage() {
               )}
             </Panel>
 
-            {/* Tabel Riwayat Putaran Pengajuan */}
             <Panel className="p-0">
               <div className="flex items-center justify-between border-b px-5 py-4">
                 <div>

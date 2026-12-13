@@ -119,18 +119,10 @@ export type Amprah = {
 export const persenStr = (n: number) =>
   (Math.round(n * 100) / 100).toString().replace(".", ",") + "%"
 
-/**
- * Potongan status pegawai sesuai Peraturan Rektor (Pedoman Remunerasi Bab II 2.1):
- * CPNS & CPT-PTNBH dibayar 80%, Tugas Belajar meninggalkan tugas 60%, PTT bukan penerima P1.
- */
 export const POTONGAN_STATUS = { cpns: 20, cpt: 20, tubel: 40, ptt: 100 } as const
 
 export type HasilHitung = ReturnType<typeof hitungLokal>
 
-/**
- * Nilai P1 per pegawai. Bila data berasal dari mesin perhitungan backend (punya `bruto`),
- * angka backend dipakai apa adanya agar tampilan sama persis dengan yang tersimpan & diajukan.
- */
 export function hitung(p: PegawaiP1): HasilHitung {
   const lokal = hitungLokal(p)
   if (p.bruto === undefined || p.pengurangan === undefined) return lokal
@@ -165,7 +157,6 @@ export function hitung(p: PegawaiP1): HasilHitung {
   }
 }
 
-/** Perhitungan cadangan di sisi klien (dipakai bila data belum dihitung mesin backend). */
 function hitungLokal(p: PegawaiP1) {
   const pr = p.presensi
   const isKasubbag =
@@ -203,7 +194,6 @@ function hitungLokal(p: PegawaiP1) {
     pr.alfa * 5.0
   const persenHadir = persenTL + persenPSW + persenCuti
 
-  // Satu pegawai hanya kena satu faktor status; Tugas Belajar menggantikan CPNS/CPT.
   const isPtt = !!p.isPtt
   const isTubel =
     !isPtt && (!!p.isTubel || p.pengali === 60 || p.jabatan.toLowerCase().includes("tugas belajar"))

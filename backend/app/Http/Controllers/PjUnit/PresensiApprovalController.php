@@ -17,15 +17,11 @@ class PresensiApprovalController extends Controller
         private PresensiCalculationService $calculationService
     ) {}
 
-    /**
-     * List Rekap Presensi yang Menunggu Approval
-     * GET /api/pj-unit/presensi
-     */
     public function index(Request $request): JsonResponse
     {
         $unitId = $request->input('unit_id');
         $jenisPegawai = $request->input('jenis_pegawai');
-        $status = $request->input('status', 'diajukan'); // default: hanya yang diajukan
+        $status = $request->input('status', 'diajukan');
 
         $query = PresensiReport::with(['unitKerja', 'pegawai', 'pengaju'])
             ->when($unitId, fn ($q) => $q->where('unit_id', $unitId))
@@ -41,13 +37,9 @@ class PresensiApprovalController extends Controller
         ]);
     }
 
-    /**
-     * Detail Rekap Presensi dengan 2 mode: ringkasan atau detail
-     * GET /api/pj-unit/presensi/{report_id}?mode=ringkasan|detail
-     */
     public function show(Request $request, int $reportId): JsonResponse
     {
-        $mode = $request->input('mode', 'ringkasan'); // default: ringkasan
+        $mode = $request->input('mode', 'ringkasan');
 
         $report = PresensiReport::with([
             'unitKerja',
@@ -70,7 +62,6 @@ class PresensiApprovalController extends Controller
         } elseif ($mode === 'detail') {
             $data['detail'] = $this->calculationService->formatDetailRekap($presensiBulanan);
         } else {
-            // Jika mode invalid, berikan keduanya
             $data['ringkasan'] = $this->calculationService->formatRingkasanRekap($presensiBulanan);
             $data['detail'] = $this->calculationService->formatDetailRekap($presensiBulanan);
         }
@@ -81,10 +72,6 @@ class PresensiApprovalController extends Controller
         ]);
     }
 
-    /**
-     * Setujui Rekap Presensi
-     * POST /api/pj-unit/presensi/{report_id}/setujui
-     */
     public function setujui(Request $request, int $reportId): JsonResponse
     {
         $validated = $request->validate([
@@ -130,10 +117,6 @@ class PresensiApprovalController extends Controller
         ]);
     }
 
-    /**
-     * Kembalikan Rekap Presensi dengan Catatan
-     * POST /api/pj-unit/presensi/{report_id}/kembalikan
-     */
     public function kembalikan(Request $request, int $reportId): JsonResponse
     {
         $validated = $request->validate([

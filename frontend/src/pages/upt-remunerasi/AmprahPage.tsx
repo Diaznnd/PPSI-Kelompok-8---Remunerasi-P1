@@ -41,7 +41,6 @@ export default function AmprahPage() {
       setLoading(true)
       const res = await uptRemunerasiService.getAmprahList(activePeriode)
       
-      // Map API response
       const mapped: AmprahRecord[] = (res.data || []).map((item: any, idx: number) => {
         return {
           pengajuan: {

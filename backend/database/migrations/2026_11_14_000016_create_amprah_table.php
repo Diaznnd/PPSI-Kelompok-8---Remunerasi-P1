@@ -13,11 +13,11 @@ return new class extends Migration
             $table->foreignId('hasil_id')->nullable()->constrained('hasil_perhitungan')->nullOnDelete();
             $table->foreignId('pengajuan_id')->nullable()->constrained('pengajuan_p1')->nullOnDelete();
             $table->string('nomor_amprah')->nullable();
-            $table->string('kelompok')->nullable(); // Dosen / Tendik / dll.
-            $table->string('status')->default('draft'); // draft, terbit, dibayar
+            $table->string('kelompok')->nullable();
+            $table->string('status')->default('draft');
             $table->decimal('total_remunerasi', 20, 2)->default(0);
             $table->decimal('total_pengurangan', 20, 2)->default(0);
-            $table->decimal('total_bruto', 20, 2)->default(0); // Total P1 Bruto (Gross)
+            $table->decimal('total_bruto', 20, 2)->default(0);
             $table->string('psk_nama')->nullable();
             $table->string('psk_nip')->nullable();
             $table->string('bendahara_nama')->nullable();

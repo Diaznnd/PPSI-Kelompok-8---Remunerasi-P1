@@ -23,7 +23,6 @@ export type Akun = {
   unit_nama?: string
   daftar_peran?: PeranUnit[]
   abilities?: Ability[]
-  /** Batas sesi tanpa aktivitas (menit) dari server; 0 = tanpa batas. */
   sesi_tanpa_aktivitas_menit?: number
 }
 
@@ -51,7 +50,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    // Ambil data identitas dan abilities dari API Backend (/api/me)
     api.get("/me")
       .then((r) => {
         const data = r.data
@@ -78,7 +76,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = async (username: string, password: string): Promise<Akun> => {
-    // Autentikasi langsung ke database melalui POST /api/login
     const { data } = await api.post("/login", { username, password })
     sessionStorage.setItem("token", data.token)
     sessionStorage.setItem("aktivitas_terakhir", String(Date.now()))
@@ -103,7 +100,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const logout = () => {
-    // Logout dengan menghapus token di backend dan session storage
     lepasPushSaatLogout()
       .then(() => api.post("/logout"))
       .catch(() => {})
@@ -114,7 +110,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
   }
 
-  /** Sesi berakhir karena tidak ada aktivitas: hapus token di server lalu kembali ke login dengan pesan. */
   const akhiriSesi = useCallback(() => {
     lepasPushSaatLogout()
       .then(() => api.post("/logout"))

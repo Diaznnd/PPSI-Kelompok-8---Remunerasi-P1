@@ -14,7 +14,6 @@ import { olehPelaku, terakhirOleh } from "@/lib/pelaku"
 import { kepegawaianService } from "@/services/kepegawaianService"
 import { aksiLunak } from "@/lib/aksi"
 
-// Mapping status backend ke frontend - Updated untuk alur baru
 const statusMap: Record<string, string> = {
   "diajukan": "Diajukan",
   "menunggu_pj": "Menunggu PJ Unit",
@@ -145,7 +144,6 @@ export default function UsulanJabatanListPage() {
         action={<Button asChild><Link to="/kepegawaian/usulan/baru"><Plus /> Buat Usulan</Link></Button>}
       />
       <div className="space-y-5">
-        {/* Ringkasan Status Usulan - Selaras Tema Beranda */}
         <Panel>
           <h2 className="mb-3 font-semibold">Ringkasan Status Usulan</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

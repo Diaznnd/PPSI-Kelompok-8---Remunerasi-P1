@@ -6,18 +6,12 @@ use Carbon\Carbon;
 
 class DailyAttendanceParser
 {
-    /** Lembur dihitung mulai jam pulang normal 16:00. */
     public const MULAI_LEMBUR = 16 * 60;
 
-    /** Hari kerja: lembur paling lama 4 jam (sampai 20:00); lewat dari itu tetap 4 jam. */
     public const MAKS_LEMBUR_HARIAN = 4 * 60;
 
-    /** Hari libur: seluruh jam kerja (IN s.d. OUT) dihitung lembur, paling lama 8 jam. */
     public const MAKS_LEMBUR_LIBUR = 8 * 60;
 
-    /**
-     * Menit lembur hari kerja dari jam pulang (menit sejak 00:00).
-     */
     public static function menitLemburHarian(?int $jamPulang): int
     {
         if ($jamPulang === null) {
@@ -27,9 +21,6 @@ class DailyAttendanceParser
         return max(0, min($jamPulang - self::MULAI_LEMBUR, self::MAKS_LEMBUR_HARIAN));
     }
 
-    /**
-     * Menit lembur hari libur dari jam masuk s.d. jam pulang (menit sejak 00:00).
-     */
     public static function menitLemburLibur(?int $jamMasuk, ?int $jamPulang): int
     {
         if ($jamMasuk === null || $jamPulang === null) {
@@ -39,9 +30,6 @@ class DailyAttendanceParser
         return max(0, min($jamPulang - $jamMasuk, self::MAKS_LEMBUR_LIBUR));
     }
 
-    /**
-     * Ubah "HH:MM" (kolom Jam Lembur rekap MyUnand) menjadi menit.
-     */
     public static function jamKeMenit(mixed $nilai): int
     {
         if (preg_match('/^\s*(\d{1,3}):(\d{2})/', (string) $nilai, $m)) {
@@ -51,17 +39,11 @@ class DailyAttendanceParser
         return 0;
     }
 
-    /**
-     * Menit → "HH:MM".
-     */
     public static function formatJam(int $menit): string
     {
         return sprintf('%02d:%02d', intdiv($menit, 60), $menit % 60);
     }
 
-    /**
-     * Detect apakah Excel berformat daily attendance (ada kolom tanggal) atau summary
-     */
     public static function isDailyFormat(array $firstRow): bool
     {
         foreach ($firstRow as $key => $value) {
@@ -73,9 +55,6 @@ class DailyAttendanceParser
         return false;
     }
 
-    /**
-     * Extract periode (bulan-tahun) dari kolom tanggal header ("01 Nov", "02 Des", dll)
-     */
     public static function extractPeriodeFromHeaders(array $firstRow): ?array
     {
         foreach ($firstRow as $key => $value) {
@@ -84,7 +63,6 @@ class DailyAttendanceParser
                     'jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4,
                     'mei' => 5, 'jun' => 6, 'jul' => 7, 'agu' => 8,
                     'sep' => 9, 'okt' => 10, 'nov' => 11, 'des' => 12,
-                    // Singkatan bahasa Inggris dari ekspor mesin absensi
                     'may' => 5, 'aug' => 8, 'oct' => 10, 'dec' => 12,
                 ];
 
@@ -111,9 +89,6 @@ class DailyAttendanceParser
         return null;
     }
 
-    /**
-     * Hitung ringkasan presensi harian dari Excel (Dosen per hari tanpa IN/OUT, Tendik dengan IN/OUT dari PT.xlsx).
-     */
     public static function calculateSummary(array $row, array $periodeInfo, bool $isTendik = false): array
     {
         $year = $periodeInfo['year'];
@@ -138,7 +113,6 @@ class DailyAttendanceParser
         $lemburNormal = 0;
         $lemburLibur = 0;
 
-        // Hitung hari kerja aktual (Senin-Jumat)
         $hariKerja = 0;
         for ($day = 1; $day <= $daysInMonth; $day++) {
             $dow = Carbon::create($year, $month, $day)->dayOfWeek;
@@ -163,7 +137,6 @@ class DailyAttendanceParser
             $status = self::parseAttendanceStatus($rawValue);
             $akhirPekan = $dow === 0 || $dow === 6;
 
-            // Lembur Tendik: hari kerja setelah 16:00 maks. 4 jam; hari libur IN s.d. OUT maks. 8 jam.
             if ($isTendik) {
                 [$jamMasuk, $jamPulang] = self::extractInOutTimes($rawValue);
                 if ($akhirPekan || $status === 'OFF' || $status === 'LIBUR') {
@@ -182,8 +155,6 @@ class DailyAttendanceParser
                     $hadir++;
                     break;
                 case 'TD':
-                    // TD pada berkas mesin absensi = Tidak Datang (tanpa keterangan) → dihitung alpa.
-                    // Bila sebenarnya dinas luar, dikoreksi menjadi DL melalui pengaduan/koreksi harian.
                     $alfa++;
                     break;
                 case 'DL':
@@ -217,14 +188,12 @@ class DailyAttendanceParser
                     break;
             }
 
-            // Hanya Tendik yang dihitung IN/OUT jam masuk (07:30) dan pulang (16:00) per hari kejadian
             if ($isTendik && in_array($status, ['H', 'TL'], true)) {
                 [$inTime, $outTime] = self::extractInOutTimes($rawValue);
 
                 if ($inTime !== null) {
-                    $lateMin = $inTime - (7 * 60 + 30); // Standar masuk 07:30
+                    $lateMin = $inTime - (7 * 60 + 30);
                     if ($lateMin > 0) {
-                        // Peraturan Rektor Tabel 2.2: 0-60 menit = 0% apabila kekurangan jam kerja diganti pada hari yang sama
                         $digantiHariSama = ($lateMin <= 60 && $outTime !== null && $outTime >= (16 * 60 + $lateMin));
                         if (! $digantiHariSama) {
                             $totalMenitTerlambat += $lateMin;
@@ -245,14 +214,12 @@ class DailyAttendanceParser
                     }
                 }
 
-                // Tidak absen pulang: sel berformat "IN hh:mm" tanpa "OUT hh:mm" → hanya ditandai perlu tindakan (tanpa potongan PSW).
-                // Sel jam tunggal (format Rekap Presensi V2, mis. "06:43") memang tidak memuat jam pulang, jadi tidak ditandai.
                 if ($outTime === null && self::tanpaJamPulang($rawValue)) {
                     $tanpaJamPulang[] = Carbon::create($year, $month, $day)->format('Y-m-d');
                 }
 
                 if ($outTime !== null) {
-                    $earlyMin = (16 * 60) - $outTime; // Standar pulang 16:00
+                    $earlyMin = (16 * 60) - $outTime;
                     if ($earlyMin > 0) {
                         $totalMenitPulangCepat += $earlyMin;
                         if ($earlyMin <= 60) {
@@ -301,18 +268,12 @@ class DailyAttendanceParser
         ];
     }
 
-    /**
-     * Sel tendik yang mencatat jam masuk ("IN hh:mm") tetapi tidak mencatat jam pulang ("OUT hh:mm").
-     */
     public static function tanpaJamPulang(string $value): bool
     {
         return preg_match('/\bIN\s+\d{1,2}:\d{2}/i', $value) === 1
             && preg_match('/\bOUT\s+\d{1,2}:\d{2}/i', $value) !== 1;
     }
 
-    /**
-     * Ekstrak jam IN dan OUT (dalam menit sejak 00:00) dari sel Tendik ("IN 07:43\nOUT 16:07" atau "06:43")
-     */
     private static function extractInOutTimes(string $value): array
     {
         $inMin = null;
@@ -339,10 +300,6 @@ class DailyAttendanceParser
         return sprintf('%02d:%02d:00', $h, $m);
     }
 
-    /**
-     * Parse status sel harian (Dosen: H, WFH H, TD, A, C, I, S, OFF; Tendik: H(4X)\nWFO\nIN...\nOUT..., HH:MM, TL, TD).
-     * TD = Tidak Datang (berkas mesin absensi), DL = Dinas Luar / Tugas Dinas (hasil koreksi).
-     */
     public static function parseAttendanceStatus(string $value): string
     {
         $value = trim($value);
@@ -350,7 +307,6 @@ class DailyAttendanceParser
             return '';
         }
 
-        // Format Tendik PT.xlsx: H(4X)\nWFO\nIN 07:30\nOUT 16:00 atau OFF(1X)...
         if (preg_match('/^OFF\b/i', $value)) {
             return 'OFF';
         }
@@ -358,7 +314,6 @@ class DailyAttendanceParser
             return strtoupper($matches[1]);
         }
 
-        // Format jam langsung seperti "06:43" di data semua dosen dan tendik.xlsx
         if (preg_match('/^\d{1,2}:\d{2}$/', $value)) {
             return 'H';
         }
@@ -374,7 +329,6 @@ class DailyAttendanceParser
             return $upper;
         }
 
-        // Sel hasil koreksi harian Kepegawaian: "H\nIN 07:30\nOUT 16:00" / "TL\nIN 08:10\nOUT 16:00"
         if (preg_match('/^(H|TL|TD|DL|A|C|I|S)\s+(IN|OUT)\b/i', $value, $matches)) {
             return strtoupper($matches[1]);
         }

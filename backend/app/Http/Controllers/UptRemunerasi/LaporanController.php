@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\HasilPerhitungan;
 use App\Models\PengajuanP1;
 use App\Models\UnitKerja;
+use App\Services\PengaturanDokumenService;
 use App\Services\StatusKepegawaianService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,9 +22,6 @@ class LaporanController extends Controller
         }
     }
 
-    /**
-     * Generate laporan rekapitulasi remunerasi universitas
-     */
     public function rekapitulasiUniversitas(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -35,12 +33,10 @@ class LaporanController extends Controller
 
         $periode = $this->normalizePeriode($validated['periode'] ?? $request->query('periode'));
 
-        // Ambil semua pengajuan periode ini
         $pengajuanList = PengajuanP1::with(['unitKerja'])
             ->where('periode', $periode)
             ->get();
 
-        // Rekapitulasi per unit
         $rekapPerUnit = $pengajuanList->map(function ($pengajuan) {
             $hasilList = HasilPerhitungan::where('pengajuan_id', $pengajuan->id)->get();
 
@@ -62,7 +58,6 @@ class LaporanController extends Controller
             ];
         });
 
-        // Total universitas
         $totalUniversitas = [
             'total_unit' => $pengajuanList->count(),
             'total_pegawai' => HasilPerhitungan::whereIn('pengajuan_id', $pengajuanList->pluck('id'))->count(),
@@ -71,7 +66,6 @@ class LaporanController extends Controller
             'total_bruto' => $rekapPerUnit->sum('total_bruto'),
         ];
 
-        // Rekapitulasi per kelompok status kepegawaian (sesuai kelompok Amprah)
         $hasilPeriode = HasilPerhitungan::with('pegawai')
             ->whereIn('pengajuan_id', $pengajuanList->pluck('id'))
             ->get();
@@ -94,7 +88,6 @@ class LaporanController extends Controller
             ];
         })->values();
 
-        // Tren bulanan 12 bulan pada tahun terpilih
         $tahun = substr($periode, 0, 4) ?: date('Y');
         $namaBulan = [
             '01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr',
@@ -123,6 +116,12 @@ class LaporanController extends Controller
         return response()->json([
             'periode' => $periode,
             'tahun' => $tahun,
+            'nomor_rekap' => PengaturanDokumenService::formatNomorRekap($periode, 1),
+            'dokumen_config' => [
+                'kota_tanda_tangan' => PengaturanDokumenService::kotaTandaTangan(),
+                'kepala_upt' => PengaturanDokumenService::kepalaUpt($request->user()),
+                'penanggung_jawab' => PengaturanDokumenService::penanggungJawab(),
+            ],
             'total_universitas' => $totalUniversitas,
             'per_unit' => $rekapPerUnit->values(),
             'per_kelompok' => $rekapPerKelompok,
@@ -132,9 +131,6 @@ class LaporanController extends Controller
         ]);
     }
 
-    /**
-     * Laporan distribusi grade dan jabatan
-     */
     public function distribusiGrade(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -165,9 +161,6 @@ class LaporanController extends Controller
         ]);
     }
 
-    /**
-     * Laporan tren remunerasi per periode
-     */
     public function trenRemunerasi(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -177,7 +170,6 @@ class LaporanController extends Controller
             'periode_akhir' => 'required|string|regex:/^\d{4}-\d{2}$/',
         ]);
 
-        // Ambil data pengajuan dalam rentang periode
         $tren = PengajuanP1::selectRaw('
                 periode,
                 COUNT(DISTINCT unit_id) as jumlah_unit,
@@ -204,9 +196,6 @@ class LaporanController extends Controller
         ]);
     }
 
-    /**
-     * Laporan keterlambatan pengajuan
-     */
     public function laporanKeterlambatan(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -219,18 +208,15 @@ class LaporanController extends Controller
         $periode = $validated['periode'];
         $batasTanggal = $validated['batas_tanggal'];
 
-        // Unit yang mengajukan
         $pengajuanList = PengajuanP1::with('unitKerja')
             ->where('periode', $periode)
             ->get();
 
-        // Unit yang belum mengajukan
         $unitMengajukan = $pengajuanList->pluck('unit_id');
         $unitBelumMengajukan = UnitKerja::where('aktif', true)
             ->whereNotIn('id', $unitMengajukan)
             ->get();
 
-        // Klasifikasi tepat waktu vs terlambat
         $tepatWaktu = $pengajuanList->filter(fn ($p) => $p->diajukan_at && $p->diajukan_at->lte($batasTanggal)
         );
 

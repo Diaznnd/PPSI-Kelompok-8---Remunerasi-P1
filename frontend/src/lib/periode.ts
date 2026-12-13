@@ -13,10 +13,6 @@ const NAMA_BULAN = [
   "Desember",
 ] as const
 
-/**
- * Periode P1 = bulan absensi yang diolah. Perhitungan baru bisa dilakukan setelah absensi
- * satu bulan lengkap, jadi periode yang sedang diolah adalah bulan lalu; pencairannya bulan ini.
- */
 export function getPeriodeSekarang(): { kode: string; label: string } {
   const sekarang = new Date()
   const d = new Date(sekarang.getFullYear(), sekarang.getMonth() - 1, 1)
@@ -27,7 +23,6 @@ export function getPeriodeSekarang(): { kode: string; label: string } {
   }
 }
 
-/** Label bulan pencairan P1 untuk sebuah periode (bulan absensi + 1), mis. "2026-11" → "Desember 2026". */
 export function labelPencairan(periode: string): string {
   const [th, bl] = labelKeKodePeriode(periode).split("-").map(Number)
   if (!th || !bl) return ""

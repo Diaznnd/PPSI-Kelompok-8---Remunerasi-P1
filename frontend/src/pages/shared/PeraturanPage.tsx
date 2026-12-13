@@ -34,7 +34,6 @@ type Parameter = {
 
 type GradeBaris = { kode_grade: string; nilai: number }
 
-/** Dokumen asli yang diletakkan di frontend/public/peraturan/. */
 const DOKUMEN = [
   {
     file: "peraturan-rektor-remunerasi.pdf",
@@ -67,7 +66,6 @@ function nilaiParam(p: Parameter): string {
   return `${angka(p.nilai)} ${satuan}`.trim()
 }
 
-/** Cek keberadaan PDF: Vite/Caddy mengembalikan index.html (200) untuk berkas yang tidak ada. */
 async function dokumenTersedia(file: string): Promise<boolean> {
   try {
     const res = await fetch(`/peraturan/${file}`, { method: "HEAD", cache: "no-store" })
@@ -187,7 +185,6 @@ export default function PeraturanPage() {
       />
 
       <div className="grid gap-5 lg:grid-cols-[15rem_1fr]">
-        {/* Daftar isi per scope */}
         <nav className="h-max space-y-1 rounded-xl border bg-card p-2 lg:sticky lg:top-20" aria-label="Daftar isi peraturan">
           {SCOPE.map((s) => (
             <a

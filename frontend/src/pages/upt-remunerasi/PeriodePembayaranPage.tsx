@@ -77,6 +77,9 @@ export default function PeriodePembayaranPage() {
   const [newTahun, setNewTahun] = useState<number>(new Date().getFullYear())
 
   const [lockDialogOpen, setLockDialogOpen] = useState(false)
+  const [submittingLock, setSubmittingLock] = useState(false)
+  const [creatingPeriod, setCreatingPeriod] = useState(false)
+  const [savingTahapan, setSavingTahapan] = useState(false)
   const [editingTahapanIndex, setEditingTahapanIndex] = useState<number | null>(null)
   const [editTglMulai, setEditTglMulai] = useState("")
   const [editTglSelesai, setEditTglSelesai] = useState("")
@@ -87,72 +90,19 @@ export default function PeriodePembayaranPage() {
     loadPeriodeList()
   }, [])
 
-  const loadPeriodeList = async () => {
+  const loadPeriodeList = async (keepSelectedKode?: string) => {
     setLoading(true)
     try {
-      const res = await uptRemunerasiService.getKonfigurasi()
-      const periodeAktif = res?.periode_aktif || res?.data?.periode_aktif || ""
+      const res = await uptRemunerasiService.getPeriodeList()
+      const periods: PeriodeDetailItem[] = Array.isArray(res?.data) ? res.data : []
 
-      const periods: PeriodeDetailItem[] = []
-      const now = new Date()
-      // Periode = bulan absensi; periode yang sedang diolah adalah bulan lalu
-      for (let i = 1; i <= 12; i++) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-        const periode = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
-        const isAktif = periodeAktif ? periodeAktif === periode : i === 1
-        const bulanNama = NAMA_BULAN[d.getMonth()]
-        
-        periods.push({
-          id: periode,
-          kode: periode,
-          nama: `${bulanNama} ${d.getFullYear()}`,
-          bulan: d.getMonth() + 1,
-          tahun: d.getFullYear(),
-          status: isAktif ? "terbuka" : "terkunci",
-          totalPengajuan: 0,
-          totalPegawai: 0,
-          totalNominal: 0,
-          hariKalender: 30,
-          hariKerja: 21,
-          unitSelesai: isAktif ? 8 : 12,
-          unitTotal: 12,
-          tahapan: [
-            {
-              nama: "Tahap 1: Rekap Absensi & Pengajuan Unit",
-              jadwalDefault: `1 - 5 ${bulanNama.slice(0, 3)} ${d.getFullYear()}`,
-              tanggalMulai: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`,
-              tanggalSelesai: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-05`,
-              status: "selesai",
-              penanggungJawab: "Bendahara & Kepegawaian Unit",
-            },
-            {
-              nama: "Tahap 2: Verifikasi & SK Penetapan Rektor",
-              jadwalDefault: `6 - 8 ${bulanNama.slice(0, 3)} ${d.getFullYear()}`,
-              tanggalMulai: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-06`,
-              tanggalSelesai: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-08`,
-              status: isAktif ? "berjalan" : "selesai",
-              penanggungJawab: "Verifikator & Rektorat",
-            },
-            {
-              nama: "Tahap 3: Pengesahan Bruto, Amprah, & Pencairan",
-              jadwalDefault: `9 - 13 ${bulanNama.slice(0, 3)} ${d.getFullYear()}`,
-              tanggalMulai: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-09`,
-              tanggalSelesai: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-13`,
-              status: isAktif ? "menunggu" : "selesai",
-              penanggungJawab: "UPT Remunerasi & Bendahara (SAKU)",
-            },
-          ],
-          unitStatusList: [
-            { unit: "Fakultas Teknologi Informasi", statusPengajuan: "disetujui", amprahTersedia: true, nominalBruto: 125400000 },
-            { unit: "Fakultas Teknik", statusPengajuan: "disetujui", amprahTersedia: true, nominalBruto: 185000000 },
-            { unit: "Fakultas Ekonomi dan Bisnis", statusPengajuan: isAktif ? "verifikasi" : "disetujui", amprahTersedia: !isAktif, nominalBruto: 210000000 },
-          ],
-        })
-      }
-      
       setPeriodeList(periods)
-      const aktif = periods.find((p) => p.status === "terbuka") ?? periods[0]
-      if (aktif) setSelectedPeriode(aktif)
+      const target =
+        (keepSelectedKode ? periods.find((p) => p.kode === keepSelectedKode) : null) ??
+        periods.find((p) => p.status === "terbuka") ??
+        periods[0] ??
+        null
+      setSelectedPeriode(target)
     } catch (error) {
       console.error("Error loading periode:", error)
       toast.error("Gagal memuat daftar periode")
@@ -171,115 +121,96 @@ export default function PeriodePembayaranPage() {
 
   const canLockPeriod = unitBelumSelesai.length === 0 && (selectedPeriode?.unitStatusList?.length ?? 0) > 0
 
-  const handleCreatePeriod = () => {
+  const handleCreatePeriod = async () => {
     const namaBulan = NAMA_BULAN[newBulan - 1]
     const namaPeriode = `${namaBulan} ${newTahun}`
-    const kodePeriode = `${newTahun}-${String(newBulan).padStart(2, "0")}`
 
-    if (periodeList.some((p) => p.kode === kodePeriode)) {
-      Toast.error(`Periode ${namaPeriode} sudah terdaftar dalam sistem.`)
-      return
+    setCreatingPeriod(true)
+    try {
+      const res = await uptRemunerasiService.bukaPeriodeBaru(newBulan, newTahun)
+      const created: PeriodeDetailItem | undefined = res?.data
+      setOpenNewPeriodDialog(false)
+      Toast.success(res?.message || `Periode ${namaPeriode} berhasil dibuka!`)
+      await loadPeriodeList(created?.kode)
+    } catch (error: any) {
+      const msg = error?.response?.data?.message || `Gagal membuka periode ${namaPeriode}.`
+      Toast.error(msg)
+    } finally {
+      setCreatingPeriod(false)
     }
-
-    const nextMonthNum = newBulan === 12 ? 1 : newBulan + 1
-    const nextYearNum = newBulan === 12 ? newTahun + 1 : newTahun
-    const nextBulanNama = NAMA_BULAN[nextMonthNum - 1].slice(0, 3)
-
-    const newPeriodItem: PeriodeDetailItem = {
-      id: kodePeriode,
-      kode: kodePeriode,
-      nama: namaPeriode,
-      tahun: newTahun,
-      bulan: newBulan,
-      totalPengajuan: 0,
-      totalPegawai: 0,
-      totalNominal: 0,
-      hariKalender: 30,
-      hariKerja: 21,
-      status: "terbuka",
-      unitSelesai: 0,
-      unitTotal: 12,
-      tahapan: [
-        {
-          nama: "Tahap 1: Rekap Absensi & Pengajuan Unit",
-          jadwalDefault: `1 - 5 ${nextBulanNama} ${nextYearNum}`,
-          tanggalMulai: `${nextYearNum}-${String(nextMonthNum).padStart(2, "0")}-01`,
-          tanggalSelesai: `${nextYearNum}-${String(nextMonthNum).padStart(2, "0")}-05`,
-          status: "berjalan",
-          penanggungJawab: "Bendahara & Kepegawaian Unit",
-        },
-        {
-          nama: "Tahap 2: Verifikasi & SK Penetapan Rektor",
-          jadwalDefault: `6 - 8 ${nextBulanNama} ${nextYearNum}`,
-          tanggalMulai: `${nextYearNum}-${String(nextMonthNum).padStart(2, "0")}-06`,
-          tanggalSelesai: `${nextYearNum}-${String(nextMonthNum).padStart(2, "0")}-08`,
-          status: "menunggu",
-          penanggungJawab: "Verifikator & Rektorat",
-        },
-        {
-          nama: "Tahap 3: Pengesahan Bruto, Amprah, & Pencairan",
-          jadwalDefault: `9 - 13 ${nextBulanNama} ${nextYearNum}`,
-          tanggalMulai: `${nextYearNum}-${String(nextMonthNum).padStart(2, "0")}-09`,
-          tanggalSelesai: `${nextYearNum}-${String(nextMonthNum).padStart(2, "0")}-13`,
-          status: "menunggu",
-          penanggungJawab: "UPT Remunerasi & Bendahara (SAKU)",
-        },
-      ],
-      unitStatusList: [
-        { unit: "Fakultas Teknologi Informasi", statusPengajuan: "draft", amprahTersedia: false, nominalBruto: 0 },
-        { unit: "Fakultas Teknik", statusPengajuan: "draft", amprahTersedia: false, nominalBruto: 0 },
-        { unit: "Fakultas Ekonomi dan Bisnis", statusPengajuan: "draft", amprahTersedia: false, nominalBruto: 0 },
-      ],
-    }
-
-    setPeriodeList((prev) => [newPeriodItem, ...prev])
-    setSelectedPeriode(newPeriodItem)
-    setOpenNewPeriodDialog(false)
-    Toast.success(`Periode ${namaPeriode} berhasil dibuka!`)
   }
 
   const handleConfirmLock = async () => {
     if (!selectedPeriode) return
+    setSubmittingLock(true)
     try {
-      await uptRemunerasiService.kunciPeriode(selectedPeriode.kode, "kunci")
-    } catch {
-      // tetap perbarui tampilan lokal jika offline
+      const res = await uptRemunerasiService.kunciPeriode(selectedPeriode.kode, "kunci")
+      setPeriodeList((prev) =>
+        prev.map((p) => (p.kode === selectedPeriode.kode ? { ...p, status: "terkunci" as PeriodeStatus } : p))
+      )
+      setSelectedPeriode((prev) => (prev ? { ...prev, status: "terkunci" } : null))
+      setLockDialogOpen(false)
+      Toast.success(res?.message || `Periode ${selectedPeriode.nama} berhasil dikunci menjadi Hanya-Baca.`)
+    } catch (error: any) {
+      Toast.error(error?.response?.data?.message || `Gagal mengunci periode ${selectedPeriode.nama}.`)
+    } finally {
+      setSubmittingLock(false)
     }
-    setPeriodeList((prev) =>
-      prev.map((p) => (p.kode === selectedPeriode.kode ? { ...p, status: "terkunci" as PeriodeStatus } : p))
-    )
-    setSelectedPeriode((prev) => prev ? { ...prev, status: "terkunci" } : null)
-    setLockDialogOpen(false)
-    Toast.success(`Periode ${selectedPeriode.nama} berhasil dikunci menjadi Hanya-Baca.`)
   }
 
   const handleUnlockPeriod = async () => {
     if (!selectedPeriode) return
+    setSubmittingLock(true)
     try {
-      await uptRemunerasiService.kunciPeriode(selectedPeriode.kode, "buka")
-    } catch {
-      // tetap perbarui tampilan lokal jika offline
+      const res = await uptRemunerasiService.kunciPeriode(selectedPeriode.kode, "buka")
+      setPeriodeList((prev) =>
+        prev.map((p) => (p.kode === selectedPeriode.kode ? { ...p, status: "terbuka" as PeriodeStatus } : p))
+      )
+      setSelectedPeriode((prev) => (prev ? { ...prev, status: "terbuka" } : null))
+      Toast.success(res?.message || `Kunci periode ${selectedPeriode.nama} dibuka kembali.`)
+    } catch (error: any) {
+      Toast.error(error?.response?.data?.message || `Gagal membuka kunci periode ${selectedPeriode.nama}.`)
+    } finally {
+      setSubmittingLock(false)
     }
-    setPeriodeList((prev) =>
-      prev.map((p) => (p.kode === selectedPeriode.kode ? { ...p, status: "terbuka" as PeriodeStatus } : p))
-    )
-    setSelectedPeriode((prev) => prev ? { ...prev, status: "terbuka" } : null)
-    Toast.success(`Kunci periode ${selectedPeriode.nama} dibuka kembali.`)
   }
 
-  const handleSaveTahapanDate = (index: number) => {
+  const handleSaveTahapanDate = async (index: number) => {
     if (!selectedPeriode) return
-    const updated = { ...selectedPeriode }
-    updated.tahapan = [...updated.tahapan]
-    updated.tahapan[index] = {
-      ...updated.tahapan[index],
+    if (!editTglMulai || !editTglSelesai) {
+      Toast.error("Tanggal mulai dan tanggal selesai wajib diisi.")
+      return
+    }
+    if (editTglSelesai < editTglMulai) {
+      Toast.error("Tanggal selesai tidak boleh lebih awal dari tanggal mulai.")
+      return
+    }
+
+    const updatedTahapan = [...selectedPeriode.tahapan]
+    updatedTahapan[index] = {
+      ...updatedTahapan[index],
       tanggalMulai: editTglMulai,
       tanggalSelesai: editTglSelesai,
     }
-    setSelectedPeriode(updated)
-    setPeriodeList((prev) => prev.map((p) => (p.kode === updated.kode ? updated : p)))
-    setEditingTahapanIndex(null)
-    Toast.success("Jadwal tahapan berhasil diperbarui.")
+
+    setSavingTahapan(true)
+    try {
+      const res = await uptRemunerasiService.updateJadwalPeriode(selectedPeriode.kode, updatedTahapan)
+      const savedTahapan: TahapanItem[] = Array.isArray(res?.data) ? res.data : updatedTahapan
+      const updated = { ...selectedPeriode, tahapan: savedTahapan }
+      setSelectedPeriode(updated)
+      setPeriodeList((prev) => prev.map((p) => (p.kode === updated.kode ? updated : p)))
+      setEditingTahapanIndex(null)
+      Toast.success(res?.message || "Jadwal tahapan berhasil disimpan.")
+    } catch (error: any) {
+      const msg =
+        error?.response?.data?.errors?.["tahapan.0.tanggalSelesai"]?.[0] ||
+        error?.response?.data?.message ||
+        "Gagal menyimpan jadwal tahapan."
+      Toast.error(msg)
+    } finally {
+      setSavingTahapan(false)
+    }
   }
 
   if (loading || !selectedPeriode) {
@@ -356,7 +287,7 @@ export default function PeriodePembayaranPage() {
                 <StatusBadge status={selectedPeriode.status} />
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                {selectedPeriode.hariKalender} Hari Kalender • {selectedPeriode.hariKerja} Hari Kerja
+                {selectedPeriode.hariKalender} Hari Kalender • {selectedPeriode.hariKerja} Hari Kerja • {selectedPeriode.totalPengajuan} Pengajuan
               </p>
             </div>
 
@@ -376,9 +307,10 @@ export default function PeriodePembayaranPage() {
                   variant="outline"
                   size="sm"
                   className="gap-1.5 text-xs text-primary"
+                  disabled={submittingLock}
                   onClick={handleUnlockPeriod}
                 >
-                  <Unlock className="size-3.5" /> Buka Kunci
+                  <Unlock className="size-3.5" /> {submittingLock ? "Membuka..." : "Buka Kunci"}
                 </Button>
               )}
             </div>
@@ -433,9 +365,10 @@ export default function PeriodePembayaranPage() {
                           <Button
                             size="sm"
                             className="h-7 px-2 text-xs"
+                            disabled={savingTahapan}
                             onClick={() => handleSaveTahapanDate(idx)}
                           >
-                            Simpan
+                            {savingTahapan ? "Menyimpan..." : "Simpan"}
                           </Button>
                           <Button
                             variant="ghost"
@@ -528,10 +461,12 @@ export default function PeriodePembayaranPage() {
         description="Pilih bulan dan tahun remunerasi. Sistem otomatis mengisi jadwal default siklus Tabel 5.1."
         footer={
           <div className="flex w-full justify-end gap-2">
-            <Button variant="outline" onClick={() => setOpenNewPeriodDialog(false)}>
+            <Button variant="outline" onClick={() => setOpenNewPeriodDialog(false)} disabled={creatingPeriod}>
               Batal
             </Button>
-            <Button onClick={handleCreatePeriod}>Buka Periode</Button>
+            <Button onClick={handleCreatePeriod} disabled={creatingPeriod}>
+              {creatingPeriod ? "Membuka..." : "Buka Periode"}
+            </Button>
           </div>
         }
       >
@@ -601,12 +536,12 @@ export default function PeriodePembayaranPage() {
             ) : (
               <div className="flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-50 dark:bg-emerald-950/40 p-2 rounded">
                 <CheckCircle2 className="size-4" />
-                Seluruh 12 unit telah selesai dan amprah tersedia. Periode aman untuk dikunci.
+                Seluruh {selectedPeriode.unitTotal} unit telah selesai dan amprah tersedia. Periode aman untuk dikunci.
               </div>
             )}
           </div>
         }
-        loading={false}
+        loading={submittingLock}
         onConfirm={canLockPeriod ? handleConfirmLock : () => Toast.error("Tidak dapat mengunci: masih ada unit yang belum selesai.")}
       />
     </div>

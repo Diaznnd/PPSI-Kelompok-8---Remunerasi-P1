@@ -60,13 +60,11 @@ export default function PegawaiKepegawaianPage() {
     }
   }
 
-  // Fetch data pegawai dari API
   const fetchPegawai = async () => {
     try {
       setLoading(true)
       const res = await kepegawaianService.getPegawaiList()
       
-      // Map API response to frontend format
       const mappedData = res.data.map((p: any) => ({
         nip: p.NIP || p.nip,
         nama: p.nama,
@@ -75,7 +73,6 @@ export default function PegawaiKepegawaianPage() {
         status_tugas_belajar: p.status_tugas_belajar,
         golongan: p.pangkat_golongan || p.golongan,
         
-        // ✅ Update: Ambil dari relasi object
         jabatan_id: p.jabatan_id,
         grade_id: p.grade_id,
         jabatan: p.jabatan?.nama_jabatan || "-",
@@ -250,7 +247,7 @@ export default function PegawaiKepegawaianPage() {
                             title="Aktifkan Kembali Pegawai"
                             aria-label={`Aktifkan ${p.nama}`}
                             onClick={async () => {
-                              try { await kepegawaianService.aktifkanPegawai(p.nip) } catch { /* fallback */ }
+                              try { await kepegawaianService.aktifkanPegawai(p.nip) } catch {  }
                               aktifkanPegawai(p.nip)
                               toast.success(`${p.nama} diaktifkan kembali.`)
                               fetchPegawai()

@@ -20,9 +20,6 @@ class EksporController extends Controller
         }
     }
 
-    /**
-     * Ekspor rekapitulasi ke format CSV
-     */
     public function eksporRekapitulasiCSV(Request $request): mixed
     {
         $this->authorizeUpt($request);
@@ -33,15 +30,12 @@ class EksporController extends Controller
 
         $periode = $validated['periode'];
 
-        // Ambil data pengajuan
         $pengajuanList = PengajuanP1::with(['unitKerja'])
             ->where('periode', $periode)
             ->get();
 
-        // Header CSV
         $csv = "Unit Kerja,Jenis Unit,Jumlah Pegawai,Total Remunerasi,Total Pengurangan,Total Bruto,Status\n";
 
-        // Data rows
         foreach ($pengajuanList as $pengajuan) {
             $hasilList = HasilPerhitungan::where('pengajuan_id', $pengajuan->id)->get();
 
@@ -65,9 +59,6 @@ class EksporController extends Controller
         ]);
     }
 
-    /**
-     * Ekspor detail perhitungan per pegawai ke CSV
-     */
     public function eksporDetailPegawaiCSV(Request $request): mixed
     {
         $this->authorizeUpt($request);
@@ -81,10 +72,8 @@ class EksporController extends Controller
             ->where('pengajuan_id', $pengajuan->id)
             ->get();
 
-        // Header CSV
         $csv = "NIP,Nama,Unit Kerja,Nilai Jabatan,Nilai Presensi,Total Penghasilan\n";
 
-        // Data rows
         foreach ($hasilList as $hasil) {
             $csv .= sprintf(
                 "%s,%s,%s,%.2f,%.2f,%.2f,%.2f,%.2f\n",
@@ -108,9 +97,6 @@ class EksporController extends Controller
         ]);
     }
 
-    /**
-     * Generate data untuk ekspor Excel (return JSON, frontend handle dengan library seperti ExcelJS)
-     */
     public function dataEksporExcel(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -135,9 +121,6 @@ class EksporController extends Controller
         return response()->json(['error' => 'Tipe ekspor tidak valid'], 400);
     }
 
-    /**
-     * Data rekapitulasi per unit
-     */
     protected function dataRekapitulasi(string $periode): JsonResponse
     {
         $pengajuanList = PengajuanP1::with(['unitKerja'])
@@ -170,9 +153,6 @@ class EksporController extends Controller
         ]);
     }
 
-    /**
-     * Data detail semua pegawai
-     */
     protected function dataDetailSemua(string $periode): JsonResponse
     {
         $pengajuanList = PengajuanP1::where('periode', $periode)->pluck('id');
@@ -202,9 +182,6 @@ class EksporController extends Controller
         ]);
     }
 
-    /**
-     * Data detail per unit
-     */
     protected function dataPerUnit(string $periode, int $unitId): JsonResponse
     {
         $unit = UnitKerja::findOrFail($unitId);

@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->string('kode', 30)->nullable();
             $table->string('nama');
-            $table->string('jenis')->nullable(); // e.g. Fakultas, Unit Kerja, dll.
+            $table->string('jenis')->nullable();
             $table->string('induk', 100)->nullable();
             $table->text('keterangan')->nullable();
             $table->boolean('aktif')->default(true);

@@ -8,10 +8,6 @@ import { groupAbilitiesByResource } from "@/lib/rbac"
 import { labelPeran } from "@/lib/peran"
 import { Check, X, Shield, FileText, Users, DollarSign, Settings } from "lucide-react"
 
-/**
- * Halaman contoh implementasi RBAC
- * Menunjukkan berbagai cara menggunakan RBAC di aplikasi
- */
 export default function ExampleRBACPage() {
   const { akun } = useAuth()
   const { can, canAny, abilities, peran } = useRBAC()
@@ -27,7 +23,6 @@ export default function ExampleRBACPage() {
         <p className="text-muted-foreground">Contoh implementasi Role-Based Access Control</p>
       </div>
 
-      {/* Current User Info */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -51,7 +46,6 @@ export default function ExampleRBACPage() {
         </CardContent>
       </Card>
 
-      {/* Abilities List */}
       <Card>
         <CardHeader>
           <CardTitle>Daftar Permissions</CardTitle>
@@ -81,14 +75,12 @@ export default function ExampleRBACPage() {
         </CardContent>
       </Card>
 
-      {/* Permission Checks Demo */}
       <Card>
         <CardHeader>
           <CardTitle>Demo: Permission Checks</CardTitle>
           <CardDescription>Berbagai cara cek permissions</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* Single Ability Check */}
           <div className="border rounded-lg p-4">
             <h4 className="font-medium mb-2">1. Single Ability Check</h4>
             <div className="space-y-2">
@@ -100,7 +92,6 @@ export default function ExampleRBACPage() {
             </div>
           </div>
 
-          {/* Multiple Ability Check (OR) */}
           <div className="border rounded-lg p-4">
             <h4 className="font-medium mb-2">2. Multiple Abilities (OR Logic)</h4>
             <p className="text-sm text-muted-foreground mb-2">
@@ -121,7 +112,6 @@ export default function ExampleRBACPage() {
             </div>
           </div>
 
-          {/* Conditional Rendering */}
           <div className="border rounded-lg p-4">
             <h4 className="font-medium mb-2">3. Conditional Rendering dengan {"<Can>"}</h4>
             <div className="flex flex-wrap gap-2">
@@ -167,14 +157,12 @@ export default function ExampleRBACPage() {
         </CardContent>
       </Card>
 
-      {/* Use Cases Examples */}
       <Card>
         <CardHeader>
           <CardTitle>Contoh Use Cases</CardTitle>
           <CardDescription>Implementasi RBAC di berbagai skenario</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* Pengajuan Workflow */}
           <div className="border rounded-lg p-4">
             <h4 className="font-semibold mb-3">📝 Workflow Pengajuan</h4>
             <div className="space-y-2 text-sm">
@@ -211,7 +199,6 @@ export default function ExampleRBACPage() {
             </div>
           </div>
 
-          {/* Data Access */}
           <div className="border rounded-lg p-4">
             <h4 className="font-semibold mb-3">👁️ Level Akses Data</h4>
             <div className="space-y-2 text-sm">
@@ -238,7 +225,6 @@ export default function ExampleRBACPage() {
   )
 }
 
-// Helper Components
 function PermissionCheck({ ability }: { ability: string }) {
   const { can } = useRBAC()
   const hasPermission = can(ability)

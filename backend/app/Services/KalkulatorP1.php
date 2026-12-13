@@ -5,28 +5,12 @@ namespace App\Services;
 use App\Models\ParameterRemunerasi;
 use Illuminate\Support\Collection;
 
-/**
- * Engine kalkulasi P1 (Pay for Position) satu pegawai, murni tanpa akses basis data.
- *
- * Sesuai Peraturan Rektor Universitas Andalas Nomor 2 Tahun 2026:
- * P1 Gross = PERSEN_P1 × Nilai Jabatan; dikurangi potongan kehadiran (TL/PSW/cuti/alfa),
- * penyesuaian status (CPNS/CPT-PTNBH/Tugas Belajar), capaian SKP, dan hukuman disiplin.
- * Ketidakhadiran fisik di atas ambang, PTT, SKP di bawah syarat, atau hukdis 100% → P1 Bruto Rp 0.
- */
 class KalkulatorP1
 {
-    /**
-     * @param  array<string, float|int|string>  $param  Parameter remunerasi berkunci kode (PIR, PERSEN_P1, TARIF_TL_1, ...).
-     * @param  array<string, bool>  $dihitungAmbang  Kode jenis ketidakhadiran → ikut dihitung ke ambang ketidakhadiran.
-     */
     public function __construct(private array $param = [], private array $dihitungAmbang = []) {}
 
-    /**
-     * Engine dengan parameter resmi dari tabel parameter_remunerasi.
-     */
     public static function dariDatabase(): self
     {
-        /** @var Collection<string, mixed> $param */
         $param = ParameterRemunerasi::pluck('nilai', 'kode');
         $ambang = ParameterRemunerasi::where('kategori', 'Ketidakhadiran')
             ->pluck('dihitung_ambang', 'kode')
@@ -55,12 +39,6 @@ class KalkulatorP1
         return $this->dihitungAmbang[$kode] ?? true;
     }
 
-    /**
-     * Nilai jabatan 100% dari jabatan terpilih. Kepala Subbagian memakai Grade 8-S (Rp 3.936.000).
-     * Nilai grade < 50.000 dianggap poin jabatan (dikali PIR), selain itu sudah dalam rupiah.
-     *
-     * @return array{grade_kode: string, is_kasubbag: bool, nilai_jabatan: float}
-     */
     public function nilaiJabatan(string $namaJabatan, ?string $gradeKode, ?float $gradeNilai): array
     {
         $gradeKode ??= 'Grade 10';
@@ -82,11 +60,6 @@ class KalkulatorP1
         ];
     }
 
-    /**
-     * Capaian SKP (%) dari nilai SKP mentah: angka, atau predikat (sangat baik/baik/cukup/kurang).
-     *
-     * @return array{nilai: float, capaian: float}
-     */
     public function capaianSkp(mixed $skpMentah): array
     {
         $nilai = 100.0;
@@ -122,32 +95,12 @@ class KalkulatorP1
         return ['nilai' => $nilai, 'capaian' => $capaian];
     }
 
-    /**
-     * Hitung P1 satu pegawai.
-     *
-     * @param  array{
-     *     nilai_jabatan: float,
-     *     grade_kode?: string,
-     *     is_kasubbag?: bool,
-     *     status?: string|null,
-     *     tugas_belajar?: bool,
-     *     skp?: mixed,
-     *     presensi?: array{
-     *         hari_kerja?: float, cuti_sakit?: float, cuti_bersalin_1_2?: float, cuti_bersalin_3?: float,
-     *         cuti_bersalin_4_plus?: float, cuti_alasan_penting?: float, izin?: float, cuti_besar?: float,
-     *         alfa?: float, tl?: array<int, float>, psw?: array<int, float>
-     *     },
-     *     hukdis?: array{persen: float, perubahan_jabatan?: bool, jenis?: string|null, nomor_sk?: string|null, jabatan_tujuan?: string|null}|null
-     * }  $input
-     * @return array<string, mixed>
-     */
     public function hitung(array $input): array
     {
         $persenP1 = $this->persenP1();
         $nilaiJabatan = (float) $input['nilai_jabatan'];
         $p1Gross = round(($nilaiJabatan * $persenP1) / 100);
 
-        // --- Kehadiran ---
         $pr = $input['presensi'] ?? [];
         $hariKerja = (float) ($pr['hari_kerja'] ?? 0) > 0 ? (float) $pr['hari_kerja'] : 22;
         $cutiSakit = (float) ($pr['cuti_sakit'] ?? 0);
@@ -186,7 +139,6 @@ class KalkulatorP1
 
         $persenPotongHadir = $persenTL + $persenPSW + $persenCuti;
 
-        // Ketidakhadiran fisik di atas ambang (default 50%) → tidak layak bayar
         $batas = $this->param('BATAS_KETIDAKHADIRAN_MAX', 50);
         $totalFisik = ($this->masukAmbang('POTONGAN_CUTI_SAKIT') ? $cutiSakit : 0)
             + ($this->masukAmbang('POTONGAN_CUTI_BERSALIN_1_2') ? $cutiBersalin12 : 0)
@@ -201,8 +153,6 @@ class KalkulatorP1
 
         $penguranganHadirRp = round(($p1Gross * $persenPotongHadir) / 100);
 
-        // --- Status kepegawaian ---
-        // PNS/PT 100%, CPNS 80%, CPT-PTNBH 80%, Tugas Belajar 60% (menggantikan, tidak ditumpuk), PTT bukan penerima P1.
         $persenStatusCpns = $this->param('PERSEN_STATUS_CPNS', 80);
         $persenStatusTubel = $this->param('PERSEN_STATUS_TUBEL', 60);
         $persenStatusCpt = $this->param('PERSEN_STATUS_CPT_PTNBH', 80);
@@ -237,7 +187,6 @@ class KalkulatorP1
             $deskripsiStatus = "CPNS ({$persenStatusCpns}% / Potongan {$cpnsPersen}%)";
         }
 
-        // --- SKP ---
         ['nilai' => $skpNilai, 'capaian' => $skpCapaian] = $this->capaianSkp($input['skp'] ?? null);
         $skpPenguranganPersen = max(0.0, 100.0 - $skpCapaian);
         $skpPenguranganRp = round(($p1Gross * $skpPenguranganPersen) / 100);
@@ -247,7 +196,6 @@ class KalkulatorP1
             $alasanNol = $alasanNol ?: "Capaian SKP di bawah {$syaratSkpMin}% (tidak memenuhi syarat bayar)";
         }
 
-        // --- Hukuman disiplin ---
         $hukdis = $input['hukdis'] ?? null;
         $persenHukdis = (float) ($hukdis['persen'] ?? 0);
         $keteranganHukdis = null;
@@ -260,7 +208,6 @@ class KalkulatorP1
         }
         $potonganDisiplinRp = round(($p1Gross * $persenHukdis) / 100);
 
-        // --- Bruto ---
         if ($remNol) {
             $totalPenguranganRp = $p1Gross;
             $p1Bruto = 0;

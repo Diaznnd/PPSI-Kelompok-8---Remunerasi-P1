@@ -13,9 +13,6 @@ use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    /**
-     * Verifikasi wewenang peran UPT Remunerasi
-     */
     protected function authorizeUpt(Request $request): void
     {
         $user = $request->user();
@@ -24,9 +21,6 @@ class DashboardController extends Controller
         }
     }
 
-    /**
-     * Menampilkan data ringkasan dashboard eksekutif UPT Remunerasi tingkat universitas
-     */
     public function index(Request $request): JsonResponse
     {
         $this->authorizeUpt($request);
@@ -35,7 +29,6 @@ class DashboardController extends Controller
 
         $totalUnit = UnitKerja::where('aktif', true)->count();
 
-        // Cari seluruh pengajuan P1 unit untuk periode ini
         $pengajuanList = PengajuanP1::with(['unitKerja'])
             ->where('periode', $periode)
             ->get();
@@ -43,15 +36,12 @@ class DashboardController extends Controller
         $menungguPengesahan = $pengajuanList->filter(fn ($p) => in_array($p->status, ['diverifikasi', 'terverifikasi']))->count();
         $selesaiPengesahan = $pengajuanList->filter(fn ($p) => in_array($p->status, ['disetujui', 'selesai', 'netto_ditetapkan', 'disahkan', 'amprah_tersedia']))->count();
 
-        // Usulan jabatan ditangani langsung di tingkat unit (Kepegawaian <-> PJ Unit)
         $menungguPenetapanJabatan = 0;
 
-        // Akumulasi anggaran P1 se-universitas
         $totalRemunerasi = (float) $pengajuanList->sum('total_remunerasi');
         $totalPengurangan = (float) $pengajuanList->sum('total_pengurangan');
         $totalBruto = (float) $pengajuanList->sum('total_bruto');
 
-        // Format daftar status pengajuan per unit
         $daftarUnitKerja = UnitKerja::where('aktif', true)->get()->map(function ($unit) use ($pengajuanList, $periode) {
             $p = $pengajuanList->firstWhere('unit_id', $unit->id);
             $status = $p ? $p->status : 'belum_mengajukan';
@@ -82,7 +72,6 @@ class DashboardController extends Controller
             ];
         });
 
-        // 5 Jejak audit terbaru
         $auditTerbaru = AuditLog::with(['pegawai', 'unitKerja'])
             ->latest('id')
             ->limit(5)

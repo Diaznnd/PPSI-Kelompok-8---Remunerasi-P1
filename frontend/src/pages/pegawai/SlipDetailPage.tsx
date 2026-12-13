@@ -150,7 +150,6 @@ export default function SlipDetailPage() {
         />
       </div>
 
-      {/* Ringkasan Slip Bersih & Formal */}
       <Panel className="p-6">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
           <div className="space-y-2">
@@ -184,7 +183,6 @@ export default function SlipDetailPage() {
           </div>
         </div>
 
-        {/* Visual Breakdown Bar */}
         <div className="mt-6 space-y-2 border-t pt-5">
           <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
             <span>Komposisi dari P1 Awal ({rupiah(remP1Awal)})</span>
@@ -227,7 +225,6 @@ export default function SlipDetailPage() {
         </div>
       </Panel>
 
-      {/* 01. Identitas */}
       <Seksi no="01" judul="Identitas dan Periode" desk="Informasi pemilik slip dan periode pembayaran.">
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Nama Lengkap" value={pegawai.Nama || "-"} />
@@ -242,7 +239,6 @@ export default function SlipDetailPage() {
         </div>
       </Seksi>
 
-      {/* 02. Dasar Perhitungan */}
       <Seksi no="02" judul="Dasar Perhitungan P1" desk="Komponen pembentuk nilai Remunerasi P1 sebelum potongan.">
         <div className="grid overflow-hidden rounded-xl border sm:grid-cols-4">
           {[
@@ -265,7 +261,6 @@ export default function SlipDetailPage() {
         </div>
       </Seksi>
 
-      {/* 03. Preview Laporan Absensi Resmi */}
       <Seksi
         no="03"
         judul="Preview Laporan Absensi Resmi"
@@ -278,7 +273,6 @@ export default function SlipDetailPage() {
         }
       >
         <div className="rounded-xl border bg-card p-5">
-          {/* Mini Kop Surat Preview */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
             <div className="flex items-center gap-3">
               <div className="flex size-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
@@ -304,7 +298,6 @@ export default function SlipDetailPage() {
             </Badge>
           </div>
 
-          {/* KPI Kehadiran */}
           <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
             <div className="rounded-lg border bg-muted/20 p-3 text-center">
               <p className="text-[11px] text-muted-foreground">Hari Kerja Efektif</p>
@@ -334,7 +327,6 @@ export default function SlipDetailPage() {
             </div>
           </div>
 
-          {/* Collapsible TL & PSW Detail */}
           <div className="rounded-lg border">
             <button
               type="button"
@@ -375,7 +367,6 @@ export default function SlipDetailPage() {
         </div>
       </Seksi>
 
-      {/* Rincian Tambahan jika ada */}
       {slip.rincianTambahan && slip.rincianTambahan.length > 0 && (
         <Seksi no="04" judul="Potongan Tambahan" desk="Potongan khusus berdasarkan status kepegawaian, SKP, atau hukuman disiplin.">
           <div className="overflow-x-auto">
@@ -404,7 +395,6 @@ export default function SlipDetailPage() {
         </Seksi>
       )}
 
-      {/* Ringkasan Pembayaran Akhir */}
       <Panel className="p-6">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex-1 space-y-3">

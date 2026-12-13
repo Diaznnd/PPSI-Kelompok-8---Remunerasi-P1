@@ -3,25 +3,16 @@ import { getPeriodeSekarang } from "@/lib/periode"
 import type { PenandatanganConfig } from "@/types/upt"
 
 export const uptRemunerasiService = {
-  // ==========================================
-  // 1. DASHBOARD EKSEKUTIF
-  // ==========================================
   async getDashboard(periode: string = getPeriodeSekarang().kode) {
     const res = await api.get("/upt-remunerasi/dashboard", { params: { periode } })
     return res.data
   },
 
-  // ==========================================
-  // 2. PANTAU USULAN JABATAN & GRADE (READ-ONLY)
-  // ==========================================
   async getUsulanJabatanMonitoring(params?: { status?: string; unit_id?: string; q?: string }) {
     const res = await api.get("/upt-remunerasi/monitoring/usulan-jabatan", { params })
     return res.data
   },
 
-  // ==========================================
-  // 3. APPROVAL BERTINGKAT & PENGESAHAN P1 BRUTO
-  // ==========================================
   async getPengesahanList(periode: string = getPeriodeSekarang().kode) {
     const res = await api.get("/upt-remunerasi/pengesahan", { params: { periode } })
     return res.data
@@ -49,9 +40,6 @@ export const uptRemunerasiService = {
     return res.data as Blob
   },
 
-  // ==========================================
-  // 4. PENERBITAN SLIP P1
-  // ==========================================
   async getPenerbitanSlipList(periode: string = getPeriodeSekarang().kode) {
     const res = await api.get("/upt-remunerasi/penerbitan-slip", { params: { periode } })
     return res.data
@@ -62,9 +50,6 @@ export const uptRemunerasiService = {
     return res.data
   },
 
-  // ==========================================
-  // 5. AMPRAH UNIVERSITAS
-  // ==========================================
   async getAmprahList(periode: string = getPeriodeSekarang().kode) {
     const res = await api.get("/upt-remunerasi/amprah", { params: { periode } })
     return res.data
@@ -75,15 +60,11 @@ export const uptRemunerasiService = {
     return res.data
   },
 
-  /** Unduh Excel amprah (format sama dengan Bendahara Unit & PJ Unit). PDF dibuat di frontend. */
   async downloadAmprahExcel(id: string) {
     const res = await api.get(`/upt-remunerasi/amprah/${id}/excel`, { responseType: "blob" })
     return res.data as Blob
   },
 
-  // ==========================================
-  // 6. MASTER DATA
-  // ==========================================
   async getMasterUnits() {
     const res = await api.get("/upt-remunerasi/master/unit")
     return res.data
@@ -137,9 +118,6 @@ export const uptRemunerasiService = {
     return res.data
   },
 
-  // ==========================================
-  // 7. MANAJEMEN AKUN & RBAC (MULTI-ROLE)
-  // ==========================================
   async getAkunList(q?: string) {
     const res = await api.get("/upt-remunerasi/akun", { params: { q } })
     return res.data
@@ -201,17 +179,11 @@ export const uptRemunerasiService = {
     return res.data
   },
 
-  // ==========================================
-  // 8. JEJAK AUDIT
-  // ==========================================
   async getAuditLogs(params?: { aksi?: string; q?: string; page?: number }) {
     const res = await api.get("/upt-remunerasi/audit-log", { params })
     return res.data
   },
 
-  // ==========================================
-  // 10. MONITORING & TRACKING
-  // ==========================================
   async getMonitoringStatus(periode: string = getPeriodeSekarang().kode) {
     const res = await api.get("/upt-remunerasi/monitoring/status", { params: { periode } })
     return res.data
@@ -232,9 +204,6 @@ export const uptRemunerasiService = {
     return res.data
   },
 
-  // ==========================================
-  // 11. LAPORAN & REKAPITULASI
-  // ==========================================
   async getLaporanRekapitulasi(periode: string, format: string = "json") {
     const res = await api.get("/upt-remunerasi/laporan/rekapitulasi", { params: { periode, format } })
     return res.data
@@ -255,9 +224,6 @@ export const uptRemunerasiService = {
     return res.data
   },
 
-  // ==========================================
-  // 12. NOTIFIKASI
-  // ==========================================
   async getNotifikasi(params?: { status?: string; kategori?: string }) {
     const res = await api.get("/upt-remunerasi/notifikasi", { params })
     return res.data
@@ -283,9 +249,6 @@ export const uptRemunerasiService = {
     return res.data
   },
 
-  // ==========================================
-  // 13. EKSPOR DATA
-  // ==========================================
   async eksporRekapitulasiCSV(periode: string) {
     const res = await api.get("/upt-remunerasi/ekspor/rekapitulasi-csv", {
       params: { periode },
@@ -307,11 +270,23 @@ export const uptRemunerasiService = {
     return res.data
   },
 
-  // ==========================================
-  // 14. KONFIGURASI SISTEM
-  // ==========================================
   async getKonfigurasi() {
     const res = await api.get("/upt-remunerasi/konfigurasi")
+    return res.data
+  },
+
+  async getPeriodeList() {
+    const res = await api.get("/upt-remunerasi/konfigurasi/periode")
+    return res.data
+  },
+
+  async bukaPeriodeBaru(bulan: number, tahun: number) {
+    const res = await api.post("/upt-remunerasi/konfigurasi/periode", { bulan, tahun })
+    return res.data
+  },
+
+  async updateJadwalPeriode(kode: string, tahapan: unknown[]) {
+    const res = await api.put(`/upt-remunerasi/konfigurasi/periode/${encodeURIComponent(kode)}/jadwal`, { tahapan })
     return res.data
   },
 
@@ -360,9 +335,12 @@ export const uptRemunerasiService = {
     return res.data
   },
 
-  // ==========================================
-  // 15. PROFIL & PASSWORD
-  // ==========================================
+  async unduhTemplateDokumen(kode: string) {
+    return api.get(`/upt-remunerasi/konfigurasi/dokumen/template/${encodeURIComponent(kode)}`, {
+      responseType: "blob",
+    })
+  },
+
   async updatePassword(payload: { current_password: string; new_password: string; new_password_confirmation: string }) {
     const res = await api.put("/update-password", payload)
     return res.data

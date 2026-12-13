@@ -68,7 +68,6 @@ export default function EksporDataPage() {
           throw new Error("Unknown export type")
       }
 
-      // Download file
       const filename = `${type}_${periode}_${Date.now()}.csv`
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement("a")
@@ -111,13 +110,11 @@ export default function EksporDataPage() {
         unit_id: unitId,
       })
 
-      // Simulate Excel download (in real implementation, backend returns Excel file)
       if (response.success) {
         exportItem.size = "~150 KB"
         setExportHistory([exportItem, ...exportHistory])
         toast.success("Data Excel berhasil disiapkan. Download dimulai...")
         
-        // In real implementation, download the Excel file from response
         console.log("Excel data:", response.data)
       }
     } catch (error: any) {
@@ -147,7 +144,6 @@ export default function EksporDataPage() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        {/* CSV Export Section */}
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -159,7 +155,6 @@ export default function EksporDataPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* Periode Filter */}
             <div className="space-y-2">
               <Label>Periode</Label>
               <Select value={periode} onValueChange={setPeriode}>
@@ -178,7 +173,6 @@ export default function EksporDataPage() {
 
             <Separator />
 
-            {/* Export Options */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div>
@@ -228,7 +222,6 @@ export default function EksporDataPage() {
           </CardContent>
         </Card>
 
-        {/* Excel Export Section */}
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -240,7 +233,6 @@ export default function EksporDataPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* Periode Filter */}
             <div className="space-y-2">
               <Label>Periode</Label>
               <Select value={periode} onValueChange={setPeriode}>
@@ -257,7 +249,6 @@ export default function EksporDataPage() {
               </Select>
             </div>
 
-            {/* Data Type */}
             <div className="space-y-2">
               <Label>Tipe Data</Label>
               <Select value={tipeData} onValueChange={setTipeData}>
@@ -272,7 +263,6 @@ export default function EksporDataPage() {
               </Select>
             </div>
 
-            {/* Unit Filter (conditional) */}
             {tipeData === "detail-pegawai" && (
               <div className="space-y-2">
                 <Label>Unit Kerja</Label>
@@ -300,7 +290,6 @@ export default function EksporDataPage() {
         </Card>
       </div>
 
-      {/* Export History */}
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
@@ -349,7 +338,6 @@ export default function EksporDataPage() {
         </CardContent>
       </Card>
 
-      {/* Info Card */}
       <Card className="bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60">
         <CardContent className="pt-6">
           <div className="flex gap-3">

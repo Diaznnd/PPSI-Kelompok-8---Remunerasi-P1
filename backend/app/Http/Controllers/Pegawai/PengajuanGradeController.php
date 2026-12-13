@@ -21,9 +21,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-/**
- * Pengajuan perubahan jabatan (fungsional / pengelola) oleh pegawai sendiri, dikirim ke Kepegawaian Unit.
- */
 class PengajuanGradeController extends Controller
 {
     public function __construct(private PengajuanGradeService $layanan) {}
@@ -223,9 +220,6 @@ class PengajuanGradeController extends Controller
         ], 201);
     }
 
-    /**
-     * Pegawai membatalkan pengajuan yang belum diteruskan Kepegawaian.
-     */
     public function batal(Request $request, int $id): JsonResponse
     {
         $pegawai = $this->pegawai($request);

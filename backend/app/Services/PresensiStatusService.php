@@ -10,11 +10,6 @@ use Illuminate\Support\Facades\Log;
 
 class PresensiStatusService
 {
-    /**
-     * Ajukan rekap presensi ke PJ Unit
-     *
-     * @return array ['success' => bool, 'message' => string]
-     */
     public function ajukanKePJ(int $presensiReportId, string $nipPengaju): array
     {
         try {
@@ -22,7 +17,6 @@ class PresensiStatusService
 
             $report = PresensiReport::findOrFail($presensiReportId);
 
-            // Validasi: harus status draft atau dikembalikan
             if (! $report->canBeSubmitted() && $report->status_approval !== 'dikembalikan') {
                 return [
                     'success' => false,
@@ -30,7 +24,6 @@ class PresensiStatusService
                 ];
             }
 
-            // Validasi: harus ada data valid
             if ($report->jumlah_valid === 0) {
                 return [
                     'success' => false,
@@ -38,14 +31,12 @@ class PresensiStatusService
                 ];
             }
 
-            // Update status ke diajukan
             $report->update([
                 'status_approval' => 'diajukan',
                 'diajukan_by_nip' => $nipPengaju,
                 'diajukan_at' => now(),
             ]);
 
-            // Buat notifikasi untuk PJ Unit
             $this->buatNotifikasiUntukPJ($report, 'pengajuan_baru');
 
             DB::commit();
@@ -68,11 +59,6 @@ class PresensiStatusService
         }
     }
 
-    /**
-     * Batalkan pengajuan (tarik kembali dari PJ)
-     *
-     * @return array ['success' => bool, 'message' => string]
-     */
     public function batalkanPengajuan(int $presensiReportId, string $nipPembatal): array
     {
         try {
@@ -80,7 +66,6 @@ class PresensiStatusService
 
             $report = PresensiReport::findOrFail($presensiReportId);
 
-            // Validasi: harus status diajukan
             if (! $report->canBeCancelled()) {
                 return [
                     'success' => false,
@@ -88,17 +73,14 @@ class PresensiStatusService
                 ];
             }
 
-            // Update status kembali ke draft
             $report->update([
                 'status_approval' => 'draft',
                 'dibatalkan_by_nip' => $nipPembatal,
                 'dibatalkan_at' => now(),
-                // Clear data pengajuan sebelumnya
                 'diajukan_by_nip' => null,
                 'diajukan_at' => null,
             ]);
 
-            // Notifikasi PJ bahwa pengajuan dibatalkan
             $this->buatNotifikasiUntukPJ($report, 'pengajuan_dibatalkan');
 
             DB::commit();
@@ -121,11 +103,6 @@ class PresensiStatusService
         }
     }
 
-    /**
-     * Setujui rekap presensi (oleh PJ Unit)
-     *
-     * @return array ['success' => bool, 'message' => string]
-     */
     public function setujui(int $presensiReportId, string $nipPJ, ?string $catatan = null): array
     {
         try {
@@ -133,7 +110,6 @@ class PresensiStatusService
 
             $report = PresensiReport::findOrFail($presensiReportId);
 
-            // Validasi: harus status diajukan
             if ($report->status_approval !== 'diajukan') {
                 return [
                     'success' => false,
@@ -141,7 +117,6 @@ class PresensiStatusService
                 ];
             }
 
-            // Update status ke disetujui (LOCKED PERMANENTLY)
             $report->update([
                 'status_approval' => 'disetujui',
                 'approved_by_nip' => $nipPJ,
@@ -150,7 +125,6 @@ class PresensiStatusService
                 'siap_perhitungan' => true,
             ]);
 
-            // Notifikasi Kepegawaian bahwa rekap disetujui
             $this->buatNotifikasiUntukKepegawaian($report, 'disetujui');
 
             DB::commit();
@@ -173,11 +147,6 @@ class PresensiStatusService
         }
     }
 
-    /**
-     * Kembalikan rekap presensi dengan catatan (oleh PJ Unit)
-     *
-     * @return array ['success' => bool, 'message' => string]
-     */
     public function kembalikan(int $presensiReportId, string $nipPJ, string $catatanPengembalian): array
     {
         try {
@@ -185,7 +154,6 @@ class PresensiStatusService
 
             $report = PresensiReport::findOrFail($presensiReportId);
 
-            // Validasi: harus status diajukan
             if ($report->status_approval !== 'diajukan') {
                 return [
                     'success' => false,
@@ -193,7 +161,6 @@ class PresensiStatusService
                 ];
             }
 
-            // Validasi: catatan wajib diisi
             if (empty($catatanPengembalian)) {
                 return [
                     'success' => false,
@@ -201,7 +168,6 @@ class PresensiStatusService
                 ];
             }
 
-            // Update status ke dikembalikan
             $report->update([
                 'status_approval' => 'dikembalikan',
                 'dikembalikan_by_nip' => $nipPJ,
@@ -209,7 +175,6 @@ class PresensiStatusService
                 'catatan_dikembalikan' => $catatanPengembalian,
             ]);
 
-            // Notifikasi Kepegawaian bahwa rekap dikembalikan
             $this->buatNotifikasiUntukKepegawaian($report, 'dikembalikan');
 
             DB::commit();
@@ -232,12 +197,8 @@ class PresensiStatusService
         }
     }
 
-    /**
-     * Buat notifikasi untuk PJ Unit
-     */
     private function buatNotifikasiUntukPJ(PresensiReport $report, string $jenis): void
     {
-        // Cari akun PJ Unit (penanggung_jawab)
         $pjRoles = RoleUnit::where('unit_id', $report->unit_id)
             ->where('role', 'penanggung_jawab')
             ->get();
@@ -260,12 +221,8 @@ class PresensiStatusService
         }
     }
 
-    /**
-     * Buat notifikasi untuk Kepegawaian Unit
-     */
     private function buatNotifikasiUntukKepegawaian(PresensiReport $report, string $jenis): void
     {
-        // Cari akun Kepegawaian Unit (bidang_kepegawaian)
         $kepegawaianRoles = RoleUnit::where('unit_id', $report->unit_id)
             ->where('role', 'bidang_kepegawaian')
             ->get();

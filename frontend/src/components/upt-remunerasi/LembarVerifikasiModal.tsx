@@ -69,10 +69,8 @@ export function LembarVerifikasiModal({ open, onOpenChange, data }: Props) {
           </div>
         </DialogHeader>
 
-        {/* Area Dokumen Resmi (Format Sesuai SK / Lembar Verifikasi UNAND) */}
         <div className="overflow-x-auto print:overflow-visible">
         <div ref={printRef} className="tema-kertas min-w-[46rem] p-8 sm:p-12 lg:p-16 bg-white dark:bg-card text-black font-serif print:min-w-0 print:p-10 leading-relaxed max-w-[1200px] mx-auto">
-          {/* KOP SURAT */}
           <div className="flex items-start gap-6 border-b-[3px] border-black pb-4 mb-2">
             <img
               src="/LOGO UNAND.svg"
@@ -102,7 +100,6 @@ export function LembarVerifikasiModal({ open, onOpenChange, data }: Props) {
           </div>
           <div className="h-[2px] bg-black mt-1 mb-8" />
 
-          {/* JUDUL SURAT */}
           <div className="text-center mb-8">
             <h2 className="text-xl font-bold tracking-wider uppercase underline underline-offset-4 decoration-2">
               LEMBAR VERIFIKASI
@@ -114,7 +111,6 @@ export function LembarVerifikasiModal({ open, onOpenChange, data }: Props) {
             )}
           </div>
 
-          {/* IDENTITAS PEMVERIFIKASI */}
           <div className="mb-8 space-y-2 text-base">
             <div className="grid grid-cols-[140px_30px_1fr] gap-2">
               <span className="font-medium">Nama</span>
@@ -133,7 +129,6 @@ export function LembarVerifikasiModal({ open, onOpenChange, data }: Props) {
             </div>
           </div>
 
-          {/* ISI PERNYATAAN VERIFIKASI */}
           <p className="text-base text-justify mb-6 leading-loose">
             Telah memverifikasi kebenaran Amprah P1 Remunerasi <strong>{kelompok}</strong> Periode <strong>{data.pengajuan.periode}</strong>, Unit Kerja{" "}
             <span className="font-bold">{data.pengajuan.unit}</span> Universitas Andalas, dengan rincian sebagai berikut:
@@ -156,7 +151,6 @@ export function LembarVerifikasiModal({ open, onOpenChange, data }: Props) {
             Demikian verifikasi ini dilakukan, untuk dapat dipergunakan sebagaimana mestinya.
           </p>
 
-          {/* TANDA TANGAN */}
           <div className="flex justify-end text-base">
             <div className="w-80 text-left space-y-1.5">
               <p className="mb-2">{tempat}, {tanggal}</p>

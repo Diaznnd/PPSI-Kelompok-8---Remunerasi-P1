@@ -51,7 +51,6 @@ class UsulanJabatan extends Model
         'dicocokkan_sumber',
     ];
 
-    /** Status pengajuan pegawai yang masih di meja Kepegawaian Unit (belum terlihat PJ Unit). */
     public const STATUS_TAHAP_KEPEGAWAIAN = ['diajukan_pegawai', 'ditolak_kepegawaian'];
 
     protected function casts(): array

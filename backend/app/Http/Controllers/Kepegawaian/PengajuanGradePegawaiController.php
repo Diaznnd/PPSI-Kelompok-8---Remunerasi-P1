@@ -15,9 +15,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-/**
- * Antrean pengajuan perubahan jabatan dari pegawai: Kepegawaian Unit memeriksa lalu meneruskan ke PJ Unit atau menolak.
- */
 class PengajuanGradePegawaiController extends Controller
 {
     public function __construct(

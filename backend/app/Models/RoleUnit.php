@@ -26,17 +26,11 @@ class RoleUnit extends Model
         ];
     }
 
-    /**
-     * Relasi ke Akun pengguna
-     */
     public function akun(): BelongsTo
     {
         return $this->belongsTo(Akun::class, 'role_id');
     }
 
-    /**
-     * Relasi ke Unit Kerja
-     */
     public function unitKerja(): BelongsTo
     {
         return $this->belongsTo(UnitKerja::class, 'unit_id');

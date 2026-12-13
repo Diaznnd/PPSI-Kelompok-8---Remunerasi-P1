@@ -135,7 +135,6 @@ export default function KonfirmasiPengajuanPage() {
           />
 
           <div className="space-y-6 pb-10">
-            {/* Header Card Informasi Formal & Minimalis */}
             <Panel className="border-l-4 border-l-emerald-600 p-5 sm:p-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-1.5">
@@ -175,7 +174,6 @@ export default function KonfirmasiPengajuanPage() {
               </Panel>
             )}
 
-            {/* Kartu Ringkasan Anggaran (Hingga Total Bruto) */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Panel className="p-5">
                 <div className="flex items-start justify-between gap-2">
@@ -232,7 +230,6 @@ export default function KonfirmasiPengajuanPage() {
               </Panel>
             </div>
 
-            {/* Preview Rincian Pegawai (Collapsible, hanya sampai Bruto) */}
             {rows.length > 0 && (
               <Panel className="p-0">
                 <button
@@ -288,7 +285,6 @@ export default function KonfirmasiPengajuanPage() {
               </Panel>
             )}
 
-            {/* Pemeriksaan Anomali & Pernyataan Kepatuhan */}
             <Panel className="overflow-hidden p-0">
               <div className="flex items-center justify-between border-b bg-muted/20 px-5 py-4">
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">

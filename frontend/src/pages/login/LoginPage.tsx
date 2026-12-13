@@ -21,8 +21,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ThemeToggle } from "@/components/ThemeToggle"
 
-// Shortcut login untuk development (berdasarkan ResetDanSeedAwalSeeder.php)
-// Password: password123 (sesuai line 102: $passwordHash = Hash::make('password123');)
 const LOGIN_SHORTCUTS: Record<"fti" | "teknik" | "feb" | "fk" | "upt", { role: string; username: string; password: string; color: string }[]> = {
   fti: [
     { role: "Penanggung Jawab FTI", username: "pj.fti", password: "password123", color: "bg-purple-500" },
@@ -97,7 +95,6 @@ export default function LoginPage() {
   const [peranTerpilih, setPeranTerpilih] = useState<Peran | null>(null)
   const [shortcutUnit, setShortcutUnit] = useState<"fti" | "teknik" | "feb" | "fk" | "upt">("fti")
 
-  // Redirect otomatis jika sudah memiliki sesi login aktif
   useEffect(() => {
     if (!loading && akun) {
       const from = (location.state as any)?.from?.pathname
@@ -136,13 +133,11 @@ export default function LoginPage() {
     await handleLogin(username, password)
   }
 
-
-  return (
+return (
     <div className="relative grid min-h-screen bg-white dark:bg-card lg:grid-cols-2">
       <div className="absolute right-4 top-4 z-20">
         <ThemeToggle />
       </div>
-      {/* Panel kiri: Latar putih lembut dengan grid tipis */}
       <div
         className="relative hidden flex-col justify-between overflow-hidden border-r border-border/70 bg-[#fafcfb] dark:bg-background p-10 xl:p-14 lg:flex"
         style={{
@@ -151,13 +146,11 @@ export default function LoginPage() {
           backgroundSize: "36px 36px",
         }}
       >
-        {/* Aksen lingkaran tipis di sudut kanan bawah */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -bottom-36 -right-36 size-[420px] rounded-full border-[28px] border-primary/[0.04]"
         />
 
-        {/* Brand */}
         <div className="relative z-10 flex items-center gap-3">
           <img
             src="/LOGO UNAND.svg"
@@ -170,7 +163,6 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Konten Utama */}
         <div className="relative z-10 my-auto max-w-md space-y-7 py-8">
           <div className="space-y-3.5">
             <span className="inline-flex items-center rounded-full border border-primary/15 bg-primary/[0.06] px-3 py-1 text-xs font-medium text-primary">
@@ -199,16 +191,13 @@ export default function LoginPage() {
           </ul>
         </div>
 
-        {/* Footer */}
         <div className="relative z-10 flex items-center justify-between text-xs text-muted-foreground">
           <p>© 2026 Universitas Andalas</p>
         </div>
       </div>
 
-      {/* Panel kanan: Form Login */}
       <div className="flex flex-col justify-center bg-white dark:bg-card px-6 py-10 sm:px-10 lg:px-14">
         <div className="mx-auto w-full max-w-[380px] space-y-6">
-          {/* Header brand khusus tampilan mobile/tablet */}
           <div className="flex items-center justify-center gap-3 lg:hidden">
             <img
               src="/LOGO UNAND.svg"
@@ -306,7 +295,6 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          {/* Development Shortcuts */}
           {import.meta.env.DEV && (
             <div className="space-y-2.5 rounded-xl border border-dashed border-border bg-muted/25 p-3.5">
               <div className="flex items-center justify-between gap-2">

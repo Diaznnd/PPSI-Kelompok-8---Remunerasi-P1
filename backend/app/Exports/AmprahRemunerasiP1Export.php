@@ -7,26 +7,14 @@ use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 
-/**
- * Excel amprah sesuai template resmi "D6 - v3-template-amprah-remun-p1.xlsx".
- *
- * Template dimuat apa adanya (header 2 baris, nomor kolom, sheet Keterangan Kolom)
- * lalu baris data diisi mulai baris 5. Kolom pajak (PPh21, TER, Tabungan Pajak)
- * dan Kode Bank sengaja dikosongkan untuk diisi manual; Netto = Bruto - PPh21.
- * Judul kolom "Nilai P1 x%" mengikuti parameter PERSEN_P1 (Pasal 9 Peraturan Rektor No. 2/2026: 40%).
- */
 class AmprahRemunerasiP1Export
 {
     public const TEMPLATE = 'templates/amprah-remun-p1.xlsx';
 
     private const BARIS_AWAL = 5;
 
-    /** Jumlah baris contoh bernomor yang sudah ada di template (baris 5-8). */
     private const BARIS_TEMPLATE = 4;
 
-    /**
-     * @param  array<int, array<string, mixed>>  $rows  Baris dari AmprahDokumenService::susunDokumen()['data']
-     */
     public function __construct(private array $rows, private ?float $persenP1 = null) {}
 
     public function buildSpreadsheet(): Spreadsheet

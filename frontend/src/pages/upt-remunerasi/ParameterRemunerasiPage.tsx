@@ -73,7 +73,6 @@ export default function ParameterRemunerasiPage() {
       setLoading(true)
       const res = await uptRemunerasiService.getMasterParameters()
       
-      // Map API response
       const mapped: ParameterItem[] = (res.data || []).map((item: any) => ({
         id: item.id?.toString() || `param-${Date.now()}`,
         kode: item.kode || item.key || "-",
@@ -172,7 +171,6 @@ export default function ParameterRemunerasiPage() {
       toast.success(`Parameter "${editingParam.nama}" berhasil diperbarui sebagai versi baru.`)
       setEditDialogOpen(false)
       
-      // Reload data
       await loadParameters()
     } catch (error: any) {
       console.error("Error updating parameter:", error)
@@ -295,8 +293,7 @@ export default function ParameterRemunerasiPage() {
     },
   ]
 
-
-  if (loading) {
+if (loading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center">
         <Loader2 className="size-8 animate-spin text-primary" />

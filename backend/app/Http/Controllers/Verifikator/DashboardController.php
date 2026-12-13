@@ -13,38 +13,25 @@ use Illuminate\Support\Carbon;
 
 class DashboardController extends Controller
 {
-    /**
-     * PERBAIKAN ARSITEKTUR: Verifikator dan UPT Remunerasi adalah tim universitas
-     * yang menerima dan memverifikasi SEMUA pengajuan dari seluruh unit/fakultas.
-     * Method ini SELALU return null agar tidak ada filter unit.
-     */
     protected function getVerifikatorUnitId(Request $request): ?int
     {
-        // Verifikator bersifat university-wide, tidak terikat pada satu unit
         return null;
     }
 
-    /**
-     * Beranda Verifikator: ringkasan statistik antrean, daftar antrean terbaru, dan jadwal tahapan
-     */
     public function index(Request $request): JsonResponse
     {
         $unitId = $this->getVerifikatorUnitId($request);
 
-        // Query Pengajuan P1
         $pengajuanQuery = PengajuanP1::with('unitKerja');
         if ($unitId) {
             $pengajuanQuery->where('unit_id', $unitId);
         }
 
-        // Query Usulan Jabatan
         $usulanQuery = UsulanJabatan::with(['pegawai', 'unitKerja', 'jabatan.grade']);
         if ($unitId) {
             $usulanQuery->where('unit_id', $unitId);
         }
 
-        // Statistik - Logic diperbaiki untuk menampilkan data real
-        // Pengajuan menunggu: hanya yang belum pernah diverifikasi
         $pengajuanMenunggu = (clone $pengajuanQuery)
             ->where(function ($q) {
                 $q->where('status', 'diajukan')
@@ -60,28 +47,25 @@ class DashboardController extends Controller
         $usulanDikembalikan = (clone $usulanQuery)->where('status', 'dikembalikan')->count();
         $totalDikembalikan = $pengajuanDikembalikan + $usulanDikembalikan;
 
-        // Pengajuan disetujui: yang ada riwayat diverifikasi (sudah diproses verifikator)
         $pengajuanDisetujui = (clone $pengajuanQuery)
             ->whereHas('riwayatStatus', fn ($r) => $r->where('ke_status', 'diverifikasi'))
             ->count();
         $usulanDisetujui = (clone $usulanQuery)->whereIn('status', ['diverifikasi', 'disetujui_verifikator', 'ditetapkan'])->count();
         $totalDisetujui = $pengajuanDisetujui + $usulanDisetujui;
 
-        // Antrean Pengajuan P1 - tampilkan SEMUA pengajuan terbaru (untuk histori)
         $periodeKode = PeriodeLockService::periodeBerjalan();
         $periodeLabel = Carbon::createFromFormat('Y-m', $periodeKode)->locale('id')->translatedFormat('F Y');
 
         $antreanPengajuan = (clone $pengajuanQuery)
             ->orderByDesc('diajukan_at')
             ->orderByDesc('created_at')
-            ->take(10) // Ambil 10 terbaru
+            ->take(10)
             ->get()
             ->map(function ($p) use ($periodeKode, $periodeLabel) {
                 $tglMasuk = $p->diajukan_at ?? $p->created_at ?? Carbon::now();
                 $hari = max(1, (int) Carbon::parse($tglMasuk)->diffInDays(Carbon::now()));
                 $nomor = $p->nomor_pengajuan ?: sprintf('P1-%s-%03d', $p->periode ?? $periodeKode, $p->id);
 
-                // Tentukan status untuk display
                 $sudahDiverifikasi = $p->riwayatStatus()->where('ke_status', 'diverifikasi')->exists();
                 $statusDisplay = $sudahDiverifikasi ? 'Sudah Diverifikasi' : 'Menunggu Verifikasi';
 
@@ -101,7 +85,6 @@ class DashboardController extends Controller
                 ];
             });
 
-        // Antrean Usulan Jabatan (yang masih berstatus diajukan)
         $antreanUsulan = (clone $usulanQuery)
             ->where('status', 'diajukan')
             ->orderBy('diajukan_at', 'asc')
@@ -127,7 +110,6 @@ class DashboardController extends Controller
                 ];
             });
 
-        // Gabungkan antrean dan urutkan berdasarkan lama menunggu (terlama lebih dulu)
         $antreanSemua = $antreanPengajuan->concat($antreanUsulan)
             ->sortByDesc('hari')
             ->values();

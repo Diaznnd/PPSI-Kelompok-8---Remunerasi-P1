@@ -6,14 +6,8 @@ use App\Models\PengajuanP1;
 use App\Models\PresensiReport;
 use Illuminate\Support\Carbon;
 
-/**
- * Mendeteksi proses periode lampau (sebelum periode yang sedang diolah) yang belum tuntas:
- * rekap presensi yang belum disetujui PJ, presensi siap tetapi P1 belum diajukan,
- * dan pengajuan P1 yang belum sampai tahap Amprah Bruto Terbit.
- */
 class TunggakanPeriodeService
 {
-    /** Jumlah bulan ke belakang yang diperiksa. */
     public const RENTANG_BULAN = 6;
 
     public const PIHAK_KEPEGAWAIAN = 'kepegawaian';
@@ -26,7 +20,6 @@ class TunggakanPeriodeService
 
     public const PIHAK_UPT = 'upt_remunerasi';
 
-    /** @var array<string, string> */
     private const LABEL_PIHAK = [
         self::PIHAK_KEPEGAWAIAN => 'Bidang Kepegawaian',
         self::PIHAK_PJ => 'PJ Unit',
@@ -35,7 +28,6 @@ class TunggakanPeriodeService
         self::PIHAK_UPT => 'UPT Remunerasi',
     ];
 
-    /** Status pengajuan P1 yang dianggap masih berjalan, beserta tahap & pihak yang harus bertindak. */
     private const TAHAP_PENGAJUAN = [
         'draft' => ['Perhitungan P1 belum diajukan', self::PIHAK_BENDAHARA],
         'dikembalikan' => ['Pengajuan P1 dikembalikan untuk diperbaiki', self::PIHAK_BENDAHARA],
@@ -44,7 +36,6 @@ class TunggakanPeriodeService
         'terverifikasi' => ['Pengajuan P1 menunggu pengesahan', self::PIHAK_UPT],
     ];
 
-    /** Status persetujuan rekap presensi yang belum tuntas. */
     private const TAHAP_PRESENSI = [
         'draft' => ['Rekap absensi belum diajukan ke PJ Unit', self::PIHAK_KEPEGAWAIAN],
         'ditolak' => ['Rekap absensi dikembalikan PJ Unit', self::PIHAK_KEPEGAWAIAN],
@@ -53,11 +44,6 @@ class TunggakanPeriodeService
         'diajukan' => ['Rekap absensi menunggu persetujuan', self::PIHAK_PJ],
     ];
 
-    /**
-     * Daftar tunggakan periode lampau, terlama lebih dulu. $unitId null = seluruh unit.
-     *
-     * @return list<array{periode: string, periode_label: string, unit_id: int, unit: string, tahap: string, pihak: string, pihak_label: string, status: string}>
-     */
     public function daftar(?int $unitId = null): array
     {
         $periodeBerjalan = PeriodeLockService::periodeBerjalan();
@@ -90,7 +76,6 @@ class TunggakanPeriodeService
 
         $sudahAdaPengajuan = $pengajuan->map(fn (PengajuanP1 $p) => $p->unit_id.'|'.$p->periode)->flip();
 
-        // Satu unit dapat punya rekap dosen & tendik pada periode yang sama: cukup laporkan satu baris per tahap.
         $presensiTercatat = [];
         foreach ($presensi as $r) {
             $kunci = $r->unit_id.'|'.$r->periode;
@@ -117,9 +102,6 @@ class TunggakanPeriodeService
         return $hasil;
     }
 
-    /**
-     * @return array{periode: string, periode_label: string, unit_id: int, unit: string, tahap: string, pihak: string, pihak_label: string, status: string}
-     */
     private function item(string $periode, int $unitId, ?string $unit, string $tahap, string $pihak, string $status): array
     {
         return [

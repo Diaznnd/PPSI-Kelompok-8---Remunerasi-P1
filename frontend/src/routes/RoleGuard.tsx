@@ -9,12 +9,10 @@ export function RoleGuard({ allow }: { allow: Peran[] }) {
   if (loading) return <div className="p-8">Memuat...</div>
   if (!akun) return <Navigate to="/login" state={{ from: location }} replace />
 
-  // Kumpulkan semua peran yang dimiliki pengguna
   const userRoles: string[] = [
     akun.peran,
     ...(akun.daftar_peran?.map((r) => r.peran) ?? []),
   ]
-  // Setiap akun operasional yang bertugas adalah juga pegawai UNAND
   if (akun.NIP || akun.pegawai_id || akun.peran !== "upt_remunerasi") {
     userRoles.push("pegawai")
   }

@@ -29,7 +29,6 @@ class SlipController extends Controller
         $remP1 = (float) ($item->p1_pertimbang ?? $item->p1_gross ?? 0);
         $pengurangan = (float) ($item->pengurangan_rp ?? 0);
         $bruto = (float) ($item->p1_setelah_potongan ?? max(0, $remP1 - $pengurangan));
-        // SIREMUN-P1 hanya menghitung & memverifikasi hingga Bruto; pajak & netto final diproses BPP di SAKU
         $totalPersen = (float) ($item->total_persen_potongan ?? $item->persen_potongan_hadir ?? 0);
 
         $rawRincian = is_array($item->rincian_potongan) && count($item->rincian_potongan) > 0
@@ -85,12 +84,9 @@ class SlipController extends Controller
             'status_validasi' => $presensi?->status_validasi ?? 'valid',
         ];
 
-        // Deteksi format: associative (dari PerhitunganController) vs flat (legacy)
         if ($rawRincian && isset($rawRincian['tl'])) {
-            // Format associative → transform ke flat komponen array
             $komponen = $this->transformRincianToKomponen($rawRincian);
         } elseif ($rawRincian && isset($rawRincian[0])) {
-            // Format flat (sudah berupa array komponen)
             $komponen = array_map(function ($k) {
                 return [
                     'nama' => $k['nama'] ?? $k['Nama'] ?? '-',
@@ -122,7 +118,6 @@ class SlipController extends Controller
             'bruto' => $bruto,
             'komponen' => $komponen,
             'pegawai' => $profilPegawai,
-            // PascalCase keys (digunakan oleh SlipListPage.tsx & SlipDetailPage.tsx)
             'IDSlip' => $idSlip,
             'Periode' => $periodeStr,
             'NomorSlip' => $nomorSlip,
@@ -134,15 +129,11 @@ class SlipController extends Controller
             'TotalPersenPengurangan' => $totalPersen,
             'PenguranganKehadiran' => $pengurangan,
             'JumlahBruto' => $bruto,
-            // Rincian tambahan untuk transparansi (dari rincian_potongan associative)
             'rincianTambahan' => $this->extractRincianTambahan($rawRincian),
             'absensi' => $absensiData,
         ];
     }
 
-    /**
-     * FR-43: Daftar seluruh slip P1 milik pegawai yang login
-     */
     public function index(Request $request): JsonResponse
     {
         $akun = $request->user();
@@ -156,7 +147,6 @@ class SlipController extends Controller
         $profilCtrl = new ProfilController;
         $profilData = $profilCtrl->show($request)->getData(true)['profil'] ?? [];
 
-        // Optimasi: Hanya ambil kolom yang diperlukan dan eager load relasi
         $slips = HasilPerhitungan::with([
             'presensiBulanan',
             'usulanJabatan.jabatan.grade',
@@ -174,10 +164,6 @@ class SlipController extends Controller
         ]);
     }
 
-    /**
-     * FR-43: Detail satu slip P1 milik pegawai
-     * Jika mencoba mengakses slip pegawai lain -> DITOLAK (403 Forbidden)
-     */
     public function show(Request $request, string $id): JsonResponse
     {
         $akun = $request->user();
@@ -189,7 +175,6 @@ class SlipController extends Controller
 
         $nip = $akun->NIP;
 
-        // Uji isolasi akses: Jika parameter id merujuk pada slip id yang ada di DB milik pegawai lain
         if (is_numeric($id)) {
             $slipLain = HasilPerhitungan::where('id', (int) $id)
                 ->select('id', 'NIP')
@@ -202,7 +187,6 @@ class SlipController extends Controller
             }
         }
 
-        // Optimasi: Eager load relasi yang dibutuhkan untuk menghindari N+1 query
         $slip = HasilPerhitungan::with([
             'pegawai',
             'presensiBulanan',
@@ -230,10 +214,6 @@ class SlipController extends Controller
         ]);
     }
 
-    /**
-     * FR-43: Download / preview PDF slip P1 milik pegawai
-     * Jika mencoba mengunduh slip pegawai lain -> DITOLAK (403 Forbidden)
-     */
     public function downloadPdf(Request $request, string $id): Response
     {
         $akun = $request->user();
@@ -257,7 +237,6 @@ class SlipController extends Controller
             }
         }
 
-        // Optimasi: Eager load relasi yang dibutuhkan untuk PDF generation
         $slip = HasilPerhitungan::with([
             'pegawai',
             'presensiBulanan',
@@ -331,7 +310,6 @@ class SlipController extends Controller
             }
         }
 
-        // Ambil data rekap kehadiran & bruto
         $presensi = $slip->presensiBulanan;
         $absensi = $data['absensi'] ?? [];
         $hariKerja = (int) ($absensi['hari_kerja'] ?? $presensi?->hari_kerja ?? 22);
@@ -381,13 +359,9 @@ class SlipController extends Controller
             return $pdf->output();
         }
 
-        // Fallback: render view HTML jika package barryvdh/laravel-dompdf belum terpasang
         return view('pdf.slip_p1', $viewData)->render();
     }
 
-    /**
-     * Download Laporan Absensi Resmi (PDF) milik pegawai untuk periode slip terkait
-     */
     public function downloadAbsensiPdf(Request $request, string $id): Response
     {
         $akun = $request->user();
@@ -410,7 +384,6 @@ class SlipController extends Controller
             }
         }
 
-        // Optimasi: Eager load semua relasi yang dibutuhkan untuk PDF absensi
         $slip = HasilPerhitungan::with([
             'presensiBulanan:id,NIP,periode,hari_kerja,hadir,alfa,tidak_hadir,cuti_izin,cuti_sakit,cuti_bersalin_1_2,cuti_bersalin_3,cuti_bersalin_4_plus,cuti_alasan_penting,cuti_besar,cuti_tahunan,s1,s2,s3,s4,s5,s6,pw1,pw2,pw3,pw4,pw5,pw6',
             'usulanJabatan:id,pegawai_nip,jabatan_id',
@@ -533,10 +506,6 @@ class SlipController extends Controller
         return $komponen;
     }
 
-    /**
-     * Extract additional deduction info (CPNS, Tubel, Hukdis, SKP) for
-     * transparent display on the pegawai slip detail page.
-     */
     private function extractRincianTambahan(?array $rincian): array
     {
         if (! $rincian) {
@@ -588,17 +557,6 @@ class SlipController extends Controller
         return $tambahan;
     }
 
-    /**
-     * Transformasi rincian_potongan associative (dari PerhitunganController)
-     * menjadi flat komponen array yang siap ditampilkan di frontend & PDF.
-     *
-     * Input format:
-     *   ['tl' => [0,0,...], 'psw' => [0,0,...], 'tarif_tl' => [0.25,0.5,...],
-     *    'cuti' => ['sakit'=>0, 'bersalin12'=>0, ...], ...]
-     *
-     * Output format:
-     *   [['Nama'=>'TL.1','JumlahHari'=>0,'TarifPerHari'=>'0,25%','PersenPengurangan'=>0], ...]
-     */
     private function transformRincianToKomponen(?array $rincian): array
     {
         $tarifTLDefault = [0.25, 0.5, 1.0, 1.5, 2.0, 2.5];
@@ -620,7 +578,6 @@ class SlipController extends Controller
 
         $komponen = [];
 
-        // TL.1 s.d TL.6
         for ($i = 0; $i < 6; $i++) {
             $hari = (float) ($tlCounts[$i] ?? 0);
             $tarif = (float) ($tarifArr[$i] ?? $tarifTLDefault[$i]);
@@ -637,7 +594,6 @@ class SlipController extends Controller
             ];
         }
 
-        // PSW.1 s.d PSW.6
         for ($i = 0; $i < 6; $i++) {
             $hari = (float) ($pswCounts[$i] ?? 0);
             $tarif = (float) ($tarifArr[$i] ?? $tarifTLDefault[$i]);
@@ -654,7 +610,6 @@ class SlipController extends Controller
             ];
         }
 
-        // Cuti & Alfa
         foreach ($cutiTarif as $key => $cfg) {
             $hari = (float) ($cutiData[$key] ?? 0);
             $persen = round($hari * $cfg['tarif'], 2);

@@ -19,9 +19,6 @@ class AlurStatusDanDokumenTest extends TestCase
 {
     use DatabaseTransactions;
 
-    /**
-     * @return array{0: Akun, 1: int}
-     */
     private function pjUnit(): array
     {
         $roleUnit = RoleUnit::where('peran', 'penanggung_jawab')->where('aktif', true)->first();

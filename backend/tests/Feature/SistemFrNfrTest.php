@@ -16,10 +16,6 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
-/**
- * System test FR & NFR (aktivitas 24 / issue #37): skenario normal dan menyimpang per kebutuhan.
- * Melengkapi test per modul yang sudah ada (FR-06, FR-08, FR-21–FR-26, hak akses, alur terintegrasi).
- */
 class SistemFrNfrTest extends TestCase
 {
     use DatabaseTransactions;
@@ -37,9 +33,7 @@ class SistemFrNfrTest extends TestCase
         return (int) RoleUnit::where('role_id', $akun->id)->where('peran', 'kepegawaian')->value('unit_id');
     }
 
-    // ---------------------------------------------------------------- FR-03 Data pegawai
-
-    public function test_fr03_tambah_pegawai_baru_normal(): void
+public function test_fr03_tambah_pegawai_baru_normal(): void
     {
         $akun = $this->kepegawaian();
         $nip = '1999'.random_int(10000000000000, 99999999999999);
@@ -69,14 +63,11 @@ class SistemFrNfrTest extends TestCase
             ->assertStatus(422)->assertJsonValidationErrors('NIP');
         $this->postJson('/api/kepegawaian/pegawai', ['NIP' => '199912312020121001', 'nama' => 'Tanpa Jenis'])
             ->assertStatus(422)->assertJsonValidationErrors('jenis');
-        // Jabatan/grade hanya lewat usulan (FR-04)
         $this->postJson('/api/kepegawaian/pegawai', ['NIP' => '199912312020121002', 'nama' => 'Langsung Grade', 'jenis' => 'Tendik', 'jabatan_id' => 1])
             ->assertStatus(422)->assertJsonValidationErrors('jabatan');
     }
 
-    // ---------------------------------------------------------------- FR-04, FR-05, FR-30, NFR-11 Usulan jabatan & dokumen
-
-    public function test_fr04_fr05_usulan_jabatan_dengan_dokumen_sk_pdf_normal(): void
+public function test_fr04_fr05_usulan_jabatan_dengan_dokumen_sk_pdf_normal(): void
     {
         Storage::fake('public');
         Storage::fake('local');
@@ -129,9 +120,7 @@ class SistemFrNfrTest extends TestCase
         $this->assertNotEmpty($data);
     }
 
-    // ---------------------------------------------------------------- FR-07, NFR-11 Impor presensi
-
-    public function test_fr07_menyimpang_berkas_presensi_bukan_excel_csv_ditolak(): void
+public function test_fr07_menyimpang_berkas_presensi_bukan_excel_csv_ditolak(): void
     {
         $this->kepegawaian();
 
@@ -151,13 +140,10 @@ class SistemFrNfrTest extends TestCase
         ], ['Accept' => 'application/json'])
             ->assertStatus(423)
             ->assertJsonValidationErrors('periode')
-            // Regresi: pesan dulu menyebut "pengajuan P1 dan amprah telah selesai" untuk periode yang belum tiba
             ->assertJsonPath('message', fn (string $pesan) => str_contains($pesan, 'Belum masuk jadwal rekap'));
     }
 
-    // ---------------------------------------------------------------- FR-18, FR-19, FR-20 PJ Unit
-
-    public function test_fr19_pj_mengekspor_rekapitulasi_unit(): void
+public function test_fr19_pj_mengekspor_rekapitulasi_unit(): void
     {
         Sanctum::actingAs(Akun::where('username', 'pj.fti')->firstOrFail());
 
@@ -166,11 +152,8 @@ class SistemFrNfrTest extends TestCase
         $this->assertNotEmpty($respon->streamedContent() ?: $respon->getContent());
     }
 
-    // ---------------------------------------------------------------- FR-43 Slip P1 pegawai
-
-    public function test_fr43_pegawai_hanya_bisa_melihat_slip_miliknya(): void
+public function test_fr43_pegawai_hanya_bisa_melihat_slip_miliknya(): void
     {
-        // Buat slip sendiri: database CI (migrate --seed) belum berisi hasil perhitungan.
         $akun = Akun::where('peran', 'pegawai')->whereNotNull('NIP')->firstOrFail();
         $nipLain = Pegawai::where('NIP', '!=', $akun->NIP)->value('NIP');
         $slipOrangLain = HasilPerhitungan::create(['NIP' => $nipLain, 'periode' => '2026-10']);
@@ -181,9 +164,7 @@ class SistemFrNfrTest extends TestCase
         $this->get("/api/pegawai/slip/{$slipOrangLain->id}/pdf")->assertForbidden();
     }
 
-    // ---------------------------------------------------------------- FR-44 Pengaduan pegawai
-
-    public function test_fr44_menyimpang_pengaduan_tanpa_tanggal_atau_uraian_terlalu_pendek_ditolak(): void
+public function test_fr44_menyimpang_pengaduan_tanpa_tanggal_atau_uraian_terlalu_pendek_ditolak(): void
     {
         Sanctum::actingAs(Akun::where('peran', 'pegawai')->whereNotNull('NIP')->firstOrFail());
 
@@ -199,9 +180,7 @@ class SistemFrNfrTest extends TestCase
         ])->assertStatus(422)->assertJsonValidationErrors('jam_pulang');
     }
 
-    // ---------------------------------------------------------------- NFR-04 Keamanan
-
-    public function test_nfr04_kata_sandi_disimpan_dalam_bentuk_hash_dan_login_salah_ditolak(): void
+public function test_nfr04_kata_sandi_disimpan_dalam_bentuk_hash_dan_login_salah_ditolak(): void
     {
         $akun = Akun::where('username', 'bendahara1.fti')->firstOrFail();
 
@@ -218,9 +197,7 @@ class SistemFrNfrTest extends TestCase
             ->assertJsonStructure(['token']);
     }
 
-    // ---------------------------------------------------------------- NFR-05 Jejak audit
-
-    public function test_nfr05_jejak_audit_tidak_memiliki_endpoint_ubah_atau_hapus(): void
+public function test_nfr05_jejak_audit_tidak_memiliki_endpoint_ubah_atau_hapus(): void
     {
         $endpointUbahAudit = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($r) => str_contains($r->uri(), 'audit'))
@@ -249,7 +226,6 @@ class SistemFrNfrTest extends TestCase
             ->assertHeader('Retry-After')
             ->assertJsonPath('message', fn (string $pesan) => str_contains($pesan, 'Terlalu banyak percobaan'));
 
-        // Akun lain dari IP yang sama tetap bisa login
         $this->postJson('/api/login', ['username' => 'bendahara1.fti', 'password' => 'password123'])->assertOk();
     }
 }

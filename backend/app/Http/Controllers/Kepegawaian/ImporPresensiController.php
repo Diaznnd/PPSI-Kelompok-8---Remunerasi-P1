@@ -17,10 +17,6 @@ class ImporPresensiController extends Controller
         private PresensiStatusService $statusService
     ) {}
 
-    /**
-     * Impor Presensi Dosen
-     * POST /api/kepegawaian/presensi/impor-dosen
-     */
     public function imporDosen(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -59,10 +55,6 @@ class ImporPresensiController extends Controller
         ], 201);
     }
 
-    /**
-     * Impor Presensi Tendik
-     * POST /api/kepegawaian/presensi/impor-tendik
-     */
     public function imporTendik(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -101,15 +93,10 @@ class ImporPresensiController extends Controller
         ], 201);
     }
 
-    /**
-     * Edit Manual Presensi Bulanan (per baris)
-     * PUT /api/kepegawaian/presensi-bulanan/{id}
-     */
     public function editPresensiBulanan(Request $request, int $id): JsonResponse
     {
         $presensiBulanan = PresensiBulanan::findOrFail($id);
 
-        // Cek lock via report
         $report = $presensiBulanan->presensiReport;
         if ($report->isLocked()) {
             return response()->json([
@@ -149,12 +136,10 @@ class ImporPresensiController extends Controller
             'alasan_koreksi' => 'nullable|string|max:500',
         ]);
 
-        // Mark as corrected jika ada perubahan
         $validated['dikoreksi'] = true;
 
         $presensiBulanan->update($validated);
 
-        // Hitung ulang keterlambatan jika jam diubah
         if (isset($validated['jam_masuk']) || isset($validated['jam_pulang'])) {
             app(PresensiCalculationService::class)->recalculatePresensiBulanan($presensiBulanan);
         }
@@ -166,10 +151,6 @@ class ImporPresensiController extends Controller
         ]);
     }
 
-    /**
-     * Ajukan Rekap Presensi ke PJ Unit
-     * POST /api/kepegawaian/presensi/{report_id}/ajukan
-     */
     public function ajukanKePJ(Request $request, int $reportId): JsonResponse
     {
         $nipPengaju = $request->user()->NIP;
@@ -189,10 +170,6 @@ class ImporPresensiController extends Controller
         ]);
     }
 
-    /**
-     * Batalkan Pengajuan (tarik kembali dari PJ)
-     * POST /api/kepegawaian/presensi/{report_id}/batalkan-pengajuan
-     */
     public function batalkanPengajuan(Request $request, int $reportId): JsonResponse
     {
         $nipPembatal = $request->user()->NIP;
@@ -212,10 +189,6 @@ class ImporPresensiController extends Controller
         ]);
     }
 
-    /**
-     * Hapus Rekap Presensi (hanya Draft)
-     * DELETE /api/kepegawaian/presensi/{report_id}
-     */
     public function hapusRekap(int $reportId): JsonResponse
     {
         $report = PresensiReport::findOrFail($reportId);
@@ -227,7 +200,6 @@ class ImporPresensiController extends Controller
             ], 403);
         }
 
-        // Delete cascade akan menghapus presensi_bulanan juga
         $report->delete();
 
         return response()->json([
@@ -236,15 +208,11 @@ class ImporPresensiController extends Controller
         ]);
     }
 
-    /**
-     * List Rekap Presensi (untuk Kepegawaian Unit)
-     * GET /api/kepegawaian/presensi
-     */
     public function index(Request $request): JsonResponse
     {
         $unitId = $request->input('unit_id');
-        $jenisPegawai = $request->input('jenis_pegawai'); // dosen, tendik, atau null (semua)
-        $status = $request->input('status'); // draft, diajukan, disetujui, dikembalikan
+        $jenisPegawai = $request->input('jenis_pegawai');
+        $status = $request->input('status');
 
         $query = PresensiReport::with(['unitKerja', 'pegawai', 'pengaju', 'approver'])
             ->when($unitId, fn ($q) => $q->where('unit_id', $unitId))
@@ -260,10 +228,6 @@ class ImporPresensiController extends Controller
         ]);
     }
 
-    /**
-     * Detail Rekap Presensi
-     * GET /api/kepegawaian/presensi/{report_id}
-     */
     public function show(int $reportId): JsonResponse
     {
         $report = PresensiReport::with([

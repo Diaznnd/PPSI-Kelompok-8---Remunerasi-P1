@@ -14,23 +14,10 @@ use Illuminate\Support\Facades\Hash;
 
 class DataUjiFiktif50PegawaiSeeder extends Seeder
 {
-    /**
-     * Seed 50 pegawai fiktif per unit (FTI, FT, FEB, FK) untuk testing
-     * Total: 200 pegawai dengan distribusi role per unit:
-     * - 1 Penanggung Jawab
-     * - 2 Bendahara
-     * - 2 Kepegawaian
-     * - 45 Pegawai biasa
-     *
-     * Plus 2 pegawai level universitas:
-     * - 1 Verifikator
-     * - 1 UPT Remunerasi
-     */
     public function run(): void
     {
         $passwordHash = Hash::make('password123');
 
-        // 1. Ambil 4 Unit Kerja Utama + UPT
         $unitFti = UnitKerja::where('nama', 'Fakultas Teknologi Informasi')->first();
         $unitFt = UnitKerja::where('nama', 'Fakultas Teknik')->first();
         $unitFeb = UnitKerja::where('nama', 'Fakultas Ekonomi dan Bisnis')->first();
@@ -43,7 +30,6 @@ class DataUjiFiktif50PegawaiSeeder extends Seeder
             return;
         }
 
-        // 2. Ambil Master Jabatan dari database (sudah di-seed oleh MasterGradeJabatanSeeder)
         $jabatanDefs = [
             ['nama' => 'Kelompok Pelaksana Tk. 7 / Pengadministrasi Umum', 'jenis' => 'Tendik'],
             ['nama' => 'Pranata Komputer Ahli Pertama', 'jenis' => 'Tendik'],
@@ -97,7 +83,6 @@ class DataUjiFiktif50PegawaiSeeder extends Seeder
             'Nasution', 'Lubis', 'Harahap', 'Gultom', 'Simanjuntak', 'Pasaribu', 'Tanjung', 'Chaniago', 'Koto', 'Piliang',
         ];
 
-        // 3. Konfigurasi Unit untuk Seeding
         $unitConfigs = [
             ['unit' => $unitFti, 'slug' => 'fti', 'prefix' => '1981', 'pj' => 'Husnil Kamil, M.T.'],
             ['unit' => $unitFt,  'slug' => 'ft',  'prefix' => '1982', 'pj' => 'Devi Chandra, S.T., M.T., Ph.D.'],
@@ -112,9 +97,7 @@ class DataUjiFiktif50PegawaiSeeder extends Seeder
 
         $totalPegawai = 0;
 
-        // 4. Seed 50 Pegawai per Unit
         foreach ($unitConfigs as $uIdx => $cfg) {
-            /** @var UnitKerja $unit */
             $unit = $cfg['unit'];
             $slug = $cfg['slug'];
             $prefix = $cfg['prefix'];
@@ -126,15 +109,12 @@ class DataUjiFiktif50PegawaiSeeder extends Seeder
                 $nip = $prefix.sprintf('%02d', 1 + ($i % 12)).'201501'.sprintf('%04d', 1001 + $i);
                 $nama = $namaDepanPool[$i].' '.$namaBelakangPool[($i + $uIdx * 3) % count($namaBelakangPool)];
 
-                // Tentukan peran berdasarkan slot:
-                // 0 => penanggung_jawab, 1..2 => bendahara, 3..4 => kepegawaian, 5..49 => pegawai
                 $peran = 'pegawai';
                 $username = $nip;
 
                 if ($i === 0) {
                     $peran = 'penanggung_jawab';
                     $username = "pj.{$slug}";
-                    // Nama asli Wakil Dekan II (bidang keuangan & SDM) dari situs resmi fakultas; NIP/NPWP/rekening tetap fiktif.
                     $nama = $cfg['pj'];
                 } elseif ($i === 1 || $i === 2) {
                     $peran = 'bendahara';
@@ -186,7 +166,6 @@ class DataUjiFiktif50PegawaiSeeder extends Seeder
                     ]
                 );
 
-                // Ikat role_unit sesuai peran (+ hak pegawai dasar untuk non-pegawai)
                 RoleUnit::firstOrCreate(
                     [
                         'role_id' => $akun->id,
@@ -198,7 +177,6 @@ class DataUjiFiktif50PegawaiSeeder extends Seeder
                     ]
                 );
 
-                // Non-pegawai juga punya hak pegawai
                 if ($peran !== 'pegawai') {
                     RoleUnit::firstOrCreate(
                         [
@@ -212,7 +190,6 @@ class DataUjiFiktif50PegawaiSeeder extends Seeder
                     );
                 }
 
-                // Jabatan resmi awal (ditetapkan) agar perhitungan P1 langsung memiliki dasar grade
                 UsulanJabatan::firstOrCreate(
                     [
                         'NIP' => $pegawai->NIP,
@@ -229,7 +206,6 @@ class DataUjiFiktif50PegawaiSeeder extends Seeder
                     ]
                 );
 
-                // Siapkan baris CSV absensi siap upload oleh kepegawaian
                 $s1 = ($i % 8 === 1) ? 1 : 0;
                 $pw1 = ($i % 9 === 2) ? 1 : 0;
                 $cutiSakit = ($i % 12 === 3) ? 1 : 0;
@@ -248,16 +224,14 @@ class DataUjiFiktif50PegawaiSeeder extends Seeder
                 $totalPegawai++;
             }
 
-            // Simpan CSV presensi untuk unit ini
             file_put_contents($fixtureDir."/presensi_50_pegawai_{$slug}.csv", implode("\n", $csvLines));
         }
 
-        // 5. Seed Pegawai Level Universitas (Verifikator & UPT)
         $pegVerifikator = Pegawai::updateOrCreate(
             ['NIP' => '197801012005011001'],
             [
                 'unit_id' => $unitUpt->id,
-                'jabatan_id' => $jabatans[6]['model']->id, // Manajer Fakultas (Grade 13)
+                'jabatan_id' => $jabatans[6]['model']->id,
                 'grade_id' => $jabatans[6]['model']->kode_id,
                 'nama' => 'Drs. Andi Verifikator, M.M.',
                 'email' => 'verifikator@unand.ac.id',
@@ -275,7 +249,7 @@ class DataUjiFiktif50PegawaiSeeder extends Seeder
             ['NIP' => '197501012000031001'],
             [
                 'unit_id' => $unitUpt->id,
-                'jabatan_id' => $jabatans[6]['model']->id, // Manajer Fakultas (Grade 13)
+                'jabatan_id' => $jabatans[6]['model']->id,
                 'grade_id' => $jabatans[6]['model']->kode_id,
                 'nama' => 'Hendra Admin UPT, M.Kom.',
                 'email' => 'upt@unand.ac.id',
@@ -291,7 +265,6 @@ class DataUjiFiktif50PegawaiSeeder extends Seeder
 
         $totalPegawai += 2;
 
-        // Jabatan pengelola (struktural/tugas tambahan) dicatat di riwayat tersendiri, bukan kolom fungsional.
         JabatanP1Service::normalisasiDariMaster();
 
         $this->command->info("✅ Berhasil seed {$totalPegawai} pegawai fiktif:");

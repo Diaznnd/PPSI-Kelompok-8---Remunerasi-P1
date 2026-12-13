@@ -54,7 +54,6 @@ export default function AkunHakAksesDetailPage() {
 
     try {
       setLoading(true)
-      // Get from list and find by ID
       const res = await uptRemunerasiService.getAkunList()
       const akunData = res.data.find((a: any) => a.id.toString() === id)
       
@@ -211,7 +210,6 @@ export default function AkunHakAksesDetailPage() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">
-        {/* Profile Card */}
         <Card className="md:col-span-1">
           <CardHeader className="text-center pb-4">
             <div className="mx-auto w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mb-3">
@@ -242,14 +240,12 @@ export default function AkunHakAksesDetailPage() {
           </CardContent>
         </Card>
 
-        {/* Information Card */}
         <Card className="md:col-span-2">
           <CardHeader>
             <CardTitle>Informasi Akun</CardTitle>
             <CardDescription>Detail identitas dan hak akses pengguna</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            {/* Basic Info */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label className="text-xs text-muted-foreground">Username</Label>
@@ -265,7 +261,6 @@ export default function AkunHakAksesDetailPage() {
 
             <Separator />
 
-            {/* Primary Role */}
             <div className="space-y-3">
               <Label className="text-sm font-semibold flex items-center gap-2">
                 <Shield className="w-4 h-4" />
@@ -285,7 +280,6 @@ export default function AkunHakAksesDetailPage() {
               </div>
             </div>
 
-            {/* Multi-Role */}
             {akun.roles.length > 0 && (
               <div className="space-y-3">
                 <Label className="text-sm font-semibold flex items-center gap-2">
@@ -319,7 +313,6 @@ export default function AkunHakAksesDetailPage() {
 
             <Separator />
 
-            {/* Metadata */}
             <div className="grid grid-cols-2 gap-4 text-xs">
               <div className="space-y-1">
                 <Label className="text-muted-foreground">Dibuat</Label>
@@ -340,7 +333,6 @@ export default function AkunHakAksesDetailPage() {
         </Card>
       </div>
 
-      {/* Actions Card */}
       <Card>
         <CardHeader>
           <CardTitle>Aksi</CardTitle>
@@ -375,7 +367,6 @@ export default function AkunHakAksesDetailPage() {
         </CardContent>
       </Card>
 
-      {/* Reset Password Dialog */}
       <Dialog open={showResetDialog} onOpenChange={setShowResetDialog}>
         <DialogContent>
           <DialogHeader>

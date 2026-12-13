@@ -18,7 +18,6 @@ export interface TunggakanPeriode {
   status: string
 }
 
-/** Halaman tujuan bila tunggakan menjadi tanggung jawab peran yang sedang login. */
 function tautan(t: TunggakanPeriode): string | null {
   switch (t.pihak) {
     case "bendahara":
@@ -38,10 +37,6 @@ function tautan(t: TunggakanPeriode): string | null {
 
 const BATAS_AWAL = 4
 
-/**
- * Penanda proses periode lampau (bulan absensi sebelum periode yang sedang diolah) yang belum tuntas.
- * Baris milik peran yang sedang login ditonjolkan dan diberi tautan tindak lanjut.
- */
 export function BannerTunggakanPeriode({
   tunggakan,
   peran,
@@ -55,7 +50,6 @@ export function BannerTunggakanPeriode({
   const daftar = tunggakan ?? []
   if (daftar.length === 0) return null
 
-  // Yang perlu ditindaklanjuti peran ini lebih dulu, lalu terlama.
   const urut = [...daftar].sort((a, b) => Number(b.pihak === peran) - Number(a.pihak === peran) || a.periode.localeCompare(b.periode))
   const milikSaya = daftar.filter((t) => t.pihak === peran).length
   const tampil = semua ? urut : urut.slice(0, BATAS_AWAL)

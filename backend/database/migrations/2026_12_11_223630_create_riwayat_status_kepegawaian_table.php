@@ -6,10 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Riwayat perubahan status kepegawaian (mis. CPNS → PNS, CPT → PT) beserta TMT-nya, agar hak P1
-     * per periode mengikuti batas tanggal Pasal 16 ayat (4).
-     */
     public function up(): void
     {
         Schema::create('riwayat_status_kepegawaian', function (Blueprint $table) {

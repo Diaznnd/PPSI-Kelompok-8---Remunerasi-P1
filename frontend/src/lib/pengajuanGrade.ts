@@ -10,7 +10,6 @@ export const LABEL_JENIS: Record<JenisPengajuan, string> = {
 
 type Berkas = { id: number; nama_file: string; ukuran_kb: number } | null
 
-/** Pengajuan perubahan jabatan oleh pegawai (selaras PengajuanGradeService::format). */
 export type PengajuanGrade = {
   id: number
   nip: string
@@ -54,7 +53,6 @@ export const WARNA_STATUS_GRADE: Record<string, string> = {
   dibatalkan: "border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300",
 }
 
-/** Buka berkas (butuh token) di tab baru lewat blob URL. */
 export async function bukaBerkas(url: string): Promise<void> {
   const res = await api.get(url, { responseType: "blob" })
   const objek = URL.createObjectURL(res.data as Blob)
@@ -62,7 +60,6 @@ export async function bukaBerkas(url: string): Promise<void> {
   window.setTimeout(() => URL.revokeObjectURL(objek), 60_000)
 }
 
-/** Pesan galat validasi pertama dari respons Laravel. */
 export function pesanGalat(error: unknown, bawaan: string): string {
   const data = (error as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } })?.response?.data
   const pertama = data?.errors ? Object.values(data.errors)[0]?.[0] : undefined
@@ -71,12 +68,6 @@ export function pesanGalat(error: unknown, bawaan: string): string {
 
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
 
-/**
- * Perkiraan bulan P1 (Pasal 16 ayat 4), batas tanggal yang sama untuk mulai dan berakhir:
- * - jabatan baru: SPMT tanggal 1 s.d. batas → dihitung bulan itu, setelahnya → bulan berikutnya;
- * - jabatan pengelola berakhir: TMT tanggal 1 s.d. batas → bulan itu sudah tidak dihitung,
- *   setelahnya → bulan itu masih dihitung, berhenti bulan berikutnya.
- */
 export function perkiraanBerlakuP1(jenis: JenisPengajuan, tanggal: string, batas: number): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tanggal)
   if (!m) return null

@@ -23,9 +23,6 @@ class Notifikasi extends Model
         'dibuat_at',
     ];
 
-    /**
-     * Setiap notifikasi baru juga dikirim sebagai Web Push ke perangkat akun.
-     */
     protected static function booted(): void
     {
         static::created(function (Notifikasi $notifikasi) {

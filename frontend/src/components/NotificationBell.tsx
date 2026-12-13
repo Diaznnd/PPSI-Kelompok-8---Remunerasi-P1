@@ -59,7 +59,6 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
   const [items, setItems] = useState<NotifItem[]>([])
   const [unread, setUnread] = useState(0)
 
-  /** id notifikasi terbaru yang sudah diketahui; null = belum dimuat (muatan pertama tanpa toast). */
   const terbaruRef = useRef<number | null>(null)
   const [statusPush, setStatusPush] = useState<StatusPush>("memuat")
   const [prosesPush, setProsesPush] = useState(false)
@@ -132,12 +131,10 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
       setUnread(Number(res.data?.belum_dibaca ?? data.filter((n) => !n.dibaca).length))
       return data
     } catch {
-      // Abaikan jika gagal memuat diam-diam di header
       return null
     }
   }, [peran])
 
-  /** Polling ringan: daftar lengkap hanya dimuat bila ada notifikasi baru. */
   const periksa = useCallback(async () => {
     try {
       const res = await api.get("/notifikasi/ringkas", {
@@ -160,7 +157,6 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
         })
       }
     } catch {
-      // Abaikan: dicoba lagi pada siklus berikutnya
     }
   }, [fetchNotif, navigate, notifikasiUrl])
 
@@ -203,7 +199,6 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
       try {
         await api.patch(`/notifikasi/${item.id}/baca`)
       } catch {
-        // ignore
       }
     }
     setOpen(false)
@@ -218,7 +213,6 @@ export function NotificationBell({ notifikasiUrl }: { notifikasiUrl: string }) {
         params: peran ? { peran } : undefined,
       })
     } catch {
-      // ignore
     }
   }
 

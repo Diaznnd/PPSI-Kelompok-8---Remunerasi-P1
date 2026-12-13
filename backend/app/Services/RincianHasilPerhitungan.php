@@ -4,16 +4,8 @@ namespace App\Services;
 
 use App\Models\HasilPerhitungan;
 
-/**
- * Baris hasil perhitungan P1 lengkap (rincian presensi TL/PSW/cuti, status, SKP, hukdis)
- * dalam bentuk yang dipakai tampilan "Hasil Perhitungan P1" di frontend (PegawaiP1).
- * Dipakai bersama oleh pratinjau perhitungan dan detail rekapitulasi.
- */
 class RincianHasilPerhitungan
 {
-    /**
-     * @return array<string, mixed>
-     */
     public static function baris(HasilPerhitungan $h): array
     {
         $p = $h->pegawai;

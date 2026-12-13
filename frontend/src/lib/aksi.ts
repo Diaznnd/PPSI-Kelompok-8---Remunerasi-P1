@@ -12,10 +12,6 @@ const WARNA_AKSI = {
 
 export type WarnaAksi = keyof typeof WARNA_AKSI
 
-/**
- * Kelas tombol aksi "lunak" untuk aksi yang sebelumnya hanya berupa teks (Lihat, Kembali, Ubah, dst.):
- * berlatar, berbingkai, dan berubah warna saat disorot agar jelas dapat diklik.
- */
 export function aksiLunak(warna: WarnaAksi = "primary", className?: string) {
   return cn(
     "inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-semibold shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0",

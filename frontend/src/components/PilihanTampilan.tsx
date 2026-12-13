@@ -13,18 +13,10 @@ const IKON: Record<string, LucideIcon> = {
 export type OpsiTampilan<T extends string> = {
   nilai: T
   label: string
-  /** Kunci ikon: ringkasan, harian, kalender, semua, belum. */
   ikon?: keyof typeof IKON
-  /** Penjelasan singkat, tampil sebagai tooltip. */
   keterangan?: string
 }
 
-/**
- * Pengalih tampilan (segmented control) untuk rekap absensi dan daftar.
- * Setiap pilihan tampil sebagai tombol berbingkai dengan ikon; pilihan aktif berwarna penuh,
- * sehingga jelas mana yang sedang dipilih dan mana yang bisa diklik.
- * Mendukung keyboard: panah kiri/kanan (atau atas/bawah), Home, End.
- */
 export function PilihanTampilan<T extends string>({
   opsi,
   nilai,

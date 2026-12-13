@@ -66,7 +66,6 @@ export default function NotifikasiPage() {
 
   useEffect(() => {
     fetchList()
-    // Daftar ikut diperbarui begitu lonceng mendeteksi notifikasi baru.
     window.addEventListener(EVENT_NOTIFIKASI_BARU, fetchList)
     return () => window.removeEventListener(EVENT_NOTIFIKASI_BARU, fetchList)
   }, [peran])

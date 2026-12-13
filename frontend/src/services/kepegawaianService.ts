@@ -18,7 +18,6 @@ export interface PegawaiCreateUpdatePayload {
   pangkat_golongan?: string
   golongan?: string
   tmt?: string
-  /** TMT perubahan status kepegawaian (mis. CPNS → PNS); dipakai perhitungan P1 per periode. */
   tmt_status?: string
   npwp?: string
   no_rekening?: string
@@ -36,13 +35,10 @@ export interface HukumanDisiplinPayload {
   tanggal_berakhir?: string
   berakhir?: string
   uraian?: string
-  /** Berkas SK hukuman (PDF/JPG/PNG, maks. 5 MB); wajib saat mencatat baru. */
   berkas_sk?: File | null
-  /** Jabatan selama masa hukuman (hukdis berat penurunan/pembebasan jabatan). */
   jabatan_tujuan_id?: number | string | null
 }
 
-/** Ubah payload hukuman menjadi FormData (berkas SK ikut terkirim). */
 function formHukuman(payload: Partial<HukumanDisiplinPayload>, method?: "PUT") {
   const fd = new FormData()
   Object.entries(payload).forEach(([k, v]) => {
@@ -74,33 +70,21 @@ export interface UsulanJabatanPayload {
 }
 
 export const kepegawaianService = {
-  /**
-   * Mengambil dashboard stats untuk beranda kepegawaian
-   */
   async getDashboard() {
     const res = await api.get("/kepegawaian/dashboard")
     return res.data
   },
 
-  /**
-   * L0: Mengambil tabel acuan hitung manual 10 pegawai sampel uji engine P1
-   */
   async getAcuanUjiP1() {
     const res = await api.get("/kepegawaian/acuan-uji-p1")
     return res.data
   },
 
-  /**
-   * L1 (FR-03): Mengambil daftar pegawai di unit kerja kepegawaian yang bersangkutan (Isolasi Unit Kerja)
-   */
   async getPegawaiList(params?: { q?: string; jenis?: string; status?: string; aktif?: string; status_tugas_belajar?: string }) {
     const res = await api.get("/kepegawaian/pegawai", { params })
     return res.data
   },
 
-  /**
-   * Ekspor daftar pegawai unit kerja ke file Excel (.xlsx) berlogo & kop resmi UNAND
-   */
   async exportPegawaiExcel(params?: { q?: string; jenis?: string; status?: string; aktif?: string; status_tugas_belajar?: string }) {
     return api.get("/kepegawaian/pegawai/export", {
       params,
@@ -108,57 +92,36 @@ export const kepegawaianService = {
     })
   },
 
-  /**
-   * L1 (FR-03): Menambah pegawai baru (tolak NIP ganda & tolak set jabatan/grade langsung)
-   */
   async createPegawai(payload: PegawaiCreateUpdatePayload) {
     const res = await api.post("/kepegawaian/pegawai", payload)
     return res.data
   },
 
-  /**
-   * L1 (FR-03): Mengubah identitas pegawai (tolak ubah jabatan/grade langsung)
-   */
   async updatePegawai(nip: string, payload: Partial<PegawaiCreateUpdatePayload>) {
     const res = await api.put(`/kepegawaian/pegawai/${nip}`, payload)
     return res.data
   },
 
-  /**
-   * L1 (FR-03): Menonaktifkan pegawai (pegawai nonaktif tidak ikut dihitung pada P1)
-   */
   async nonaktifkanPegawai(nip: string, payload: { alasan: string; keterangan?: string }) {
     const res = await api.patch(`/kepegawaian/pegawai/${nip}/nonaktifkan`, payload)
     return res.data
   },
 
-  /**
-   * L1 (FR-03): Mengaktifkan kembali pegawai
-   */
   async aktifkanPegawai(nip: string) {
     const res = await api.patch(`/kepegawaian/pegawai/${nip}/aktifkan`)
     return res.data
   },
 
-  /**
-   * Mengubah status tugas belajar pegawai (Aktif / Tugas Belajar dengan hak P1 60%)
-   */
   async updateStatusTugasBelajar(nip: string, payload: PegawaiTubelPayload) {
     const res = await api.put(`/kepegawaian/pegawai/${nip}/tugas-belajar`, payload)
     return res.data
   },
 
-  /**
-   * L2 (FR-06): Mengambil daftar catatan hukuman disiplin
-   */
   async getHukumanList(params?: { q?: string; status?: string; tingkat?: string }) {
     const res = await api.get("/kepegawaian/hukuman", { params })
     return res.data
   },
 
-  /**
-   * L2 (FR-06): Mencatat hukuman disiplin baru (dengan validasi rentang tanggal)
-   */
   async createHukuman(payload: HukumanDisiplinPayload) {
     const res = await api.post("/kepegawaian/hukuman", formHukuman(payload), {
       headers: { "Content-Type": "multipart/form-data" },
@@ -166,30 +129,23 @@ export const kepegawaianService = {
     return res.data
   },
 
-  /**
-   * L2 (FR-06): Mengubah catatan hukuman disiplin (dengan validasi rentang tanggal)
-   */
   async updateHukuman(id: string | number, payload: Partial<HukumanDisiplinPayload>) {
-    // PHP tidak membaca multipart pada PUT, jadi kirim POST + _method=PUT
     const res = await api.post(`/kepegawaian/hukuman/${id}`, formHukuman(payload, "PUT"), {
       headers: { "Content-Type": "multipart/form-data" },
     })
     return res.data
   },
 
-  /** Batalkan hukuman (salah input / dicabut) dengan alasan; riwayat tetap tersimpan. */
   async batalkanHukuman(id: string | number, alasan: string) {
     const res = await api.post(`/kepegawaian/hukuman/${id}/batalkan`, { alasan })
     return res.data
   },
 
-  /** Tandai jabatan pegawai sudah ditinjau setelah masa hukuman penurunan/pembebasan jabatan berakhir. */
   async tinjauPemulihanHukuman(id: string | number, catatan?: string) {
     const res = await api.post(`/kepegawaian/hukuman/${id}/tinjau-pemulihan`, catatan ? { catatan } : {})
     return res.data
   },
 
-  /** KHUSUS LOKAL: buat 5 skenario data uji hukuman disiplin di unit ini. */
   async generateHukumanUji() {
     const res = await api.post("/kepegawaian/hukuman-uji/generate")
     return res.data as {
@@ -199,21 +155,16 @@ export const kepegawaianService = {
     }
   },
 
-  /** KHUSUS LOKAL: hapus seluruh data uji hukuman disiplin (SK berawalan UJI-HUKDIS-). */
   async hapusHukumanUji() {
     const res = await api.delete("/kepegawaian/hukuman-uji")
     return res.data as { message: string }
   },
 
-  /** Unduh berkas SK hukuman sebagai blob (lewat API ber-otorisasi). */
   async unduhSkHukuman(id: string | number) {
     const res = await api.get(`/kepegawaian/hukuman/${id}/sk`, { responseType: "blob" })
     return res.data as Blob
   },
 
-  /**
-   * L3 & L4 (FR-07): Mengambil data presensi bulanan, rekap cuti/izin, riwayat impor, dan baris gagal
-   */
   async getPresensi(params?: { periode?: string; q?: string; status?: string }) {
     const res = await api.get("/kepegawaian/presensi", { params })
     return res.data
@@ -261,9 +212,6 @@ export const kepegawaianService = {
     return this.updateUsulan(id, payload)
   },
 
-  /**
-   * L3 (FR-07, NFR-11): Preview import presensi sebelum save final
-   */
   async previewImportPresensi(payload: { periode: string; file: File; jenis?: "dosen" | "tendik" }) {
     const formData = new FormData()
     formData.append("periode", payload.periode)
@@ -278,9 +226,6 @@ export const kepegawaianService = {
     return res.data
   },
 
-  /**
-   * L3 (FR-07, NFR-11): Mengimpor berkas rekap presensi dan cuti/izin (.csv / .xlsx / .xls)
-   */
   async importPresensi(payload: { periode: string; file?: File; nama_file?: string; jenis?: "dosen" | "tendik"; rows?: any[] }) {
     const formData = new FormData()
     formData.append("periode", payload.periode)
@@ -313,9 +258,6 @@ export const kepegawaianService = {
     return res.data
   },
 
-  /**
-   * Download template Excel presensi dengan data pegawai dari database
-   */
   async downloadTemplateExcel(jenisPegawai: "dosen" | "tendik", periode?: string) {
     const res = await api.get("/kepegawaian/presensi/template-excel", {
       params: { jenis: jenisPegawai, periode },
@@ -324,9 +266,6 @@ export const kepegawaianService = {
     return res
   },
 
-  /**
-   * L4 (FR-07): Mengoreksi baris presensi gagal hasil impor
-   */
   async koreksiBarisGagal(
     reportId: number,
     barisIndex: number,
@@ -336,9 +275,6 @@ export const kepegawaianService = {
     return res.data
   },
 
-  /**
-   * L4 (FR-07): Mengoreksi data presensi bulanan pegawai
-   */
   async koreksiPresensi(
     nip: string,
     payload: {
@@ -365,25 +301,16 @@ export const kepegawaianService = {
     return res.data
   },
 
-  /**
-   * L5 (FR-04): Mengambil daftar usulan jabatan (dengan filter)
-   */
   async getUsulanList(params?: { status?: string; q?: string; jenis?: string }) {
     const res = await api.get("/kepegawaian/usulan", { params })
     return res.data
   },
 
-  /**
-   * L5 (FR-04): Mengambil detail usulan jabatan
-   */
   async getUsulanDetail(id: number | string) {
     const res = await api.get(`/kepegawaian/usulan/${id}`)
     return res.data
   },
 
-  /**
-   * L5 & L6 (FR-04, FR-05, NFR-11): Membuat usulan jabatan baru beserta unggah SK & SPMT PDF maks 5 MB
-   */
   async createUsulan(payload: UsulanJabatanPayload) {
     const formData = new FormData()
     formData.append("NIP", payload.NIP)
@@ -421,9 +348,6 @@ export const kepegawaianService = {
     return res.data
   },
 
-  /**
-   * L5 & L6 (FR-04, FR-05): Update / ajukan ulang usulan jabatan (jika status masih diajukan atau dikembalikan)
-   */
   async updateUsulan(id: number | string, payload: Partial<UsulanJabatanPayload> & { catatan?: string }) {
     const formData = new FormData()
 
@@ -458,9 +382,6 @@ export const kepegawaianService = {
     return res.data
   },
 
-  /**
-   * L6 (FR-05, NFR-11): Unggah dokumen pendukung SK/SPMT PDF maks 5 MB pada usulan
-   */
   async uploadDokumenUsulan(id: number | string, file: File, jenis: "SK" | "SPMT" = "SK") {
     const formData = new FormData()
     formData.append("file", file)
@@ -471,9 +392,6 @@ export const kepegawaianService = {
     return res.data
   },
 
-  /**
-   * Hapus usulan jabatan (jika status masih diajukan atau dikembalikan)
-   */
   async deleteUsulan(id: number | string) {
     const res = await api.delete(`/kepegawaian/usulan/${id}`)
     return res.data
@@ -489,33 +407,21 @@ export const kepegawaianService = {
     return res.data
   },
 
-  /**
-   * Mengambil daftar master jabatan dan grade untuk dropdown (FR-04 & FR-30)
-   */
   async getJabatanList() {
     const res = await api.get("/kepegawaian/jabatan/list")
     return res.data
   },
 
-  /**
-   * FR-08: Mengambil daftar pengaduan pegawai di unit kerja
-   */
   async getPengaduanList(params?: { status?: string; kategori?: string; q?: string }) {
     const res = await api.get("/kepegawaian/pengaduan", { params })
     return res.data
   },
 
-  /**
-   * FR-08: Mengambil detail pengaduan beserta data diagnosis
-   */
   async getPengaduanDetail(id: string | number) {
     const res = await api.get(`/kepegawaian/pengaduan/${id}`)
     return res.data
   },
 
-  /**
-   * FR-08: Menanggapi pengaduan (selesaikan di unit atau teruskan ke UPT Remunerasi)
-   */
   async tanggapiPengaduan(
     id: string | number,
     payload: {
@@ -531,7 +437,6 @@ export const kepegawaianService = {
     return res.data
   },
 
-  /** Koreksi manual satu tanggal absensi harian; ringkasan rekap dihitung ulang oleh server */
   async koreksiHarian(
     presensiBulananId: number | string,
     payload: { tanggal: string; status: string; jam_masuk?: string; jam_pulang?: string; alasan: string }

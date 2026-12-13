@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Grade;
 use App\Models\HasilPerhitungan;
 use App\Models\HukumanDisiplin;
+use App\Models\KonfigurasiSistem;
 use App\Models\ParameterRemunerasi;
 use App\Models\Pegawai;
 use App\Models\PengajuanP1;
@@ -32,9 +33,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PerhitunganController extends Controller
 {
-    /**
-     * Dapatkan unit kerja aktif milik bendahara (Isolasi Unit Kerja Ketat)
-     */
     protected function getBendaharaUnit($user): ?UnitKerja
     {
         $roleUnit = RoleUnit::where('role_id', $user->id)
@@ -49,9 +47,6 @@ class PerhitunganController extends Controller
         return UnitKerja::find($roleUnit->unit_id);
     }
 
-    /**
-     * Cek kesiapan data dan parameter perhitungan P1
-     */
     public function kesiapan(Request $request, PeriodeLockService $periodeLock): JsonResponse
     {
         $user = $request->user();
@@ -136,11 +131,9 @@ class PerhitunganController extends Controller
             }
         }
 
-        // Parameter Pokok dari DB
         $pir = (float) (ParameterRemunerasi::where('kode', 'PIR')->value('nilai') ?? 3000);
         $persenP1 = (float) (ParameterRemunerasi::where('kode', 'PERSEN_P1')->value('nilai') ?? 40);
 
-        // Grade parameter
         $grades = Grade::orderBy('kode_grade')->get()->map(fn ($g) => [
             'grade' => $g->kode_grade,
             'nilai' => (float) ($g->nilai >= 50000 ? $g->nilai : $g->nilai * $pir),
@@ -280,10 +273,7 @@ class PerhitunganController extends Controller
         ]);
     }
 
-    /**
-     * Jalankan perhitungan P1 untuk seluruh pegawai di unit kerja bendahara
-     */
-    public function hitung(Request $request): JsonResponse
+    public function hitung(Request $request, PeriodeLockService $periodeLock): JsonResponse
     {
         $user = $request->user();
         $unit = $this->getBendaharaUnit($user);
@@ -294,7 +284,14 @@ class PerhitunganController extends Controller
 
         $periode = $request->input('periode', PeriodeLockService::periodeBerjalan());
 
-        // VALIDASI: Cegah hitung ulang jika pengajuan periode ini sudah diajukan/diverifikasi/disahkan
+        if ($lockError = $periodeLock->guardMutation($periode, 'menghitung P1')) {
+            return response()->json([
+                'message' => $lockError,
+                'blocked' => true,
+                'reason' => 'periode_locked',
+            ], 423);
+        }
+
         $existingPengajuan = PengajuanP1::where('unit_id', $unit->id)
             ->where('periode', $periode)
             ->latest('id')
@@ -312,7 +309,6 @@ class PerhitunganController extends Controller
             ], 409);
         }
 
-        // VALIDASI: Cek apakah presensi sudah di-approve
         $presensiReport = PresensiReport::where('unit_id', $unit->id)
             ->where('periode', $periode)
             ->first();
@@ -356,9 +352,7 @@ class PerhitunganController extends Controller
             ], 400);
         }
 
-        /** @var JsonResponse $response */
         $response = DB::transaction(function () use ($unit, $periode, $user): JsonResponse {
-            // Engine kalkulasi P1 dengan seluruh parameter resmi dari database (tanpa hardcode)
             $kalkulator = KalkulatorP1::dariDatabase();
             $potHukdis = [
                 'ringan' => $kalkulator->param('POTONGAN_HUKDIS_RINGAN', 0),
@@ -366,22 +360,18 @@ class PerhitunganController extends Controller
                 'berat' => $kalkulator->param('POTONGAN_HUKDIS_BERAT', 100),
             ];
 
-            // Generate nomor pengajuan unik dengan nama unit penuh (tanpa spasi)
-            $unitNama = str_replace(' ', '', $unit->nama); // Contoh: "FakultasTeknologiInformasi"
+            $unitNama = str_replace(' ', '', $unit->nama);
             $baseNomor = "P1-{$unitNama}-{$periode}";
 
-            // Cari pengajuan terakhir dengan prefix yang sama untuk dapat counter
             $lastPengajuan = PengajuanP1::where('unit_id', $unit->id)
                 ->where('periode', $periode)
                 ->where('nomor_pengajuan', 'like', "{$baseNomor}%")
                 ->orderByDesc('id')
                 ->first();
 
-            // Tentukan counter berikutnya
             if ($lastPengajuan && preg_match('/-(\d+)$/', $lastPengajuan->nomor_pengajuan, $matches)) {
                 $counter = (int) $matches[1] + 1;
             } else {
-                // Hitung berapa kali unit ini sudah buat pengajuan periode ini
                 $counter = PengajuanP1::where('unit_id', $unit->id)
                     ->where('periode', $periode)
                     ->count() + 1;
@@ -389,15 +379,12 @@ class PerhitunganController extends Controller
 
             $nomorPengajuan = sprintf('%s-%03d', $baseNomor, $counter);
 
-            // Pakai ulang pengajuan periode ini yang masih draft atau dikembalikan Verifikator untuk diperbaiki
-            // (hasil perhitungan unik per NIP & periode, jadi tidak boleh membuat pengajuan baru).
             $pengajuan = PengajuanP1::where('unit_id', $unit->id)
                 ->where('periode', $periode)
                 ->whereIn('status', ['draft', 'dikembalikan'])
                 ->latest('id')
                 ->first();
 
-            // Jika tidak ada draft, buat baru
             if (! $pengajuan) {
                 $pengajuan = PengajuanP1::create([
                     'unit_id' => $unit->id,
@@ -410,7 +397,6 @@ class PerhitunganController extends Controller
                 ]);
             }
 
-            // Jika status sudah diajukan atau selesai, kembalikan data pratinjau yang ada
             if ($pengajuan->status !== 'draft' && $pengajuan->status !== 'dikembalikan') {
                 return response()->json([
                     'message' => 'Pengajuan periode ini sudah dalam status '.$pengajuan->status.' dan terkunci.',
@@ -418,7 +404,6 @@ class PerhitunganController extends Controller
                 ]);
             }
 
-            // Ambil pegawai aktif unit + sesuaikan mutasi cut-off Pasal 16 ayat (4) pada periode berjalan
             $mutasiPeriode = UsulanJabatan::where('status', 'ditetapkan')
                 ->whereNotNull('unit_baru_id')
                 ->whereRaw("DATE_FORMAT(tanggal_berlaku, '%Y-%m') = ?", [$periode])
@@ -462,12 +447,8 @@ class PerhitunganController extends Controller
             $totalBruto = 0;
 
             foreach ($daftarPegawai as $p) {
-                // Jabatan dasar P1: grade tertinggi dari jabatan fungsional & jabatan pengelola (rangkap) yang
-                // berlaku pada periode ini (SPMT batas tanggal Pasal 16 ayat 4; jabatan berakhir sesuai TMT).
                 $jabatanTerpilih = JabatanP1Service::untukPeriode($p, $periode);
 
-                // Hukuman disiplin terberat yang disetujui & berlaku pada periode ini.
-                // Penurunan/pembebasan jabatan: selama masa hukuman P1 memakai jabatan hasil hukuman.
                 $hukdis = HukumanDisiplin::terberatUntukPeriode($p->NIP, $periode)?->loadMissing('jabatanTujuan.grade');
                 if ($hukdis?->isPerubahanJabatan() && $hukdis->jabatanTujuan) {
                     $jabatanTerpilih = $hukdis->jabatanTujuan;
@@ -482,7 +463,6 @@ class PerhitunganController extends Controller
                         : null,
                 );
 
-                // Ambil data presensi bulanan sesuai periode (atau terbaru)
                 $presensi = PresensiBulanan::where('NIP', $p->NIP)
                     ->whereHas('presensiReport', fn ($q) => $q->where('periode', $periode))
                     ->latest('id')
@@ -492,7 +472,6 @@ class PerhitunganController extends Controller
                     'nilai_jabatan' => $jabatanNilai['nilai_jabatan'],
                     'grade_kode' => $jabatanNilai['grade_kode'],
                     'is_kasubbag' => $jabatanNilai['is_kasubbag'],
-                    // Status yang berlaku pada periode (perubahan status mengikuti TMT & batas tanggal Pasal 16 ayat 4).
                     'status' => StatusKepegawaianService::statusUntukPeriode($p, $periode),
                     'tugas_belajar' => $p->status_tugas_belajar === 'tugas_belajar',
                     'skp' => $p->status_skp,
@@ -522,7 +501,6 @@ class PerhitunganController extends Controller
                 $totalPenguranganRp = $hasil['total_pengurangan_rp'];
                 $p1Bruto = $hasil['p1_bruto'];
 
-                // Buat / Update rekaman HasilPerhitungan
                 HasilPerhitungan::updateOrCreate(
                     [
                         'pengajuan_id' => $pengajuan->id,
@@ -556,7 +534,6 @@ class PerhitunganController extends Controller
                 $totalBruto += $p1Bruto;
             }
 
-            // Update total di pengajuan
             $pengajuan->update([
                 'total_remunerasi' => $totalRemP1,
                 'total_pengurangan' => $totalPengurangan,
@@ -579,9 +556,6 @@ class PerhitunganController extends Controller
         return $response;
     }
 
-    /**
-     * Dapatkan daftar hasil pratinjau perhitungan P1 unit
-     */
     public function pratinjau(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -608,7 +582,6 @@ class PerhitunganController extends Controller
 
         $hasilList = $query->get()->map(fn (HasilPerhitungan $h) => RincianHasilPerhitungan::baris($h));
 
-        // Ringkasan
         $totalPegawai = $hasilList->count();
         $totalRemP1 = $hasilList->sum('remP1');
         $totalPengurangan = $hasilList->sum('pengurangan');
@@ -652,9 +625,6 @@ class PerhitunganController extends Controller
         ]);
     }
 
-    /**
-     * Ekspor Rekapitulasi Pengurangan Remunerasi P1 dalam Format Excel (.xlsx) Resmi sesuai FORM.xlsx
-     */
     public function eksporExcel(Request $request): StreamedResponse|JsonResponse
     {
         $user = $request->user();
@@ -685,9 +655,6 @@ class PerhitunganController extends Controller
         ]);
     }
 
-    /**
-     * Koreksi data presensi adalah wewenang Kepegawaian (ditolak untuk Bendahara)
-     */
     public function koreksiPresensi(Request $request, string $nip): JsonResponse
     {
         return response()->json([
@@ -695,9 +662,6 @@ class PerhitunganController extends Controller
         ], 403);
     }
 
-    /**
-     * Koreksi data presensi pegawai oleh bendahara sebelum diajukan (nonaktif)
-     */
     protected function koreksiPresensiLegacy(Request $request, string $nip): JsonResponse
     {
         $user = $request->user();
@@ -726,7 +690,6 @@ class PerhitunganController extends Controller
 
         $periode = $validated['periode'];
 
-        // Cari atau buat report
         $report = PresensiReport::firstOrCreate(
             ['unit_id' => $unit->id, 'periode' => $periode],
             ['masa_file' => $periode, 'status' => 'valid', 'dimpor_at' => now()]
@@ -765,10 +728,7 @@ class PerhitunganController extends Controller
         ]);
     }
 
-    /**
-     * Konfirmasi dan ajukan perhitungan P1 ke Verifikator
-     */
-    public function ajukan(Request $request): JsonResponse
+    public function ajukan(Request $request, PeriodeLockService $periodeLock): JsonResponse
     {
         $user = $request->user();
         $unit = $this->getBendaharaUnit($user);
@@ -785,6 +745,24 @@ class PerhitunganController extends Controller
         ]);
 
         $periode = $validated['periode'];
+
+        if ($lockError = $periodeLock->guardMutation($periode, 'mengajukan P1')) {
+            return response()->json(['message' => $lockError], 423);
+        }
+
+        $validasiKetat = (bool) KonfigurasiSistem::ambil('fitur_validasi_ketat', true);
+        $batasTanggal = (int) KonfigurasiSistem::ambil('batas_pengajuan', 5);
+        $statusPeriode = $periodeLock->getStatusPeriode($periode);
+        if ($validasiKetat && empty($statusPeriode['dibuka_upt']) && $batasTanggal > 0 && preg_match('/^\d{4}-\d{2}$/', $periode)) {
+            $bulanPencairan = PeriodeLockService::bulanPencairan($periode);
+            $hariCutoff = min($batasTanggal, $bulanPencairan->daysInMonth);
+            $cutoff = $bulanPencairan->copy()->day($hariCutoff)->endOfDay();
+            if (Carbon::now()->gt($cutoff)) {
+                return response()->json([
+                    'message' => "Batas waktu pengajuan P1 periode {$statusPeriode['label']} telah lewat (maksimal tanggal {$hariCutoff} {$statusPeriode['bulan_pencairan']}). Hubungi UPT Remunerasi untuk membuka kunci periode.",
+                ], 422);
+            }
+        }
 
         $pengajuan = PengajuanP1::where('unit_id', $unit->id)
             ->where('periode', $periode)
@@ -803,7 +781,6 @@ class PerhitunganController extends Controller
             'psk_nip' => $validated['psk_nip'] ?? $pengajuan->psk_nip,
         ]);
 
-        // Catat riwayat status
         RiwayatStatus::create([
             'pengajuan_id' => $pengajuan->id,
             'NIP' => $user->NIP,
@@ -813,7 +790,6 @@ class PerhitunganController extends Controller
             'dicatat_at' => Carbon::now(),
         ]);
 
-        // Catat jejak audit pengajuan P1 oleh Bendahara
         AuditLog::create([
             'NIP' => $user->NIP,
             'unit_id' => $unit->id,

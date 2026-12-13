@@ -2,7 +2,6 @@ import type { ReactNode } from "react"
 import { Check } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-// done = jumlah langkah yang sudah selesai; langkah ke-(done) ditandai "sedang berjalan"
 export function Stepper({ steps, done, notes }: { steps: string[]; done: number; notes?: Record<number, ReactNode> }) {
   return (
     <div className="flex">

@@ -38,7 +38,6 @@ export const Tag = ({ children, warna = "orange" }: { children: ReactNode; warna
   </Badge>
 )
 
-// Filter dropdown berlabel (dipakai di semua halaman daftar)
 export function FilterSelect({ label, value, onChange, semua, opsi, lebar = "w-48" }: {
   label: string; value: string; onChange: (v: string) => void; semua: string; opsi: string[]; lebar?: string
 }) {
@@ -65,7 +64,6 @@ export const TextArea = ({ className, ...p }: React.ComponentProps<"textarea">) 
   />
 )
 
-// Bilah aksi menempel di bawah layar (halaman pemeriksaan & detail)
 export const BilahAksi = ({ children }: { children: ReactNode }) => (
   <div className="sticky bottom-0 z-10 -mx-4 mt-6 flex flex-wrap items-center justify-between gap-3 border-t bg-card/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">{children}</div>
 )

@@ -13,10 +13,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
 
-/**
- * KHUSUS LOKAL: membuat/menghapus data uji alur hukuman disiplin (persetujuan PJ, penurunan jabatan, pengingat pemulihan).
- * Semua data uji ditandai nomor SK berawalan "UJI-HUKDIS-". Rute hanya didaftarkan saat APP_ENV=local.
- */
 class HukumanDisiplinUjiController extends Controller
 {
     public const PREFIX_SK = 'UJI-HUKDIS-';
@@ -37,9 +33,6 @@ class HukumanDisiplinUjiController extends Controller
         return $unitId ? (int) $unitId : null;
     }
 
-    /**
-     * Buat 5 skenario hukdis pada pegawai aktif di unit Kepegawaian yang sedang login.
-     */
     public function generate(Request $request): JsonResponse
     {
         $this->pastikanLokal();
@@ -48,7 +41,6 @@ class HukumanDisiplinUjiController extends Controller
             return response()->json(['message' => 'Akun Kepegawaian belum terhubung ke unit kerja.'], 422);
         }
 
-        // Pegawai aktif yang belum punya hukdis berjalan (menunggu/disetujui)
         $pegawai = Pegawai::with(['jabatan.grade', 'jabatanStruktural.grade', 'jabatanFungsional.grade', 'usulanJabatanTerakhir.jabatan.grade'])
             ->where('unit_id', $unitId)
             ->where('aktif', true)
@@ -80,7 +72,6 @@ class HukumanDisiplinUjiController extends Controller
             return $this->opsiTujuan($jabatanSemua, $nilaiAsal, $pelaksana)->first();
         };
 
-        // B & D butuh pegawai yang punya jabatan lebih rendah: pilih lebih dulu
         $pegawaiTurun = $ambil(fn (Pegawai $p) => $tujuanUntuk($p, false) !== null);
         $pegawaiBebas = $ambil(fn (Pegawai $p) => $tujuanUntuk($p, true) !== null);
 
@@ -146,7 +137,6 @@ class HukumanDisiplinUjiController extends Controller
         ];
 
         foreach ($skenario as $i => $s) {
-            /** @var Pegawai|null $p */
             $p = $s['pegawai'];
             if (! $p) {
                 $dilewati[] = $s['label'].' (tidak ada pegawai yang memenuhi syarat)';
@@ -175,7 +165,6 @@ class HukumanDisiplinUjiController extends Controller
             $dibuat[] = ['id' => $hukuman->id, 'pegawai' => $p->nama, 'skenario' => $s['label']];
         }
 
-        // Jalankan pengingat agar skenario "sudah berakhir" langsung mengirim notifikasi
         Artisan::call('hukdis:ingatkan-pemulihan');
 
         return response()->json([
@@ -185,9 +174,6 @@ class HukumanDisiplinUjiController extends Controller
         ], 201);
     }
 
-    /**
-     * Hapus seluruh data uji (nomor SK berawalan UJI-HUKDIS-) di unit ini beserta berkas SK-nya.
-     */
     public function hapus(Request $request): JsonResponse
     {
         $this->pastikanLokal();
@@ -207,10 +193,6 @@ class HukumanDisiplinUjiController extends Controller
         return response()->json(['message' => "{$daftar->count()} data uji hukuman disiplin dihapus."]);
     }
 
-    /**
-     * @param  Collection<int, Jabatan>  $jabatan
-     * @return Collection<int, Jabatan>
-     */
     protected function opsiTujuan(Collection $jabatan, float $nilaiAsal, bool $pelaksana): Collection
     {
         if ($nilaiAsal <= 0) {
@@ -224,11 +206,6 @@ class HukumanDisiplinUjiController extends Controller
             ->values();
     }
 
-    /**
-     * Berkas SK tiruan (PDF satu halaman) agar alur buka SK bisa diuji.
-     *
-     * @return array{sk_path: string, sk_nama: string}
-     */
     protected function skUji(int $nomor): array
     {
         $teks = "SK UJI HUKUMAN DISIPLIN #{$nomor} - DATA UJI LOKAL";

@@ -23,7 +23,6 @@ class ProfilController extends Controller
             $pegawai = Pegawai::with(['unitKerja', 'jabatan.grade', 'grade'])->where('NIP', $nip)->first();
         }
 
-        // Gunakan relasi langsung jabatan_id dan grade_id dari pegawai
         $unitNama = $pegawai?->unitKerja?->nama ?? 'Fakultas Teknologi Informasi';
         $jabatanNama = $pegawai?->jabatan?->nama_jabatan ?? ($pegawai?->jenis === 'Tendik' || $pegawai?->jenis === 'Tenaga Kependidikan' ? 'Pranata Komputer' : 'Lektor Kepala');
         $kodeGrade = $pegawai?->grade?->kode_grade ?? 'Grade 11';
@@ -45,7 +44,6 @@ class ProfilController extends Controller
             ->join('') ?: 'PG';
 
         return [
-            // Lowercase keys
             'nip' => $nipFinal,
             'nama' => $namaLengkap,
             'inisial' => $inisial,
@@ -61,7 +59,6 @@ class ProfilController extends Controller
             'status_tugas_belajar' => $pegawai?->status_tugas_belajar ?? 'aktif',
             'sk_tugas_belajar' => $pegawai?->sk_tugas_belajar,
             'rekening' => $rekeningFinal,
-            // PascalCase keys (digunakan oleh BerandaPage.tsx & SlipDetailPage.tsx)
             'NIP' => $nipFinal,
             'Nama' => $namaLengkap,
             'JenisPegawai' => $jenisFinal,
@@ -76,9 +73,6 @@ class ProfilController extends Controller
         ];
     }
 
-    /**
-     * Dapatkan profil lengkap pegawai yang sedang terautentikasi
-     */
     public function show(Request $request): JsonResponse
     {
         $akun = $request->user();
@@ -97,9 +91,6 @@ class ProfilController extends Controller
         ]);
     }
 
-    /**
-     * Dapatkan ringkasan data beranda untuk role pegawai
-     */
     public function beranda(Request $request): JsonResponse
     {
         $akun = $request->user();
@@ -136,7 +127,6 @@ class ProfilController extends Controller
                 'nomor' => $nomorSlip,
                 'status' => 'Terverifikasi (Bruto)',
                 'bruto' => $bruto,
-                // PascalCase keys untuk BerandaPage.tsx
                 'IDSlip' => $idSlip,
                 'Periode' => $periodeSlipLabel,
                 'NomorSlip' => $nomorSlip,
@@ -160,7 +150,6 @@ class ProfilController extends Controller
             $daftarPeriode = [$periodeAktifLabel];
         }
 
-        // Ambil rekap absensi terbaru pegawai beserta status approval PJ Unit
         $presensiTerbaru = PresensiBulanan::with('presensiReport')
             ->where('NIP', $nip)
             ->orderByDesc('id')
@@ -199,9 +188,6 @@ class ProfilController extends Controller
         ]);
     }
 
-    /**
-     * Daftar rekap absensi milik pegawai yang login (untuk menu Rekap Absensi di sidebar Pegawai).
-     */
     public function presensi(Request $request): JsonResponse
     {
         $user = $request->user();

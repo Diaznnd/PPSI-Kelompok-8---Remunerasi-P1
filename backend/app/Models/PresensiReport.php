@@ -92,57 +92,36 @@ class PresensiReport extends Model
         return $this->hasMany(PresensiBulanan::class, 'presensi_report_id');
     }
 
-    /**
-     * Check if report can be approved (status is valid and waiting for approval)
-     */
     public function canBeApproved(): bool
     {
         return $this->status === 'valid' && in_array($this->status_approval, ['menunggu_approval', 'diajukan'], true);
     }
 
-    /**
-     * Check if report allows calculation to proceed
-     */
     public function isReadyForCalculation(): bool
     {
         return $this->status_approval === 'disetujui' && $this->siap_perhitungan;
     }
 
-    /**
-     * Check if report is locked (status = disetujui)
-     */
     public function isLocked(): bool
     {
         return $this->status_approval === 'disetujui';
     }
 
-    /**
-     * Check if report can be submitted to PJ
-     */
     public function canBeSubmitted(): bool
     {
         return $this->status_approval === 'draft' && $this->jumlah_valid > 0;
     }
 
-    /**
-     * Check if report can be cancelled (pengajuan can be withdrawn)
-     */
     public function canBeCancelled(): bool
     {
         return in_array($this->status_approval, ['menunggu_approval', 'diajukan'], true);
     }
 
-    /**
-     * Check if report can be edited
-     */
     public function canBeEdited(): bool
     {
         return in_array($this->status_approval, ['draft', 'dikembalikan']);
     }
 
-    /**
-     * Check if report can be deleted
-     */
     public function canBeDeleted(): bool
     {
         return $this->status_approval === 'draft';

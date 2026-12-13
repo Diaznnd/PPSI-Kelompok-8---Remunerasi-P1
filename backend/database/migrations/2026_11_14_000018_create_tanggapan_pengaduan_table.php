@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignId('pengaduan_id')->constrained('pengaduan')->cascadeOnDelete();
             $table->string('NIP', 30)->nullable();
             $table->foreign('NIP')->references('NIP')->on('pegawai')->nullOnDelete();
-            $table->string('tipe')->nullable(); // pertanyaan, jawaban, eskalasi
+            $table->string('tipe')->nullable();
             $table->text('isi');
             $table->string('lampiran_path')->nullable();
             $table->timestamp('dikirim_at')->useCurrent();

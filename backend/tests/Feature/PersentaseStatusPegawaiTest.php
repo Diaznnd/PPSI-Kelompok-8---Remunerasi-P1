@@ -16,10 +16,6 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
-/**
- * Peraturan Rektor (Pedoman Remunerasi Bab II 2.1): P1 PNS 100%, CPNS & CPT-PTNBH 80%,
- * Tugas Belajar meninggalkan tugas 60%, PTT bukan penerima P1.
- */
 class PersentaseStatusPegawaiTest extends TestCase
 {
     use DatabaseTransactions;
@@ -99,7 +95,6 @@ class PersentaseStatusPegawaiTest extends TestCase
         $this->assertFalse($hasil('cpt')->rincian_potongan['is_cpns']);
         $this->assertTrue($hasil('ptt')->rincian_potongan['is_ptt']);
 
-        // Excel amprah: kolom status pegawai lengkap sebelum Total Pengurangan, dengan persentase resmi
         $sheet = (new RekapitulasiPenguranganExport(HasilPerhitungan::where('periode', $this->periode)->whereIn('NIP', collect($pegawai)->pluck('NIP'))->get(), $this->unit->nama, $this->periode))
             ->buildSpreadsheet()
             ->getSheetByName('PNS-PENGURANGAN');

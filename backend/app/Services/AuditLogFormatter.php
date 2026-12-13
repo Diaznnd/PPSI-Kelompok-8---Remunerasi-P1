@@ -14,34 +14,19 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
-/**
- * Menyusun detail jejak audit dari data asli (nilai_sebelum/nilai_sesudah, peran pelaku sebenarnya,
- * nama objek) untuk ditampilkan di Verifikator maupun UPT Remunerasi.
- */
 class AuditLogFormatter
 {
-    /**
-     * Peran pelaku per aksi, sesuai controller (role-gated) yang menulis log tersebut.
-     * Pencocokan bersifat case-sensitive karena PJ Unit dan Verifikator memakai
-     * teks aksi yang hanya berbeda kapitalisasi.
-     *
-     * @var array<string, string>
-     */
     private const PERAN_PER_AKSI = [
-        // Bendahara
         'Ajukan Pengajuan P1' => 'bendahara',
-        // Verifikator
         'Verifikasi Pengajuan P1 (Bruto)' => 'verifikator',
         'Mengembalikan pengajuan' => 'verifikator',
         'Menyetujui usulan jabatan' => 'verifikator',
         'Mengembalikan usulan jabatan' => 'verifikator',
-        // Penanggung Jawab Unit
         'Menyetujui Usulan Jabatan' => 'penanggung_jawab',
         'Menolak Usulan Jabatan' => 'penanggung_jawab',
         'Menyetujui Usulan Mutasi (Teruskan ke Unit Tujuan)' => 'penanggung_jawab',
         'Menyetujui Rekap Absensi' => 'penanggung_jawab',
         'Menolak Rekap Absensi' => 'penanggung_jawab',
-        // Bidang Kepegawaian
         'Ajukan Perubahan Jabatan/Grade' => 'kepegawaian',
         'Ajukan Ulang Usulan Jabatan' => 'kepegawaian',
         'Impor Presensi & Cuti/Izin' => 'kepegawaian',
@@ -63,9 +48,7 @@ class AuditLogFormatter
         'Nonaktifkan Pegawai' => 'kepegawaian',
         'Ubah Status Tugas Belajar' => 'kepegawaian',
         'Selesaikan Pengaduan Absensi Pegawai' => 'kepegawaian',
-        // Pegawai
         'Mengajukan Pengaduan Pegawai' => 'pegawai',
-        // UPT Remunerasi
         'Pengesahan P1, Penerbitan Slip & Amprah Otomatis' => 'upt_remunerasi',
         'Penerbitan Slip P1' => 'upt_remunerasi',
         'Penyusunan Amprah Universitas' => 'upt_remunerasi',
@@ -87,12 +70,10 @@ class AuditLogFormatter
         'Penugasan Peran Universitas' => 'upt_remunerasi',
         'Pencabutan Peran Universitas' => 'upt_remunerasi',
         'Perubahan Hak Akses / Multi-Role Akun' => 'upt_remunerasi',
-        // Dicatat otomatis oleh sistem (kolom NIP berisi pegawai yang terdampak, bukan pelaku)
         'Penetapan Otomatis Usulan Jabatan' => 'sistem',
         'Update Master Data Pegawai' => 'sistem',
     ];
 
-    /** @var array<string, string> */
     private const LABEL_PERAN = [
         'verifikator' => 'Verifikator',
         'penanggung_jawab' => 'Penanggung Jawab Unit',
@@ -103,7 +84,6 @@ class AuditLogFormatter
         'sistem' => 'Sistem (Otomatis)',
     ];
 
-    /** @var array<string, string> */
     private const LABEL_STATUS = [
         'draft' => 'Draf',
         'diajukan' => 'Diajukan',
@@ -121,7 +101,6 @@ class AuditLogFormatter
         'selesai' => 'Selesai',
     ];
 
-    /** @var array<string, string> */
     private const LABEL_FIELD = [
         'NIP' => 'NIP',
         'nip' => 'NIP',
@@ -192,10 +171,6 @@ class AuditLogFormatter
 
     private const KEY_RUPIAH = ['bruto', 'total_bruto', 'total_remunerasi', 'total_pengurangan', 'nominal'];
 
-    /**
-     * @param  Collection<int, AuditLog>  $logs
-     * @return Collection<int, array<string, mixed>>
-     */
     public function format(Collection $logs): Collection
     {
         $logs->loadMissing(['pegawai.unitKerja', 'pegawai.akun', 'unitKerja']);
@@ -204,10 +179,6 @@ class AuditLogFormatter
         return $logs->map(fn (AuditLog $log) => $this->formatLog($log, $referensi))->values();
     }
 
-    /**
-     * @param  array{unit: Collection<int, string>, jabatan: Collection<int, string>, grade: Collection<int, string>, pengajuan: Collection<int, string>, usulan: Collection<int, UsulanJabatan>, presensi: Collection<int, PresensiReport>, pegawai: Collection<string, string>}  $ref
-     * @return array<string, mixed>
-     */
     private function formatLog(AuditLog $log, array $ref): array
     {
         $tgl = Carbon::parse($log->dicatat_at ?? $log->created_at ?? now());
@@ -249,10 +220,6 @@ class AuditLogFormatter
         ];
     }
 
-    /**
-     * Peran pelaku diambil dari jenis aksi (setiap aksi hanya bisa dilakukan satu peran);
-     * bila aksi belum terpetakan, pakai peran utama akun pelaku.
-     */
     private function tentukanPeran(AuditLog $log): string
     {
         if (isset(self::PERAN_PER_AKSI[$log->aksi])) {
@@ -270,14 +237,8 @@ class AuditLogFormatter
         return $peran ? (is_object($peran) ? $peran->value : (string) $peran) : 'pegawai';
     }
 
-    /**
-     * @param  array<string, mixed>  $sebelum
-     * @param  array<string, mixed>  $sesudah
-     * @return list<array{field: string, label: string, sebelum: string, sesudah: string, berubah: bool}>
-     */
     private function susunPerubahan(array $sebelum, array $sesudah, array $ref): array
     {
-        // Pasangkan "grade" (sebelum) dengan "grade_baru" (sesudah) dalam satu baris
         foreach (array_keys($sesudah) as $key) {
             $dasar = Str::beforeLast($key, '_baru');
             if ($dasar !== $key && array_key_exists($dasar, $sebelum) && ! array_key_exists($dasar, $sesudah)) {
@@ -340,10 +301,6 @@ class AuditLogFormatter
         return (string) $nilai;
     }
 
-    /**
-     * @param  array<string, mixed>  $sebelum
-     * @param  array<string, mixed>  $sesudah
-     */
     private function labelObjek(AuditLog $log, array $sebelum, array $sesudah, array $ref): string
     {
         $id = $log->objek_id;
@@ -368,9 +325,6 @@ class AuditLogFormatter
         return "Usulan {$nomor} ({$nama})";
     }
 
-    /**
-     * @param  array<string, mixed>  $sesudah
-     */
     private function labelPresensi(?PresensiReport $report, mixed $id, array $sesudah): string
     {
         $periode = $report?->periode ?? ($sesudah['periode'] ?? null);
@@ -388,9 +342,6 @@ class AuditLogFormatter
         return 'Pegawai '.($ref['pegawai'][$nip] ?? $nip)." ({$nip})";
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     private function normalisasiNilai(mixed $nilai): array
     {
         if (is_string($nilai)) {
@@ -400,12 +351,6 @@ class AuditLogFormatter
         return is_array($nilai) ? $nilai : [];
     }
 
-    /**
-     * Memuat nama unit/jabatan/grade/objek sekaligus agar tidak N+1.
-     *
-     * @param  Collection<int, AuditLog>  $logs
-     * @return array{unit: Collection<int, string>, jabatan: Collection<int, string>, grade: Collection<int, string>, pengajuan: Collection<int, string>, usulan: Collection<int, UsulanJabatan>, presensi: Collection<int, PresensiReport>, pegawai: Collection<string, string>}
-     */
     private function muatReferensi(Collection $logs): array
     {
         $ids = ['unit' => [], 'jabatan' => [], 'grade' => [], 'nip' => []];

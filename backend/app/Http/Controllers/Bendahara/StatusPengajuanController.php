@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PengajuanP1;
 use App\Models\RoleUnit;
 use App\Models\UnitKerja;
+use App\Services\PengaturanDokumenService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,9 +15,6 @@ use Illuminate\Support\Carbon;
 
 class StatusPengajuanController extends Controller
 {
-    /**
-     * Dapatkan unit kerja aktif milik bendahara (Isolasi Unit Kerja Ketat)
-     */
     protected function getBendaharaUnit($user): ?UnitKerja
     {
         $roleUnit = RoleUnit::where('role_id', $user->id)
@@ -31,9 +29,6 @@ class StatusPengajuanController extends Controller
         return UnitKerja::find($roleUnit->unit_id);
     }
 
-    /**
-     * Menampilkan status pengajuan dan riwayat putaran verifikasi per periode
-     */
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -50,16 +45,16 @@ class StatusPengajuanController extends Controller
 
         $result = $daftarPengajuan->map(function ($p) {
             $dikembalikan = $p->status === 'dikembalikan';
-            $done = 0; // Default: belum ada langkah selesai
+            $done = 0;
 
             if ($p->status === 'draft') {
-                $done = 2; // Step 2: Perhitungan selesai (presensi + perhitungan = 2 step)
+                $done = 2;
             } elseif ($p->status === 'diajukan') {
-                $done = 2; // Step 2: Diajukan ke verifikator
+                $done = 2;
             } elseif ($p->status === 'diverifikasi' || $p->status === 'terverifikasi') {
-                $done = 3; // Step 3: Diverifikasi
+                $done = 3;
             } elseif (in_array($p->status, ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia'])) {
-                $done = 4; // Step 4: Disetujui & selesai
+                $done = 4;
             }
 
             $riwayatFormatted = $p->riwayatStatus->map(function ($r, $idx) use ($p) {
@@ -78,7 +73,6 @@ class StatusPengajuanController extends Controller
                     'keputusan' => $keputusan,
                     'tglKeputusan' => $r->dicatat_at?->translatedFormat('d F Y, H.i') ?? '-',
                     'catatan' => $r->catatan_alasan ?? 'Data telah diverifikasi sesuai ketentuan.',
-                    // Siapa yang mengambil keputusan: peran + nama + waktu ISO.
                     'pelaku_peran' => match (true) {
                         in_array($r->ke_status, ['disetujui', 'selesai', 'disahkan', 'amprah_tersedia'], true) => 'UPT Remunerasi',
                         in_array($r->ke_status, ['dikembalikan', 'diverifikasi', 'terverifikasi'], true) => 'Verifikator',
@@ -114,9 +108,6 @@ class StatusPengajuanController extends Controller
         ]);
     }
 
-    /**
-     * Susun payload Lembar Verifikasi untuk pengajuan P1 milik unit Bendahara
-     */
     protected function buildLembarVerifikasiPayload(UnitKerja $unit, string $id): ?array
     {
         $pengajuan = PengajuanP1::with(['unitKerja', 'hasilPerhitungan.pegawai', 'riwayatStatus'])
@@ -160,11 +151,7 @@ class StatusPengajuanController extends Controller
                 'web_email' => 'Website: www.unand.ac.id  e-mail : sekretariatrektor@unand.ac.id',
             ],
             'judul' => 'LEMBAR VERIFIKASI',
-            'pejabat' => [
-                'nama' => 'Ketua UPT Remunerasi',
-                'nip' => '-',
-                'jabatan' => 'Ketua UPT Remunerasi Universitas Andalas',
-            ],
+            'pejabat' => PengaturanDokumenService::kepalaUpt(),
             'pengajuan' => [
                 'id' => $pengajuan->id,
                 'nomor_pengajuan' => $pengajuan->nomor_pengajuan ?? ('P1-'.$pengajuan->id),
@@ -190,15 +177,12 @@ class StatusPengajuanController extends Controller
                     : '-',
             ],
             'titimangsa' => [
-                'tempat' => 'Padang',
+                'tempat' => PengaturanDokumenService::kotaTandaTangan(),
                 'tanggal' => $tglVerif,
             ],
         ];
     }
 
-    /**
-     * Lihat Lembar Verifikasi pengajuan P1 milik unit Bendahara
-     */
     public function lembarVerifikasi(Request $request, string $id): JsonResponse
     {
         $unit = $this->getBendaharaUnit($request->user());
@@ -217,9 +201,6 @@ class StatusPengajuanController extends Controller
         ]);
     }
 
-    /**
-     * Unduh PDF Lembar Verifikasi pengajuan P1 milik unit Bendahara
-     */
     public function exportLembarVerifikasiPdf(Request $request, string $id): Response|JsonResponse
     {
         $unit = $this->getBendaharaUnit($request->user());

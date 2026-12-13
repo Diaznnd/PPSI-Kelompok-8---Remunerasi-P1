@@ -396,7 +396,6 @@ export function FormDialog({
   description?: string
   children: ReactNode
   footer?: ReactNode
-  /** Lebar dialog: lg (default, form ringkas) atau xl (form bertahap/impor). */
   size?: "lg" | "xl"
 }) {
   return (

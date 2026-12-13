@@ -11,7 +11,6 @@ import type {
 } from "@/types/kepegawaian"
 
 export const resetKepegawaian = () => {
-  // No-op for real database
 }
 
 export function useKepeg() {
@@ -226,7 +225,6 @@ export const koreksiPresensi = (nip: string, patch: Partial<BarisPresensi> & { a
 }
 
 export function imporPresensi(_periode?: string, _file?: string) {
-  // handled via kepegawaianService.importPresensi
 }
 
 export function catatHukuman(h: Omit<Hukuman, "id">) {

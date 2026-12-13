@@ -118,9 +118,6 @@ class KepegawaianFR08Test extends TestCase
         ]);
     }
 
-    /**
-     * Pengaduan absensi diselesaikan di unit; eskalasi ke UPT Remunerasi sudah tidak didukung.
-     */
     public function test_fr08_teruskan_pengaduan_ke_upt_ditolak(): void
     {
         $this->authenticateKepegawaian();
@@ -142,13 +139,11 @@ class KepegawaianFR08Test extends TestCase
         $this->authenticateKepegawaian();
         $pengaduan = $this->setupPengaduanUji();
 
-        // 1. Tanggapan kosong -> ditolak
         $this->postJson("/api/kepegawaian/pengaduan/{$pengaduan->id}/tanggapi", [
             'tindakan' => 'selesai',
             'tanggapan' => '',
         ])->assertStatus(422);
 
-        // 2. Tanggapan kurang dari 10 karakter -> ditolak
         $this->postJson("/api/kepegawaian/pengaduan/{$pengaduan->id}/tanggapi", [
             'tindakan' => 'selesai',
             'tanggapan' => 'Pendek',

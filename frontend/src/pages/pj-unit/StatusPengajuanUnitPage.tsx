@@ -78,7 +78,6 @@ export default function StatusPengajuanUnitPage() {
         desc="Pantau progres verifikasi dan penerbitan Amprah P1 unit Anda."
       />
       <div className="space-y-6 pb-10">
-        {/* Ringkasan Status Pengajuan */}
         <Panel className="p-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
@@ -130,7 +129,6 @@ export default function StatusPengajuanUnitPage() {
           </div>
         </Panel>
 
-        {/* KPI Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Panel className="flex flex-col justify-between">
             <p className="text-xs font-medium text-muted-foreground">Periode Dipantau</p>

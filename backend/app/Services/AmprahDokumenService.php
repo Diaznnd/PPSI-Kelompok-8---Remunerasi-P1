@@ -12,10 +12,6 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/**
- * Sumber tunggal isi dokumen Amprah P1 (Bruto) agar Bendahara Unit, PJ Unit,
- * dan UPT Remunerasi menampilkan serta mengekspor dokumen yang identik.
- */
 class AmprahDokumenService
 {
     private const NAMA_BULAN = [
@@ -24,11 +20,6 @@ class AmprahDokumenService
         '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
     ];
 
-    /**
-     * Hasil perhitungan pegawai yang tercakup dalam satu amprah.
-     *
-     * @return Collection<int, HasilPerhitungan>
-     */
     public function hasilPerhitungan(Amprah $amprah, ?int $unitId = null): Collection
     {
         $query = HasilPerhitungan::with([
@@ -41,7 +32,6 @@ class AmprahDokumenService
         if ($amprah->pengajuan_id) {
             $query->where('pengajuan_id', $amprah->pengajuan_id);
         } else {
-            // Amprah universitas yang disusun manual per kelompok status pegawai
             $query->where('periode', $this->periodeKode($amprah))
                 ->where('persen_status', match ($amprah->kelompok) {
                     'Tugas Belajar' => 60,
@@ -57,11 +47,6 @@ class AmprahDokumenService
         return $query->get();
     }
 
-    /**
-     * Payload dokumen amprah (dipakai pratinjau & PDF di frontend untuk semua peran).
-     *
-     * @return array<string, mixed>
-     */
     public function susunDokumen(Amprah $amprah, ?int $unitId = null): array
     {
         $amprah->loadMissing('pengajuanP1.unitKerja');
@@ -98,6 +83,8 @@ class AmprahDokumenService
         $terbit = $amprah->tanggal_terbit?->translatedFormat('d F Y') ?? '-';
         $totalBruto = $unitId ? (float) $rows->sum('bruto') : (float) ($amprah->total_bruto ?? $rows->sum('bruto'));
 
+        $kepalaUpt = PengaturanDokumenService::kepalaUpt();
+
         return [
             'unit' => ['id' => $unit?->id, 'nama' => $unitNama],
             'unit_nama' => $unitNama,
@@ -110,8 +97,10 @@ class AmprahDokumenService
             'periode_kode' => $periodeKode,
             'bulan_bayar' => $bulanBayar,
             'terbit' => $terbit,
-            'ppk_nama' => $amprah->psk_nama ?? 'Pejabat Pembuat Komitmen (PPK)',
-            'ppk_nip' => $amprah->psk_nip ?? '-',
+            'ppk_nama' => $amprah->psk_nama ?: $kepalaUpt['nama'],
+            'ppk_nip' => $amprah->psk_nip ?: $kepalaUpt['nip'],
+            'ppk_jabatan' => $kepalaUpt['jabatan'],
+            'kota_tanda_tangan' => PengaturanDokumenService::kotaTandaTangan(),
             'bendahara_nama' => $amprah->bendahara_nama ?? $amprah->pengajuanP1?->bendahara_nama,
             'bendahara_nip' => $amprah->bendahara_nip ?? $amprah->pengajuanP1?->bendahara_nip,
             'ringkasan' => [
@@ -124,10 +113,6 @@ class AmprahDokumenService
         ];
     }
 
-    /**
-     * Unduhan Excel amprah untuk semua peran: sheet 1 format template Amprah Remunerasi P1 (D6 v3),
-     * sheet 2 format lama lengkap (Rekapitulasi Pengurangan / PNS-PENGURANGAN).
-     */
     public function unduhExcel(Amprah $amprah, ?int $unitId = null): StreamedResponse
     {
         $dokumen = $this->susunDokumen($amprah, $unitId);
@@ -145,12 +130,6 @@ class AmprahDokumenService
         ]);
     }
 
-    /**
-     * Gabungkan format amprah baru (sheet aktif pertama) dengan format lama lengkap.
-     * Sheet "Tukin Per Bulan" ikut disalin (tersembunyi) karena rumus VLOOKUP format lama merujuk ke sana.
-     *
-     * @param  array<int, array<string, mixed>>  $baris
-     */
     public function bangunSpreadsheet(Amprah $amprah, array $baris, string $periodeKode, ?int $unitId = null): Spreadsheet
     {
         $spreadsheet = (new AmprahRemunerasiP1Export($baris))->buildSpreadsheet();
@@ -160,7 +139,6 @@ class AmprahDokumenService
         $lama = (new RekapitulasiPenguranganExport($this->hasilPerhitungan($amprah, $unitId), $unitNama, $periodeKode))
             ->buildSpreadsheet();
 
-        // Format lama tepat setelah sheet amprah utama; sheet bantu tersembunyi di akhir.
         foreach (['PNS-PENGURANGAN' => 1, 'Tukin Per Bulan' => null] as $judul => $posisi) {
             $sheet = $lama->getSheetByName($judul);
             if ($sheet !== null && $spreadsheet->getSheetByName($judul) === null) {

@@ -63,7 +63,6 @@ export default function PortalShell({
 
   const toggleSidebar = () => setCollapsed((c) => !c)
 
-  // kelompokkan menu berurutan berdasarkan `grup` / `group`
   const kelompok = nav.reduce<{ judul: string; item: NavItem[] }[]>((acc, n) => {
     const judul = n.grup ?? n.group ?? "MENU UTAMA"
     const akhir = acc[acc.length - 1]
@@ -75,10 +74,8 @@ export default function PortalShell({
   function renderNav(onClick?: () => void) {
     return (
       <>
-        {/* Kelompok menu utama */}
         {kelompok.map((g, i) => (
           <div key={g.judul}>
-            {/* Separator antar section (kecuali pertama) */}
             {i > 0 && <div className="my-2 border-t border-border/50" />}
             <div className="space-y-0.5">
               {!collapsed && (
@@ -110,7 +107,6 @@ export default function PortalShell({
           </div>
         ))}
 
-        {/* Seksi tambahan: Portal Mandiri Pegawai (untuk akun multi-role) */}
         {secondaryNav && secondaryNav.items.length > 0 && (
           <div>
             <div className="my-2 border-t border-border/50" />
@@ -149,14 +145,12 @@ export default function PortalShell({
 
   return (
     <div className="flex min-h-screen overflow-x-clip bg-muted/30">
-      {/* Sidebar Desktop */}
       <aside
         className={cn(
           "sticky top-0 hidden h-screen shrink-0 flex-col overflow-x-hidden border-r bg-card transition-[width] duration-200 ease-in-out lg:flex",
           collapsed ? "w-[72px]" : "w-[272px]"
         )}
       >
-        {/* Logo */}
         <Link
           to={home}
           title={collapsed ? "SIREMUN-P1 — Universitas Andalas" : undefined}
@@ -180,11 +174,9 @@ export default function PortalShell({
           )}
         </Link>
 
-        {/* Navigasi */}
         <nav className="flex-1 space-y-0 overflow-y-auto px-3 py-4">
           {renderNav()}
 
-          {/* Akun / Keluar */}
           <div>
             <div className="my-2 border-t border-border/50" />
             <div className="space-y-0.5">
@@ -206,7 +198,6 @@ export default function PortalShell({
           </div>
         </nav>
 
-        {/* Info periode */}
         {!collapsed && (
           <div className="m-3 shrink-0 rounded-lg bg-primary/5 p-3">
             <p className="text-[11px] text-muted-foreground">Periode diolah (bulan absensi)</p>
@@ -216,12 +207,9 @@ export default function PortalShell({
         )}
       </aside>
 
-      {/* Konten Utama */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Header */}
         <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-2 border-b bg-card px-3 sm:gap-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
-            {/* Mobile menu */}
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild>
                 <Button variant="outline" size="icon" className="shrink-0 lg:hidden" aria-label="Buka menu navigasi">
@@ -255,7 +243,6 @@ export default function PortalShell({
               </SheetContent>
             </Sheet>
 
-            {/* Toggle sidebar desktop */}
             <Button
               type="button"
               variant="ghost"
@@ -271,7 +258,6 @@ export default function PortalShell({
             <div className="min-w-0 flex-1 truncate">{headerLeft}</div>
           </div>
 
-          {/* Kanan header */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             {canSwitchPortal && (
               <Button
@@ -343,7 +329,6 @@ export default function PortalShell({
         </main>
       </div>
 
-      {/* Dialog Konfirmasi Keluar */}
       <Dialog open={konfirmasi} onOpenChange={setKonfirmasi}>
         <DialogContent showCloseButton={false} className="sm:max-w-sm">
           <DialogHeader className="items-center text-center">

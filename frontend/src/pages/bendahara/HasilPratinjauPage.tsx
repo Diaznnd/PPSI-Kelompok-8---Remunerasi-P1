@@ -136,7 +136,6 @@ export default function HasilPratinjauPage() {
             />
           </div>
 
-          {/* Inline Actions Bar */}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-5 py-4">
             <Button
               variant="outline"

@@ -41,7 +41,6 @@ function saveReadIds(ids: Set<string>) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([...ids]))
   } catch {
-    // ignore storage errors
   }
 }
 
@@ -114,7 +113,6 @@ export function PegawaiNotificationBell() {
           })
         }
       } catch {
-        // Biarkan kosong jika gagal memuat
       }
 
       if (!active) return

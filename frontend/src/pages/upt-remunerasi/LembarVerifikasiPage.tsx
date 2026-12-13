@@ -204,15 +204,12 @@ export default function LembarVerifikasiPage() {
         />
       </div>
 
-      {/* Layout 2 Kolom: Kiri Preview Surat, Kanan Informasi Pengajuan */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] items-start">
-        {/* KIRI: PREVIEW SURAT VERIFIKASI */}
         <div className="rounded-xl border bg-slate-100/80 dark:bg-muted p-4 sm:p-6 overflow-x-auto print:border-0 print:bg-white print:p-0">
           <div
             id="lembar-verifikasi-surat"
             className="tema-kertas mx-auto w-full max-w-[210mm] min-h-[270mm] bg-white dark:bg-card p-10 sm:p-14 text-black font-serif shadow-md border border-slate-200 dark:border-border leading-relaxed"
           >
-            {/* KOP SURAT */}
             <div className="flex items-start gap-4 border-b-2 border-black pb-3">
               <img
                 src="/LOGO UNAND.svg"
@@ -242,7 +239,6 @@ export default function LembarVerifikasiPage() {
             </div>
             <div className="h-0.5 bg-black mt-0.5 mb-7" />
 
-            {/* JUDUL SURAT */}
             <div className="text-center mb-7">
               <h2 className="text-base sm:text-lg font-bold tracking-wider uppercase underline underline-offset-4">
                 {data.judul || "LEMBAR VERIFIKASI"}
@@ -254,7 +250,6 @@ export default function LembarVerifikasiPage() {
               )}
             </div>
 
-            {/* IDENTITAS PEMVERIFIKASI */}
             <div className="mb-6 space-y-1 text-xs sm:text-sm">
               <div className="grid grid-cols-[100px_16px_1fr]">
                 <span>Nama</span>
@@ -273,7 +268,6 @@ export default function LembarVerifikasiPage() {
               </div>
             </div>
 
-            {/* ISI PERNYATAAN VERIFIKASI */}
             <p className="text-xs sm:text-sm text-justify mb-4">
               Telah memverifikasi kebenaran Amprah P1 Remunerasi {data.pengajuan.kelompok} Periode{" "}
               {data.pengajuan.periode}, Unit Kerja{" "}
@@ -298,7 +292,6 @@ export default function LembarVerifikasiPage() {
               Demikian verifikasi ini dilakukan, untuk dapat dipergunakan sebagaimana mestinya.
             </p>
 
-            {/* TANDA TANGAN */}
             <div className="flex justify-end text-xs sm:text-sm">
               <div className="w-72 text-left">
                 <p>
@@ -313,7 +306,6 @@ export default function LembarVerifikasiPage() {
           </div>
         </div>
 
-        {/* KANAN: PANEL INFORMASI & RINGKASAN */}
         <div className="space-y-4 print:hidden">
           <Card className="rounded-xl border shadow-none">
             <CardContent className="p-5 space-y-4">

@@ -30,10 +30,8 @@ export default function PengesahanP1Page() {
   const [data, setData] = useState<UPTPengajuan[]>([])
   const [loading, setLoading] = useState(true)
   
-  // Generate period list dynamically
   const periodeUPT = useMemo(() => buatDaftarPeriode(12), [])
 
-  // Fetch data from API
   useEffect(() => {
     const fetchPengesahanList = async () => {
       try {

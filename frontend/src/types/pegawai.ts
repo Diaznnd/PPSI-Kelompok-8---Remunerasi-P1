@@ -173,10 +173,6 @@ export const KATEGORI_PENGADUAN_SAYA: {
     },
   ]
 
-/**
- * Item daftar slip P1 sebagaimana dikirim GET /pegawai/slip.
- * Backend mengirim key PascalCase; sistem hanya menampilkan nilai bruto.
- */
 export type SlipListItem = {
   IDSlip: string | number
   Periode: string
@@ -190,7 +186,6 @@ export type SlipListItem = {
   [key: string]: unknown
 }
 
-/** Item daftar pengaduan sebagaimana dikirim GET /pegawai/pengaduan. */
 export type PengaduanListItem = {
   IDPengaduan: string | number
   NomorPengaduan?: string

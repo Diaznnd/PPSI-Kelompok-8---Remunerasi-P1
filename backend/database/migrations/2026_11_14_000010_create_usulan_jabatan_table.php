@@ -23,11 +23,11 @@ return new class extends Migration
             $table->foreignId('jabatan_id')->nullable()->constrained('jabatan')->nullOnDelete();
             $table->integer('nomor_urutan')->nullable();
             $table->date('tanggal_berlaku')->nullable();
-            $table->string('status')->default('diajukan'); // diajukan, dikembalikan, disetujui_verifikator, diverifikasi, ditetapkan
+            $table->string('status')->default('diajukan');
             $table->text('alasan')->nullable();
             $table->text('catatan_verifikator')->nullable();
             $table->text('catatan_perbaikan')->nullable();
-            $table->string('jenis_perubahan')->nullable(); // promosi, mutasi, kenaikan_grade, penyesuaian
+            $table->string('jenis_perubahan')->nullable();
             $table->json('jejak')->nullable();
             $table->timestamp('diajukan_at')->nullable();
             $table->timestamps();

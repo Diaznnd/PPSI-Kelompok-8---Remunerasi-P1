@@ -9,7 +9,6 @@ class CekPeran
 {
     public function handle(Request $request, Closure $next, ...$peran)
     {
-        /** @var \App\Models\Akun|null $user */
         $user = $request->user();
         if (!$user) {
             return response()->json(['message' => 'Akses ditolak: Silakan login terlebih dahulu.'], 401);

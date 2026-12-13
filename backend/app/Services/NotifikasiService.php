@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Akun;
+use App\Models\KonfigurasiSistem;
 use App\Models\Notifikasi;
 use App\Models\Pengaduan;
 use App\Models\PresensiBulanan;
@@ -16,6 +17,10 @@ class NotifikasiService
     public static function kirimKeAkun(int $akunId, string $judul, string $pesan, ?string $peranTujuan = null): void
     {
         try {
+            if (! (bool) KonfigurasiSistem::ambil('fitur_notifikasi_otomatis', true)) {
+                return;
+            }
+
             $peran = $peranTujuan !== null ? strtolower(trim($peranTujuan)) : null;
             if ($peran === 'pj_unit' || $peran === 'pj-unit') {
                 $peran = 'penanggung_jawab';
@@ -46,10 +51,6 @@ class NotifikasiService
         }
     }
 
-    /**
-     * Beri tahu seluruh pegawai pada rekap yang disetujui PJ Unit: masa pengaduan absensi ditutup
-     * dan data dipakai untuk pengajuan P1. Pegawai yang pengaduannya masih diproses diberi keterangan tambahan.
-     */
     public static function kirimRekapDisetujuiKePegawai(PresensiReport $report): void
     {
         $nips = PresensiBulanan::where('presensi_report_id', $report->id)->pluck('NIP')->filter()->unique()->values()->all();
