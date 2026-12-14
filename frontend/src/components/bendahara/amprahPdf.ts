@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf"
 import autoTable from "jspdf-autotable"
+import { renderApprovalStampPdf } from "@/lib/pdfStamp"
 
 async function loadLogoDataUrl(): Promise<string | null> {
   try {
@@ -163,12 +164,21 @@ export async function downloadAmprahPdf(amprah: any, unitNamaFallback = "Unit Ke
 
   doc.setFontSize(8.5)
   doc.setFont("helvetica", "normal")
-  doc.text("Mengetahui / Setuju Bayar,", pageWidth - 72, sigY)
+  doc.text(`${amprah?.kota_tanda_tangan || "Padang"}, ${amprah?.terbit || "-"}`, pageWidth - 78, sigY)
+  doc.text("Mengetahui / Setuju Bayar,", pageWidth - 78, sigY + 4.2)
   doc.setFont("helvetica", "bold")
-  doc.text("Pejabat Pembuat Komitmen (PPK)", pageWidth - 72, sigY + 4.5)
+  doc.text(amprah?.ppk_jabatan || "Ketua UPT Remunerasi", pageWidth - 78, sigY + 8.4)
+  const stampEndY = await renderApprovalStampPdf(doc, pageWidth - 78, sigY + 10.5, 68, {
+    label: amprah?.approval?.label || "DISETUJUI & DISAHKAN",
+    actor: amprah?.ppk_nama || "Ketua UPT Remunerasi",
+    timestamp: amprah?.terbit ? `Disahkan: ${amprah.terbit}` : null,
+  })
+  doc.setTextColor(0, 0, 0)
+  doc.setFontSize(8.5)
+  doc.setFont("helvetica", "bold")
+  doc.text(amprah?.ppk_nama || "Ketua UPT Remunerasi", pageWidth - 78, stampEndY + 5)
   doc.setFont("helvetica", "normal")
-  doc.text(amprah?.ppk_nama || "Pejabat Pembuat Komitmen (PPK)", pageWidth - 72, sigY + 22)
-  doc.text(`NIP ${amprah?.ppk_nip || "-"}`, pageWidth - 72, sigY + 26.5)
+  doc.text(`NIP ${amprah?.ppk_nip || "-"}`, pageWidth - 78, stampEndY + 9.2)
 
   const safeNomor = String(amprah?.nomor || amprah?.id || "dokumen").replace(/[^a-zA-Z0-9_-]/g, "_")
   doc.save(`Amprah_${safeNomor}.pdf`)

@@ -1,3 +1,5 @@
+import { ApprovalStamp } from "@/components/shared/ApprovalStamp"
+
 type Props = {
   amprah: any
   unitNamaFallback?: string
@@ -192,12 +194,21 @@ export function AmprahDokumenResmi({ amprah, unitNamaFallback = "Unit Kerja" }: 
           </p>
         )}
 
-        <div className="mt-8 text-center">
+        <div className="mt-8 flex flex-col items-center text-center">
           <p>{amprah.kota_tanda_tangan || "Padang"}, {amprah.terbit || "-"}</p>
           <p>Mengetahui/Setuju Bayar,</p>
-          <p className="font-bold">{amprah.ppk_jabatan || "Kepala UPT Remunerasi"}</p>
+          <p className="font-bold">{amprah.ppk_jabatan || "Ketua UPT Remunerasi"}</p>
           <p>Universitas Andalas</p>
-          <p className="mt-14 font-bold underline">{amprah.ppk_nama || "Ketua UPT Remunerasi"}</p>
+          <div className="w-72">
+            <ApprovalStamp
+              approved
+              compact
+              label={amprah.approval?.label || "DISETUJUI & DISAHKAN"}
+              actor={`${amprah.ppk_nama || "Ketua UPT Remunerasi"}${amprah.ppk_nip && amprah.ppk_nip !== "-" ? ` (${amprah.ppk_nip})` : ""}`}
+              timestamp={amprah.terbit ? `Disahkan: ${amprah.terbit}` : null}
+            />
+          </div>
+          <p className="font-bold underline">{amprah.ppk_nama || "Ketua UPT Remunerasi"}</p>
           <p>NIP {amprah.ppk_nip || "-"}</p>
           <p className="mt-1 text-[9px] text-gray-500 dark:text-slate-400">Pejabat penandatangan diatur oleh UPT Remunerasi.</p>
         </div>

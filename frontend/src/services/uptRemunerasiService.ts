@@ -210,6 +210,14 @@ export const uptRemunerasiService = {
     return res.data
   },
 
+  async eksporRekapitulasiExcelFormal(periode: string) {
+    const res = await api.get("/upt-remunerasi/laporan/rekapitulasi/excel", {
+      params: { periode },
+      responseType: "blob",
+    })
+    return res.data as Blob
+  },
+
   async getLaporanDistribusiGrade() {
     const res = await api.get("/upt-remunerasi/laporan/distribusi-grade")
     return res.data

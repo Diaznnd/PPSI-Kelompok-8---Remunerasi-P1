@@ -61,6 +61,8 @@ export default function SlipDetailPage() {
   const [selectedSlip, setSelectedSlip] = useState<SlipPegawaiRow | null>(null)
   const [isSlipModalOpen, setIsSlipModalOpen] = useState(false)
   const [downloadingPdf, setDownloadingPdf] = useState(false)
+  const [kepalaUpt, setKepalaUpt] = useState<{ nama: string; nip: string; jabatan: string } | null>(null)
+  const [kotaTandaTangan, setKotaTandaTangan] = useState<string>("Padang")
 
   useEffect(() => {
     if (decodedId) {
@@ -72,6 +74,8 @@ export default function SlipDetailPage() {
     try {
       setLoading(true)
       const res = await uptRemunerasiService.getPenerbitanSlipList("semua")
+      if (res?.kepala_upt) setKepalaUpt(res.kepala_upt)
+      if (res?.kota_tanda_tangan) setKotaTandaTangan(String(res.kota_tanda_tangan))
       const found = (res.data || []).find(
         (p: any) => String(p.id) === decodedId || String(p.pengajuan_id) === decodedId
       )
@@ -356,6 +360,8 @@ export default function SlipDetailPage() {
                     TotalPersenPengurangan: selectedSlip.totalPersenPotongan || 0,
                     PenguranganKehadiran: selectedSlip.totalPotonganRp || 0,
                     JumlahBruto: selectedSlip.p1SetelahPotongan ?? selectedSlip.p1Gross,
+                    kepala_upt: kepalaUpt,
+                    kota_tanda_tangan: kotaTandaTangan,
                     pegawai: {
                       Nama: selectedSlip.nama,
                       NIP: selectedSlip.nip,

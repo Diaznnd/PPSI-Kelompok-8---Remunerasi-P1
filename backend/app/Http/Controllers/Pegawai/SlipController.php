@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Pegawai;
 use App\Http\Controllers\Controller;
 use App\Models\HasilPerhitungan;
 use App\Models\Pegawai;
+use App\Services\PengaturanDokumenService;
 use App\Services\PeriodeLockService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
@@ -131,6 +132,8 @@ class SlipController extends Controller
             'JumlahBruto' => $bruto,
             'rincianTambahan' => $this->extractRincianTambahan($rawRincian),
             'absensi' => $absensiData,
+            'kepala_upt' => PengaturanDokumenService::kepalaUpt(),
+            'kota_tanda_tangan' => PengaturanDokumenService::kotaTandaTangan(),
         ];
     }
 

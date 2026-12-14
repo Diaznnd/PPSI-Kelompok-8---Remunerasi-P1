@@ -1,5 +1,5 @@
 import { useOutletContext } from "react-router-dom"
-import { BookOpen, Building2, CalendarCheck, Gavel, House, MessageSquare, TrendingUp, Users } from "lucide-react"
+import { Archive, BookOpen, Building2, CalendarCheck, Gavel, House, MessageSquare, ShieldAlert, TrendingUp, Users } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import PortalShell, { type NavItem } from "@/layouts/PortalShell"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
@@ -17,9 +17,11 @@ const NAV: NavItem[] = [
     icon: CalendarCheck, 
     grup: "SUMBER DATA P1" 
   },
+  { to: "/kepegawaian/arsip-presensi", label: "Arsip Rekap Presensi", icon: Archive, grup: "SUMBER DATA P1" },
   { to: "/kepegawaian/hukuman", label: "Hukuman Disiplin", icon: Gavel, grup: "SUMBER DATA P1" },
   { to: "/kepegawaian/pengaduan", label: "Pengaduan Pegawai", icon: MessageSquare, grup: "LAYANAN PEGAWAI" },
   { to: "/kepegawaian/pengajuan-grade", label: "Pengajuan Jabatan Pegawai", icon: TrendingUp, grup: "LAYANAN PEGAWAI" },
+  { to: "/kepegawaian/pengaduan-grade", label: "Pengaduan Grade", icon: ShieldAlert, grup: "LAYANAN PEGAWAI" },
   { to: "/kepegawaian/usulan", label: "Usulan Jabatan/Grade", icon: Building2, grup: "FITUR TAMBAHAN" },
   { to: "/kepegawaian/peraturan", label: "Peraturan P1", icon: BookOpen, grup: "REFERENSI" },
 ]

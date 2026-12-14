@@ -440,6 +440,7 @@ class PengesahanP1Controller extends Controller
                 'tempat' => PengaturanDokumenService::kotaTandaTangan(),
                 'tanggal' => $tglVerif,
             ],
+            'approval' => PengaturanDokumenService::approvalPengajuan($pengajuan),
         ];
     }
 
@@ -473,6 +474,7 @@ class PengesahanP1Controller extends Controller
             'pejabat' => $payload['pejabat'],
             'pengajuan' => $payload['pengajuan'],
             'titimangsa' => $payload['titimangsa'],
+            'approval' => $payload['approval'] ?? null,
             'logoBase64' => $logoBase64,
         ])->setPaper('a4', 'portrait');
 

@@ -42,6 +42,7 @@ import UsulanJabatanListPage from "@/pages/kepegawaian/UsulanJabatanListPage"
 import BuatUsulanPage from "@/pages/kepegawaian/BuatUsulanPage"
 import DetailUsulanPage from "@/pages/kepegawaian/DetailUsulanPage"
 import PresensiCutiPage from "@/pages/kepegawaian/PresensiCutiPage"
+import ArsipPresensiPage from "@/pages/kepegawaian/ArsipPresensiPage"
 import HukumanDisiplinPage from "@/pages/kepegawaian/HukumanDisiplinPage"
 import PengaduanKepegawaianPage from "@/pages/kepegawaian/PengaduanKepegawaianPage"
 import TanggapiPengaduanPage from "@/pages/kepegawaian/TanggapiPengaduanPage"
@@ -77,6 +78,7 @@ import ApprovalPresensiDetailPage from "@/pages/pj-unit/ApprovalPresensiDetailPa
 import UsulanJabatanPjPage from "@/pages/pj-unit/UsulanJabatanPjPage"
 import UsulanJabatanDetailPjPage from "@/pages/pj-unit/UsulanJabatanDetailPage"
 import HukumanDisiplinPjPage from "@/pages/pj-unit/HukumanDisiplinPjPage"
+import PengaduanGradePage from "@/pages/shared/PengaduanGradePage"
 
 type Opsi = { shell?: ReactElement; dashboard: ReactElement; halaman?: RouteObject[] }
 
@@ -113,6 +115,7 @@ export const router = createBrowserRouter([
       { path: "pegawai/notifikasi", element: <SharedNotifikasiPage /> },
       { path: "pegawai/peraturan", element: <PeraturanPage /> },
       { path: "pegawai/kenaikan-grade", element: <KenaikanGradePage /> },
+      { path: "pegawai/pengaduan-grade", element: <PengaduanGradePage role="pegawai" /> },
       { path: "pegawai/akun-saya", element: <AkunSayaPage /> },
     ],
   }),
@@ -125,12 +128,15 @@ export const router = createBrowserRouter([
       { path: "kepegawaian/usulan/baru", element: <BuatUsulanPage /> },
       { path: "kepegawaian/usulan/:id", element: <DetailUsulanPage /> },
       { path: "kepegawaian/presensi", element: <PresensiCutiPage /> },
+      { path: "kepegawaian/arsip-presensi", element: <ArsipPresensiPage /> },
+      { path: "kepegawaian/arsip-presensi/:periode", element: <PresensiCutiPage /> },
       { path: "kepegawaian/hukuman", element: <HukumanDisiplinPage /> },
       { path: "kepegawaian/pengaduan", element: <PengaduanKepegawaianPage /> },
       { path: "kepegawaian/pengaduan/:id", element: <TanggapiPengaduanPage /> },
       { path: "kepegawaian/notifikasi", element: <SharedNotifikasiPage /> },
       { path: "kepegawaian/peraturan", element: <PeraturanPage /> },
       { path: "kepegawaian/pengajuan-grade", element: <PengajuanGradePegawaiPage /> },
+      { path: "kepegawaian/pengaduan-grade", element: <PengaduanGradePage role="kepegawaian" /> },
       { path: "kepegawaian/akun-saya", element: <AkunSayaPage /> },
     ],
   }),
@@ -147,6 +153,7 @@ export const router = createBrowserRouter([
       { path: "bendahara/amprah", element: <AmprahListPage /> },
       { path: "bendahara/amprah/:id", element: <AmprahDetailPage /> },
       { path: "bendahara/rekapitulasi", element: <RekapitulasiPage /> },
+      { path: "bendahara/pengaduan-grade", element: <PengaduanGradePage role="bendahara" /> },
       { path: "bendahara/notifikasi", element: <SharedNotifikasiPage /> },
       { path: "bendahara/peraturan", element: <PeraturanPage /> },
       { path: "bendahara/akun-saya", element: <AkunSayaPage /> },
@@ -159,6 +166,7 @@ export const router = createBrowserRouter([
       { path: "verifikator/pengajuan", element: <VerifikasiPengajuanListPage /> },
       { path: "verifikator/pengajuan/:id", element: <PemeriksaanPengajuanPage /> },
       { path: "verifikator/status", element: <PantauStatusPage /> },
+      { path: "verifikator/pengaduan-grade", element: <PengaduanGradePage role="verifikator" /> },
       { path: "verifikator/amprah/:id", element: <AmprahVerifikatorPage /> },
       { path: "verifikator/audit", element: <JejakAuditPage /> },
       { path: "verifikator/notifikasi", element: <SharedNotifikasiPage /> },
@@ -181,6 +189,7 @@ export const router = createBrowserRouter([
       { path: "pj-unit/amprah", element: <AmprahListPage /> },
       { path: "pj-unit/amprah/:id", element: <AmprahDetailPage /> },
       { path: "pj-unit/rekapitulasi", element: <RekapitulasiPage /> },
+      { path: "pj-unit/pengaduan-grade", element: <PengaduanGradePage role="pj-unit" /> },
       { path: "pj-unit/notifikasi", element: <SharedNotifikasiPage /> },
       { path: "pj-unit/peraturan", element: <PeraturanPage /> },
       { path: "pj-unit/akun-saya", element: <AkunSayaPage /> },
@@ -191,6 +200,7 @@ export const router = createBrowserRouter([
     dashboard: <BerandaUptRemunerasiPage />,
     halaman: [
       { path: "upt-remunerasi/status", element: <PantauStatusUPTPage /> },
+      { path: "upt-remunerasi/pengaduan-grade", element: <PengaduanGradePage role="upt-remunerasi" /> },
       { path: "upt-remunerasi/laporan", element: <LaporanPage /> },
       { path: "upt-remunerasi/ekspor", element: <EksporDataPage /> },
       { path: "upt-remunerasi/rekapitulasi", element: <RekapitulasiUPTPage /> },

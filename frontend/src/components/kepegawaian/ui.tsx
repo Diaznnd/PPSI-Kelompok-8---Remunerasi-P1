@@ -35,9 +35,9 @@ export function TabBar<T extends string>({ tabs, aktif, onChange, segmen }: { ta
     )
   }
   return (
-    <div className="flex gap-6 border-b text-sm">
+    <div className="flex gap-4 overflow-x-auto border-b text-sm sm:gap-6">
       {tabs.map(([k, l]) => (
-        <button key={k} onClick={() => onChange(k)} className={cn("-mb-px border-b-2 px-1 pb-2", aktif === k ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>
+        <button key={k} onClick={() => onChange(k)} className={cn("-mb-px shrink-0 whitespace-nowrap border-b-2 px-1 pb-2", aktif === k ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>
       ))}
     </div>
   )

@@ -33,6 +33,67 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PresensiController extends Controller
 {
+    public function arsip(Request $request, PeriodeLockService $periodeLock): JsonResponse
+    {
+        $unitId = $this->getKepegawaianUnitId($request);
+        if (! $unitId) {
+            return response()->json(['message' => 'Akses ditolak: Unit kerja kepegawaian tidak ditemukan.'], 403);
+        }
+
+        $reports = PresensiReport::where('unit_id', $unitId)
+            ->orderByDesc('periode')
+            ->orderByDesc('id')
+            ->get();
+
+        $reportIds = $reports->pluck('id')->all();
+        $stats = $reportIds === []
+            ? collect()
+            : PresensiBulanan::whereIn('presensi_report_id', $reportIds)
+                ->selectRaw('presensi_report_id, COUNT(*) as jumlah_pegawai, SUM(COALESCE(hadir, 0)) as total_hadir, SUM(COALESCE(tidak_hadir, alfa, 0)) as total_tidak_hadir, SUM(COALESCE(cuti_izin, 0)) as total_cuti')
+                ->groupBy('presensi_report_id')
+                ->get()
+                ->keyBy('presensi_report_id');
+
+        $nips = $reports->pluck('submitted_by_nip')
+            ->merge($reports->pluck('approved_by_nip'))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $namaMap = $nips === []
+            ? collect()
+            : Pegawai::whereIn('NIP', $nips)->pluck('nama', 'NIP');
+
+        $data = $reports->map(function (PresensiReport $r) use ($stats, $namaMap, $periodeLock) {
+            $st = $stats->get($r->id);
+            $statusPeriode = $periodeLock->getStatusPeriode((string) $r->periode);
+
+            return [
+                'id' => $r->id,
+                'periode' => (string) $r->periode,
+                'periode_label' => $statusPeriode['label'] ?? (string) $r->periode,
+                'terkunci' => ! empty($statusPeriode['terkunci']),
+                'status' => $r->status ?? 'valid',
+                'status_approval' => $r->status_approval ?? 'draft',
+                'file_name' => $r->file_name,
+                'jumlah_pegawai' => (int) ($st->jumlah_pegawai ?? 0),
+                'total_hadir' => (int) round((float) ($st->total_hadir ?? 0)),
+                'total_tidak_hadir' => (int) round((float) ($st->total_tidak_hadir ?? 0)),
+                'total_cuti' => (int) round((float) ($st->total_cuti ?? 0)),
+                'submitted_by' => $r->submitted_by_nip ? ($namaMap->get($r->submitted_by_nip) ?? $r->submitted_by_nip) : null,
+                'submitted_at' => $r->submitted_at?->locale('id')->translatedFormat('d F Y, H.i'),
+                'approved_by' => $r->approved_by_nip ? ($namaMap->get($r->approved_by_nip) ?? $r->approved_by_nip) : null,
+                'approved_at' => $r->approved_at?->locale('id')->translatedFormat('d F Y, H.i'),
+                'catatan_approval' => $r->catatan_approval ?? $r->alasan_penolakan,
+            ];
+        })->values();
+
+        return response()->json([
+            'unit_nama' => UnitKerja::find($unitId)?->nama ?? 'Unit Kerja',
+            'total' => $data->count(),
+            'data' => $data,
+        ]);
+    }
     protected function getKepegawaianUnitId(Request $request): ?int
     {
         $user = $request->user();
@@ -1898,13 +1959,26 @@ class PresensiController extends Controller
             'tidak_layak' => collect($rows)->where('status', 'Tidak Layak Bayar')->count(),
         ];
 
+        $report = $rekap['report'];
+        $approver = $report?->approved_by_nip
+            ? \App\Models\Pegawai::where('NIP', $report->approved_by_nip)->first()
+            : null;
+        $approvedByNama = $approver?->nama ?? $report?->approved_by_nip;
+        $approvedByNip = $report?->approved_by_nip;
+        $approvedAt = $report?->approved_at ? Carbon::parse($report->approved_at)->locale('id')->translatedFormat('d F Y, H.i') : null;
+
         $pdf = Pdf::loadView('pdf.rekap_presensi_unit', [
             'logoBase64' => $logoBase64,
             'unitKerja' => $unitKerja,
             'periode' => $rekap['periode_label'],
             'periodeAbsensi' => $periodeAbsensiLabel,
             'jadwalInput' => $periodeStatus['jadwal_input'] ?? '-',
+            'statusApp' => $statusApp,
             'statusApprovalLabel' => $statusApprovalLabel,
+            'approvedByNama' => $approvedByNama,
+            'approvedByNip' => $approvedByNip,
+            'approvedAt' => $approvedAt,
+            'kotaTandaTangan' => \App\Services\PengaturanDokumenService::kotaTandaTangan(),
             'tanggalCetak' => Carbon::now()->locale('id')->translatedFormat('d F Y, H:i').' WIB',
             'tanggalSurat' => Carbon::now()->locale('id')->translatedFormat('d F Y'),
             'namaPencetak' => $namaPencetak,
@@ -2135,10 +2209,22 @@ class PresensiController extends Controller
         ]);
 
         $ttdRow = $row + 2;
+        $reportExcel = $rekap['report'];
+        $statusExcel = $reportExcel?->status_approval ?? 'draft';
+        $approverExcel = $reportExcel?->approved_by_nip
+            ? \App\Models\Pegawai::where('NIP', $reportExcel->approved_by_nip)->value('nama')
+            : null;
+        $stampExcel = $statusExcel === 'disetujui'
+            ? '[DISETUJUI PJ UNIT'.($approverExcel ? ": {$approverExcel}" : '').']'
+            : '['.strtoupper(str_replace('_', ' ', $statusExcel)).']';
+
         $sheet->mergeCells("I{$ttdRow}:K{$ttdRow}");
-        $sheet->setCellValue("I{$ttdRow}", "Padang, {$tanggalSurat}");
+        $sheet->setCellValue("I{$ttdRow}", \App\Services\PengaturanDokumenService::kotaTandaTangan().", {$tanggalSurat}");
         $sheet->mergeCells('I'.($ttdRow + 1).':K'.($ttdRow + 1));
         $sheet->setCellValue('I'.($ttdRow + 1), "Kepegawaian {$unitKerja}");
+        $sheet->mergeCells('I'.($ttdRow + 2).':K'.($ttdRow + 2));
+        $sheet->setCellValue('I'.($ttdRow + 2), $stampExcel);
+        $sheet->getStyle('I'.($ttdRow + 2))->getFont()->setItalic(true)->setSize(8.5)->getColor()->setRGB('065F46');
         $sheet->mergeCells('I'.($ttdRow + 5).':K'.($ttdRow + 5));
         $sheet->setCellValue('I'.($ttdRow + 5), $namaPencetak);
         $sheet->mergeCells('I'.($ttdRow + 6).':K'.($ttdRow + 6));

@@ -138,11 +138,13 @@ export default function RekapitulasiPage() {
   const [downloadingExcel, setDownloadingExcel] = useState(false)
 
   const exportExcel = async () => {
-    if (rows.length === 0) {
-      toast.error("Tidak ada data rekapitulasi P1 untuk diekspor.")
+    if (!selectedPengajuanId || rows.length === 0) {
+      toast.error("Pilih pengajuan P1 terlebih dahulu untuk mengekspor.")
       return
     }
-    const periodeKode = labelKeKodePeriode(periode)
+    const pengajuanTerpilih = daftarPengajuan.find((d: any) => String(d.id) === String(selectedPengajuanId))
+    const rawPeriode = String(pengajuanTerpilih?.periode_kode || pengajuanTerpilih?.periode || periode)
+    const periodeKode = /^\d{4}-\d{2}$/.test(rawPeriode) ? rawPeriode : labelKeKodePeriode(rawPeriode)
 
     try {
       setDownloadingExcel(true)
@@ -189,22 +191,6 @@ export default function RekapitulasiPage() {
               akun?.peran === "penanggung_jawab"
                 ? `Analisis rekapitulasi Remunerasi P1 ${unitNama} (Mode Pemantauan).`
                 : `Analisis rekapitulasi dan tren Remunerasi P1 ${unitNama} periode ${periode}.`
-            }
-            action={
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={exportExcel}
-                disabled={downloadingExcel}
-                className="h-9 gap-1.5 text-xs"
-              >
-                {downloadingExcel ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Download className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                )}
-                Ekspor Excel (.xlsx)
-              </Button>
             }
           />
 
@@ -273,6 +259,20 @@ export default function RekapitulasiPage() {
                         </Link>
                       </Button>
                     )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={exportExcel}
+                      disabled={downloadingExcel || rows.length === 0}
+                      className="h-9 gap-1.5 text-xs"
+                    >
+                      {downloadingExcel ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Download className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                      )}
+                      Ekspor Excel (.xlsx)
+                    </Button>
                   </div>
                   {!tampilFormatPerhitungan && (
                   <div className="relative w-full sm:w-64">

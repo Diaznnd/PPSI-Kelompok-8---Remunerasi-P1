@@ -32,7 +32,7 @@ export function KalenderAbsensi({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-muted-foreground">
+      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted-foreground sm:gap-1.5">
         {NAMA_HARI.map((h) => (
           <div key={h} className={h === "Sab" || h === "Min" ? "text-rose-500/80" : undefined}>
             {h}
@@ -40,7 +40,7 @@ export function KalenderAbsensi({
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
         {hari.map((k, idx) => {
           if (!k) return <div key={`pad-${idx}`} />
           const gaya = gayaStatus(k.kode)
@@ -54,7 +54,7 @@ export function KalenderAbsensi({
               disabled={!dapatDiklik}
               onClick={dapatDiklik ? () => onPilih?.(k) : undefined}
               className={cn(
-                "relative flex min-h-[68px] flex-col items-start gap-1 rounded-lg border p-1.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "relative flex min-h-[56px] flex-col items-start gap-1 rounded-lg border p-1 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[68px] sm:p-1.5",
                 gaya.sel,
                 dapatDiklik ? "cursor-pointer hover:shadow-sm" : "cursor-default",
                 k.tanggal === tanggalDipilih && "ring-2 ring-primary ring-offset-1 ring-offset-background"

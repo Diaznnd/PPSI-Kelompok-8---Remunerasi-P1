@@ -164,9 +164,14 @@
     <tr>
       <td class="ttd-spacer"></td>
       <td class="ttd-box">
-        <div>Padang, {{ $tanggalSurat }}</div>
+        <div>{{ $kotaTandaTangan ?? 'Padang' }}, {{ $tanggalSurat }}</div>
         <div>Pengelola Kepegawaian {{ $unitKerja }}</div>
-        <div class="ttd-space"></div>
+        @include('pdf.partials.stamp', [
+          'approved' => ($statusApp ?? 'draft') === 'disetujui',
+          'label' => ($statusApp ?? 'draft') === 'disetujui' ? 'DISETUJUI PJ UNIT' : strtoupper($statusApprovalLabel ?? 'DRAFT'),
+          'actor' => !empty($approvedByNama) ? ('Disetujui: ' . $approvedByNama . (!empty($approvedByNip) ? ' (' . $approvedByNip . ')' : '')) : null,
+          'timestamp' => !empty($approvedAt) ? ($approvedAt . ' WIB') : null,
+        ])
         <div class="ttd-nama">{{ $namaPencetak }}</div>
         <div>NIP. {{ $nipPencetak }}</div>
       </td>

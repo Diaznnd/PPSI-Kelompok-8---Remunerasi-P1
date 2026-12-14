@@ -170,6 +170,11 @@ export const kepegawaianService = {
     return res.data
   },
 
+  async getArsipPresensi() {
+    const res = await api.get("/kepegawaian/presensi/arsip")
+    return res.data
+  },
+
   async getPresensiList(params?: { periode?: string; q?: string; status?: string }) {
     return this.getPresensi(params)
   },

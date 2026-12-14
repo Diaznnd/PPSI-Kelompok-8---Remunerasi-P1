@@ -194,7 +194,12 @@
     <div class="ttd-box">
       <p style="margin: 0;">{{ $titimangsa['tempat'] }}, {{ $titimangsa['tanggal'] }}</p>
       <p style="margin: 2px 0 0 0;">{{ $pejabat['jabatan'] }}</p>
-      <div class="ttd-space"></div>
+      @include('pdf.partials.stamp', [
+        'approved' => !empty($approval) && (!empty($approval['sudah_disetujui']) || !empty($approval['sudah_diverifikasi'])),
+        'label' => $approval['label'] ?? 'MENUNGGU PENGESAHAN',
+        'actor' => ($pejabat['nama'] ?? '') . (!empty($pejabat['nip']) && $pejabat['nip'] !== '-' ? ' (' . $pejabat['nip'] . ')' : ''),
+        'timestamp' => !empty($approval['pengesah_at']) ? ('Disahkan: ' . $approval['pengesah_at'] . ' WIB') : ($titimangsa['tanggal'] ?? null),
+      ])
       <p style="margin: 0; font-weight: bold; text-decoration: underline;">{{ $pejabat['nama'] }}</p>
       <p style="margin: 2px 0 0 0;">NIP. {{ $pejabat['nip'] }}</p>
     </div>

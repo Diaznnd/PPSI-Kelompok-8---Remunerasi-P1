@@ -33,7 +33,7 @@ export function NavbarTimePhaseIndicator() {
         title={`Periode diolah (bulan absensi) ${periode.label} — pencairan ${pencairan}`}
       >
         <CalendarDays className="size-3.5 text-primary shrink-0" />
-        <span className="shrink-0 whitespace-nowrap font-semibold text-primary">Periode {periode.label}</span>
+        <span className="truncate whitespace-nowrap font-semibold text-primary">Periode {periode.label}</span>
         <span className="hidden min-w-0 truncate whitespace-nowrap text-muted-foreground md:inline">(cair {pencairan})</span>
         <span className="hidden text-muted-foreground lg:inline">•</span>
         <span className="hidden min-w-0 truncate whitespace-nowrap text-muted-foreground lg:inline">

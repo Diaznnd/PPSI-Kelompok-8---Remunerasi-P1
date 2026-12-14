@@ -51,7 +51,7 @@ export function PilihanTampilan<T extends string>({
   }
 
   return (
-    <div role="radiogroup" aria-label={label} className={cn("inline-flex flex-wrap gap-1 rounded-xl border bg-muted/50 p-1", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("inline-flex w-fit flex-wrap gap-0.5 rounded-lg border bg-muted/40 p-0.5", className)}>
       {opsi.map((o, idx) => {
         const aktif = o.nilai === nilai
         const Ikon = o.ikon ? IKON[o.ikon] : null
@@ -69,13 +69,13 @@ export function PilihanTampilan<T extends string>({
             onClick={() => onChange(o.nilai)}
             onKeyDown={(e) => pindah(e, idx)}
             className={cn(
-              "inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 sm:text-[13px]",
+              "inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
               aktif
-                ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                : "border-border bg-card text-foreground/80 hover:border-primary/40 hover:bg-primary/10 hover:text-primary active:scale-[0.98]"
+                ? "bg-background text-primary shadow-xs ring-1 ring-border/70 font-semibold"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
-            {Ikon && <Ikon className="size-4 shrink-0" aria-hidden />}
+            {Ikon && <Ikon className="size-3.5 shrink-0" aria-hidden />}
             {o.label}
           </button>
         )

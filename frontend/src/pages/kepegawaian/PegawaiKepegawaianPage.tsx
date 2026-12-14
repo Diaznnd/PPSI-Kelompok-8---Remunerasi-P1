@@ -84,6 +84,8 @@ export default function PegawaiKepegawaianPage() {
         gradeObj: p.grade,
         
         tmt: p.tmt || "",
+        npwp: p.npwp || "",
+        no_rekening: p.no_rekening || "",
         aktif: p.aktif,
         alasanNonaktif: p.alasan_nonaktif || p.alasanNonaktif,
         email: p.email || "",

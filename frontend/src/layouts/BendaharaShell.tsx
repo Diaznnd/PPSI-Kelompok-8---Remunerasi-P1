@@ -1,16 +1,17 @@
-import { Archive, BarChart3, BookOpen, FileText, Gauge, History } from "lucide-react"
+import { Archive, BarChart3, BookOpen, FileText, Gauge, History, ShieldAlert } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
-import PortalShell from "@/layouts/PortalShell"
+import PortalShell, { type NavItem } from "@/layouts/PortalShell"
 import { NavbarTimePhaseIndicator } from "@/components/NavbarTimePhaseIndicator"
 import { NotificationBell } from "@/components/NotificationBell"
 
-const NAV_BENDAHARA = [
+const NAV_BENDAHARA: NavItem[] = [
   { to: "/bendahara/dashboard", label: "Beranda", icon: Gauge },
-  { to: "/bendahara/perhitungan", label: "Perhitungan P1", icon: BarChart3 },
-  { to: "/bendahara/status", label: "Status Pengajuan", icon: History },
-  { to: "/bendahara/amprah", label: "Amprah", icon: FileText },
-  { to: "/bendahara/rekapitulasi", label: "Rekapitulasi P1", icon: Archive },
-  { to: "/bendahara/peraturan", label: "Peraturan P1", icon: BookOpen },
+  { to: "/bendahara/perhitungan", label: "Perhitungan P1", icon: BarChart3, grup: "PENGAJUAN P1" },
+  { to: "/bendahara/status", label: "Status Pengajuan", icon: History, grup: "PENGAJUAN P1" },
+  { to: "/bendahara/pengaduan-grade", label: "Pengaduan Grade", icon: ShieldAlert, grup: "PENGAJUAN P1" },
+  { to: "/bendahara/amprah", label: "Amprah", icon: FileText, grup: "DOKUMEN & LAPORAN" },
+  { to: "/bendahara/rekapitulasi", label: "Rekapitulasi P1", icon: Archive, grup: "DOKUMEN & LAPORAN" },
+  { to: "/bendahara/peraturan", label: "Peraturan P1", icon: BookOpen, grup: "REFERENSI" },
 ]
 
 export default function BendaharaShell() {

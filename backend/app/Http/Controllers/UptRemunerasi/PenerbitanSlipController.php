@@ -8,6 +8,7 @@ use App\Models\HasilPerhitungan;
 use App\Models\PengajuanP1;
 use App\Models\RiwayatStatus;
 use App\Services\NotifikasiService;
+use App\Services\PengaturanDokumenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -127,6 +128,8 @@ class PenerbitanSlipController extends Controller
             'total_unit' => $list->count(),
             'sudah_terbit' => $list->where('status_slip', 'terbit')->count(),
             'belum_terbit' => $list->where('status_slip', '!=', 'terbit')->count(),
+            'kepala_upt' => PengaturanDokumenService::kepalaUpt($request->user()),
+            'kota_tanda_tangan' => PengaturanDokumenService::kotaTandaTangan(),
             'data' => $list,
         ]);
     }

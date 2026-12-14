@@ -12,6 +12,7 @@ import {
   Receipt,
   Settings2,
   Sheet as SheetIcon,
+  ShieldAlert,
   ShieldCheck,
   Table2,
   Users,
@@ -31,6 +32,7 @@ export const NAV_UPT: { to: string; label: string; icon: LucideIcon; grup: strin
 
   { to: "/upt-remunerasi/hitung", label: "Persetujuan Pengajuan P1", icon: CheckCheck, grup: "APPROVAL & PENGESAHAN" },
   { to: "/upt-remunerasi/status", label: "Pantau Status Pengajuan", icon: Activity, grup: "APPROVAL & PENGESAHAN" },
+  { to: "/upt-remunerasi/pengaduan-grade", label: "Pengaduan Grade", icon: ShieldAlert, grup: "APPROVAL & PENGESAHAN" },
 
   { to: "/upt-remunerasi/amprah", label: "Amprah & Lembar Verifikasi", icon: FileText, grup: "OUTPUT & PENERBITAN" },
   { to: "/upt-remunerasi/slip", label: "Penerbitan Slip P1 Bruto", icon: Receipt, grup: "OUTPUT & PENERBITAN" },
