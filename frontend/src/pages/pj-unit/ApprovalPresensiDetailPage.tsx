@@ -646,6 +646,18 @@ export default function ApprovalPresensiDetailPage() {
             </table>
             )}
           </div>
+          {viewMode !== "kalender" && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 border-t bg-muted/20 px-5 py-3 text-[11px] text-muted-foreground">
+              {KOLOM_REKAP_HARIAN.map((kode) => (
+                <span key={kode} className="flex items-center gap-1.5">
+                  <span className={`rounded px-1.5 py-px text-[9px] font-bold ${gayaStatus(kode === "Libur" ? "OFF" : kode).chip}`}>
+                    {kode}
+                  </span>
+                  {JUDUL_KOLOM_REKAP[kode]}
+                </span>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 

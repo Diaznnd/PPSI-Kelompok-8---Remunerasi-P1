@@ -8,11 +8,8 @@ import VerifikatorShell from "@/layouts/VerifikatorShell"
 import UptRemunerasiShell from "@/layouts/UptRemunerasiShell"
 import { RoleGuard } from "./RoleGuard"
 import LoginPage from "@/pages/login/LoginPage"
-import Dashboard from "@/pages/Dashboard"
-import ExampleRBACPage from "@/pages/ExampleRBACPage"
 import UnauthorizedPage from "@/pages/UnauthorizedPage"
 import SystemErrorPage from "@/pages/SystemErrorPage"
-import { ProtectedRoute } from "@/components/rbac"
 import BerandaPage from "@/pages/pegawai/BerandaPage"
 import PresensiSayaPage from "@/pages/pegawai/PresensiSayaPage"
 import SlipListPage from "@/pages/pegawai/SlipListPage"
@@ -81,9 +78,9 @@ import UsulanJabatanPjPage from "@/pages/pj-unit/UsulanJabatanPjPage"
 import UsulanJabatanDetailPjPage from "@/pages/pj-unit/UsulanJabatanDetailPage"
 import HukumanDisiplinPjPage from "@/pages/pj-unit/HukumanDisiplinPjPage"
 
-type Opsi = { shell?: ReactElement; dashboard?: ReactElement; halaman?: RouteObject[] }
+type Opsi = { shell?: ReactElement; dashboard: ReactElement; halaman?: RouteObject[] }
 
-const grup = (path: string, peran: Peran, { shell = <AppShell />, dashboard = <Dashboard />, halaman = [] }: Opsi = {}) => ({
+const grup = (path: string, peran: Peran, { shell = <AppShell />, dashboard, halaman = [] }: Opsi) => ({
   element: <RoleGuard allow={[peran]} />,
   children: [
     {
@@ -103,14 +100,6 @@ export const router = createBrowserRouter([
   { path: "/pj_unit/*", element: <Navigate to="/pj-unit/dashboard" replace /> },
   { path: "/penanggung_jawab/*", element: <Navigate to="/pj-unit/dashboard" replace /> },
   { path: "/upt_remunerasi/*", element: <Navigate to="/upt-remunerasi/dashboard" replace /> },
-  {
-    path: "/rbac-demo",
-    element: (
-      <ProtectedRoute anyRole={["pegawai", "kepegawaian", "bendahara", "verifikator", "penanggung_jawab", "upt_remunerasi"]}>
-        <ExampleRBACPage />
-      </ProtectedRoute>
-    ),
-  },
   grup("pegawai", "pegawai", {
     shell: <PegawaiShell />,
     dashboard: <BerandaPage />,

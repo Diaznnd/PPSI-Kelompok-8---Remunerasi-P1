@@ -181,7 +181,7 @@ function FormHukuman({ hukuman, daftarPegawai, masterJabatan, onClose, onSuccess
       jenis,
       sk: sk.trim(),
       mulai,
-      berakhir: isPermanen ? "" : akhir,
+      berakhir: isPermanen || isRingan ? "" : akhir,
       uraian: uraian.trim(),
       berkas_sk: berkasSk,
       ...(perubahanJabatan ? { jabatan_tujuan_id: jabatanTujuanId } : {}),
@@ -297,31 +297,31 @@ function FormHukuman({ hukuman, daftarPegawai, masterJabatan, onClose, onSuccess
               </Select>
             </Bidang>
             <Bidang label="Nomor SK hukuman"><Input value={sk} onChange={(e) => setSk(e.target.value)} placeholder="0731/UN16.R/KP/2026" /></Bidang>
-            <Bidang label="Tanggal mulai (TMT Hukuman)" hint={!ubah ? "Minimal hari ini" : undefined}>
+            <Bidang label={isRingan ? "Tanggal penetapan (TMT SK)" : "Tanggal mulai (TMT Hukuman)"} hint={!ubah ? "Minimal hari ini" : undefined}>
               <Input type="date" value={mulai} min={!ubah ? todayIso : undefined} onChange={(e) => handleUbahMulai(e.target.value)} />
             </Bidang>
-            <Bidang
-              label={isPermanen ? "Tanggal berakhir (Permanen)" : isRingan ? "Tanggal berakhir (Opsional)" : "Tanggal berakhir"}
-              hint={
-                isPermanen
-                  ? "Status kepegawaian berakhir"
-                  : durasi
-                  ? `Durasi ${durasi} hari${opsiTerpilih?.durasiBulan ? ` (${opsiTerpilih.durasiBulan} bulan)` : ""}`
-                  : opsiTerpilih?.durasiBulan
-                  ? `Otomatis +${opsiTerpilih.durasiBulan} bulan`
-                  : isRingan
-                  ? "0% potongan P1"
-                  : undefined
-              }
-            >
-              <Input
-                type="date"
-                value={isPermanen ? "" : akhir}
-                disabled={isPermanen}
-                min={mulai || (!ubah ? todayIso : undefined)}
-                onChange={(e) => setAkhir(e.target.value)}
-              />
-            </Bidang>
+            {!isRingan && (
+              <Bidang
+                label={isPermanen ? "Tanggal berakhir (Permanen)" : "Tanggal berakhir"}
+                hint={
+                  isPermanen
+                    ? "Status kepegawaian berakhir"
+                    : durasi
+                    ? `Durasi ${durasi} hari${opsiTerpilih?.durasiBulan ? ` (${opsiTerpilih.durasiBulan} bulan)` : ""}`
+                    : opsiTerpilih?.durasiBulan
+                    ? `Otomatis +${opsiTerpilih.durasiBulan} bulan`
+                    : undefined
+                }
+              >
+                <Input
+                  type="date"
+                  value={isPermanen ? "" : akhir}
+                  disabled={isPermanen}
+                  min={mulai || (!ubah ? todayIso : undefined)}
+                  onChange={(e) => setAkhir(e.target.value)}
+                />
+              </Bidang>
+            )}
           </div>
           {perubahanJabatan && (
             <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-800/60 dark:bg-amber-950/30">

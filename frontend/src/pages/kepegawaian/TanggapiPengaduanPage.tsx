@@ -418,6 +418,29 @@ export default function TanggapiPengaduanPage() {
           <h2 className="font-semibold">Tanggapan & Penyelesaian</h2>
           {terbuka ? (
             <>
+              {!adaKoreksi && rekapTerkunci && (
+                <div className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 sm:flex-row sm:items-center dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+                  <div className="flex flex-1 gap-2">
+                    <Info className="mt-0.5 size-4 shrink-0" />
+                    <p>
+                      {bisaBatalkanRekap
+                        ? "Rekap absensi periode ini sedang menunggu persetujuan PJ Unit sehingga data presensi terkunci. Batalkan pengajuan rekap jika Anda perlu memperbaiki data di menu Presensi & Cuti/Izin, lalu ajukan kembali ke PJ Unit setelah selesai."
+                        : "Rekap absensi periode ini sudah disetujui PJ Unit sehingga data presensi tidak dapat diubah lagi. Pengaduan hanya dapat diselesaikan dengan tanggapan tanpa koreksi."}
+                    </p>
+                  </div>
+                  {bisaBatalkanRekap && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="shrink-0 border-amber-300 bg-white text-amber-900 hover:bg-amber-100 dark:bg-transparent dark:text-amber-200"
+                      onClick={() => setKonfirmasiBatalRekap(true)}
+                    >
+                      Batalkan Pengajuan Rekap
+                    </Button>
+                  )}
+                </div>
+              )}
               <div className="flex gap-2 rounded-lg border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-950/40 p-3 text-xs text-sky-900 dark:text-sky-200">
                 <Info className="mt-0.5 size-4 shrink-0" />
                 <p>
