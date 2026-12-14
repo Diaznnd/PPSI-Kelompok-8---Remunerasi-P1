@@ -1,15 +1,11 @@
 import { useState, useMemo, useEffect } from "react"
 import {
   UserPlus,
-  UploadCloud,
   KeyRound,
-  ShieldAlert,
   UserCheck,
   UserX,
   Search,
-  CheckCircle2,
   AlertTriangle,
-  FileSpreadsheet,
   AlertCircle,
   Building2,
   Mail,
@@ -73,13 +69,6 @@ interface UnitOption {
   nama: string
   tipe: string
 }
-
-const mockImportPreview = [
-  { baris: 1, nama: "Dr. Henny Rahmi, S.E., M.M.", nip: "197305141999032020", email: "henny.rahmi@unand.ac.id", peran: "Pegawai", unit: "Rektorat - Bidang II", status: "valid", keterangan: "Valid untuk diimpor" },
-  { baris: 2, nama: "Dr. Hefrizal Handra, M.Soc.Sc.", nip: "197402122000031024", email: "hefrizal.handra@unand.ac.id", peran: "Pegawai", unit: "Rektorat - Bidang IV", status: "valid", keterangan: "Valid untuk diimpor" },
-  { baris: 3, nama: "Dewi Anggraini, S.Kom., M.T.", nip: "198405122008122001", email: "dewi.anggraini@unand.ac.id", peran: "UPT Remunerasi", unit: "UPT Remunerasi", status: "gagal", keterangan: "Email institusi sudah terdaftar" },
-  { baris: 4, nama: "Pegawai Uji Non-PNS", nip: "199999999999999999", email: "uji.pegawai@unand.ac.id", peran: "Pegawai", unit: "Fakultas Teknik", status: "gagal", keterangan: "NIP tidak ditemukan dalam direktori master kepegawaian" },
-]
 
 export default function AkunHakAksesPage() {
   const { akun } = useAuth()
@@ -198,7 +187,6 @@ export default function AkunHakAksesPage() {
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [isResetOpen, setIsResetOpen] = useState(false)
   const [isToggleStatusOpen, setIsToggleStatusOpen] = useState(false)
-  const [isImportOpen, setIsImportOpen] = useState(false)
 
   const [selectedAkun, setSelectedAkun] = useState<AkunUserItem | null>(null)
 
@@ -560,24 +548,15 @@ export default function AkunHakAksesPage() {
             subtitle="Kelola kredensial akun pengguna, penugasan peran pejabat unit & tim universitas, serta matriks hak akses sistem SIREMUN-P1."
             actions={
               activeMainTab === "semua" ? (
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    className="gap-2"
-                    onClick={() => setIsImportOpen(true)}
-                  >
-                    <UploadCloud className="size-4" /> Impor Massal
-                  </Button>
-                  <Button
-                    className="gap-2"
-                    onClick={() => {
-                      resetAddForm()
-                      setIsAddOpen(true)
-                    }}
-                  >
-                    <UserPlus className="size-4" /> Tambah Akun
-                  </Button>
-                </div>
+                <Button
+                  className="gap-2"
+                  onClick={() => {
+                    resetAddForm()
+                    setIsAddOpen(true)
+                  }}
+                >
+                  <UserPlus className="size-4" /> Tambah Akun
+                </Button>
               ) : undefined
             }
           />
@@ -903,94 +882,6 @@ export default function AkunHakAksesPage() {
             danger={selectedAkun?.status === "aktif"}
             onConfirm={handleConfirmToggleStatus}
           />
-
-          <FormDialog
-            open={isImportOpen}
-            onOpenChange={setIsImportOpen}
-            size="xl"
-            title="Impor Massal Akun Pengguna"
-            description="Unggah berkas CSV atau XLSX untuk mendaftarkan akun pegawai dalam jumlah banyak."
-            footer={
-              <div className="flex items-center justify-end gap-2 w-full">
-                <Button variant="outline" size="sm" onClick={() => setIsImportOpen(false)}>
-                  Batal
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setIsImportOpen(false)
-                    toast.success("Impor massal berhasil! 2 akun baru ditambahkan ke sistem.")
-                  }}
-                >
-                  Proses Impor (2 Akun Valid)
-                </Button>
-              </div>
-            }
-          >
-            <div className="space-y-4 text-xs">
-              <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-6 text-center hover:bg-primary/10 transition-colors cursor-pointer">
-                <FileSpreadsheet className="size-10 text-primary mx-auto mb-2 opacity-80" />
-                <p className="font-semibold text-sm text-foreground">Tarik & Letakkan Berkas di Sini</p>
-                <p className="text-muted-foreground text-[11px] mt-0.5">Mendukung format .csv dan .xlsx (Maksimal 5MB)</p>
-                <Button variant="outline" size="sm" className="mt-3 text-xs gap-1.5">
-                  <UploadCloud className="size-3.5" /> Pilih Berkas dari Komputer
-                </Button>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-foreground">Hasil Pra-Validasi Berkas (Contoh 4 Baris)</span>
-                  <span className="text-[11px] text-muted-foreground">2 Valid • 2 Gagal</span>
-                </div>
-
-                <div className="rounded-lg border overflow-x-auto">
-                  <table className="w-full min-w-[36rem] text-left text-[11px]">
-                    <thead className="bg-muted/50 text-muted-foreground font-medium">
-                      <tr>
-                        <th className="p-2 w-12 text-center">Baris</th>
-                        <th className="p-2">Nama Pegawai / NIP</th>
-                        <th className="p-2">Email</th>
-                        <th className="p-2">Peran</th>
-                        <th className="p-2">Status & Keterangan</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {mockImportPreview.map((row) => (
-                        <tr key={row.baris} className={row.status === "valid" ? "bg-emerald-50/30 dark:bg-emerald-950/40" : "bg-rose-50/30 dark:bg-rose-950/40"}>
-                          <td className="p-2 text-center font-mono">{row.baris}</td>
-                          <td className="p-2 font-medium">
-                            {row.nama}
-                            <p className="text-[10px] text-muted-foreground font-mono">{row.nip}</p>
-                          </td>
-                          <td className="p-2 font-mono text-muted-foreground">{row.email}</td>
-                          <td className="p-2">{row.peran}</td>
-                          <td className="p-2">
-                            {row.status === "valid" ? (
-                              <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold">
-                                <CheckCircle2 className="size-3" /> Siap Impor
-                              </span>
-                            ) : (
-                              <span className="flex items-center gap-1 text-rose-700 dark:text-rose-300 font-semibold" title={row.keterangan}>
-                                <AlertCircle className="size-3" /> {row.keterangan}
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              <div className="rounded-lg bg-muted/40 p-3 text-[11px] text-muted-foreground flex items-start gap-2">
-                <ShieldAlert className="size-4 shrink-0 text-primary mt-0.5" />
-                <span>
-                  Format berkas harus memuat kolom wajib: <code>NIP</code>, <code>Email</code>, <code>Peran</code>, dan{" "}
-                  <code>Unit</code>. Baris yang gagal validasi akan dilewati dan dapat diunduh laporannya.
-                </span>
-              </div>
-            </div>
-          </FormDialog>
         </>
       )}
     </div>
