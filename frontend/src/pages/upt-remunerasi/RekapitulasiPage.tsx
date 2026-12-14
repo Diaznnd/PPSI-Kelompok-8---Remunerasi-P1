@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { toast } from "sonner"
 import { OPSI_STATUS_PENGAJUAN, cocokFilterStatus } from "@/lib/statusPengajuan"
+import { ApprovalStamp } from "@/components/shared/ApprovalStamp"
 
 interface RekapUnitRow {
   id: string
@@ -217,20 +218,37 @@ export default function RekapitulasiUPTPage() {
       </table>
 
       <div className="grid grid-cols-2 gap-8 pt-6">
-        <div className="space-y-12">
+        <div className="space-y-3">
           <div>
             <p>Menyetujui,</p>
             <p className="font-semibold">{dokConfig.penanggung_jawab.jabatan}</p>
+          </div>
+          <div className="max-w-xs">
+            <ApprovalStamp
+              approved
+              compact
+              label="DISETUJUI SECARA ELEKTRONIK"
+              actor="SIREMUN-P1 Universitas Andalas"
+            />
           </div>
           <div>
             <p className="font-bold underline">{dokConfig.penanggung_jawab.nama}</p>
             <p className="font-mono">NIP. {dokConfig.penanggung_jawab.nip}</p>
           </div>
         </div>
-        <div className="space-y-12">
+        <div className="space-y-3">
           <div>
             <p>{dokConfig.kota_tanda_tangan}, {todayFormatted}</p>
             <p className="font-semibold">{dokConfig.kepala_upt.jabatan}</p>
+          </div>
+          <div className="max-w-xs">
+            <ApprovalStamp
+              approved
+              compact
+              label="DISAHKAN UPT REMUNERASI"
+              actor={dokConfig.kepala_upt.nama}
+              timestamp={todayFormatted}
+            />
           </div>
           <div>
             <p className="font-bold underline">{dokConfig.kepala_upt.nama}</p>
@@ -564,9 +582,24 @@ export default function RekapitulasiUPTPage() {
         onOpenChange={setIsExportOpen}
         title={`Ekspor Rekapitulasi P1 (${selectedPeriode})`}
         columns={["Unit Kerja", "Pegawai", "P1 Gross", "Potongan", "Total P1 Bruto", "Status"]}
-        onExport={(format) => {
+        onExport={async (format) => {
           if (format === "pdf") {
             setIsPrintOpen(true)
+            return
+          }
+          if (format === "xlsx") {
+            try {
+              const blob = await uptRemunerasiService.eksporRekapitulasiExcelFormal(selectedPeriode)
+              const url = URL.createObjectURL(blob)
+              const a = document.createElement("a")
+              a.href = url
+              a.download = `Rekapitulasi_P1_Universitas_${selectedPeriode}.xlsx`
+              a.click()
+              URL.revokeObjectURL(url)
+              toast.success("Rekapitulasi P1 formal berhasil diekspor ke Excel (.xlsx).")
+            } catch {
+              toast.error("Gagal mengekspor Rekapitulasi Excel.")
+            }
             return
           }
           const header = ["Unit Kerja", "Pegawai", "P1 Gross", "Potongan", "Total P1 Bruto", "Status"]

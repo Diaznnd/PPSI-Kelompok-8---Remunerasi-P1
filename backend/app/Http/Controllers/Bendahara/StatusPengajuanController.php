@@ -180,6 +180,7 @@ class StatusPengajuanController extends Controller
                 'tempat' => PengaturanDokumenService::kotaTandaTangan(),
                 'tanggal' => $tglVerif,
             ],
+            'approval' => PengaturanDokumenService::approvalPengajuan($pengajuan),
         ];
     }
 
@@ -227,6 +228,7 @@ class StatusPengajuanController extends Controller
             'pejabat' => $payload['pejabat'],
             'pengajuan' => $payload['pengajuan'],
             'titimangsa' => $payload['titimangsa'],
+            'approval' => $payload['approval'] ?? null,
             'logoBase64' => $logoBase64,
         ])->setPaper('a4', 'portrait');
 

@@ -92,7 +92,7 @@ export default function BerandaPage() {
             )
           }
         />
-        <div className="mt-5 grid gap-5 border-t pt-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-4 border-t pt-4 sm:mt-5 sm:gap-5 sm:pt-5 lg:grid-cols-4">
           <Field label="Nama Lengkap" value={pegawai.Nama || "-"} />
           <Field label="NIP" value={<span className="font-mono">{pegawai.NIP || "-"}</span>} />
           <Field label="Jenis Pegawai" value={pegawai.JenisPegawai || "-"} />
@@ -140,7 +140,7 @@ export default function BerandaPage() {
         {rekapAbsensi ? (
           <div className="mt-4 space-y-4 border-t pt-4">
             {rekapAbsensi.daily_cells && Object.keys(rekapAbsensi.daily_cells).length > 0 && (
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-muted-foreground">
                   {rekapMode === "ringkasan"
                     ? "Ringkasan jumlah hari kehadiran, cuti/izin, dan TL/PSW."
@@ -193,7 +193,7 @@ export default function BerandaPage() {
                 })}
               </div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-4 lg:grid-cols-6">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
                 <Field label="Hari Kerja" value={`${rekapAbsensi.hari_kerja} hari`} />
                 <Field label="Hadir" value={`${rekapAbsensi.hadir} hari`} />
                 <Field label="Tidak Hadir" value={`${rekapAbsensi.tidak_hadir} hari`} />
@@ -260,7 +260,7 @@ export default function BerandaPage() {
                 <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border bg-slate-50/70 p-4 dark:bg-slate-900/40">
                   <div>
                     <p className="text-xs font-medium text-muted-foreground">Jumlah Bruto P1 (Terverifikasi)</p>
-                    <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-foreground">
+                    <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums text-foreground sm:text-3xl">
                       {rupiah(slip.JumlahBruto)}
                     </p>
                     <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">

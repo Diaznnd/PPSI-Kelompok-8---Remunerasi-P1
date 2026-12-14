@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 type StatusPengaduan = "Diajukan" | "Ditindaklanjuti" | "Diteruskan" | "Selesai"
 
 export function Panel({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("rounded-xl border bg-card p-6 text-card-foreground shadow-xs", className)}>{children}</div>
+  return <div className={cn("rounded-xl border bg-card p-4 text-card-foreground shadow-xs sm:p-6", className)}>{children}</div>
 }
 
 export function IconBox({ icon: Icon }: { icon: LucideIcon }) {
@@ -19,10 +19,10 @@ export function IconBox({ icon: Icon }: { icon: LucideIcon }) {
 
 export function PanelTitle({ icon, title, desc, right }: { icon: LucideIcon; title: string; desc?: string; right?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3">
-      <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <IconBox icon={icon} />
-        <div>
+        <div className="min-w-0">
           <h2 className="font-semibold leading-tight">{title}</h2>
           {desc && <p className="text-xs text-muted-foreground">{desc}</p>}
         </div>
@@ -44,11 +44,11 @@ export function Field({ label, value }: { label: string; value: ReactNode }) {
 export function PageHeading({ title, desc, action }: { title: string; desc?: string; action?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <h1 className="text-xl font-bold tracking-tight break-words sm:text-2xl">{title}</h1>
         {desc && <p className="mt-1 text-sm break-words text-muted-foreground">{desc}</p>}
       </div>
-      {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
+      {action && <div className="flex flex-wrap items-center gap-2 sm:shrink-0">{action}</div>}
     </div>
   )
 }

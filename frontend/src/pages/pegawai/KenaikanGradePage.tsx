@@ -173,31 +173,31 @@ export default function KenaikanGradePage() {
         </p>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Panel className="p-5">
-          <p className="text-xs font-medium text-muted-foreground">Status Kepegawaian</p>
-          <p className="mt-2 font-semibold">{halaman.status_kepegawaian.label}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
+        <Panel className="p-3.5 sm:p-5">
+          <p className="text-[11px] font-medium text-muted-foreground sm:text-xs">Status Kepegawaian</p>
+          <p className="mt-1.5 text-sm font-semibold sm:mt-2 sm:text-base">{halaman.status_kepegawaian.label}</p>
+          <p className="mt-0.5 text-[10px] text-muted-foreground sm:text-[11px]">
             {halaman.jenis_pegawai} · hak P1 {halaman.status_kepegawaian.persen_p1}% · dicocokkan dengan {halaman.sumber_resmi}
           </p>
         </Panel>
-        <Panel className="p-5">
-          <p className="text-xs font-medium text-muted-foreground">Jabatan Fungsional</p>
-          <p className="mt-2 font-semibold">{halaman.jabatan_fungsional?.nama ?? "Belum tercatat"}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+        <Panel className="p-3.5 sm:p-5">
+          <p className="text-[11px] font-medium text-muted-foreground sm:text-xs">Jabatan Fungsional</p>
+          <p className="mt-1.5 text-sm font-semibold sm:mt-2 sm:text-base">{halaman.jabatan_fungsional?.nama ?? "Belum tercatat"}</p>
+          <p className="mt-0.5 text-[10px] text-muted-foreground sm:text-[11px]">
             {halaman.jabatan_fungsional?.grade ?? "-"} · nilai jabatan {rupiah(halaman.jabatan_fungsional?.nilai ?? 0)}
           </p>
         </Panel>
-        <Panel className="p-5">
-          <p className="text-xs font-medium text-muted-foreground">Jabatan Pengelola (Struktural/Tugas Tambahan)</p>
+        <Panel className="p-3.5 sm:p-5">
+          <p className="text-[11px] font-medium text-muted-foreground sm:text-xs">Jabatan Pengelola</p>
           {halaman.jabatan_pengelola.length === 0 ? (
-            <p className="mt-2 text-sm text-muted-foreground">Tidak sedang menjabat</p>
+            <p className="mt-1.5 text-xs text-muted-foreground sm:mt-2 sm:text-sm">Tidak sedang menjabat</p>
           ) : (
-            <ul className="mt-2 space-y-1">
+            <ul className="mt-1.5 space-y-1 sm:mt-2">
               {halaman.jabatan_pengelola.map((j) => (
-                <li key={j.id} className="text-sm">
+                <li key={j.id} className="text-xs sm:text-sm">
                   <span className="font-semibold">{j.nama}</span>{" "}
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-[10px] text-muted-foreground sm:text-[11px]">
                     · {j.grade} · TMT {fmtTanggal(j.tmt_mulai)}
                     {j.tmt_selesai && <span className="text-amber-700 dark:text-amber-300"> · berakhir {fmtTanggal(j.tmt_selesai)}</span>}
                   </span>
@@ -206,10 +206,10 @@ export default function KenaikanGradePage() {
             </ul>
           )}
         </Panel>
-        <Panel className="p-5">
-          <p className="text-xs font-medium text-muted-foreground">Jabatan Dasar P1 (grade tertinggi)</p>
-          <p className="mt-2 font-semibold">{halaman.jabatan_p1?.nama ?? "-"}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+        <Panel className="p-3.5 sm:p-5">
+          <p className="text-[11px] font-medium text-muted-foreground sm:text-xs">Jabatan Dasar P1 (tertinggi)</p>
+          <p className="mt-1.5 text-sm font-semibold sm:mt-2 sm:text-base">{halaman.jabatan_p1?.nama ?? "-"}</p>
+          <p className="mt-0.5 text-[10px] text-muted-foreground sm:text-[11px]">
             {halaman.jabatan_p1?.grade ?? "-"} · nilai jabatan {rupiah(halaman.jabatan_p1?.nilai ?? 0)}
           </p>
         </Panel>

@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Akun;
 use App\Models\KonfigurasiSistem;
+use App\Models\Pegawai;
+use App\Models\PengajuanP1;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -30,8 +32,8 @@ class PengaturanDokumenService
                 'berlakuMulai' => null,
             ],
             'penanggungJawab' => [
-                'nama' => '',
-                'nip' => '',
+                'nama' => 'Dr. Hefrizal Handra, M.Soc.Sc',
+                'nip' => '196510201993021001',
                 'jabatan' => 'Wakil Rektor II (Bidang Keuangan & Umum)',
                 'pangkatGolongan' => '',
                 'nomorSk' => '',
@@ -55,9 +57,24 @@ class PengaturanDokumenService
         $nip = trim((string) ($cfg['nip'] ?? ''));
         $jabatan = trim((string) ($cfg['jabatan'] ?? ''));
 
+        if ($nama === '' && ! $fallbackUser) {
+            $fallbackUser = Akun::with('pegawai')
+                ->where('aktif', true)
+                ->where(function ($q) {
+                    $q->where('peran', 'upt_remunerasi')
+                        ->orWhereHas('roleUnits', fn ($rq) => $rq->where('peran', 'upt_remunerasi')->where('aktif', true));
+                })
+                ->first();
+        } elseif ($fallbackUser) {
+            $fallbackUser->loadMissing('pegawai');
+        }
+
+        $namaFallback = trim((string) ($fallbackUser?->nama ?: ($fallbackUser?->pegawai?->nama ?: ($fallbackUser?->username ?? ''))));
+        $nipFallback = trim((string) ($fallbackUser?->NIP ?? ''));
+
         return [
-            'nama' => $nama !== '' ? $nama : ($fallbackUser?->nama ?? 'Ketua UPT Remunerasi'),
-            'nip' => $nip !== '' ? $nip : ($fallbackUser?->NIP ?? '-'),
+            'nama' => $nama !== '' ? $nama : ($namaFallback !== '' ? $namaFallback : 'Ketua UPT Remunerasi'),
+            'nip' => $nip !== '' ? $nip : ($nipFallback !== '' ? $nipFallback : '-'),
             'jabatan' => $jabatan !== '' ? $jabatan : 'Ketua UPT Remunerasi Universitas Andalas',
         ];
     }
@@ -70,8 +87,8 @@ class PengaturanDokumenService
         $jabatan = trim((string) ($cfg['jabatan'] ?? ''));
 
         return [
-            'nama' => $nama !== '' ? $nama : 'Pejabat Penanggung Jawab',
-            'nip' => $nip !== '' ? $nip : '-',
+            'nama' => $nama !== '' ? $nama : 'Dr. Hefrizal Handra, M.Soc.Sc',
+            'nip' => $nip !== '' ? $nip : '196510201993021001',
             'jabatan' => $jabatan !== '' ? $jabatan : 'Wakil Rektor II (Bidang Keuangan & Umum)',
         ];
     }
@@ -81,6 +98,63 @@ class PengaturanDokumenService
         $kota = trim((string) (self::ambil()['kotaTandaTangan'] ?? ''));
 
         return $kota !== '' ? $kota : 'Padang';
+    }
+
+    public static function logoUnandBase64(): ?string
+    {
+        $svgPath = public_path('LOGO UNAND.svg');
+        if (! file_exists($svgPath)) {
+            $svgPath = base_path('../frontend/public/LOGO UNAND.svg');
+        }
+        if (file_exists($svgPath)) {
+            return 'data:image/svg+xml;base64,'.base64_encode((string) file_get_contents($svgPath));
+        }
+
+        $pngPath = public_path('LOGO UNAND.png');
+        if (file_exists($pngPath)) {
+            return 'data:image/png;base64,'.base64_encode((string) file_get_contents($pngPath));
+        }
+
+        return null;
+    }
+
+    public static function approvalPengajuan(PengajuanP1 $pengajuan): array
+    {
+        $pengajuan->loadMissing('riwayatStatus');
+        $status = strtolower((string) $pengajuan->status);
+
+        $riwayatVerif = $pengajuan->riwayatStatus
+            ->sortByDesc('id')
+            ->first(fn ($r) => in_array(strtolower((string) $r->ke_status), ['diverifikasi', 'terverifikasi'], true));
+
+        $verifNip = $riwayatVerif?->NIP;
+        $verifNama = $verifNip
+            ? (Pegawai::where('NIP', $verifNip)->value('nama')
+                ?? Akun::where('NIP', $verifNip)->value('nama')
+                ?? $verifNip)
+            : null;
+
+        $sudahSah = in_array($status, ['disahkan', 'netto_ditetapkan', 'amprah_tersedia', 'disetujui', 'selesai'], true);
+        $sudahVerif = $sudahSah || in_array($status, ['diverifikasi', 'terverifikasi'], true);
+
+        $label = $sudahSah
+            ? 'DISETUJUI & DISAHKAN'
+            : ($sudahVerif ? 'DIVERIFIKASI' : 'MENUNGGU PENGESAHAN');
+
+        $kepala = self::kepalaUpt();
+
+        return [
+            'status' => $pengajuan->status,
+            'sudah_disetujui' => $sudahSah,
+            'sudah_diverifikasi' => $sudahVerif,
+            'label' => $label,
+            'verifikator_nama' => $verifNama,
+            'verifikator_nip' => $verifNip,
+            'verifikator_at' => $riwayatVerif?->dicatat_at?->locale('id')->translatedFormat('d F Y, H.i'),
+            'pengesah_nama' => $sudahSah ? $kepala['nama'] : null,
+            'pengesah_nip' => $sudahSah ? $kepala['nip'] : null,
+            'pengesah_at' => $pengajuan->disahkan_at?->locale('id')->translatedFormat('d F Y, H.i'),
+        ];
     }
 
     public static function formatNomorAmprah(string $periode, ?string $unitKode, int $urut): string

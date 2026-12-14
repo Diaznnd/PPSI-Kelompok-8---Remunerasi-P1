@@ -145,6 +145,8 @@ export type PegawaiKep = {
   jabatan: string
   grade: number | string
   tmt: string
+  npwp?: string
+  no_rekening?: string
   aktif: boolean
   alasanNonaktif?: string
   status_tugas_belajar?: "aktif" | "tugas_belajar"

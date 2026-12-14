@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
-import { AlertCircle, CalendarClock, CheckCircle2, Clock, Download, Info, Loader2, Lock, Plus, Printer, Search, Send, TriangleAlert, XCircle } from "lucide-react"
+import { Link, useParams } from "react-router-dom"
+import { AlertCircle, ArrowLeft, CalendarClock, CheckCircle2, Clock, Download, Info, Loader2, Lock, Plus, Printer, Search, Send, TriangleAlert, XCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -745,10 +746,16 @@ function ImporDialog({
 }
 
 export default function PresensiCutiPage() {
+  const { periode: periodeParam } = useParams<{ periode?: string }>()
+  const isArsip = Boolean(periodeParam)
   const { periode: periodeDefault } = usePeriodeKepeg()
   const [hukumanList, setHukumanList] = useState<any[]>([])
   const [periode, setPeriode] = useState(
-    DAFTAR_PERIODE.includes(periodeDefault) ? periodeDefault : DAFTAR_PERIODE[0]
+    periodeParam
+      ? decodeURIComponent(periodeParam)
+      : DAFTAR_PERIODE.includes(periodeDefault)
+      ? periodeDefault
+      : DAFTAR_PERIODE[0]
   )
   const [tab, setTab] = useState<"data" | "cuti" | "impor">("data")
   const [viewMode, setViewMode] = useState<"ringkasan" | "harian" | "kalender">("ringkasan")
@@ -773,11 +780,12 @@ export default function PresensiCutiPage() {
     try {
       const res = await kepegawaianService.getPresensi({ periode })
       setApiData(res)
-      if (Array.isArray(res?.daftar_periode) && res.daftar_periode.length > 0) {
-        const saatIni = res.daftar_periode.find((p: PeriodeOpsi) => p.label === periode)
-        const terbuka = res.daftar_periode.find((p: PeriodeOpsi) => !p.terkunci)
-        if (saatIni?.terkunci && terbuka && terbuka.label !== periode) {
-          setPeriode(terbuka.label)
+      if (!isArsip && Array.isArray(res?.daftar_periode) && res.daftar_periode.length > 0) {
+        const daftar: PeriodeOpsi[] = res.daftar_periode
+        const terbukaList = daftar.filter((p) => !p.terkunci)
+        const saatIni = daftar.find((p) => p.label === periode)
+        if ((!saatIni || saatIni.terkunci) && terbukaList.length > 0 && terbukaList[0].label !== periode) {
+          setPeriode(terbukaList[0].label)
         }
       }
     } catch {
@@ -853,6 +861,10 @@ export default function PresensiCutiPage() {
     }
     return DAFTAR_PERIODE.map((label) => ({ kode: label, label, terkunci: false }))
   }, [apiData?.daftar_periode])
+  const periodeTerbuka = useMemo(
+    () => daftarPeriode.filter((p) => !p.terkunci),
+    [daftarPeriode]
+  )
   const periodeStatus: PeriodeOpsi | undefined = apiData?.periode_status || daftarPeriode.find((p) => p.label === periode)
   const periodeTerkunci = Boolean(periodeStatus?.terkunci)
 
@@ -940,95 +952,129 @@ export default function PresensiCutiPage() {
     () => (rows.find(({ r }) => r.nip === nipKalender) ?? rows[0])?.r as any,
     [rows, nipKalender]
   )
-  const editHarianTerkunci = terkunciApproval || periodeTerkunci
+  const editHarianTerkunci = isArsip || terkunciApproval || periodeTerkunci
 
   return (
     <>
       <PageHeading
-        title={`Presensi & Cuti / Izin — Periode ${periode}`}
-        desc={`Rekap presensi & cuti/izin bulanan yang digunakan sebagai dasar perhitungan P1 periode ${periode}. Data ini akan divalidasi oleh Penanggung Jawab Unit sebelum perhitungan dimulai.`}
+        title={isArsip ? `Arsip Rekap Presensi — ${periodeStatus?.label || periode}` : "Presensi & Cuti / Izin"}
+        desc={
+          isArsip
+            ? "Tampilan arsip rekapitulasi presensi (hanya-baca, tanpa aksi edit atau pengajuan ulang)."
+            : `Rekap presensi & cuti/izin bulanan yang digunakan sebagai dasar perhitungan P1 (${periode}). Data ini akan divalidasi oleh Penanggung Jawab Unit sebelum perhitungan dimulai.`
+        }
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            <Select value={periode} onValueChange={setPeriode}>
-              <SelectTrigger className="w-52 text-xs">
-                <SelectValue placeholder="Pilih periode P1" />
-              </SelectTrigger>
-              <SelectContent>
-                {daftarPeriode.map((p) => (
-                  <SelectItem
-                    key={p.label}
-                    value={p.label}
-                    disabled={p.terkunci}
-                    className={p.terkunci ? "text-muted-foreground opacity-50" : undefined}
-                  >
-                    P1: {p.label}{p.terkunci ? " (Terkunci)" : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button variant="outline" disabled={exportingExcel} onClick={handleExportExcel}>
-              {exportingExcel ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-              {exportingExcel ? "Mengekspor..." : "Ekspor Excel"}
-            </Button>
-            <Button variant="outline" disabled={printingPdf} onClick={handleCetakPdf}>
-              {printingPdf ? <Loader2 className="size-4 animate-spin" /> : <Printer className="size-4" />}
-              {printingPdf ? "Menyiapkan..." : "Cetak"}
-            </Button>
-            <Button disabled={periodeTerkunci || terkunciApproval} onClick={() => setImpor("dosen")} title={periodeTerkunci ? (periodeStatus?.alasan_kunci || "Periode terkunci") : terkunciApproval ? "Rekap sudah diajukan/disetujui PJ Unit" : undefined}>
-              {periodeTerkunci || terkunciApproval ? <Lock className="size-4" /> : <Plus className="size-4" />}
-              Import Presensi Dosen
-            </Button>
-            <Button disabled={periodeTerkunci || terkunciApproval} onClick={() => setImpor("tendik")} title={periodeTerkunci ? (periodeStatus?.alasan_kunci || "Periode terkunci") : terkunciApproval ? "Rekap sudah diajukan/disetujui PJ Unit" : undefined}>
-              {periodeTerkunci || terkunciApproval ? <Lock className="size-4" /> : <Plus className="size-4" />}
-              Import Presensi Tendik
-            </Button>
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+            {isArsip ? (
+              <>
+                <Button asChild variant="outline" size="sm" className="gap-1.5">
+                  <Link to="/kepegawaian/arsip-presensi">
+                    <ArrowLeft className="size-4" /> Kembali ke Arsip
+                  </Link>
+                </Button>
+                <Button variant="outline" disabled={exportingExcel} onClick={handleExportExcel}>
+                  {exportingExcel ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+                  {exportingExcel ? "Mengekspor..." : "Ekspor Excel"}
+                </Button>
+                <Button variant="outline" disabled={printingPdf} onClick={handleCetakPdf}>
+                  {printingPdf ? <Loader2 className="size-4 animate-spin" /> : <Printer className="size-4" />}
+                  {printingPdf ? "Menyiapkan..." : "Cetak"}
+                </Button>
+              </>
+            ) : (
+              <>
+                {periodeTerbuka.length > 1 && (
+                  <Select value={periode} onValueChange={setPeriode}>
+                    <SelectTrigger className="w-[210px] bg-background">
+                      <SelectValue placeholder="Pilih periode terbuka" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {periodeTerbuka.map((p) => (
+                        <SelectItem key={p.kode} value={p.label}>
+                          {p.label}{p.dibuka_upt ? " (Dibuka UPT)" : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                <Button disabled={periodeTerkunci || terkunciApproval} onClick={() => setImpor("dosen")} title={periodeTerkunci ? (periodeStatus?.alasan_kunci || "Periode terkunci") : terkunciApproval ? "Rekap sudah diajukan/disetujui PJ Unit" : undefined}>
+                  {periodeTerkunci || terkunciApproval ? <Lock className="size-4" /> : <Plus className="size-4" />}
+                  Import Presensi Dosen
+                </Button>
+                <Button disabled={periodeTerkunci || terkunciApproval} onClick={() => setImpor("tendik")} title={periodeTerkunci ? (periodeStatus?.alasan_kunci || "Periode terkunci") : terkunciApproval ? "Rekap sudah diajukan/disetujui PJ Unit" : undefined}>
+                  {periodeTerkunci || terkunciApproval ? <Lock className="size-4" /> : <Plus className="size-4" />}
+                  Import Presensi Tendik
+                </Button>
+              </>
+            )}
           </div>
         }
       />
-      <div className="space-y-5">
+      <div className="space-y-4">
         {periodeStatus?.jadwal_input && (
           <div className={cn(
-            "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-xs",
-            periodeTerkunci ? "text-muted-foreground" : "text-foreground"
+            "flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs",
+            periodeTerkunci
+              ? "border-slate-200 dark:border-border bg-muted/40 text-muted-foreground"
+              : "border-emerald-200/80 dark:border-emerald-800/50 bg-emerald-50/50 dark:bg-emerald-950/20 text-foreground"
           )}>
-            <div className="flex items-center gap-2">
-              {periodeTerkunci ? <Lock className="size-4 shrink-0 text-muted-foreground" /> : <CalendarClock className="size-4 shrink-0 text-emerald-700 dark:text-emerald-300" />}
+            <div className="flex items-center gap-2.5">
+              <span className={cn(
+                "flex size-7 shrink-0 items-center justify-center rounded-lg",
+                periodeTerkunci
+                  ? "bg-muted text-muted-foreground"
+                  : "bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300"
+              )}>
+                {periodeTerkunci ? <Lock className="size-3.5" /> : <CalendarClock className="size-3.5" />}
+              </span>
               <span>
                 {periodeTerkunci
                   ? <>Periode <strong>{periode}</strong> terkunci ({periodeStatus.alasan_kunci || "Pengajuan P1 & amprah telah selesai"}). Hubungi <strong>UPT Remunerasi</strong> jika perlu membuka kunci kembali.</>
-                  : <><span className="font-medium text-foreground">Jadwal Periode {periode}:</span> <span className="text-muted-foreground">{periodeStatus.jadwal_input}.</span></>}
+                  : <><span className="font-semibold text-foreground">Jadwal Periode {periode}:</span> <span className="text-muted-foreground">{periodeStatus.jadwal_input}.</span></>}
               </span>
             </div>
-            {periodeStatus.dibuka_upt && (
-              <Badge variant="outline" className="border-border bg-muted/40 text-foreground text-[11px] font-normal">
-                Dibuka oleh UPT Remunerasi
-              </Badge>
-            )}
+            <div className="flex items-center gap-2">
+              {isArsip && (
+                <Badge variant="outline" className="border-slate-300 dark:border-border bg-background text-muted-foreground text-[11px] font-medium">
+                  Mode Arsip (Hanya-Baca)
+                </Badge>
+              )}
+              {periodeStatus.dibuka_upt && (
+                <Badge variant="outline" className="border-emerald-300 dark:border-emerald-800 bg-background text-emerald-700 dark:text-emerald-300 text-[11px] font-medium">
+                  Dibuka oleh UPT Remunerasi
+                </Badge>
+              )}
+            </div>
           </div>
         )}
-        {statusApproval === "draft" && daftarPresensi.length > 0 && (
-          <div className="rounded-lg border border-border border-l-4 border-l-emerald-600 bg-card px-4 py-3.5 shadow-2xs space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <h4 className="font-semibold text-sm text-foreground">
-                    Rekap Presensi Belum Diajukan ke PJ Unit
-                  </h4>
-                  <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 text-[10px] font-medium">
-                    Draft
-                  </Badge>
-                  {kelengkapanData && (
-                    <Badge
-                      variant="outline"
-                      className="border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 text-[10px] font-medium"
-                    >
-                      {kelengkapanData.terimpor} / {kelengkapanData.total_aktif} pegawai aktif
+        {!isArsip && statusApproval === "draft" && daftarPresensi.length > 0 && (
+          <div className="rounded-xl border border-slate-200 dark:border-border bg-card p-4 shadow-2xs space-y-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200">
+                  <Send className="size-4" />
+                </span>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="font-semibold text-sm text-foreground">
+                      Rekap Presensi Siap Diajukan ke PJ Unit
+                    </h4>
+                    <Badge variant="outline" className="border-slate-200 dark:border-border bg-slate-100 dark:bg-muted text-slate-700 dark:text-slate-200 text-[10px] font-medium">
+                      Draft
                     </Badge>
-                  )}
+                    {kelengkapanData && (
+                      <Badge
+                        variant="outline"
+                        className="border-slate-200 dark:border-border bg-background text-foreground text-[10px] font-medium"
+                      >
+                        {kelengkapanData.terimpor} / {kelengkapanData.total_aktif} pegawai aktif
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Pegawai dapat melihat rekap presensi ini di portal mereka dan mengajukan pengaduan absensi jika ada ketidaksesuaian sebelum diajukan ke Penanggung Jawab Unit.
+                  </p>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Pegawai dapat melihat rekap presensi ini di portal mereka dan mengajukan pengaduan absensi jika ada ketidaksesuaian sebelum diajukan ke Penanggung Jawab Unit.
-                </p>
               </div>
               <Button
                 size="sm"
@@ -1046,18 +1092,16 @@ export default function PresensiCutiPage() {
               </Button>
             </div>
             {belumLengkap && missingPegawaiList.length > 0 && (
-              <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
-                <Info className="size-4 shrink-0 text-slate-500 dark:text-slate-400 mt-0.5" />
+              <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+                <Info className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
                 <div className="space-y-1.5">
-                  <p className="text-foreground">
-                    <span className="font-medium">{missingPegawaiList.length} pegawai aktif belum masuk rekap presensi.</span>{" "}
-                    <span className="text-muted-foreground">
-                      Lengkapi import presensi (Dosen/Tendik) atau nonaktifkan pegawai yang sudah tidak aktif di menu Data Pegawai:
-                    </span>
+                  <p>
+                    <span className="font-semibold">{missingPegawaiList.length} pegawai aktif belum masuk rekap presensi.</span>{" "}
+                    Lengkapi import presensi (Dosen/Tendik) atau nonaktifkan pegawai yang sudah tidak aktif di menu <strong>Data Pegawai</strong>:
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {missingPegawaiList.slice(0, 6).map((mp) => (
-                      <Badge key={mp.nip} variant="outline" className="border-border bg-background text-foreground text-[10px] font-normal">
+                      <Badge key={mp.nip} variant="outline" className="border-amber-200 dark:border-amber-800 bg-background text-foreground text-[10px] font-normal">
                         {mp.nama} ({mp.jenis || mp.nip})
                       </Badge>
                     ))}
@@ -1072,38 +1116,44 @@ export default function PresensiCutiPage() {
         )}
 
         {statusApproval === "ditolak" && (
-          <div className="rounded-lg border border-border border-l-4 border-l-rose-500 bg-card px-4 py-3.5 shadow-2xs space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <XCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                  <h4 className="font-semibold text-sm text-foreground">
-                    Rekap Presensi Ditolak oleh Penanggung Jawab Unit
-                  </h4>
-                  <Badge variant="outline" className="border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[10px] font-medium">
-                    Ditolak
-                  </Badge>
+          <div className="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/20 p-4 space-y-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300">
+                  <XCircle className="size-4" />
+                </span>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="font-semibold text-sm text-foreground">
+                      Rekap Presensi Ditolak oleh Penanggung Jawab Unit
+                    </h4>
+                    <Badge variant="outline" className="border-rose-200 dark:border-rose-800/60 bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 text-[10px] font-medium">
+                      Ditolak
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Silakan perbaiki data kehadiran langsung pada tabel di bawah atau unggah ulang berkas Excel, lalu ajukan kembali ke Penanggung Jawab Unit.
+                  </p>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Silakan perbaiki data kehadiran langsung pada tabel di bawah atau unggah ulang berkas Excel, lalu ajukan kembali ke Penanggung Jawab Unit.
-                </p>
               </div>
-              <Button
-                size="sm"
-                className="gap-1.5 shrink-0"
-                disabled={submittingApproval || periodeTerkunci || barisGagalList.length > 0 || belumLengkap}
-                title={
-                  belumLengkap
-                    ? "Lengkapi import presensi seluruh pegawai aktif atau nonaktifkan pegawai yang tidak aktif di menu Data Pegawai"
-                    : undefined
-                }
-                onClick={() => setConfirmAjukanOpen(true)}
-              >
-                {submittingApproval ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-                {submittingApproval ? "Mengajukan..." : "Ajukan Kembali ke PJ Unit"}
-              </Button>
+              {!isArsip && (
+                <Button
+                  size="sm"
+                  className="gap-1.5 shrink-0"
+                  disabled={submittingApproval || periodeTerkunci || barisGagalList.length > 0 || belumLengkap}
+                  title={
+                    belumLengkap
+                      ? "Lengkapi import presensi seluruh pegawai aktif atau nonaktifkan pegawai yang tidak aktif di menu Data Pegawai"
+                      : undefined
+                  }
+                  onClick={() => setConfirmAjukanOpen(true)}
+                >
+                  {submittingApproval ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                  {submittingApproval ? "Mengajukan..." : "Ajukan Kembali ke PJ Unit"}
+                </Button>
+              )}
             </div>
-            <div className="rounded-md border border-rose-200/70 dark:border-rose-800/60 bg-rose-50/50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-900 dark:text-rose-200">
+            <div className="rounded-lg border border-rose-200/80 dark:border-rose-800/60 bg-background/80 px-3.5 py-2.5 text-xs text-rose-900 dark:text-rose-200">
               <span className="font-semibold">Catatan PJ Unit: </span>
               <span>
                 {approvalData?.alasan_penolakan || "Terdapat ketidaksesuaian data presensi. Mohon lakukan perbaikan sebelum diajukan kembali."}
@@ -1113,46 +1163,54 @@ export default function PresensiCutiPage() {
         )}
 
         {statusApproval === "menunggu_approval" && (
-          <div className="rounded-lg border border-border border-l-4 border-l-amber-500 bg-card px-4 py-3.5 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <Clock className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                  <h4 className="font-semibold text-sm text-foreground">
-                    Menunggu Persetujuan Penanggung Jawab Unit
-                  </h4>
-                  <Badge variant="outline" className="border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-[10px] font-medium">
-                    Menunggu Approval
-                  </Badge>
+          <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300">
+                  <Clock className="size-4" />
+                </span>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="font-semibold text-sm text-foreground">
+                      Menunggu Persetujuan Penanggung Jawab Unit
+                    </h4>
+                    <Badge variant="outline" className="border-amber-200 dark:border-amber-800/60 bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-[10px] font-medium">
+                      Menunggu Approval
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Rekap absensi <strong>{periode}</strong> (pencairan P1 {labelPencairan(periode)}) sedang menunggu persetujuan PJ Unit. Data presensi terkunci sementara; Anda dapat membatalkan pengajuan jika masih ada perbaikan sebelum disetujui PJ Unit.
+                  </p>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Rekap absensi <strong>{periode}</strong> (pencairan P1 {labelPencairan(periode)}) sedang menunggu persetujuan PJ Unit. Data presensi terkunci sementara; Anda dapat membatalkan pengajuan jika masih ada perbaikan sebelum disetujui PJ Unit.
-                </p>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={cancelingApproval || periodeTerkunci}
-                onClick={() => setConfirmBatalOpen(true)}
-                className="shrink-0 text-xs"
-              >
-                {cancelingApproval ? <Loader2 className="size-3.5 animate-spin mr-1.5" /> : null}
-                Batalkan Pengajuan
-              </Button>
+              {!isArsip && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={cancelingApproval || periodeTerkunci}
+                  onClick={() => setConfirmBatalOpen(true)}
+                  className="shrink-0 bg-background text-xs"
+                >
+                  {cancelingApproval ? <Loader2 className="size-3.5 animate-spin mr-1.5" /> : null}
+                  Batalkan Pengajuan
+                </Button>
+              )}
             </div>
           </div>
         )}
 
         {statusApproval === "disetujui" && (
-          <div className="rounded-lg border border-border border-l-4 border-l-emerald-600 bg-card px-4 py-3.5 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 p-4">
+            <div className="flex items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 className="size-4" />
+              </span>
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <div className="flex flex-wrap items-center gap-2">
                   <h4 className="font-semibold text-sm text-foreground">
                     Rekap Presensi Telah Disetujui PJ Unit
                   </h4>
-                  <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium">
+                  <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800/60 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium">
                     Disetujui &amp; Siap Hitung
                   </Badge>
                 </div>
@@ -1637,8 +1695,8 @@ export default function PresensiCutiPage() {
         </Panel>
       </div>
 
-      {editSel && <HarianDialog edit={editSel} onClose={() => setEditSel(null)} onSuccess={fetchPresensi} />}
-      {koreksi && <KoreksiDialog baris={koreksi.baris} periode={periode} reportId={reportIdAktif} isBarisGagal={koreksi.isGagal} onClose={() => setKoreksi(null)} onSuccess={fetchPresensi} />}
+      {!isArsip && editSel && <HarianDialog edit={editSel} onClose={() => setEditSel(null)} onSuccess={fetchPresensi} />}
+      {!isArsip && koreksi && <KoreksiDialog baris={koreksi.baris} periode={periode} reportId={reportIdAktif} isBarisGagal={koreksi.isGagal} onClose={() => setKoreksi(null)} onSuccess={fetchPresensi} />}
       
       {impor && (
         <ImporDialog

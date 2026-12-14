@@ -22,6 +22,8 @@ export function FormPegawaiDialog({ pegawai, onClose, onSuccess }: { pegawai?: P
   const [status, setStatus] = useState<StatusPegawai>(pegawai?.status ?? "PNS")
   const [golongan, setGolongan] = useState(() => normalisasiGolongan(pegawai?.golongan))
   const [tmt, setTmt] = useState(pegawai?.tmt ?? "")
+  const [npwp, setNpwp] = useState(pegawai?.npwp ?? "")
+  const [noRekening, setNoRekening] = useState(pegawai?.no_rekening ?? "")
   const [tmtStatus, setTmtStatus] = useState("")
   const statusBerubah = ubah && status !== (pegawai?.status ?? "PNS")
   const [galat, setGalat] = useState("")
@@ -44,8 +46,10 @@ export function FormPegawaiDialog({ pegawai, onClose, onSuccess }: { pegawai?: P
           tmt_status: statusBerubah ? tmtStatus : undefined,
           pangkat_golongan: golongan,
           tmt: tmt || undefined,
+          npwp: npwp.trim(),
+          no_rekening: noRekening.trim(),
         })
-        ubahPegawai(pegawai.nip, { nama: nama.trim(), email, jenis, status, golongan, tmt })
+        ubahPegawai(pegawai.nip, { nama: nama.trim(), email, jenis, status, golongan, tmt, npwp: npwp.trim(), no_rekening: noRekening.trim() })
         toast.success("Perubahan identitas disimpan.")
       } else {
         await kepegawaianService.createPegawai({
@@ -56,8 +60,10 @@ export function FormPegawaiDialog({ pegawai, onClose, onSuccess }: { pegawai?: P
           status_kepegawaian: status,
           pangkat_golongan: golongan,
           tmt: tmt || undefined,
+          ...(npwp.trim() ? { npwp: npwp.trim() } : {}),
+          ...(noRekening.trim() ? { no_rekening: noRekening.trim() } : {}),
         })
-        tambahPegawai({ nip, nama: nama.trim(), email, jenis, status, golongan, jabatan: "", grade: 0, tmt, aktif: true })
+        tambahPegawai({ nip, nama: nama.trim(), email, jenis, status, golongan, jabatan: "", grade: 0, tmt, npwp: npwp.trim(), no_rekening: noRekening.trim(), aktif: true })
         toast.success("Pegawai ditambahkan.")
       }
       onSuccess?.()
@@ -119,6 +125,8 @@ export function FormPegawaiDialog({ pegawai, onClose, onSuccess }: { pegawai?: P
                 <SelectContent>{GOLONGAN.map((g) => <SelectItem key={g} value={g}>{PANGKAT_BY_GOLONGAN[g]} ({g})</SelectItem>)}</SelectContent></Select>
             </Bidang>
             <Bidang label="TMT di unit"><Input type="date" value={tmt} onChange={(e) => setTmt(e.target.value)} /></Bidang>
+            <Bidang label="NPWP (opsional)"><Input value={npwp} placeholder="Contoh: 09.876.543.2-201.000" onChange={(e) => setNpwp(e.target.value)} /></Bidang>
+            <Bidang label="No. Rekening (opsional)"><Input value={noRekening} placeholder="Contoh: BNI 1234567890" onChange={(e) => setNoRekening(e.target.value)} /></Bidang>
           </div>
           {galat && <p className="text-xs text-destructive">{galat}</p>}
         </div>

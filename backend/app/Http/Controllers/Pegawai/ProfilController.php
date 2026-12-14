@@ -32,11 +32,11 @@ class ProfilController extends Controller
         $nipFinal = $pegawai?->NIP ?? $nip;
         $jenisFinal = $pegawai?->jenis === 'Tendik' ? 'Tenaga Kependidikan' : ($pegawai?->jenis ?? 'Dosen');
         $pangkatFinal = $pegawai?->pangkat_golongan ?? 'Penata Tk. I III/d';
-        $npwpFinal = $pegawai?->npwp ?? '09.876.543.2-201.000';
+        $npwpFinal = $pegawai?->npwp ?: '';
         $statusFinal = ($pegawai?->status_tugas_belajar === 'tugas_belajar')
             ? 'Tugas Belajar'
             : ($pegawai?->status_kepegawaian ?? 'PNS');
-        $rekeningFinal = $pegawai?->no_rekening ?? 'BNI ••••5678';
+        $rekeningFinal = $pegawai?->no_rekening ?: '';
 
         $inisial = collect(explode(' ', $namaLengkap))
             ->map(fn ($p) => strtoupper(substr(trim($p), 0, 1)))
@@ -53,7 +53,7 @@ class ProfilController extends Controller
             'grade' => $gradeNum,
             'pangkat' => $pangkatFinal,
             'npwp' => $npwpFinal,
-            'npwpSamar' => '12.345.•••.•-201.000',
+            'npwpSamar' => $npwpFinal,
             'status' => $statusFinal,
             'status_kepegawaian' => $pegawai?->status_kepegawaian ?? 'PNS',
             'status_tugas_belajar' => $pegawai?->status_tugas_belajar ?? 'aktif',
@@ -88,6 +88,49 @@ class ProfilController extends Controller
             ],
             'pegawai' => $profil,
             'profil' => $profil,
+        ]);
+    }
+
+    public function dataBank(Request $request): JsonResponse
+    {
+        $akun = $request->user();
+        $pegawai = $akun?->NIP ? Pegawai::where('NIP', $akun->NIP)->first() : null;
+
+        return response()->json([
+            'terhubung_pegawai' => (bool) $pegawai,
+            'npwp' => $pegawai?->npwp ?? '',
+            'no_rekening' => $pegawai?->no_rekening ?? '',
+        ]);
+    }
+
+    public function updateDataBank(Request $request): JsonResponse
+    {
+        $akun = $request->user();
+        $pegawai = $akun?->NIP ? Pegawai::where('NIP', $akun->NIP)->first() : null;
+
+        if (! $pegawai) {
+            return response()->json([
+                'message' => 'Data pegawai untuk akun ini tidak ditemukan.',
+            ], 404);
+        }
+
+        $validated = $request->validate([
+            'npwp' => ['nullable', 'string', 'max:50'],
+            'no_rekening' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $npwp = isset($validated['npwp']) && trim($validated['npwp']) !== '' ? trim($validated['npwp']) : null;
+        $noRek = isset($validated['no_rekening']) && trim($validated['no_rekening']) !== '' ? trim($validated['no_rekening']) : null;
+
+        $pegawai->update([
+            'npwp' => $npwp,
+            'no_rekening' => $noRek,
+        ]);
+
+        return response()->json([
+            'message' => 'Data NPWP dan nomor rekening berhasil diperbarui.',
+            'npwp' => $pegawai->npwp ?? '',
+            'no_rekening' => $pegawai->no_rekening ?? '',
         ]);
     }
 

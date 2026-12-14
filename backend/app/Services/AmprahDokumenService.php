@@ -84,6 +84,26 @@ class AmprahDokumenService
         $totalBruto = $unitId ? (float) $rows->sum('bruto') : (float) ($amprah->total_bruto ?? $rows->sum('bruto'));
 
         $kepalaUpt = PengaturanDokumenService::kepalaUpt();
+        $pskNama = trim((string) ($amprah->psk_nama ?? ''));
+        $pskNip = trim((string) ($amprah->psk_nip ?? ''));
+        $isPlaceholder = $pskNama === '' || in_array($pskNama, ['Ketua UPT Remunerasi', 'Pejabat Pembuat Komitmen (PPK)'], true);
+        $ppkNama = $isPlaceholder ? $kepalaUpt['nama'] : $pskNama;
+        $ppkNip = ($isPlaceholder || $pskNip === '' || $pskNip === '-') ? $kepalaUpt['nip'] : $pskNip;
+
+        $approval = $amprah->pengajuanP1
+            ? PengaturanDokumenService::approvalPengajuan($amprah->pengajuanP1)
+            : [
+                'status' => $amprah->status ?? 'terbit',
+                'sudah_disetujui' => true,
+                'sudah_diverifikasi' => true,
+                'label' => 'DISETUJUI & DISAHKAN',
+                'verifikator_nama' => null,
+                'verifikator_nip' => null,
+                'verifikator_at' => null,
+                'pengesah_nama' => $ppkNama,
+                'pengesah_nip' => $ppkNip,
+                'pengesah_at' => $terbit,
+            ];
 
         return [
             'unit' => ['id' => $unit?->id, 'nama' => $unitNama],
@@ -97,10 +117,12 @@ class AmprahDokumenService
             'periode_kode' => $periodeKode,
             'bulan_bayar' => $bulanBayar,
             'terbit' => $terbit,
-            'ppk_nama' => $amprah->psk_nama ?: $kepalaUpt['nama'],
-            'ppk_nip' => $amprah->psk_nip ?: $kepalaUpt['nip'],
+            'ppk_nama' => $ppkNama,
+            'ppk_nip' => $ppkNip,
             'ppk_jabatan' => $kepalaUpt['jabatan'],
             'kota_tanda_tangan' => PengaturanDokumenService::kotaTandaTangan(),
+            'penanggung_jawab' => PengaturanDokumenService::penanggungJawab(),
+            'approval' => $approval,
             'bendahara_nama' => $amprah->bendahara_nama ?? $amprah->pengajuanP1?->bendahara_nama,
             'bendahara_nip' => $amprah->bendahara_nip ?? $amprah->pengajuanP1?->bendahara_nip,
             'ringkasan' => [

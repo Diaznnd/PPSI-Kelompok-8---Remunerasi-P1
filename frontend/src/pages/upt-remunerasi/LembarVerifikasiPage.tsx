@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner"
 import { useAuth } from "@/context/AuthContext"
 import { Button, Card, CardContent, EmptyHint, PageHeader, StatusBadge } from "./components"
+import { ApprovalStamp } from "@/components/shared/ApprovalStamp"
 import { rupiah } from "@/lib/format"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 import { pjUnitService } from "@/services/pjUnitService"
@@ -298,7 +299,23 @@ export default function LembarVerifikasiPage() {
                   {data.titimangsa.tempat}, {data.titimangsa.tanggal}
                 </p>
                 <p className="mt-0.5">{data.pejabat.jabatan}</p>
-                <div className="h-20" />
+                <ApprovalStamp
+                  approved={Boolean(
+                    (data as any).approval
+                      ? (data as any).approval.sudah_disetujui || (data as any).approval.sudah_diverifikasi
+                      : ["disahkan", "amprah_tersedia", "disetujui", "selesai", "diverifikasi", "terverifikasi"].includes(
+                          String(data.pengajuan.status || "").toLowerCase()
+                        )
+                  )}
+                  compact
+                  label={(data as any).approval?.label || "DISETUJUI & DISAHKAN"}
+                  actor={`${data.pejabat.nama}${data.pejabat.nip && data.pejabat.nip !== "-" ? ` (${data.pejabat.nip})` : ""}`}
+                  timestamp={
+                    (data as any).approval?.pengesah_at
+                      ? `Disahkan: ${(data as any).approval.pengesah_at} WIB`
+                      : data.titimangsa.tanggal
+                  }
+                />
                 <p className="font-bold underline underline-offset-2">{data.pejabat.nama}</p>
                 <p>NIP. {data.pejabat.nip}</p>
               </div>

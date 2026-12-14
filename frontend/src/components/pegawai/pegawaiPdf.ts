@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf"
 import autoTable from "jspdf-autotable"
+import { renderApprovalStampPdf } from "@/lib/pdfStamp"
 
 function formatAngka(val: number | string | undefined | null): string {
   const num = Number(val || 0)
@@ -393,21 +394,29 @@ export async function downloadSlipP1Pdf(slip: any) {
   const ttdMaxWidth = 74
   let rightY = y
 
+  const kotaTtd = slip?.kota_tanda_tangan || "Padang"
+  const namaPenandatangan = slip?.kepala_upt?.nama || slip?.penandatangan?.nama || slip?.psk_nama || "Ketua UPT Remunerasi"
+  const nipPenandatangan = slip?.kepala_upt?.nip || slip?.penandatangan?.nip || slip?.psk_nip || ""
+  const jabatanPenandatangan = slip?.kepala_upt?.jabatan || "Ketua UPT Remunerasi"
+
   doc.setFont("helvetica", "normal")
   doc.setFontSize(8)
   doc.setTextColor(17, 24, 39)
-  doc.text(`Padang, ${tanggalSurat}`, ttdCenterX, rightY, { align: "center" })
+  doc.text(`${kotaTtd}, ${tanggalSurat}`, ttdCenterX, rightY, { align: "center" })
   rightY += 4.2
 
   doc.setFont("helvetica", "bold")
-  doc.text("Penanggung Jawab Remunerasi", ttdCenterX, rightY, { align: "center" })
-  rightY += 3.8
+  const jabLines = doc.splitTextToSize(jabatanPenandatangan, ttdMaxWidth)
+  doc.text(jabLines, ttdCenterX, rightY, { align: "center" })
+  rightY += jabLines.length * 3.8 + 2
 
-  const unitLines = doc.splitTextToSize(unitKerja, ttdMaxWidth)
-  doc.text(unitLines, ttdCenterX, rightY, { align: "center" })
-  rightY += unitLines.length * 3.8 + 14
+  rightY = await renderApprovalStampPdf(doc, ttdCenterX - 34, rightY, 68, {
+    label: "DISAHKAN UPT REMUNERASI",
+    actor: namaPenandatangan,
+    timestamp: `${tanggalSurat}`,
+  })
+  rightY += 5
 
-  const namaPenandatangan = "Dekan / Pimpinan Unit"
   doc.setFont("helvetica", "bold")
   doc.setFontSize(8)
   doc.setTextColor(17, 24, 39)
@@ -417,6 +426,12 @@ export async function downloadSlipP1Pdf(slip: any) {
   doc.setLineWidth(0.25)
   doc.line(ttdCenterX - underlineW / 2, rightY + 0.8, ttdCenterX + underlineW / 2, rightY + 0.8)
   rightY += 4.2
+  if (nipPenandatangan) {
+    doc.setFont("helvetica", "normal")
+    doc.setFontSize(7.2)
+    doc.text(`NIP. ${nipPenandatangan}`, ttdCenterX, rightY, { align: "center" })
+    rightY += 3.8
+  }
 
   doc.setFont("helvetica", "normal")
   doc.setFontSize(7)
@@ -584,4 +599,209 @@ export async function downloadAbsensiPegawaiPdf(slip: any) {
   const nipClean = String(pegawai.NIP || slip?.IDSlip || "pegawai").replace(/[^a-zA-Z0-9_-]/g, "_")
   const periodeClean = periode.replace(/\s+/g, "-")
   doc.save(`Laporan-Absensi-${nipClean}-${periodeClean}.pdf`)
+}
+
+export async function downloadSlipPerbaikanPdf(item: any) {
+  const doc = new jsPDF({ unit: "mm", format: "a4" })
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const unitKerja = String(item?.unit_nama || "Universitas Andalas")
+  const nomorSlipPerbaikan = String(item?.nomor_slip_perbaikan || item?.nomor_pengaduan || "-")
+  const tanggalSurat = item?.diverifikasi_verifikator_at
+    ? new Date(item.diverifikasi_verifikator_at).toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      })
+    : new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })
+
+  let y = await renderKopSurat(doc, unitKerja)
+
+  doc.setFont("helvetica", "bold")
+  doc.setFontSize(11)
+  doc.setTextColor(15, 23, 42)
+  doc.text("SLIP PERBAIKAN REMUNERASI P1 (KOREKSI GRADE)", pageWidth / 2, y, { align: "center" })
+  y += 4.8
+
+  doc.setFont("helvetica", "normal")
+  doc.setFontSize(8.5)
+  doc.setTextColor(71, 85, 105)
+  doc.text(`Nomor: ${nomorSlipPerbaikan}  •  Periode: ${item?.periode_label || item?.periode || "-"}`, pageWidth / 2, y, {
+    align: "center",
+  })
+  y += 6
+
+  y = renderSectionHeader(doc, y, "1. IDENTITAS PEGAWAI & DATA PENGADUAN")
+
+  autoTable(doc, {
+    startY: y,
+    margin: { left: 14, right: 14 },
+    theme: "grid",
+    styles: {
+      fontSize: 7.8,
+      cellPadding: 2,
+      textColor: [15, 23, 42],
+      lineColor: [203, 213, 225],
+      lineWidth: 0.2,
+    },
+    columnStyles: {
+      0: { cellWidth: 42, fontStyle: "bold", fillColor: [248, 250, 252] },
+      1: { cellWidth: 49 },
+      2: { cellWidth: 42, fontStyle: "bold", fillColor: [248, 250, 252] },
+      3: { cellWidth: 49 },
+    },
+    body: [
+      ["Nama Pegawai", String(item?.nama_pegawai || "-"), "Nomor Pengaduan", String(item?.nomor_pengaduan || "-")],
+      ["NIP", String(item?.NIP || "-"), "Slip P1 Awal", String(item?.nomor_slip_awal || "-")],
+      ["Unit Kerja", unitKerja, "Nomor SK / TMT", `${item?.nomor_sk || "-"} / ${item?.tanggal_berlaku || "-"}`],
+      [
+        "Jabatan & Grade Awal",
+        `${item?.jabatan_lama_nama || "-"} (${item?.grade_lama_kode || "-"})`,
+        "Jabatan & Grade Baru",
+        `${item?.jabatan_baru_nama || "-"} (${item?.grade_baru_kode || "-"})`,
+      ],
+    ],
+  })
+
+  y = (doc as any).lastAutoTable.finalY + 5
+  y = renderSectionHeader(doc, y, "2. PERBANDINGAN PERHITUNGAN P1 (TERBIT VS PERBAIKAN)")
+
+  autoTable(doc, {
+    startY: y,
+    margin: { left: 14, right: 14 },
+    theme: "grid",
+    styles: {
+      fontSize: 8,
+      cellPadding: 2.2,
+      textColor: [15, 23, 42],
+      lineColor: [203, 213, 225],
+      lineWidth: 0.2,
+    },
+    headStyles: {
+      fillColor: [248, 250, 252],
+      textColor: [51, 65, 85],
+      fontStyle: "bold",
+      lineColor: [203, 213, 225],
+      lineWidth: 0.2,
+    },
+    head: [
+      [
+        "Komponen Perhitungan",
+        `Perhitungan Terbit (${item?.grade_lama_kode || "Lama"})`,
+        `Perhitungan Baru (${item?.grade_baru_kode || "Baru"})`,
+      ],
+    ],
+    body: [
+      ["Nilai Jabatan", formatRupiahPdf(item?.nilai_jabatan_lama), formatRupiahPdf(item?.nilai_jabatan_baru)],
+      ["P1 Awal (Gross)", formatRupiahPdf(item?.p1_gross_lama), formatRupiahPdf(item?.p1_gross_baru)],
+      [
+        "Total Potongan (Kehadiran/Status/Hukdis)",
+        `- ${formatRupiahPdf(item?.potongan_lama)}`,
+        `- ${formatRupiahPdf(item?.potongan_baru)}`,
+      ],
+      [
+        { content: "P1 Bruto", styles: { fontStyle: "bold", fillColor: [248, 250, 252] } },
+        { content: formatRupiahPdf(item?.p1_bruto_lama), styles: { fontStyle: "bold", fillColor: [248, 250, 252] } },
+        { content: formatRupiahPdf(item?.p1_bruto_baru), styles: { fontStyle: "bold", fillColor: [248, 250, 252] } },
+      ],
+    ],
+    columnStyles: {
+      0: { cellWidth: 74 },
+      1: { cellWidth: 54, halign: "right" },
+      2: { cellWidth: 54, halign: "right" },
+    },
+  })
+
+  y = (doc as any).lastAutoTable.finalY + 5
+
+  const selisih = Number(item?.selisih_p1 ?? 0)
+  const labelSelisih =
+    selisih > 0
+      ? "SELISIH KURANG BAYAR (TAMBAHAN P1)"
+      : selisih < 0
+      ? "SELISIH LEBIH BAYAR (PENGURANGAN P1)"
+      : "SELISIH PERHITUNGAN (NIHIL)"
+  const nilaiSelisihStr = `${selisih > 0 ? "+ " : selisih < 0 ? "- " : ""}${formatRupiahPdf(Math.abs(selisih))}`
+
+  doc.setFillColor(248, 250, 252)
+  doc.setDrawColor(51, 65, 85)
+  doc.setLineWidth(0.45)
+  doc.roundedRect(14, y, pageWidth - 28, 16, 1.5, 1.5, "FD")
+
+  doc.setFont("helvetica", "bold")
+  doc.setFontSize(8.8)
+  doc.setTextColor(15, 23, 42)
+  doc.text(labelSelisih, 18, y + 6)
+  doc.setFontSize(12.5)
+  doc.text(nilaiSelisihStr, pageWidth - 18, y + 7.5, { align: "right" })
+
+  doc.setFont("helvetica", "italic")
+  doc.setFontSize(7.5)
+  doc.setTextColor(51, 65, 85)
+  doc.text(`Terbilang: # ${angkaKeTerbilang(Math.round(Math.abs(selisih)))} Rupiah #`, 18, y + 12)
+
+  y += 21
+
+  const leftMaxWidth = 98
+  let leftY = y
+  doc.setFont("helvetica", "bold")
+  doc.setFontSize(7.5)
+  doc.setTextColor(51, 65, 85)
+  doc.text("Catatan Resmi:", 14, leftY)
+  leftY += 4
+
+  doc.setFont("helvetica", "normal")
+  doc.setFontSize(7.2)
+  doc.setTextColor(71, 85, 105)
+  const noteLines = doc.splitTextToSize(
+    `1. Slip Perbaikan ini diterbitkan resmi melalui sistem SIREMUN-P1 ${unitKerja} sebagai dasar penyesuaian selisih P1.\n2. Data jabatan dan grade pegawai telah diperbarui sesuai hasil verifikasi akhir Tim Verifikator.`,
+    leftMaxWidth
+  )
+  doc.text(noteLines, 14, leftY)
+
+  const ttdCenterX = pageWidth - 52
+  let rightY = y
+  const namaVerifikator = String(item?.diverifikasi_verifikator_oleh_nama || "Tim Verifikator UPT Remunerasi")
+  const nipVerifikator = String(item?.verifikator_nip || "")
+
+  doc.setFont("helvetica", "normal")
+  doc.setFontSize(8)
+  doc.setTextColor(17, 24, 39)
+  doc.text(`Padang, ${tanggalSurat}`, ttdCenterX, rightY, { align: "center" })
+  rightY += 4.2
+
+  doc.setFont("helvetica", "bold")
+  doc.text("Tim Verifikator UPT Remunerasi", ttdCenterX, rightY, { align: "center" })
+  rightY += 5.5
+
+  rightY = await renderApprovalStampPdf(doc, ttdCenterX - 34, rightY, 68, {
+    label: "DISETUJUI VERIFIKATOR",
+    actor: namaVerifikator,
+    timestamp: tanggalSurat,
+  })
+  rightY += 5
+
+  doc.setFont("helvetica", "bold")
+  doc.setFontSize(8)
+  doc.setTextColor(17, 24, 39)
+  doc.text(namaVerifikator, ttdCenterX, rightY, { align: "center" })
+  const uw = doc.getTextWidth(namaVerifikator)
+  doc.setDrawColor(17, 24, 39)
+  doc.setLineWidth(0.25)
+  doc.line(ttdCenterX - uw / 2, rightY + 0.8, ttdCenterX + uw / 2, rightY + 0.8)
+  rightY += 4.2
+  if (nipVerifikator) {
+    doc.setFont("helvetica", "normal")
+    doc.setFontSize(7.5)
+    doc.text(`NIP. ${nipVerifikator}`, ttdCenterX, rightY, { align: "center" })
+  }
+
+  const pageHeight = doc.internal.pageSize.getHeight()
+  doc.setDrawColor(226, 232, 240)
+  doc.line(14, pageHeight - 14, pageWidth - 14, pageHeight - 14)
+  doc.setFont("helvetica", "normal")
+  doc.setFontSize(7)
+  doc.setTextColor(100, 116, 139)
+  doc.text(`SIREMUN-P1 Universitas Andalas • Kode Verifikasi: ${buatKodeVerifikasi(`${nomorSlipPerbaikan}-${item?.NIP || ""}`)}`, 14, pageHeight - 9.5)
+
+  doc.save(`Slip-Perbaikan-P1-${String(item?.NIP || "pegawai")}-${String(item?.periode || "")}.pdf`)
 }

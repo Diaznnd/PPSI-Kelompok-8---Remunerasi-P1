@@ -550,8 +550,8 @@ export const dokumenConfigInitial: PenandatanganConfig = {
     berlakuMulai: "2025-01-01",
   },
   penanggungJawab: {
-    nama: "Dr. Henny Rahmi, S.E., M.M.",
-    nip: "197305141999032020",
+    nama: "Dr. Hefrizal Handra, M.Soc.Sc",
+    nip: "196510201993021001",
     jabatan: "Wakil Rektor II (Bidang Keuangan & Umum)",
     pangkatGolongan: "Pembina Utama Madya / IV.d",
     nomorSk: "SK/R/012/2024",

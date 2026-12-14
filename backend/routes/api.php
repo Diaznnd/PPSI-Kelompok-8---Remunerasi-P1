@@ -15,6 +15,7 @@ use App\Http\Controllers\Kepegawaian\PresensiController as KepegawaianPresensiCo
 use App\Http\Controllers\Kepegawaian\StatusPegawaiController as KepegawaianStatusPegawaiController;
 use App\Http\Controllers\Kepegawaian\UsulanJabatanController as KepegawaianUsulanJabatanController;
 use App\Http\Controllers\NotifikasiController;
+use App\Http\Controllers\PengaduanGradeController;
 use App\Http\Controllers\Pegawai\PengaduanController as PegawaiPengaduanController;
 use App\Http\Controllers\Pegawai\PengajuanGradeController as PegawaiPengajuanGradeController;
 use App\Http\Controllers\Pegawai\ProfilController as PegawaiProfilController;
@@ -55,6 +56,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/check-ability/{ability}', [AuthController::class, 'checkAbility']);
     Route::put('/update-password', [AuthController::class, 'updatePassword']);
+    Route::get('/profil-saya', [PegawaiProfilController::class, 'dataBank']);
+    Route::put('/profil-saya', [PegawaiProfilController::class, 'updateDataBank']);
 
     Route::get('/notifikasi', [NotifikasiController::class, 'index']);
     Route::get('/notifikasi/ringkas', [NotifikasiController::class, 'ringkas']);
@@ -71,6 +74,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::prefix('pegawai')->middleware('peran:pegawai')->group(function () {
         Route::get('/profil', [PegawaiProfilController::class, 'show']);
+        Route::put('/profil', [PegawaiProfilController::class, 'updateDataBank']);
         Route::get('/beranda', [PegawaiProfilController::class, 'beranda']);
         Route::get('/presensi', [PegawaiProfilController::class, 'presensi']);
 
@@ -90,6 +94,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/kenaikan-grade', [PegawaiPengajuanGradeController::class, 'store']);
         Route::post('/kenaikan-grade/{id}/batal', [PegawaiPengajuanGradeController::class, 'batal'])->whereNumber('id');
         Route::get('/kenaikan-grade/{id}/dokumen/{dokumenId}', [PegawaiPengajuanGradeController::class, 'dokumen'])->whereNumber(['id', 'dokumenId']);
+
+        Route::get('/pengaduan-grade', [PengaduanGradeController::class, 'index']);
+        Route::post('/pengaduan-grade', [PengaduanGradeController::class, 'storePegawai']);
+        Route::get('/pengaduan-grade/{id}', [PengaduanGradeController::class, 'show'])->whereNumber('id');
+        Route::get('/pengaduan-grade/{id}/lampiran', [PengaduanGradeController::class, 'lampiran'])->whereNumber('id');
     });
 
     Route::prefix('kepegawaian')->middleware('peran:kepegawaian')->group(function () {
@@ -118,6 +127,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/hukuman/{id}/sk', [KepegawaianHukumanDisiplinController::class, 'sk']);
 
         Route::get('/presensi', [KepegawaianPresensiController::class, 'index']);
+        Route::get('/presensi/arsip', [KepegawaianPresensiController::class, 'arsip']);
         Route::post('/presensi/preview', [KepegawaianPresensiController::class, 'previewImport']);
         Route::post('/presensi/import', [KepegawaianPresensiController::class, 'import']);
         Route::post('/presensi/ajukan-approval', [KepegawaianPresensiController::class, 'ajukanApproval']);
@@ -164,6 +174,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/pengaduan/{id}/lampiran', [KepegawaianPengaduanController::class, 'downloadLampiran']);
         Route::post('/pengaduan/{id}/tanggapi', [KepegawaianPengaduanController::class, 'tanggapi']);
         Route::post('/pengaduan/{id}/tanggapan', [KepegawaianPengaduanController::class, 'tanggapi']);
+
+        Route::get('/pengaduan-grade', [PengaduanGradeController::class, 'index']);
+        Route::get('/pengaduan-grade/{id}', [PengaduanGradeController::class, 'show'])->whereNumber('id');
+        Route::get('/pengaduan-grade/{id}/lampiran', [PengaduanGradeController::class, 'lampiran'])->whereNumber('id');
+        Route::post('/pengaduan-grade/{id}/verifikasi', [PengaduanGradeController::class, 'verifikasiKepegawaian'])->whereNumber('id');
+        Route::post('/pengaduan-grade/{id}/tolak', [PengaduanGradeController::class, 'tolakKepegawaian'])->whereNumber('id');
     });
 
     Route::prefix('pj-unit')->middleware('peran:penanggung_jawab')->group(function () {
@@ -201,6 +217,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/hukuman-disiplin/{id}/setujui', [PjHukumanDisiplinController::class, 'setujui']);
         Route::post('/hukuman-disiplin/{id}/tolak', [PjHukumanDisiplinController::class, 'tolak']);
 
+        Route::get('/pengaduan-grade', [PengaduanGradeController::class, 'index']);
+        Route::get('/pengaduan-grade/{id}', [PengaduanGradeController::class, 'show'])->whereNumber('id');
+        Route::get('/pengaduan-grade/{id}/lampiran', [PengaduanGradeController::class, 'lampiran'])->whereNumber('id');
+
         Route::match(['post', 'put', 'patch', 'delete'], '/pegawai/{any?}', [PjUnitController::class, 'rejectWriteAction'])->where('any', '.*');
         Route::match(['post', 'put', 'patch', 'delete'], '/status/{any?}', [PjUnitController::class, 'rejectWriteAction'])->where('any', '.*');
         Route::match(['post', 'put', 'patch', 'delete'], '/rekapitulasi/{any?}', [PjUnitController::class, 'rejectWriteAction'])->where('any', '.*');
@@ -221,6 +241,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/amprah/{id}', [BendaharaAmprahController::class, 'show']);
         Route::get('/amprah/{id}/excel', [BendaharaAmprahController::class, 'excel']);
         Route::get('/rekapitulasi', [BendaharaRekapitulasiController::class, 'index']);
+
+        Route::get('/pengaduan-grade', [PengaduanGradeController::class, 'index']);
+        Route::get('/pengaduan-grade/{id}', [PengaduanGradeController::class, 'show'])->whereNumber('id');
+        Route::get('/pengaduan-grade/{id}/lampiran', [PengaduanGradeController::class, 'lampiran'])->whereNumber('id');
+        Route::get('/pengaduan-grade/{id}/simulasi', [PengaduanGradeController::class, 'simulasiBendahara'])->whereNumber('id');
+        Route::post('/pengaduan-grade/{id}/hitung', [PengaduanGradeController::class, 'hitungDanTeruskanBendahara'])->whereNumber('id');
     });
 
     Route::prefix('verifikator')->middleware('peran:verifikator')->group(function () {
@@ -247,6 +273,12 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/audit', [VerifikatorAuditLogController::class, 'index']);
         Route::get('/audit-log', [VerifikatorAuditLogController::class, 'index']);
+
+        Route::get('/pengaduan-grade', [PengaduanGradeController::class, 'index']);
+        Route::get('/pengaduan-grade/{id}', [PengaduanGradeController::class, 'show'])->whereNumber('id');
+        Route::get('/pengaduan-grade/{id}/lampiran', [PengaduanGradeController::class, 'lampiran'])->whereNumber('id');
+        Route::post('/pengaduan-grade/{id}/verifikasi', [PengaduanGradeController::class, 'verifikasiVerifikator'])->whereNumber('id');
+        Route::post('/pengaduan-grade/{id}/kembalikan', [PengaduanGradeController::class, 'kembalikanVerifikator'])->whereNumber('id');
     });
 
     Route::prefix('upt-remunerasi')->middleware('peran:upt_remunerasi')->group(function () {
@@ -296,6 +328,7 @@ Route::get('/pengesahan', [UptPengesahanP1Controller::class, 'index']);
         Route::get('/monitoring/alerts', [UptMonitoringController::class, 'alerts']);
 
         Route::get('/laporan/rekapitulasi', [UptLaporanController::class, 'rekapitulasiUniversitas']);
+        Route::get('/laporan/rekapitulasi/excel', [UptLaporanController::class, 'eksporRekapitulasiExcel']);
         Route::get('/laporan/distribusi-grade', [UptLaporanController::class, 'distribusiGrade']);
         Route::get('/laporan/tren', [UptLaporanController::class, 'trenRemunerasi']);
         Route::get('/laporan/keterlambatan', [UptLaporanController::class, 'laporanKeterlambatan']);
@@ -324,6 +357,10 @@ Route::get('/pengesahan', [UptPengesahanP1Controller::class, 'index']);
         Route::get('/konfigurasi/dokumen', [UptKonfigurasiController::class, 'dokumen']);
         Route::put('/konfigurasi/dokumen', [UptKonfigurasiController::class, 'updateDokumen']);
         Route::get('/konfigurasi/dokumen/template/{kode}', [UptKonfigurasiController::class, 'unduhTemplate']);
+
+        Route::get('/pengaduan-grade', [PengaduanGradeController::class, 'index']);
+        Route::get('/pengaduan-grade/{id}', [PengaduanGradeController::class, 'show'])->whereNumber('id');
+        Route::get('/pengaduan-grade/{id}/lampiran', [PengaduanGradeController::class, 'lampiran'])->whereNumber('id');
     });
 
     Route::prefix('pengajuan')->group(function () {

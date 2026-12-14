@@ -2,6 +2,7 @@ import { useRef } from "react"
 import { Printer } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { ApprovalStamp } from "@/components/shared/ApprovalStamp"
 
 export interface LembarVerifikasiData {
   kop?: {
@@ -28,6 +29,18 @@ export interface LembarVerifikasiData {
   titimangsa?: {
     tempat?: string
     tanggal?: string
+  }
+  approval?: {
+    status?: string
+    sudah_disetujui?: boolean
+    sudah_diverifikasi?: boolean
+    label?: string
+    verifikator_nama?: string | null
+    verifikator_nip?: string | null
+    verifikator_at?: string | null
+    pengesah_nama?: string | null
+    pengesah_nip?: string | null
+    pengesah_at?: string | null
   }
 }
 
@@ -155,9 +168,12 @@ export function LembarVerifikasiModal({ open, onOpenChange, data }: Props) {
             <div className="w-80 text-left space-y-1.5">
               <p className="mb-2">{tempat}, {tanggal}</p>
               <p className="font-bold">{jabatanPejabat},</p>
-              <div className="h-28 flex items-center justify-center text-gray-300 italic text-sm my-3">
-                [Tanda Tangan & Cap Digital]
-              </div>
+              <ApprovalStamp
+                approved={Boolean(data.approval && (data.approval.sudah_disetujui || data.approval.sudah_diverifikasi))}
+                label={data.approval?.label || "MENUNGGU PENGESAHAN"}
+                actor={`${namaPejabat}${nipPejabat && nipPejabat !== "-" ? ` (${nipPejabat})` : ""}`}
+                timestamp={data.approval?.pengesah_at ? `Disahkan: ${data.approval.pengesah_at} WIB` : tanggal}
+              />
               <p className="font-bold underline decoration-2 underline-offset-2 mt-3">{namaPejabat}</p>
               <p className="font-sans text-sm text-gray-700 dark:text-slate-200">NIP. {nipPejabat}</p>
             </div>

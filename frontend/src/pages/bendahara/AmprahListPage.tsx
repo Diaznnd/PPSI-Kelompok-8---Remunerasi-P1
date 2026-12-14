@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { Calendar, Download, Eye, FileSpreadsheet, FileText, Loader2, Printer } from "lucide-react"
+import { Calendar, Download, Eye, FileText, Loader2, Printer } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/context/AuthContext"
 import { Badge } from "@/components/ui/badge"
@@ -57,11 +57,6 @@ export default function AmprahListPage() {
     return daftar.filter((d) => d.periode === periodeFilter)
   }, [daftar, periodeFilter])
 
-  const firstAvailable = useMemo(
-    () => filteredDaftar.find((d) => d.tersedia) ?? null,
-    [filteredDaftar]
-  )
-
   const handleUnduhAmprahPdf = async (amprahItem: Amprah) => {
     try {
       setDownloadingId(amprahItem.id)
@@ -86,45 +81,12 @@ export default function AmprahListPage() {
       setPrintAmprah(detail)
       setTimeout(() => {
         window.print()
-      }, 150)
+      }, 300)
     } catch {
       toast.error("Gagal menyiapkan dokumen cetak amprah.")
     } finally {
       setPrintingId(null)
     }
-  }
-
-  const exportDaftarExcel = () => {
-    if (filteredDaftar.length === 0) {
-      toast.error("Tidak ada data amprah untuk diekspor.")
-      return
-    }
-    const headers = ["Periode", "Nomor Amprah", "Kelompok", "Jumlah Pegawai", "Total Bruto (Rp)", "Tanggal Terbit", "Status"]
-    const csvRows = [
-      headers,
-      ...filteredDaftar.map((a) => [
-        a.periode,
-        a.nomor,
-        a.kelompok,
-        a.tersedia ? String(a.jumlah) : "0",
-        a.tersedia ? String(a.bruto ?? 0) : "0",
-        a.terbit,
-        a.tersedia ? "Amprah Tersedia" : "Belum Tersedia",
-      ]),
-    ]
-    const csvContent =
-      "\uFEFF" +
-      csvRows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n")
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = `Daftar_Amprah_P1_${periodeFilter === "semua" ? "Semua_Periode" : periodeFilter.replace(/\s+/g, "_")}.csv`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
-    toast.success("Daftar Amprah berhasil diekspor ke Excel (CSV).")
   }
 
   return (
@@ -164,45 +126,6 @@ export default function AmprahListPage() {
                       ))}
                     </SelectContent>
                   </Select>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!firstAvailable || printingId !== null}
-                    onClick={() => firstAvailable && handleCetakAmprah(firstAvailable)}
-                    className="h-9 gap-1.5 text-xs"
-                  >
-                    {printingId ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <Printer className="size-3.5 text-slate-600 dark:text-slate-300" />
-                    )}
-                    Cetak
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={exportDaftarExcel}
-                    className="h-9 gap-1.5 text-xs"
-                  >
-                    <FileSpreadsheet className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                    Ekspor Excel
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={!firstAvailable || downloadingId !== null}
-                    onClick={() => firstAvailable && handleUnduhAmprahPdf(firstAvailable)}
-                    className="h-9 gap-1.5 bg-emerald-700 text-xs text-white hover:bg-emerald-800"
-                  >
-                    {downloadingId ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <Download className="size-3.5" />
-                    )}
-                    Unduh Amprah
-                  </Button>
                 </div>
               </Panel>
 

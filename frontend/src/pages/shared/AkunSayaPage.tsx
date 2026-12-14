@@ -1,9 +1,10 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { isAxiosError } from "axios"
 import {
   Building,
   CheckCircle2,
   Clock,
+  CreditCard,
   KeyRound,
   Loader2,
   Mail,
@@ -55,6 +56,44 @@ export default function AkunSayaPage() {
   const [confirmPass, setConfirmPass] = useState("")
   const [errors, setErrors] = useState<PasswordErrors>({})
   const [saving, setSaving] = useState(false)
+  const [terhubungPegawai, setTerhubungPegawai] = useState(false)
+  const [npwp, setNpwp] = useState("")
+  const [noRekening, setNoRekening] = useState("")
+  const [loadingBank, setLoadingBank] = useState(false)
+  const [savingBank, setSavingBank] = useState(false)
+
+  useEffect(() => {
+    if (!user?.NIP) return
+    setLoadingBank(true)
+    api
+      .get("/profil-saya")
+      .then((res) => {
+        setTerhubungPegawai(Boolean(res.data?.terhubung_pegawai))
+        setNpwp(res.data?.npwp ?? "")
+        setNoRekening(res.data?.no_rekening ?? "")
+      })
+      .catch(() => {})
+      .finally(() => setLoadingBank(false))
+  }, [user?.NIP])
+
+  const handleSimpanDataBank = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSavingBank(true)
+    try {
+      const res = await api.put("/profil-saya", {
+        npwp: npwp.trim(),
+        no_rekening: noRekening.trim(),
+      })
+      setNpwp(res.data?.npwp ?? "")
+      setNoRekening(res.data?.no_rekening ?? "")
+      toast.success(res.data?.message || "Data NPWP dan nomor rekening berhasil diperbarui.")
+    } catch (error) {
+      const data = isAxiosError(error) ? error.response?.data : undefined
+      toast.error(data?.message || "Gagal menyimpan data NPWP dan nomor rekening.")
+    } finally {
+      setSavingBank(false)
+    }
+  }
 
   const hasMinLength = newPass.length >= 8
   const hasUppercase = /[A-Z]/.test(newPass)
@@ -245,6 +284,57 @@ export default function AkunSayaPage() {
           </CardContent>
         </Card>
       </div>
+
+      {terhubungPegawai && (
+        <Card className="rounded-xl">
+          <CardContent className="space-y-4 p-6">
+            <div className="flex items-center gap-2 border-b pb-3">
+              <CreditCard className="size-5 text-primary" />
+              <div>
+                <h2 className="text-base font-bold text-foreground">Data NPWP &amp; Rekening Pencairan</h2>
+                <p className="text-xs text-muted-foreground">
+                  Opsional. Jika diisi (oleh Anda atau Kepegawaian), data akan tampil pada dokumen Amprah dan Slip P1.
+                </p>
+              </div>
+            </div>
+
+            {loadingBank ? (
+              <div className="flex items-center gap-2 py-4 text-xs text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" /> Memuat data pajak &amp; rekening...
+              </div>
+            ) : (
+              <form onSubmit={handleSimpanDataBank} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="profil-npwp" className="text-xs">NPWP (Opsional)</Label>
+                  <Input
+                    id="profil-npwp"
+                    value={npwp}
+                    onChange={(e) => setNpwp(e.target.value)}
+                    placeholder="Contoh: 09.876.543.2-201.000"
+                    disabled={savingBank}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="profil-rekening" className="text-xs">Nomor Rekening (Opsional)</Label>
+                  <Input
+                    id="profil-rekening"
+                    value={noRekening}
+                    onChange={(e) => setNoRekening(e.target.value)}
+                    placeholder="Contoh: BNI 1234567890"
+                    disabled={savingBank}
+                  />
+                </div>
+                <div className="sm:col-span-2 flex justify-end">
+                  <Button type="submit" disabled={savingBank}>
+                    {savingBank && <Loader2 className="mr-2 size-4 animate-spin" />}
+                    {savingBank ? "Menyimpan..." : "Simpan NPWP & Rekening"}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card className="rounded-xl">
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5 text-sm">

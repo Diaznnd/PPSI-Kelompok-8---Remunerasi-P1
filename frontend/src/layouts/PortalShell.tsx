@@ -4,9 +4,7 @@ import {
   ArrowRightLeft,
   Bell,
   ChevronDown,
-  GraduationCap,
   LogOut,
-  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   User,
@@ -71,14 +69,15 @@ export default function PortalShell({
     return acc
   }, [])
 
-  function renderNav(onClick?: () => void) {
+  function renderNav(onClick?: () => void, isMobile = false) {
+    const isCollapsed = isMobile ? false : collapsed
     return (
       <>
         {kelompok.map((g, i) => (
           <div key={g.judul}>
             {i > 0 && <div className="my-2 border-t border-border/50" />}
             <div className="space-y-0.5">
-              {!collapsed && (
+              {!isCollapsed && (
                 <p className="mb-1 px-3 pt-1 text-[10px] font-semibold tracking-widest text-muted-foreground/60 uppercase select-none">
                   {g.judul}
                 </p>
@@ -88,11 +87,11 @@ export default function PortalShell({
                   key={to}
                   to={to}
                   onClick={onClick}
-                  title={collapsed ? label : undefined}
+                  title={isCollapsed ? label : undefined}
                   className={({ isActive }) =>
                     cn(
                       "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                      collapsed && "justify-center",
+                      isCollapsed && "justify-center",
                       isActive
                         ? "bg-primary/10 font-medium text-primary before:absolute before:-left-3 before:bottom-1 before:top-1 before:w-0.5 before:bg-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -100,7 +99,7 @@ export default function PortalShell({
                   }
                 >
                   <Icon className="size-4 shrink-0" />
-                  {!collapsed && label}
+                  {!isCollapsed && label}
                 </NavLink>
               ))}
             </div>
@@ -111,7 +110,7 @@ export default function PortalShell({
           <div>
             <div className="my-2 border-t border-border/50" />
             <div className="space-y-0.5">
-              {!collapsed && (
+              {!isCollapsed && (
                 <p className="mb-1 px-3 pt-1 text-[10px] font-semibold tracking-widest text-muted-foreground/60 uppercase select-none">
                   {secondaryNav.title}
                 </p>
@@ -121,11 +120,11 @@ export default function PortalShell({
                   key={to}
                   to={to}
                   onClick={onClick}
-                  title={collapsed ? label : undefined}
+                  title={isCollapsed ? label : undefined}
                   className={({ isActive }) =>
                     cn(
                       "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                      collapsed && "justify-center",
+                      isCollapsed && "justify-center",
                       isActive
                         ? "bg-primary/10 font-medium text-primary before:absolute before:-left-3 before:bottom-1 before:top-1 before:w-0.5 before:bg-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -133,7 +132,7 @@ export default function PortalShell({
                   }
                 >
                   <Icon className="size-4 shrink-0" />
-                  {!collapsed && label}
+                  {!isCollapsed && label}
                 </NavLink>
               ))}
             </div>
@@ -212,34 +211,56 @@ export default function PortalShell({
           <div className="flex min-w-0 items-center gap-2.5">
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild>
-                <Button variant="outline" size="icon" className="shrink-0 lg:hidden" aria-label="Buka menu navigasi">
-                  <Menu className="size-4" />
-                </Button>
+                <button
+                  type="button"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-background p-1 shadow-xs transition-colors hover:bg-muted lg:hidden"
+                  aria-label="Buka menu navigasi"
+                  title="Buka menu navigasi"
+                >
+                  <img
+                    src="/LOGO UNAND.svg"
+                    alt="Logo Universitas Andalas"
+                    className="h-full w-full object-contain"
+                  />
+                </button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-[85vw] max-w-72 p-0">
-                <SheetHeader className="border-b px-5 py-5 text-left">
+              <SheetContent side="left" className="flex w-[85vw] max-w-72 flex-col p-0">
+                <SheetHeader className="shrink-0 border-b px-5 py-4 text-left">
                   <SheetTitle className="flex items-center gap-3">
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                      <GraduationCap className="size-5" />
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl shadow-sm">
+                      <img
+                        src="/LOGO UNAND.svg"
+                        alt="Logo Universitas Andalas"
+                        className="h-full w-full object-contain"
+                      />
                     </span>
-                    <span>
-                      <span className="block text-sm font-bold">SIREMUN-P1</span>
-                      <span className="block text-[11px] font-normal text-muted-foreground">Universitas Andalas</span>
+                    <span className="min-w-0 leading-tight">
+                      <span className="block truncate text-[15px] font-bold tracking-tight">SIREMUN-P1</span>
+                      <span className="mt-0.5 block truncate text-[11px] font-normal text-muted-foreground">Universitas Andalas</span>
                     </span>
                   </SheetTitle>
                 </SheetHeader>
-                <nav className="min-h-0 flex-1 space-y-6 overflow-y-auto px-3 py-5">
-                  {renderNav(() => setMobileMenuOpen(false))}
-                  <div className="border-t pt-4">
-                    <button
-                      onClick={() => { setMobileMenuOpen(false); setKonfirmasi(true) }}
-                      className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-destructive hover:bg-destructive/10"
-                    >
-                      <LogOut className="size-4" />
-                      Keluar
-                    </button>
+                <nav className="min-h-0 flex-1 space-y-0 overflow-y-auto px-3 py-4">
+                  {renderNav(() => setMobileMenuOpen(false), true)}
+                  <div>
+                    <div className="my-2 border-t border-border/50" />
+                    <div className="space-y-0.5">
+                      <p className="mb-1 px-3 pt-1 text-[10px] font-semibold tracking-widest text-muted-foreground/60 uppercase select-none">AKUN</p>
+                      <button
+                        onClick={() => { setMobileMenuOpen(false); setKonfirmasi(true) }}
+                        className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-destructive transition-colors hover:bg-destructive/10"
+                      >
+                        <LogOut className="size-4 shrink-0" />
+                        Keluar
+                      </button>
+                    </div>
                   </div>
                 </nav>
+                <div className="m-3 shrink-0 rounded-lg bg-primary/5 p-3">
+                  <p className="text-[11px] text-muted-foreground">Periode diolah (bulan absensi)</p>
+                  <p className="text-sm font-bold">{getPeriodeSekarang().label}</p>
+                  <p className="text-[11px] text-muted-foreground">Pencairan {labelPencairan(getPeriodeSekarang().kode)}</p>
+                </div>
               </SheetContent>
             </Sheet>
 

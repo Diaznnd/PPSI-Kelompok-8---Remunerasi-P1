@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
+  ShieldAlert,
   ShieldCheck,
 } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -142,10 +143,18 @@ export default function SlipDetailPage() {
           title={`Slip P1 — ${slip.Periode}`}
           desc={`Dokumen rincian remunerasi dan laporan kehadiran resmi periode ${slip.Periode}.`}
           action={
-            <Button onClick={unduhSlipPdf} disabled={downloading} className="bg-emerald-700 text-white hover:bg-emerald-800 shadow-xs">
-              <Download className="mr-1.5 size-4" />
-              {downloading ? "Menyiapkan..." : "Export Slip P1 Resmi (PDF)"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="outline">
+                <Link to={`/pegawai/pengaduan-grade?slip_id=${encodeURIComponent(String(slip.IDSlip || id || ""))}&lock=1`}>
+                  <ShieldAlert className="mr-1.5 size-4 text-amber-600 dark:text-amber-400" />
+                  Ajukan Pengaduan Grade
+                </Link>
+              </Button>
+              <Button onClick={unduhSlipPdf} disabled={downloading} className="bg-emerald-700 text-white hover:bg-emerald-800 shadow-xs">
+                <Download className="mr-1.5 size-4" />
+                {downloading ? "Menyiapkan..." : "Export Slip P1 Resmi (PDF)"}
+              </Button>
+            </div>
           }
         />
       </div>
