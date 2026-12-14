@@ -126,6 +126,7 @@ export const uptRemunerasiService = {
   async storeAkun(payload: {
     username: string
     NIP?: string
+    email?: string
     password?: string
     peran: string
     unit_id?: number | null

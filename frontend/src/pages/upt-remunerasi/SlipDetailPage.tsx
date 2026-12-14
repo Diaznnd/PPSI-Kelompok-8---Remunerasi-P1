@@ -2,7 +2,6 @@ import { useState, useEffect } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import {
   ArrowLeft,
-  Printer,
   Download,
   Eye,
   Users,
@@ -16,11 +15,11 @@ import {
   WarningBanner,
   Button,
   DataTable,
-  PrintPreview,
   RupiahText,
   type ColumnDef,
 } from "./components"
 import { rupiah } from "@/lib/format"
+import { downloadSlipP1Pdf } from "@/components/pegawai/pegawaiPdf"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
 import { uptRemunerasiService } from "@/services/uptRemunerasiService"
@@ -28,18 +27,24 @@ import { uptRemunerasiService } from "@/services/uptRemunerasiService"
 type SlipPegawaiStatus = "terbit" | "belum_terbit" | "gagal"
 
 type SlipPegawaiRow = {
+  id?: number
   nip: string
   nama: string
+  pangkat?: string
+  npwp?: string
   grade: number | null
+  kodeGrade?: string
   jabatan?: string
   statusKepegawaian?: string
   pengaliStatus?: number
+  persenP1?: number
   p1Gross: number
   p1SetelahPotongan?: number
   statusSlip: SlipPegawaiStatus
-  rekeningMasked: string
   nilaiJabatan: number
   remunerasiPerJabatan: number
+  totalPersenPotongan?: number
+  totalPotonganRp?: number
   rincianKehadiran?: any[]
   rincianHukdis?: string
   potonganHukdis?: number
@@ -55,7 +60,7 @@ export default function SlipDetailPage() {
   const [rows, setRows] = useState<SlipPegawaiRow[]>([])
   const [selectedSlip, setSelectedSlip] = useState<SlipPegawaiRow | null>(null)
   const [isSlipModalOpen, setIsSlipModalOpen] = useState(false)
-  const [isPrintOpen, setIsPrintOpen] = useState(false)
+  const [downloadingPdf, setDownloadingPdf] = useState(false)
 
   useEffect(() => {
     if (decodedId) {
@@ -75,20 +80,26 @@ export default function SlipDetailPage() {
         setPengajuan(found)
         
         const mappedRows: SlipPegawaiRow[] = (found.pegawai_list || []).map((p: any) => ({
+          id: p.id,
           nip: p.NIP || p.nip,
           nama: p.nama,
+          pangkat: p.pangkat || "-",
+          npwp: p.npwp || "-",
           grade: p.grade ?? null,
-          jabatan: p.jabatan || '',
-          statusKepegawaian: p.status_kepegawaian || 'Aktif',
+          kodeGrade: p.kode_grade || (p.grade ? `Grade ${p.grade}` : "-"),
+          jabatan: p.jabatan || "-",
+          statusKepegawaian: p.status_kepegawaian || "PNS",
           pengaliStatus: p.pengali_status || 100,
+          persenP1: p.persen_p1 || 40,
           p1Gross: p.p1_bruto || 0,
-          p1SetelahPotongan: p.p1_setelah_potongan || p.p1_bruto || 0,
+          p1SetelahPotongan: p.p1_setelah_potongan ?? p.p1_bruto ?? 0,
           statusSlip: p.slip_terbit ? "terbit" : p.slip_gagal ? "gagal" : "belum_terbit",
-          rekeningMasked: p.rekening_masked || "Bank Nagari •••• ****",
           nilaiJabatan: p.nilai_jabatan || 0,
-          remunerasiPerJabatan: p.remun_per_jabatan || 0,
-          rincianKehadiran: p.rincian_kehadiran || [],
-          rincianHukdis: p.rincian_hukdis || 'Tidak ada hukuman disiplin',
+          remunerasiPerJabatan: p.remun_per_jabatan || p.nilai_jabatan || 0,
+          totalPersenPotongan: p.total_persen_potongan || 0,
+          totalPotonganRp: p.total_potongan_rp || 0,
+          rincianKehadiran: Array.isArray(p.rincian_kehadiran) ? p.rincian_kehadiran : [],
+          rincianHukdis: p.rincian_hukdis || "Tidak ada hukuman disiplin",
           potonganHukdis: p.potongan_hukdis || 0,
         }))
         
@@ -211,20 +222,20 @@ export default function SlipDetailPage() {
       <div className="rounded-lg border p-3 space-y-1.5">
         <p className="font-semibold text-foreground border-b pb-1">Dasar Perhitungan</p>
         <div className="flex justify-between">
-          <span className="text-muted-foreground">Remunerasi per Grade Jabatan (PIR × {selectedSlip.nilaiJabatan})</span>
+          <span className="text-muted-foreground">Remunerasi per Grade Jabatan ({selectedSlip.kodeGrade || "-"})</span>
           <span className="font-medium">{rupiah(selectedSlip.remunerasiPerJabatan)}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-muted-foreground">Komponen P1 (40%)</span>
-          <span className="font-medium">{rupiah(selectedSlip.p1Gross)}</span>
+          <span className="text-muted-foreground">Porsi Komponen P1 ({selectedSlip.persenP1 || 40}%)</span>
+          <span className="font-medium">{rupiah(Math.round((selectedSlip.remunerasiPerJabatan * (selectedSlip.persenP1 || 40)) / 100))}</span>
         </div>
         <div className="flex justify-between">
-          <span className="text-muted-foreground">Pengali Status ({selectedSlip.statusKepegawaian || 'N/A'})</span>
+          <span className="text-muted-foreground">Pengali Status ({selectedSlip.statusKepegawaian || "PNS"})</span>
           <span className="font-medium">{selectedSlip.pengaliStatus || 100}%</span>
         </div>
         <div className="flex justify-between font-semibold border-t pt-1">
-          <span>Remunerasi P1</span>
-          <span>{rupiah(Math.round((selectedSlip.p1Gross * (selectedSlip.pengaliStatus || 100)) / 100))}</span>
+          <span>Remunerasi P1 Awal (Gross)</span>
+          <span>{rupiah(selectedSlip.p1Gross)}</span>
         </div>
       </div>
 
@@ -233,7 +244,7 @@ export default function SlipDetailPage() {
         {selectedSlip.rincianKehadiran && selectedSlip.rincianKehadiran.length > 0 ? (
           selectedSlip.rincianKehadiran.map((rk: any, i: number) => (
             <div key={i} className="flex justify-between text-rose-700 dark:text-rose-300">
-              <span>• {rk.jenis} ({rk.jumlah}, {rk.persenPotongan}%)</span>
+              <span>• {rk.jenis} ({rk.persenPotongan}%)</span>
               <span>- {rupiah(rk.nominal)}</span>
             </div>
           ))
@@ -241,21 +252,20 @@ export default function SlipDetailPage() {
           <p className="text-muted-foreground italic">• Tidak ada pengurangan kehadiran</p>
         )}
         <div className="flex justify-between text-rose-700 dark:text-rose-300">
-          <span>• {selectedSlip.rincianHukdis || 'Tidak ada hukuman disiplin'}</span>
+          <span>• {selectedSlip.rincianHukdis || "Tidak ada hukuman disiplin"}</span>
           <span>- {rupiah(selectedSlip.potonganHukdis || 0)}</span>
         </div>
       </div>
 
       <div className="rounded-lg border bg-emerald-50/40 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 p-3 space-y-1.5">
-        <p className="font-semibold text-emerald-950 dark:text-emerald-100 border-b border-emerald-200 dark:border-emerald-800/60 pb-1">Ringkasan Pembayaran</p>
+        <p className="font-semibold text-emerald-950 dark:text-emerald-100 border-b border-emerald-200 dark:border-emerald-800/60 pb-1">Ringkasan Pembayaran (P1 Bruto)</p>
         <div className="flex justify-between text-sm font-bold text-emerald-800 dark:text-emerald-200 pt-0.5">
           <span>Total P1 Bruto</span>
-          <span>{rupiah(selectedSlip.p1SetelahPotongan || selectedSlip.p1Gross)}</span>
+          <span>{rupiah(selectedSlip.p1SetelahPotongan ?? selectedSlip.p1Gross)}</span>
         </div>
-        <div className="flex justify-between text-[11px] text-muted-foreground pt-1">
-          <span>Rekening Tujuan</span>
-          <span className="font-mono">{selectedSlip.rekeningMasked}</span>
-        </div>
+        <p className="text-[11px] text-amber-700 dark:text-amber-300 pt-1">
+          Pemotongan pajak PPh 21 dan pencairan nilai Netto ke rekening dilakukan oleh BPP melalui sistem SAKU.
+        </p>
       </div>
     </div>
   )
@@ -323,35 +333,63 @@ export default function SlipDetailPage() {
           </DialogHeader>
           {slipDocumentContent}
           <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => toast.success(`Mengunduh Slip_P1_${selectedSlip?.nip}.pdf`)}
-            >
-              <Download className="size-4" /> Unduh PDF
+            <Button variant="outline" size="sm" onClick={() => setIsSlipModalOpen(false)}>
+              Tutup
             </Button>
             <Button
               size="sm"
-              className="gap-1.5"
-              onClick={() => {
-                setIsSlipModalOpen(false)
-                setIsPrintOpen(true)
+              className="gap-1.5 bg-emerald-700 text-white hover:bg-emerald-800"
+              disabled={downloadingPdf || !selectedSlip}
+              onClick={async () => {
+                if (!selectedSlip || !pengajuan) return
+                try {
+                  setDownloadingPdf(true)
+                  await downloadSlipP1Pdf({
+                    IDSlip: selectedSlip.id || pengajuan.id,
+                    NomorSlip: `SLP-P1/${pengajuan.periode_kode || ""}/${selectedSlip.nip}`,
+                    Periode: pengajuan.periode,
+                    StatusSlip: selectedSlip.statusSlip === "terbit" ? "Terbit" : "Belum Terbit",
+                    RemunerasiGrade: selectedSlip.remunerasiPerJabatan,
+                    PersenP1: selectedSlip.persenP1 || 40,
+                    PengaliStatus: selectedSlip.pengaliStatus || 100,
+                    RemunerasiP1: selectedSlip.p1Gross,
+                    TotalPersenPengurangan: selectedSlip.totalPersenPotongan || 0,
+                    PenguranganKehadiran: selectedSlip.totalPotonganRp || 0,
+                    JumlahBruto: selectedSlip.p1SetelahPotongan ?? selectedSlip.p1Gross,
+                    pegawai: {
+                      Nama: selectedSlip.nama,
+                      NIP: selectedSlip.nip,
+                      NPWP: selectedSlip.npwp || "-",
+                      Pangkat: selectedSlip.pangkat || "-",
+                      StatusPegawai: selectedSlip.statusKepegawaian || "PNS",
+                      NamaJabatan: selectedSlip.jabatan || "-",
+                      KodeGrade: selectedSlip.kodeGrade || "-",
+                      NamaUnit: pengajuan.unit,
+                    },
+                    komponen: [
+                      ...(selectedSlip.rincianKehadiran || []).map((rk: any) => ({
+                        NamaKomponen: rk.jenis,
+                        PersentasePotongan: rk.persenPotongan,
+                        Nominal: rk.nominal,
+                      })),
+                      ...(selectedSlip.potonganHukdis && selectedSlip.potonganHukdis > 0
+                        ? [{ NamaKomponen: selectedSlip.rincianHukdis || "Hukuman Disiplin", PersentasePotongan: 0, Nominal: selectedSlip.potonganHukdis }]
+                        : []),
+                    ],
+                  })
+                  toast.success("Slip P1 PDF resmi berhasil diunduh.")
+                } catch (err: any) {
+                  toast.error(err?.message || "Gagal mengunduh file PDF.")
+                } finally {
+                  setDownloadingPdf(false)
+                }
               }}
             >
-              <Printer className="size-4" /> Cetak
+              <Download className="size-4" /> {downloadingPdf ? "Menyiapkan..." : "Cetak / Export Slip P1 Resmi (PDF)"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <PrintPreview
-        open={isPrintOpen}
-        onOpenChange={setIsPrintOpen}
-        title={`Cetak Slip P1 — ${selectedSlip?.nama ?? ""}`}
-      >
-        {slipDocumentContent}
-      </PrintPreview>
     </div>
   )
 }

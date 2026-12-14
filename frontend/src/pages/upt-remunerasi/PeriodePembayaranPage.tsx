@@ -83,6 +83,19 @@ export default function PeriodePembayaranPage() {
   const [editingTahapanIndex, setEditingTahapanIndex] = useState<number | null>(null)
   const [editTglMulai, setEditTglMulai] = useState("")
   const [editTglSelesai, setEditTglSelesai] = useState("")
+  const [jadwalDefault, setJadwalDefault] = useState({
+    absensi_mulai: 1,
+    absensi_selesai: 5,
+    perhitungan_mulai: 6,
+    perhitungan_selesai: 8,
+    pengesahan_mulai: 9,
+    pengesahan_selesai: 13,
+  })
+
+  const tahunOptions = useMemo(() => {
+    const base = new Date().getFullYear()
+    return Array.from({ length: 7 }, (_, i) => base - 1 + i)
+  }, [])
 
   const Toast = toast
 
@@ -94,6 +107,9 @@ export default function PeriodePembayaranPage() {
     setLoading(true)
     try {
       const res = await uptRemunerasiService.getPeriodeList()
+      if (res?.jadwal_default) {
+        setJadwalDefault(res.jadwal_default)
+      }
       const periods: PeriodeDetailItem[] = Array.isArray(res?.data) ? res.data : []
 
       setPeriodeList(periods)
@@ -494,18 +510,27 @@ export default function PeriodePembayaranPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="2026">2026</SelectItem>
-                <SelectItem value="2027">2027</SelectItem>
+                {tahunOptions.map((th) => (
+                  <SelectItem key={th} value={String(th)}>
+                    {th}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
         </div>
 
         <div className="rounded-lg border bg-muted/20 p-3 text-xs space-y-1">
-          <p className="font-semibold text-foreground">Jadwal Siklus Default Otomatis:</p>
-          <p className="text-muted-foreground">• Rekap Absensi: Tanggal 1 - 5 bulan berikutnya</p>
-          <p className="text-muted-foreground">• SK Penetapan Rektor: Tanggal 6 - 8 bulan berikutnya</p>
-          <p className="text-muted-foreground">• Pencairan Amprah: Tanggal 9 - 13 bulan berikutnya</p>
+          <p className="font-semibold text-foreground">Jadwal Siklus Default (Mengikuti Parameter Remunerasi):</p>
+          <p className="text-muted-foreground">
+            • Tahap 1 (Rekap Absensi &amp; Pengajuan Unit): Tanggal {jadwalDefault.absensi_mulai} - {jadwalDefault.absensi_selesai} bulan berikutnya
+          </p>
+          <p className="text-muted-foreground">
+            • Tahap 2 (Verifikasi Pengajuan P1 Bruto): Tanggal {jadwalDefault.perhitungan_mulai} - {jadwalDefault.perhitungan_selesai} bulan berikutnya
+          </p>
+          <p className="text-muted-foreground">
+            • Tahap 3 (Pengesahan Bruto &amp; Amprah): Tanggal {jadwalDefault.pengesahan_mulai} - {jadwalDefault.pengesahan_selesai} bulan berikutnya
+          </p>
         </div>
       </FormDialog>
 

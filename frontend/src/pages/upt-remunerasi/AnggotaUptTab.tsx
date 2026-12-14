@@ -169,9 +169,10 @@ export default function AnggotaUptTab() {
           isAlreadyActiveUpt: Boolean(existingUpt),
         }
       })
-      .filter(({ akun: acc, isAlreadyActiveUpt }) => {
+      .filter(({ peg, akun: acc, isAlreadyActiveUpt }) => {
         if (isAlreadyActiveUpt) return false
-        return Boolean(acc && acc.status === "aktif")
+        const isUptUnit = String(peg.unit || "").toLowerCase().includes("upt remunerasi")
+        return Boolean(isUptUnit && acc && acc.status === "aktif")
       })
       .filter(({ peg, akun: acc }) => {
         if (!q) return true
@@ -540,14 +541,14 @@ export default function AnggotaUptTab() {
             </div>
 
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Hanya menampilkan pegawai yang sudah memiliki akun aktif. Buat akun terlebih dahulu di tab{" "}
+              Hanya menampilkan pegawai aktif dari unit <strong>UPT Remunerasi</strong> yang sudah memiliki akun aktif. Buat akun terlebih dahulu di tab{" "}
               <span className="font-medium text-foreground">Semua Akun</span> bila pegawai belum terdaftar.
             </p>
 
             <div className="max-h-[190px] overflow-y-auto rounded-xl border divide-y bg-card">
               {kandidatPegawai.length === 0 ? (
                 <div className="p-6 text-center text-xs text-muted-foreground">
-                  Tidak ada pegawai berakun aktif yang sesuai pencarian.
+                  Tidak ada pegawai aktif unit UPT Remunerasi berakun aktif yang sesuai pencarian.
                 </div>
               ) : (
                 kandidatPegawai.map(({ peg, akun }) => {

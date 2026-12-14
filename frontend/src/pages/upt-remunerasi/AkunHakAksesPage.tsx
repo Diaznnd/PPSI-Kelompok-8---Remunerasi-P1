@@ -13,7 +13,6 @@ import {
   AlertCircle,
   Building2,
   Mail,
-  Edit3,
   Loader2,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -48,21 +47,6 @@ const PERAN_LIST: PeranTambahan[] = [
   "UPT Remunerasi",
 ]
 
-const PERAN_TERIKAT_UNIT: PeranTambahan[] = [
-  "Bendahara Unit",
-  "Bidang Kepegawaian Unit",
-  "Penanggung Jawab Remunerasi Unit",
-]
-
-const PERAN_CODE_MAP: Record<string, string> = {
-  "Bendahara Unit": "bendahara",
-  "Bidang Kepegawaian Unit": "kepegawaian",
-  "Penanggung Jawab Remunerasi Unit": "penanggung_jawab",
-  "Verifikator": "verifikator",
-  "UPT Remunerasi": "upt_remunerasi",
-  "none": "pegawai",
-}
-
 const PERAN_LABEL_MAP: Record<string, PeranTambahan> = {
   bendahara: "Bendahara Unit",
   kepegawaian: "Bidang Kepegawaian Unit",
@@ -75,6 +59,7 @@ interface PegawaiOption {
   id: string
   nip: string
   nama: string
+  email?: string
   unit: string
   unit_id?: number | null
   jabatan?: string
@@ -145,8 +130,8 @@ export default function AkunHakAksesPage() {
     const rawList = Array.isArray(response?.data)
       ? response.data
       : Array.isArray(response)
-      ? response
-      : []
+        ? response
+        : []
     setData(mapAkunItems(rawList))
   }
 
@@ -163,8 +148,8 @@ export default function AkunHakAksesPage() {
         const rawList = Array.isArray(akunRes?.data)
           ? akunRes.data
           : Array.isArray(akunRes)
-          ? akunRes
-          : []
+            ? akunRes
+            : []
         setData(mapAkunItems(rawList))
 
         const rawPegawai = Array.isArray(pegRes?.data) ? pegRes.data : []
@@ -173,6 +158,7 @@ export default function AkunHakAksesPage() {
             id: String(p.id || p.nip),
             nip: String(p.nip),
             nama: p.nama,
+            email: p.email || "",
             unit: p.unit || "-",
             unit_id: p.unit_id ?? null,
             jabatan: p.jabatan || "-",
@@ -202,9 +188,14 @@ export default function AkunHakAksesPage() {
     fetchInitial()
   }, [])
 
+  useEffect(() => {
+    if (activeMainTab === "semua") {
+      refreshAkunList().catch(() => { })
+    }
+  }, [activeMainTab])
+
   const [addStep, setAddStep] = useState(1)
   const [isAddOpen, setIsAddOpen] = useState(false)
-  const [isEditOpen, setIsEditOpen] = useState(false)
   const [isResetOpen, setIsResetOpen] = useState(false)
   const [isToggleStatusOpen, setIsToggleStatusOpen] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
@@ -214,14 +205,7 @@ export default function AkunHakAksesPage() {
   const [newSelectedPegawaiId, setNewSelectedPegawaiId] = useState("")
   const [newPegawaiSearch, setNewPegawaiSearch] = useState("")
   const [newEmail, setNewEmail] = useState("")
-  const [newKirimUndangan, setNewKirimUndangan] = useState(true)
-  const [newPeranTambahan, setNewPeranTambahan] = useState<string>("none")
-  const [newUnit, setNewUnit] = useState("")
   const [addErrors, setAddErrors] = useState<Record<string, string>>({})
-
-  const [editPeranTambahan, setEditPeranTambahan] = useState<string>("none")
-  const [editUnit, setEditUnit] = useState("")
-  const [editError, setEditError] = useState("")
 
   const filteredData = useMemo(() => {
     return data.filter((item) => {
@@ -248,9 +232,6 @@ export default function AkunHakAksesPage() {
     setNewSelectedPegawaiId("")
     setNewPegawaiSearch("")
     setNewEmail("")
-    setNewKirimUndangan(true)
-    setNewPeranTambahan("none")
-    setNewUnit("")
     setAddErrors({})
   }
 
@@ -266,15 +247,18 @@ export default function AkunHakAksesPage() {
 
     setAddErrors({})
     setNewSelectedPegawaiId(pegId)
-    const cleanName = peg.nama
-      .toLowerCase()
-      .replace(/^(prof\.|dr\.|drg\.|ir\.)\s*/g, "")
-      .replace(/,\s*.*$/g, "")
-      .replace(/[^a-z0-9]/g, ".")
-      .replace(/\.+/g, ".")
-      .replace(/^\.|\.$/g, "")
-    setNewEmail(`${cleanName}@unand.ac.id`)
-    setNewUnit(peg.unit_id ? String(peg.unit_id) : "")
+    if (peg.email && peg.email.trim()) {
+      setNewEmail(peg.email.trim().toLowerCase())
+    } else {
+      const cleanName = peg.nama
+        .toLowerCase()
+        .replace(/^(prof\.|dr\.|drg\.|ir\.)\s*/g, "")
+        .replace(/,\s*.*$/g, "")
+        .replace(/[^a-z0-9]/g, ".")
+        .replace(/\.+/g, ".")
+        .replace(/^\.|\.$/g, "")
+      setNewEmail(`${cleanName}@unand.ac.id`)
+    }
   }
 
   const handleNextStep = () => {
@@ -292,12 +276,13 @@ export default function AkunHakAksesPage() {
     }
 
     if (addStep === 2) {
-      if (!newEmail.trim()) {
-        errs.email = "Email institusi wajib diisi."
-      } else if (!newEmail.endsWith("@unand.ac.id")) {
-        errs.email = "Email wajib menggunakan domain institusi (@unand.ac.id)."
-      } else if (data.some((a) => a.email.toLowerCase() === newEmail.trim().toLowerCase())) {
-        errs.email = "Email institusi sudah terdaftar pada akun lain."
+      const emailTrim = newEmail.trim().toLowerCase()
+      if (!emailTrim) {
+        errs.email = "Email wajib diisi."
+      } else if (!/^\S+@\S+\.\S+$/.test(emailTrim)) {
+        errs.email = "Format email tidak valid."
+      } else if (data.some((a) => a.email.toLowerCase() === emailTrim)) {
+        errs.email = "Email sudah terdaftar pada akun lain."
       }
 
       if (Object.keys(errs).length > 0) {
@@ -308,19 +293,6 @@ export default function AkunHakAksesPage() {
       setAddStep(3)
       return
     }
-
-    if (addStep === 3) {
-      if (newPeranTambahan !== "none" && PERAN_TERIKAT_UNIT.includes(newPeranTambahan as PeranTambahan)) {
-        if (!newUnit) {
-          errs.unit = "Unit kerja wajib dipilih untuk peran Bendahara, Kepegawaian, dan PJ Unit."
-          setAddErrors(errs)
-          return
-        }
-      }
-      setAddErrors({})
-      setAddStep(4)
-      return
-    }
   }
 
   const handleSaveNewAccount = async () => {
@@ -329,22 +301,18 @@ export default function AkunHakAksesPage() {
 
     try {
       setLoading(true)
-      const peranCode = PERAN_CODE_MAP[newPeranTambahan] || "pegawai"
-      const unitIdVal =
-        newPeranTambahan !== "none" &&
-        PERAN_TERIKAT_UNIT.includes(newPeranTambahan as PeranTambahan) &&
-        newUnit
-          ? parseInt(newUnit, 10)
-          : null
-
-      const usernameClean = newEmail.trim().toLowerCase().replace(/@unand\.ac\.id$/i, "")
+      const emailClean = newEmail.trim().toLowerCase()
+      const localPart = (emailClean.split("@")[0] || peg.nip).replace(/[^a-z0-9._-]/g, ".").slice(0, 40)
+      const hasSameUsername = data.some((a) => a.email.split("@")[0].toLowerCase() === localPart)
+      const usernameClean = hasSameUsername ? `${localPart}.${peg.nip.slice(-4)}` : localPart
       const payload = {
         username: usernameClean,
         NIP: peg.nip,
-        password: "password",
-        peran: peranCode,
-        unit_id: unitIdVal,
-        roles: peranCode !== "pegawai" ? [{ peran: peranCode, unit_id: unitIdVal }] : [],
+        email: emailClean,
+        password: "password123",
+        peran: "pegawai",
+        unit_id: peg.unit_id ?? null,
+        roles: [],
       }
 
       const response = await uptRemunerasiService.storeAkun(payload)
@@ -353,7 +321,7 @@ export default function AkunHakAksesPage() {
         await refreshAkunList()
         setIsAddOpen(false)
         resetAddForm()
-        toast.success(`Akun ${peg.nama} berhasil dibuat (${usernameClean}@unand.ac.id, password default: password).`)
+        toast.success(`Akun ${peg.nama} berhasil dibuat. Login via Email/NIP dengan kata sandi awal: password123.`)
       } else {
         toast.error(response?.message || "Gagal membuat akun baru.")
       }
@@ -365,88 +333,22 @@ export default function AkunHakAksesPage() {
     }
   }
 
-  const handleOpenEdit = (akun: AkunUserItem) => {
-    setSelectedAkun(akun)
-    setEditPeranTambahan(akun.peranTambahan || "none")
-    const matchedUnit = unitList.find((u) => u.nama === akun.unit)
-    setEditUnit(matchedUnit ? String(matchedUnit.id) : "")
-    setEditError("")
-    setIsEditOpen(true)
-  }
-
-  const handleSaveEdit = async () => {
-    if (!selectedAkun) return
-
-    if (selectedAkun.email === currentEmail && editPeranTambahan !== "UPT Remunerasi") {
-      setEditError("Anda tidak dapat menurunkan atau mencabut peran UPT dari akun Anda sendiri.")
-      return
-    }
-
-    if (
-      selectedAkun.peranTambahan === "UPT Remunerasi" &&
-      editPeranTambahan !== "UPT Remunerasi" &&
-      activeUptAdminCount <= 1
-    ) {
-      setEditError("Sistem wajib memiliki minimal satu akun administrator UPT Remunerasi yang aktif.")
-      return
-    }
-
-    if (editPeranTambahan !== "none" && PERAN_TERIKAT_UNIT.includes(editPeranTambahan as PeranTambahan)) {
-      if (!editUnit) {
-        setEditError("Unit kerja wajib dipilih untuk peran Bendahara, Kepegawaian, dan PJ Unit.")
-        return
-      }
-    }
-
-    try {
-      setLoading(true)
-      const peranCode = PERAN_CODE_MAP[editPeranTambahan] || "pegawai"
-      const unitIdVal =
-        editPeranTambahan !== "none" &&
-        PERAN_TERIKAT_UNIT.includes(editPeranTambahan as PeranTambahan) &&
-        editUnit
-          ? parseInt(editUnit, 10)
-          : null
-
-      const payload = {
-        peran: peranCode,
-        unit_id: unitIdVal,
-        roles: peranCode !== "pegawai" ? [{ peran: peranCode, unit_id: unitIdVal }] : [],
-      }
-
-      const response = await uptRemunerasiService.updateAkun(selectedAkun.id, payload)
-
-      if (response?.success || response?.akun) {
-        await refreshAkunList()
-        setIsEditOpen(false)
-        toast.success(`Hak akses akun ${selectedAkun.nama} berhasil diperbarui.`)
-      } else {
-        setEditError(response?.message || "Gagal memperbarui akun.")
-      }
-    } catch (error: any) {
-      console.error("Error updating account:", error)
-      setEditError(error.response?.data?.message || "Gagal memperbarui akun.")
-    } finally {
-      setLoading(false)
-    }
-  }
-
   const handleConfirmResetPassword = async () => {
     if (!selectedAkun) return
-    
+
     try {
       setLoading(true)
       const response = await uptRemunerasiService.resetPasswordAkun(selectedAkun.id)
-      
+
       if (response?.success || response?.message) {
         setIsResetOpen(false)
-        toast.success(`Kata sandi akun ${selectedAkun.nama} berhasil direset ke default ("password").`)
+        toast.success(`Kata sandi akun ${selectedAkun.nama} berhasil direset ke bawaan ("password123").`)
       } else {
-        toast.error(response.message || "Gagal mengirim tautan reset password.")
+        toast.error(response.message || "Gagal mereset kata sandi akun.")
       }
     } catch (error: any) {
       console.error("Error resetting password:", error)
-      toast.error(error.response?.data?.message || "Gagal mengirim tautan reset password.")
+      toast.error(error.response?.data?.message || "Gagal mereset kata sandi akun.")
     } finally {
       setLoading(false)
     }
@@ -470,10 +372,10 @@ export default function AkunHakAksesPage() {
     try {
       setLoading(true)
       const response = await uptRemunerasiService.toggleAkunStatus(selectedAkun.id)
-      
+
       if (response?.success || typeof response?.aktif === "boolean") {
         const nextStatus: StatusEntitas = selectedAkun.status === "aktif" ? "nonaktif" : "aktif"
-        
+
         setData((prev) =>
           prev.map((a) => (a.id === selectedAkun.id ? { ...a, status: nextStatus } : a))
         )
@@ -544,15 +446,14 @@ export default function AkunHakAksesPage() {
           </Badge>
           {item.peranTambahan && (
             <Badge
-              className={`text-[11px] ${
-                item.peranTambahan === "UPT Remunerasi"
-                  ? "bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-800/60"
-                  : item.peranTambahan === "Verifikator"
+              className={`text-[11px] ${item.peranTambahan === "UPT Remunerasi"
+                ? "bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-800/60"
+                : item.peranTambahan === "Verifikator"
                   ? "bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-800/60"
                   : item.peranTambahan === "Bendahara Unit"
-                  ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/60"
-                  : "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/60"
-              }`}
+                    ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/60"
+                    : "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/60"
+                }`}
             >
               {item.peranTambahan}
             </Badge>
@@ -594,37 +495,26 @@ export default function AkunHakAksesPage() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 px-2 text-xs text-primary"
-              onClick={() => handleOpenEdit(item)}
-              title="Ubah Hak Akses & Peran"
-            >
-              <Edit3 className="size-3.5 mr-1" />
-              Ubah
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="sm"
               className="h-8 px-2 text-xs text-slate-600 dark:text-slate-300 hover:text-foreground"
               onClick={() => {
                 setSelectedAkun(item)
                 setIsResetOpen(true)
               }}
-              title="Reset Kata Sandi"
+              title="Reset Kata Sandi ke password123"
             >
-              <KeyRound className="size-3.5" />
+              <KeyRound className="size-3.5 mr-1" />
+              Reset Sandi
             </Button>
 
             <Button
               variant="ghost"
               size="sm"
-              className={`h-8 px-2 text-xs ${
-                item.status === "aktif"
-                  ? isSelf
-                    ? "text-muted-foreground/40 cursor-not-allowed"
-                    : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                  : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
-              }`}
+              className={`h-8 px-2 text-xs ${item.status === "aktif"
+                ? isSelf
+                  ? "text-muted-foreground/40 cursor-not-allowed"
+                  : "text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                }`}
               disabled={isSelf && item.status === "aktif"}
               onClick={() => {
                 setSelectedAkun(item)
@@ -634,8 +524,8 @@ export default function AkunHakAksesPage() {
                 isSelf && item.status === "aktif"
                   ? "Tidak dapat menonaktifkan akun sendiri"
                   : item.status === "aktif"
-                  ? "Nonaktifkan Akun"
-                  : "Aktifkan Akun"
+                    ? "Nonaktifkan Akun"
+                    : "Aktifkan Akun"
               }
             >
               {item.status === "aktif" ? <UserX className="size-3.5" /> : <UserCheck className="size-3.5" />}
@@ -662,611 +552,445 @@ export default function AkunHakAksesPage() {
           <Loader2 className="size-8 animate-spin text-primary" />
         </div>
       )}
-      
+
       {!loading && (
         <>
-      <PageHeader
-        title="Akun & Hak Akses"
-        subtitle="Kelola kredensial akun pengguna, penugasan peran pejabat unit & tim universitas, serta matriks hak akses sistem SIREMUN-P1."
-        actions={
-          activeMainTab === "semua" ? (
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                className="gap-2"
-                onClick={() => setIsImportOpen(true)}
-              >
-                <UploadCloud className="size-4" /> Impor Massal
-              </Button>
-              <Button
-                className="gap-2"
-                onClick={() => {
-                  resetAddForm()
-                  setIsAddOpen(true)
-                }}
-              >
-                <UserPlus className="size-4" /> Tambah Akun
-              </Button>
-            </div>
-          ) : undefined
-        }
-      />
-
-      <div className="flex border-b overflow-x-auto">
-        <button
-          type="button"
-          onClick={() => setActiveMainTab("semua")}
-          className={`border-b-2 px-5 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors ${
-            activeMainTab === "semua"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Semua Akun Pengguna
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveMainTab("penugasan")}
-          className={`border-b-2 px-5 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors ${
-            activeMainTab === "penugasan"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Penugasan Peran & Pejabat
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveMainTab("matriks")}
-          className={`border-b-2 px-5 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors ${
-            activeMainTab === "matriks"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Matriks Hak Akses
-        </button>
-      </div>
-
-      {activeMainTab === "penugasan" ? (
-        <PenugasanPeranSection />
-      ) : activeMainTab === "matriks" ? (
-        <MatriksHakAksesSection />
-      ) : (
-        <>
-
-      <WarningBanner variant="info" title="Kredensial Login & Status Akun Pegawai">
-        Tab ini berfokus pada <strong>identitas login akun pengguna</strong> (pembuatan akun dari master pegawai,
-        ubah peran/unit, reset kata sandi via tautan email, serta aktivasi/penonaktifan akun). Untuk pemetaan pejabat
-        operasional unit, Tim Verifikator, dan Anggota Admin UPT berdasarkan SK, gunakan tab{" "}
-        <strong>Penugasan Peran & Pejabat</strong>.
-      </WarningBanner>
-
-      <div className="rounded-xl border bg-card p-4 space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <div className="relative md:col-span-1">
-            <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Cari nama, email, NIP..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9 text-xs"
-            />
-          </div>
-
-          <div>
-            <select
-              value={peranFilter}
-              onChange={(e) => setPeranFilter(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:ring-1 focus:ring-ring"
-            >
-              <option value="semua">Semua Peran</option>
-              <option value="Pegawai">Hanya Pegawai (Dasar)</option>
-              {PERAN_LIST.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <select
-              value={unitFilter}
-              onChange={(e) => setUnitFilter(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:ring-1 focus:ring-ring"
-            >
-              <option value="semua">Semua Unit Kerja</option>
-              {unitList.map((u) => (
-                <option key={u.id} value={u.nama}>
-                  {u.nama}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:ring-1 focus:ring-ring"
-            >
-              <option value="semua">Semua Status Akun</option>
-              <option value="aktif">Aktif</option>
-              <option value="nonaktif">Nonaktif</option>
-            </select>
-          </div>
-        </div>
-
-        {(search || peranFilter !== "semua" || unitFilter !== "semua" || statusFilter !== "semua") && (
-          <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t">
-            <span>
-              Menampilkan {filteredData.length} dari {data.length} akun pengguna
-            </span>
-            <Button
-              variant="link"
-              size="sm"
-              className="text-xs"
-              onClick={() => {
-                setSearch("")
-                setPeranFilter("semua")
-                setUnitFilter("semua")
-                setStatusFilter("semua")
-              }}
-            >
-              Reset Filter
-            </Button>
-          </div>
-        )}
-      </div>
-
-      <DataTable columns={columns} data={filteredData} emptyText="Tidak ada akun pengguna yang sesuai kriteria pencarian." />
-        </>
-      )}
-
-      <FormDialog
-        open={isAddOpen}
-        onOpenChange={(open) => {
-          setIsAddOpen(open)
-          if (!open) resetAddForm()
-        }}
-        size="xl"
-        title="Tambah Akun Pengguna Baru"
-        description="Lengkapi tahapan pendaftaran akun untuk pegawai universitas."
-        footer={
-          <div className="flex items-center justify-between w-full">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={addStep > 1 ? () => setAddStep((s) => s - 1) : () => setIsAddOpen(false)}
-            >
-              {addStep > 1 ? "Kembali" : "Batal"}
-            </Button>
-            <Button
-              size="sm"
-              onClick={addStep === 4 ? handleSaveNewAccount : handleNextStep}
-            >
-              {addStep === 4 ? "Simpan & Buat Akun" : "Lanjutkan"}
-            </Button>
-          </div>
-        }
-      >
-        <Stepper
-          steps={["Cari Pegawai", "Email & Aktivasi", "Peran Tambahan", "Ringkasan"]}
-          currentStep={addStep}
-        />
-
-        {addStep === 1 && (
-          <div className="space-y-4">
-            <div>
-              <label className="text-xs font-semibold text-foreground">Cari Pegawai di Direktori Master</label>
-              <div className="relative mt-1">
-                <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-                <Input
-                  placeholder="Ketik nama, NIP, atau unit..."
-                  value={newPegawaiSearch}
-                  onChange={(e) => setNewPegawaiSearch(e.target.value)}
-                  className="pl-9 h-9 text-xs"
-                />
-              </div>
-            </div>
-
-            {addErrors.pegawai && (
-              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 text-xs">
-                <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                <span>{addErrors.pegawai}</span>
-              </div>
-            )}
-
-            <div className="max-h-60 overflow-y-auto rounded-lg border divide-y bg-card text-xs">
-              {filteredPegawaiList.map((p) => {
-                const isSelected = newSelectedPegawaiId === p.id
-                const hasAccount = data.some((a) => a.pegawaiId === p.id)
-                return (
-                  <div
-                    key={p.id}
-                    onClick={() => handleSelectPegawai(p.id)}
-                    className={`p-3 flex items-center justify-between cursor-pointer transition-colors ${
-                      isSelected
-                        ? "bg-primary/10 border-l-4 border-l-primary"
-                        : hasAccount
-                        ? "bg-muted/30 opacity-60"
-                        : "hover:bg-muted/50"
-                    }`}
+          <PageHeader
+            title="Akun & Hak Akses"
+            subtitle="Kelola kredensial akun pengguna, penugasan peran pejabat unit & tim universitas, serta matriks hak akses sistem SIREMUN-P1."
+            actions={
+              activeMainTab === "semua" ? (
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => setIsImportOpen(true)}
                   >
-                    <div>
-                      <p className="font-semibold text-foreground">{p.nama}</p>
-                      <p className="text-muted-foreground text-[11px]">
-                        NIP: {p.nip} • {p.unit}
-                      </p>
-                      <p className="text-muted-foreground text-[11px]">{p.jabatan} (Grade {p.grade})</p>
-                    </div>
-                    <div>
-                      {hasAccount ? (
-                        <Badge variant="outline" className="text-[10px] bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300">
-                          Sudah ada akun
-                        </Badge>
-                      ) : isSelected ? (
-                        <Badge className="text-[10px] bg-primary text-primary-foreground">
-                          Terpilih
-                        </Badge>
-                      ) : (
-                        <span className="text-xs text-primary font-medium">Pilih</span>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {addStep === 2 && (
-          <div className="space-y-4">
-            <div>
-              <label className="text-xs font-semibold text-foreground">
-                Email Institusi (@unand.ac.id) <span className="text-rose-500">*</span>
-              </label>
-              <Input
-                type="email"
-                value={newEmail}
-                onChange={(e) => {
-                  setNewEmail(e.target.value)
-                  if (addErrors.email) setAddErrors({})
-                }}
-                className={`mt-1 h-9 text-xs font-mono ${addErrors.email ? "border-rose-500" : ""}`}
-                placeholder="nama.pegawai@unand.ac.id"
-              />
-              {addErrors.email && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{addErrors.email}</p>}
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Email institusi digunakan sebagai ID login resmi dan penerima tautan aktivasi.
-              </p>
-            </div>
-
-            <div className="rounded-lg border p-4 bg-muted/20 space-y-3">
-              <label className="flex items-start gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={newKirimUndangan}
-                  onChange={(e) => setNewKirimUndangan(e.target.checked)}
-                  className="mt-0.5 rounded border-slate-300 dark:border-border text-primary focus:ring-primary size-4"
-                />
-                <div>
-                  <span className="text-xs font-semibold text-foreground">Kirim Undangan Aktivasi Langsung</span>
-                  <p className="text-[11px] text-muted-foreground">
-                    Sistem akan mengirim email berisi tautan pembuatan kata sandi baru.
-                  </p>
+                    <UploadCloud className="size-4" /> Impor Massal
+                  </Button>
+                  <Button
+                    className="gap-2"
+                    onClick={() => {
+                      resetAddForm()
+                      setIsAddOpen(true)
+                    }}
+                  >
+                    <UserPlus className="size-4" /> Tambah Akun
+                  </Button>
                 </div>
-              </label>
+              ) : undefined
+            }
+          />
 
-              <div className="border-t pt-3 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-200 bg-amber-50/70 dark:bg-amber-950/40 p-2.5 rounded border border-amber-200 dark:border-amber-800/60">
-                <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
-                <span>
-                  <strong>Ketentuan Keamanan:</strong> Tidak ada pembuatan kata sandi manual oleh admin. Pengguna wajib
-                  membuat kata sandi pribadi saat login pertama kali melalui tautan aktivasi.
-                </span>
-              </div>
-            </div>
+          <div className="flex border-b overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => setActiveMainTab("semua")}
+              className={`border-b-2 px-5 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors ${activeMainTab === "semua"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+            >
+              Semua Akun Pengguna
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveMainTab("penugasan")}
+              className={`border-b-2 px-5 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors ${activeMainTab === "penugasan"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+            >
+              Penugasan Peran & Pejabat
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveMainTab("matriks")}
+              className={`border-b-2 px-5 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors ${activeMainTab === "matriks"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+            >
+              Matriks Hak Akses
+            </button>
           </div>
-        )}
 
-        {addStep === 3 && (
-          <div className="space-y-4">
-            <div>
-              <label className="text-xs font-semibold text-foreground">Peran Tambahan (Opsional)</label>
-              <select
-                value={newPeranTambahan}
-                onChange={(e) => {
-                  setNewPeranTambahan(e.target.value)
-                  if (addErrors.unit) setAddErrors({})
-                }}
-                className="mt-1 w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-              >
-                <option value="none">Hanya Peran Dasar (Pegawai Saja)</option>
-                {PERAN_LIST.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Setiap pengguna secara default otomatis memiliki wewenang peran Pegawai.
-              </p>
-            </div>
+          {activeMainTab === "penugasan" ? (
+            <PenugasanPeranSection />
+          ) : activeMainTab === "matriks" ? (
+            <MatriksHakAksesSection />
+          ) : (
+            <>
 
-            {newPeranTambahan !== "none" && PERAN_TERIKAT_UNIT.includes(newPeranTambahan as PeranTambahan) && (
-              <div>
-                <label className="text-xs font-semibold text-foreground">
-                  Unit Kerja Penugasan <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={newUnit}
-                  onChange={(e) => {
-                    setNewUnit(e.target.value)
-                    if (addErrors.unit) setAddErrors({})
-                  }}
-                  className={`mt-1 w-full h-9 rounded-md border bg-background px-3 text-xs ${
-                    addErrors.unit ? "border-rose-500" : "border-input"
-                  }`}
+              <WarningBanner variant="info" title="Kredensial Login & Status Akun Pegawai">
+                Tab ini berfokus pada <strong>pembuatan akun login pegawai, reset kata sandi (bawaan: password123), dan aktivasi/penonaktifan akun</strong>. Untuk menugaskan peran pejabat unit (Bendahara, Kepegawaian, PJ Unit), Tim Verifikator, dan Anggota UPT berbasis SK, gunakan tab{" "}
+                <strong>Penugasan Peran & Pejabat</strong>.
+              </WarningBanner>
+
+              <div className="rounded-xl border bg-card p-4 space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  <div className="relative md:col-span-1">
+                    <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Cari nama, email, NIP..."
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      className="pl-9 h-9 text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <select
+                      value={peranFilter}
+                      onChange={(e) => setPeranFilter(e.target.value)}
+                      className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:ring-1 focus:ring-ring"
+                    >
+                      <option value="semua">Semua Peran</option>
+                      <option value="Pegawai">Hanya Pegawai (Dasar)</option>
+                      {PERAN_LIST.map((p) => (
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <select
+                      value={unitFilter}
+                      onChange={(e) => setUnitFilter(e.target.value)}
+                      className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:ring-1 focus:ring-ring"
+                    >
+                      <option value="semua">Semua Unit Kerja</option>
+                      {unitList.map((u) => (
+                        <option key={u.id} value={u.nama}>
+                          {u.nama}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <select
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                      className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs focus:ring-1 focus:ring-ring"
+                    >
+                      <option value="semua">Semua Status Akun</option>
+                      <option value="aktif">Aktif</option>
+                      <option value="nonaktif">Nonaktif</option>
+                    </select>
+                  </div>
+                </div>
+
+                {(search || peranFilter !== "semua" || unitFilter !== "semua" || statusFilter !== "semua") && (
+                  <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t">
+                    <span>
+                      Menampilkan {filteredData.length} dari {data.length} akun pengguna
+                    </span>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="text-xs"
+                      onClick={() => {
+                        setSearch("")
+                        setPeranFilter("semua")
+                        setUnitFilter("semua")
+                        setStatusFilter("semua")
+                      }}
+                    >
+                      Reset Filter
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              <DataTable columns={columns} data={filteredData} emptyText="Tidak ada akun pengguna yang sesuai kriteria pencarian." />
+            </>
+          )}
+
+          <FormDialog
+            open={isAddOpen}
+            onOpenChange={(open) => {
+              setIsAddOpen(open)
+              if (!open) resetAddForm()
+            }}
+            size="xl"
+            title="Tambah Akun Pengguna Baru"
+            description="Lengkapi tahapan pendaftaran akun untuk pegawai universitas."
+            footer={
+              <div className="flex items-center justify-between w-full">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={addStep > 1 ? () => setAddStep((s) => s - 1) : () => setIsAddOpen(false)}
                 >
-                  <option value="">-- Pilih Unit Kerja --</option>
-                  {unitList.map((u) => (
-                    <option key={u.id} value={String(u.id)}>
-                      {u.nama} ({u.tipe})
-                    </option>
-                  ))}
-                </select>
-                {addErrors.unit && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{addErrors.unit}</p>}
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Peran {newPeranTambahan} dibatasi hanya dapat mengakses data pada unit kerja ini.
-                </p>
+                  {addStep > 1 ? "Kembali" : "Batal"}
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={addStep === 3 ? handleSaveNewAccount : handleNextStep}
+                >
+                  {addStep === 3 ? "Simpan & Buat Akun" : "Lanjutkan"}
+                </Button>
               </div>
-            )}
-          </div>
-        )}
+            }
+          >
+            <Stepper
+              steps={["Cari Pegawai", "Email & Kata Sandi", "Ringkasan"]}
+              currentStep={addStep}
+            />
 
-        {addStep === 4 && (
-          <div className="space-y-4 text-xs">
-            <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
-              <h4 className="font-semibold text-sm text-foreground">Konfirmasi Pembuatan Akun</h4>
-              <div className="grid grid-cols-2 gap-2 text-muted-foreground">
-                <span>Nama Pegawai:</span>
-                <span className="font-medium text-foreground">
-                  {pegawaiList.find((p) => p.id === newSelectedPegawaiId)?.nama}
-                </span>
+            {addStep === 1 && (
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs font-semibold text-foreground">Cari Pegawai di Direktori Master</label>
+                  <div className="relative mt-1">
+                    <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Ketik nama, NIP, atau unit..."
+                      value={newPegawaiSearch}
+                      onChange={(e) => setNewPegawaiSearch(e.target.value)}
+                      className="pl-9 h-9 text-xs"
+                    />
+                  </div>
+                </div>
 
-                <span>NIP:</span>
-                <span className="font-mono text-foreground">
-                  {pegawaiList.find((p) => p.id === newSelectedPegawaiId)?.nip}
-                </span>
-
-                <span>Email Institusi:</span>
-                <span className="font-mono text-foreground">{newEmail}</span>
-
-                <span>Peran Dasar:</span>
-                <span className="font-medium text-foreground">Pegawai (Otomatis Aktif)</span>
-
-                <span>Peran Tambahan:</span>
-                <span className="font-semibold text-primary">
-                  {newPeranTambahan === "none" ? "Tidak Ada (Hanya Pegawai)" : newPeranTambahan}
-                </span>
-
-                {newPeranTambahan !== "none" && PERAN_TERIKAT_UNIT.includes(newPeranTambahan as PeranTambahan) && (
-                  <>
-                    <span>Unit Penugasan:</span>
-                    <span className="font-medium text-foreground">{newUnit}</span>
-                  </>
+                {addErrors.pegawai && (
+                  <div className="flex items-center gap-2 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 text-xs">
+                    <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                    <span>{addErrors.pegawai}</span>
+                  </div>
                 )}
 
-                <span>Status Aktivasi:</span>
-                <span className="text-emerald-700 dark:text-emerald-300 font-medium">
-                  {newKirimUndangan ? "Undangan Aktivasi akan dikirim" : "Aktivasi Manual"}
+                <div className="max-h-60 overflow-y-auto rounded-lg border divide-y bg-card text-xs">
+                  {filteredPegawaiList.map((p) => {
+                    const isSelected = newSelectedPegawaiId === p.id
+                    const hasAccount = data.some((a) => a.pegawaiId === p.id)
+                    return (
+                      <div
+                        key={p.id}
+                        onClick={() => handleSelectPegawai(p.id)}
+                        className={`p-3 flex items-center justify-between cursor-pointer transition-colors ${isSelected
+                          ? "bg-primary/10 border-l-4 border-l-primary"
+                          : hasAccount
+                            ? "bg-muted/30 opacity-60"
+                            : "hover:bg-muted/50"
+                          }`}
+                      >
+                        <div>
+                          <p className="font-semibold text-foreground">{p.nama}</p>
+                          <p className="text-muted-foreground text-[11px]">
+                            NIP: {p.nip} • {p.unit}
+                          </p>
+                          <p className="text-muted-foreground text-[11px]">
+                            {p.jabatan && p.jabatan !== "-"
+                              ? `${p.jabatan} (Grade ${p.grade})`
+                              : "Jabatan & Grade belum ditetapkan (menunggu usulan)"}
+                          </p>
+                        </div>
+                        <div>
+                          {hasAccount ? (
+                            <Badge variant="outline" className="text-[10px] bg-slate-100 dark:bg-muted text-slate-600 dark:text-slate-300">
+                              Sudah ada akun
+                            </Badge>
+                          ) : isSelected ? (
+                            <Badge className="text-[10px] bg-primary text-primary-foreground">
+                              Terpilih
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-primary font-medium">Pilih</span>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {addStep === 2 && (
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs font-semibold text-foreground">
+                    Email <span className="text-rose-500">*</span>
+                  </label>
+                  <Input
+                    type="email"
+                    value={newEmail}
+                    onChange={(e) => {
+                      setNewEmail(e.target.value)
+                      if (addErrors.email) setAddErrors({})
+                    }}
+                    className={`mt-1 h-9 text-xs font-mono ${addErrors.email ? "border-rose-500" : ""}`}
+                    placeholder="nama@unand.ac.id"
+                  />
+                  {addErrors.email && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{addErrors.email}</p>}
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Diambil otomatis dari data Kepegawaian (jika tersedia). Pengguna dapat login menggunakan Email, Username, atau NIP.
+                  </p>
+                </div>
+
+                <div className="rounded-lg border p-4 bg-muted/20 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-foreground">Kata Sandi Awal (Default)</span>
+                    <code className="rounded bg-primary/10 px-2 py-0.5 font-mono font-semibold text-primary">
+                      password123
+                    </code>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Akun akan langsung aktif dengan kata sandi bawaan <strong>password123</strong>. Pegawai dapat segera masuk dan mengganti kata sandinya melalui menu <strong>Akun Saya (Profil &amp; Kata Sandi)</strong>.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {addStep === 3 && (
+              <div className="space-y-4 text-xs">
+                <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
+                  <h4 className="font-semibold text-sm text-foreground">Konfirmasi Pembuatan Akun</h4>
+                  <div className="grid grid-cols-2 gap-2 text-muted-foreground">
+                    <span>Nama Pegawai:</span>
+                    <span className="font-medium text-foreground">
+                      {pegawaiList.find((p) => p.id === newSelectedPegawaiId)?.nama}
+                    </span>
+
+                    <span>NIP:</span>
+                    <span className="font-mono text-foreground">
+                      {pegawaiList.find((p) => p.id === newSelectedPegawaiId)?.nip}
+                    </span>
+
+                    <span>Email Institusi:</span>
+                    <span className="font-mono text-foreground">{newEmail}</span>
+
+                    <span>Peran Awal:</span>
+                    <span className="font-medium text-foreground">Pegawai (Otomatis Aktif)</span>
+
+                    <span>Kata Sandi Awal:</span>
+                    <span className="font-mono font-semibold text-primary">password123</span>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-sky-200 dark:border-sky-800/60 bg-sky-50/70 dark:bg-sky-950/40 p-3 text-sky-900 dark:text-sky-200 text-[11px] flex items-start gap-2">
+                  <AlertCircle className="size-4 shrink-0 text-sky-600 dark:text-sky-400 mt-0.5" />
+                  <span>
+                    Untuk menugaskan peran tambahan (Bendahara Unit, Bidang Kepegawaian, PJ Unit, Verifikator, atau Anggota UPT) beserta Nomor SK resminya, lakukan melalui tab <strong>Penugasan Peran &amp; Pejabat</strong> setelah akun dibuat.
+                  </span>
+                </div>
+              </div>
+            )}
+          </FormDialog>
+
+          <ConfirmDialog
+            open={isResetOpen}
+            onOpenChange={setIsResetOpen}
+            title="Reset Kata Sandi Akun"
+            description={`Kata sandi akun ${selectedAkun?.nama} (${selectedAkun?.email}) akan langsung direset menjadi kata sandi bawaan: password123. Pegawai dapat login kembali dan menggantinya di menu Akun Saya.`}
+            confirmText="Reset ke password123"
+            onConfirm={handleConfirmResetPassword}
+          />
+
+          <ConfirmDialog
+            open={isToggleStatusOpen}
+            onOpenChange={setIsToggleStatusOpen}
+            title={selectedAkun?.status === "aktif" ? "Nonaktifkan Akun Pengguna" : "Aktifkan Kembali Akun"}
+            description={
+              selectedAkun?.status === "aktif"
+                ? `Apakah Anda yakin ingin menonaktifkan akun ${selectedAkun?.nama}? Akun nonaktif tidak dapat masuk ke sistem. Seluruh data riwayat pengajuan dan aktivitas audit tetap tersimpan utuh.`
+                : `Apakah Anda yakin ingin mengaktifkan kembali akun ${selectedAkun?.nama}? Pengguna akan dapat login kembali menggunakan kredensial sebelumnya.`
+            }
+            confirmText={selectedAkun?.status === "aktif" ? "Nonaktifkan" : "Aktifkan"}
+            danger={selectedAkun?.status === "aktif"}
+            onConfirm={handleConfirmToggleStatus}
+          />
+
+          <FormDialog
+            open={isImportOpen}
+            onOpenChange={setIsImportOpen}
+            size="xl"
+            title="Impor Massal Akun Pengguna"
+            description="Unggah berkas CSV atau XLSX untuk mendaftarkan akun pegawai dalam jumlah banyak."
+            footer={
+              <div className="flex items-center justify-end gap-2 w-full">
+                <Button variant="outline" size="sm" onClick={() => setIsImportOpen(false)}>
+                  Batal
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setIsImportOpen(false)
+                    toast.success("Impor massal berhasil! 2 akun baru ditambahkan ke sistem.")
+                  }}
+                >
+                  Proses Impor (2 Akun Valid)
+                </Button>
+              </div>
+            }
+          >
+            <div className="space-y-4 text-xs">
+              <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-6 text-center hover:bg-primary/10 transition-colors cursor-pointer">
+                <FileSpreadsheet className="size-10 text-primary mx-auto mb-2 opacity-80" />
+                <p className="font-semibold text-sm text-foreground">Tarik & Letakkan Berkas di Sini</p>
+                <p className="text-muted-foreground text-[11px] mt-0.5">Mendukung format .csv dan .xlsx (Maksimal 5MB)</p>
+                <Button variant="outline" size="sm" className="mt-3 text-xs gap-1.5">
+                  <UploadCloud className="size-3.5" /> Pilih Berkas dari Komputer
+                </Button>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-foreground">Hasil Pra-Validasi Berkas (Contoh 4 Baris)</span>
+                  <span className="text-[11px] text-muted-foreground">2 Valid • 2 Gagal</span>
+                </div>
+
+                <div className="rounded-lg border overflow-x-auto">
+                  <table className="w-full min-w-[36rem] text-left text-[11px]">
+                    <thead className="bg-muted/50 text-muted-foreground font-medium">
+                      <tr>
+                        <th className="p-2 w-12 text-center">Baris</th>
+                        <th className="p-2">Nama Pegawai / NIP</th>
+                        <th className="p-2">Email</th>
+                        <th className="p-2">Peran</th>
+                        <th className="p-2">Status & Keterangan</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {mockImportPreview.map((row) => (
+                        <tr key={row.baris} className={row.status === "valid" ? "bg-emerald-50/30 dark:bg-emerald-950/40" : "bg-rose-50/30 dark:bg-rose-950/40"}>
+                          <td className="p-2 text-center font-mono">{row.baris}</td>
+                          <td className="p-2 font-medium">
+                            {row.nama}
+                            <p className="text-[10px] text-muted-foreground font-mono">{row.nip}</p>
+                          </td>
+                          <td className="p-2 font-mono text-muted-foreground">{row.email}</td>
+                          <td className="p-2">{row.peran}</td>
+                          <td className="p-2">
+                            {row.status === "valid" ? (
+                              <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold">
+                                <CheckCircle2 className="size-3" /> Siap Impor
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-1 text-rose-700 dark:text-rose-300 font-semibold" title={row.keterangan}>
+                                <AlertCircle className="size-3" /> {row.keterangan}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="rounded-lg bg-muted/40 p-3 text-[11px] text-muted-foreground flex items-start gap-2">
+                <ShieldAlert className="size-4 shrink-0 text-primary mt-0.5" />
+                <span>
+                  Format berkas harus memuat kolom wajib: <code>NIP</code>, <code>Email</code>, <code>Peran</code>, dan{" "}
+                  <code>Unit</code>. Baris yang gagal validasi akan dilewati dan dapat diunduh laporannya.
                 </span>
               </div>
             </div>
-
-            <p className="text-[11px] text-muted-foreground">
-              Dengan mengklik <strong>Simpan & Buat Akun</strong>, akun akan langsung terdaftar di sistem dengan status
-              Aktif.
-            </p>
-          </div>
-        )}
-      </FormDialog>
-
-      <FormDialog
-        open={isEditOpen}
-        onOpenChange={setIsEditOpen}
-        title="Ubah Hak Akses & Peran Akun"
-        description="Perbarui peran penugasan atau unit kerja pengguna."
-        footer={
-          <div className="flex items-center justify-end gap-2 w-full">
-            <Button variant="outline" size="sm" onClick={() => setIsEditOpen(false)}>
-              Batal
-            </Button>
-            <Button size="sm" onClick={handleSaveEdit}>
-              Simpan Perubahan
-            </Button>
-          </div>
-        }
-      >
-        {selectedAkun && (
-          <div className="space-y-4 text-xs">
-            {editError && (
-              <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 text-xs flex items-center gap-2">
-                <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                <span>{editError}</span>
-              </div>
-            )}
-
-            <div className="rounded-lg border bg-muted/30 p-3 space-y-1.5">
-              <p className="font-semibold text-sm text-foreground">{selectedAkun.nama}</p>
-              <p className="text-muted-foreground">NIP: {selectedAkun.nip}</p>
-              <p className="text-muted-foreground font-mono">Email: {selectedAkun.email}</p>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-foreground">Peran Tambahan</label>
-              <select
-                value={editPeranTambahan}
-                onChange={(e) => {
-                  setEditPeranTambahan(e.target.value)
-                  setEditError("")
-                }}
-                className="mt-1 w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-              >
-                <option value="none">Hanya Peran Dasar (Pegawai)</option>
-                {PERAN_LIST.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {editPeranTambahan !== "none" && PERAN_TERIKAT_UNIT.includes(editPeranTambahan as PeranTambahan) && (
-              <div>
-                <label className="text-xs font-semibold text-foreground">
-                  Unit Kerja Penugasan <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={editUnit}
-                  onChange={(e) => {
-                    setEditUnit(e.target.value)
-                    setEditError("")
-                  }}
-                  className="mt-1 w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-                >
-                  <option value="">-- Pilih Unit Kerja --</option>
-                  {unitList.map((u) => (
-                    <option key={u.id} value={String(u.id)}>
-                      {u.nama} ({u.tipe})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <div className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/40 p-3 text-amber-900 dark:text-amber-200 text-[11px] flex items-start gap-2">
-              <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
-              <span>
-                <strong>Dampak Perubahan:</strong> Menu sidebar dan wewenang pengguna akan berubah secara instan pada
-                sesi aktif berikutnya.
-              </span>
-            </div>
-          </div>
-        )}
-      </FormDialog>
-
-      <ConfirmDialog
-        open={isResetOpen}
-        onOpenChange={setIsResetOpen}
-        title="Reset Kata Sandi Akun"
-        description={`Tautan pembaruan kata sandi akan dikirim ke email institusi (${selectedAkun?.email}). Kata sandi lama tetap berlaku sampai pengguna menyelesaikan proses penggantian kata sandi.`}
-        confirmText="Kirim Tautan Reset"
-        onConfirm={handleConfirmResetPassword}
-      />
-
-      <ConfirmDialog
-        open={isToggleStatusOpen}
-        onOpenChange={setIsToggleStatusOpen}
-        title={selectedAkun?.status === "aktif" ? "Nonaktifkan Akun Pengguna" : "Aktifkan Kembali Akun"}
-        description={
-          selectedAkun?.status === "aktif"
-            ? `Apakah Anda yakin ingin menonaktifkan akun ${selectedAkun?.nama}? Akun nonaktif tidak dapat masuk ke sistem. Seluruh data riwayat pengajuan dan aktivitas audit tetap tersimpan utuh.`
-            : `Apakah Anda yakin ingin mengaktifkan kembali akun ${selectedAkun?.nama}? Pengguna akan dapat login kembali menggunakan kredensial sebelumnya.`
-        }
-        confirmText={selectedAkun?.status === "aktif" ? "Nonaktifkan" : "Aktifkan"}
-        danger={selectedAkun?.status === "aktif"}
-        onConfirm={handleConfirmToggleStatus}
-      />
-
-      <FormDialog
-        open={isImportOpen}
-        onOpenChange={setIsImportOpen}
-        size="xl"
-        title="Impor Massal Akun Pengguna"
-        description="Unggah berkas CSV atau XLSX untuk mendaftarkan akun pegawai dalam jumlah banyak."
-        footer={
-          <div className="flex items-center justify-end gap-2 w-full">
-            <Button variant="outline" size="sm" onClick={() => setIsImportOpen(false)}>
-              Batal
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                setIsImportOpen(false)
-                toast.success("Impor massal berhasil! 2 akun baru ditambahkan ke sistem.")
-              }}
-            >
-              Proses Impor (2 Akun Valid)
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-4 text-xs">
-          <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-6 text-center hover:bg-primary/10 transition-colors cursor-pointer">
-            <FileSpreadsheet className="size-10 text-primary mx-auto mb-2 opacity-80" />
-            <p className="font-semibold text-sm text-foreground">Tarik & Letakkan Berkas di Sini</p>
-            <p className="text-muted-foreground text-[11px] mt-0.5">Mendukung format .csv dan .xlsx (Maksimal 5MB)</p>
-            <Button variant="outline" size="sm" className="mt-3 text-xs gap-1.5">
-              <UploadCloud className="size-3.5" /> Pilih Berkas dari Komputer
-            </Button>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-foreground">Hasil Pra-Validasi Berkas (Contoh 4 Baris)</span>
-              <span className="text-[11px] text-muted-foreground">2 Valid • 2 Gagal</span>
-            </div>
-
-            <div className="rounded-lg border overflow-x-auto">
-              <table className="w-full min-w-[36rem] text-left text-[11px]">
-                <thead className="bg-muted/50 text-muted-foreground font-medium">
-                  <tr>
-                    <th className="p-2 w-12 text-center">Baris</th>
-                    <th className="p-2">Nama Pegawai / NIP</th>
-                    <th className="p-2">Email</th>
-                    <th className="p-2">Peran</th>
-                    <th className="p-2">Status & Keterangan</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {mockImportPreview.map((row) => (
-                    <tr key={row.baris} className={row.status === "valid" ? "bg-emerald-50/30 dark:bg-emerald-950/40" : "bg-rose-50/30 dark:bg-rose-950/40"}>
-                      <td className="p-2 text-center font-mono">{row.baris}</td>
-                      <td className="p-2 font-medium">
-                        {row.nama}
-                        <p className="text-[10px] text-muted-foreground font-mono">{row.nip}</p>
-                      </td>
-                      <td className="p-2 font-mono text-muted-foreground">{row.email}</td>
-                      <td className="p-2">{row.peran}</td>
-                      <td className="p-2">
-                        {row.status === "valid" ? (
-                          <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold">
-                            <CheckCircle2 className="size-3" /> Siap Impor
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-1 text-rose-700 dark:text-rose-300 font-semibold" title={row.keterangan}>
-                            <AlertCircle className="size-3" /> {row.keterangan}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="rounded-lg bg-muted/40 p-3 text-[11px] text-muted-foreground flex items-start gap-2">
-            <ShieldAlert className="size-4 shrink-0 text-primary mt-0.5" />
-            <span>
-              Format berkas harus memuat kolom wajib: <code>NIP</code>, <code>Email</code>, <code>Peran</code>, dan{" "}
-              <code>Unit</code>. Baris yang gagal validasi akan dilewati dan dapat diunduh laporannya.
-            </span>
-          </div>
-        </div>
-      </FormDialog>
+          </FormDialog>
         </>
       )}
     </div>

@@ -414,18 +414,20 @@ class MasterDataController extends Controller
     {
         $this->authorizeUpt($request);
 
-        $pegawai = Pegawai::with(['unitKerja', 'usulanJabatanTerakhir.jabatan.grade'])
+        $pegawai = Pegawai::with(['unitKerja', 'jabatan.grade', 'grade', 'usulanJabatanTerakhir.jabatan.grade'])
             ->orderBy('nama')
             ->get()
             ->map(function ($p) {
-                $jabatanModel = $p->usulanJabatanTerakhir?->jabatan;
-                $kodeGrade = $jabatanModel?->grade?->kode_grade ?? '-';
+                $jabatanModel = $p->jabatan ?? $p->usulanJabatanTerakhir?->jabatan;
+                $gradeModel = $p->grade ?? $jabatanModel?->grade;
+                $kodeGrade = $gradeModel?->kode_grade ?? '-';
                 $gradeNum = (int) preg_replace('/[^0-9]/', '', (string) $kodeGrade);
 
                 return [
                     'id' => (string) $p->NIP,
                     'nip' => $p->NIP,
                     'nama' => $p->nama,
+                    'email' => $p->email,
                     'unit' => $p->unitKerja?->nama ?? '-',
                     'unit_id' => $p->unit_id,
                     'statusPegawai' => $p->status_kepegawaian ?? $p->jenis ?? 'PNS',

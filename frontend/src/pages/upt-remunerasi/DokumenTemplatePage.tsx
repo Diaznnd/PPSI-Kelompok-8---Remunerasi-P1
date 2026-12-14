@@ -59,19 +59,10 @@ export default function DokumenTemplatePage() {
   }, [])
 
   const [sampleYear, sampleMonth] = PERIODE_BERJALAN.kode.split("-")
-  const sampleUnit = "FTI"
-  const sampleUrut = "001"
-
-  const previewNomorAmprah = config.formatNomorAmprah
+  const previewNomorRekap = (config.formatNomorRekap || "REKAP/P1/{TAHUN}/{BULAN}/{URUT}")
     .replace("{TAHUN}", sampleYear)
     .replace("{BULAN}", sampleMonth)
-    .replace("{UNIT}", sampleUnit)
-    .replace("{URUT}", sampleUrut)
-
-  const previewNomorRekap = config.formatNomorRekap
-    .replace("{TAHUN}", sampleYear)
-    .replace("{BULAN}", sampleMonth)
-    .replace("{URUT}", sampleUrut)
+    .replace("{URUT}", "001")
 
   const handleSaveConfig = async () => {
     setMenyimpan(true)
@@ -93,7 +84,12 @@ export default function DokumenTemplatePage() {
       const res = await uptRemunerasiService.unduhTemplateDokumen(item.kode)
       const disposition = res.headers?.["content-disposition"] as string | undefined
       const match = disposition?.match(/filename="?([^"]+)"?/)
-      const fallbackExt = item.tipe.toLowerCase() === "csv" ? "csv" : "pdf"
+      const fallbackExt =
+        item.tipe.toLowerCase() === "xlsx"
+          ? "xlsx"
+          : item.tipe.toLowerCase() === "csv"
+          ? "csv"
+          : "pdf"
       const filename = match?.[1] || `${item.kode}.${fallbackExt}`
 
       const url = window.URL.createObjectURL(new Blob([res.data]))
@@ -149,22 +145,24 @@ export default function DokumenTemplatePage() {
     <div className="space-y-6">
       <PageHeader
         title="Dokumen & Format Standar"
-        subtitle="Pengaturan penandatangan resmi amprah, penomoran dokumen otomatis, dan repositori berkas regulasi P1."
+        subtitle="Pengaturan penandatangan resmi (Amprah, Lembar Verifikasi, Rekapitulasi), pola nomor rekap, dan berkas template standar."
         actions={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5 text-xs"
-              onClick={() => setPreviewModalOpen(true)}
-            >
-              <Eye className="size-3.5" /> Pratinjau Lembar TTD
-            </Button>
-            <Button size="sm" className="gap-1.5 text-xs" onClick={handleSaveConfig} disabled={memuat || menyimpan}>
-              {menyimpan ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
-              {menyimpan ? "Menyimpan..." : "Simpan Pengaturan"}
-            </Button>
-          </div>
+          activeTab === "penandatangan" ? (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 text-xs"
+                onClick={() => setPreviewModalOpen(true)}
+              >
+                <Eye className="size-3.5" /> Pratinjau Lembar TTD
+              </Button>
+              <Button size="sm" className="gap-1.5 text-xs" onClick={handleSaveConfig} disabled={memuat || menyimpan}>
+                {menyimpan ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+                {menyimpan ? "Menyimpan..." : "Simpan Pengaturan"}
+              </Button>
+            </div>
+          ) : undefined
         }
       />
 
@@ -178,7 +176,7 @@ export default function DokumenTemplatePage() {
           }`}
         >
           <FileSignature className="size-4" />
-          Penandatangan & Format Nomor
+          Penandatangan Resmi
         </button>
         <button
           onClick={() => setActiveTab("template")}
@@ -206,13 +204,15 @@ export default function DokumenTemplatePage() {
               <Shield className="size-5 text-primary" />
               <div>
                 <h3 className="font-bold text-sm">Penandatangan 1: Kepala UPT Remunerasi</h3>
-                <p className="text-xs text-muted-foreground">Pihak pemverifikasi dan penyusun amprah P1.</p>
+                <p className="text-xs text-muted-foreground">
+                  Tercetak pada Amprah P1 Bruto, Lembar Verifikasi Resmi, dan Rekapitulasi P1.
+                </p>
               </div>
             </div>
 
             <div className="space-y-3">
               <div className="space-y-1">
-                <Label className="text-xs">Nama Lengkap & Gelar *</Label>
+                <Label className="text-xs">Nama Lengkap &amp; Gelar *</Label>
                 <Input
                   value={config.kepalaUpt.nama}
                   onChange={(e) =>
@@ -238,45 +238,31 @@ export default function DokumenTemplatePage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Pangkat / Golongan</Label>
+                  <Label className="text-xs">Kota Tanda Tangan *</Label>
                   <Input
-                    value={config.kepalaUpt.pangkatGolongan}
+                    value={config.kotaTandaTangan}
                     onChange={(e) =>
                       setConfig((prev) => ({
                         ...prev,
-                        kepalaUpt: { ...prev.kepalaUpt, pangkatGolongan: e.target.value },
+                        kotaTandaTangan: e.target.value,
                       }))
                     }
+                    placeholder="Padang"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs">Jabatan Naskah Dinas *</Label>
-                  <Input
-                    value={config.kepalaUpt.jabatan}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        kepalaUpt: { ...prev.kepalaUpt, jabatan: e.target.value },
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Berlaku Mulai</Label>
-                  <Input
-                    type="date"
-                    value={config.kepalaUpt.berlakuMulai}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        kepalaUpt: { ...prev.kepalaUpt, berlakuMulai: e.target.value },
-                      }))
-                    }
-                  />
-                </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Jabatan Naskah Dinas *</Label>
+                <Input
+                  value={config.kepalaUpt.jabatan}
+                  onChange={(e) =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      kepalaUpt: { ...prev.kepalaUpt, jabatan: e.target.value },
+                    }))
+                  }
+                />
               </div>
             </div>
           </div>
@@ -285,14 +271,16 @@ export default function DokumenTemplatePage() {
             <div className="flex items-center gap-2 border-b pb-3">
               <Building className="size-5 text-primary" />
               <div>
-                <h3 className="font-bold text-sm">Penandatangan 2: Penanggung Jawab Remunerasi</h3>
-                <p className="text-xs text-muted-foreground">Wakil Rektor Bidang Keuangan dan Umum.</p>
+                <h3 className="font-bold text-sm">Penandatangan 2: Penanggung Jawab (Wakil Rektor II)</h3>
+                <p className="text-xs text-muted-foreground">
+                  Tercetak pada blok &ldquo;Menyetujui&rdquo; di cetakan Rekapitulasi P1 Universitas.
+                </p>
               </div>
             </div>
 
             <div className="space-y-3">
               <div className="space-y-1">
-                <Label className="text-xs">Nama Lengkap & Gelar *</Label>
+                <Label className="text-xs">Nama Lengkap &amp; Gelar *</Label>
                 <Input
                   value={config.penanggungJawab.nama}
                   onChange={(e) =>
@@ -304,95 +292,30 @@ export default function DokumenTemplatePage() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs">NIP *</Label>
-                  <Input
-                    value={config.penanggungJawab.nip}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        penanggungJawab: { ...prev.penanggungJawab, nip: e.target.value },
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Pangkat / Golongan</Label>
-                  <Input
-                    value={config.penanggungJawab.pangkatGolongan}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        penanggungJawab: { ...prev.penanggungJawab, pangkatGolongan: e.target.value },
-                      }))
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs">Jabatan Naskah Dinas *</Label>
-                  <Input
-                    value={config.penanggungJawab.jabatan}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        penanggungJawab: { ...prev.penanggungJawab, jabatan: e.target.value },
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Berlaku Mulai</Label>
-                  <Input
-                    type="date"
-                    value={config.penanggungJawab.berlakuMulai}
-                    onChange={(e) =>
-                      setConfig((prev) => ({
-                        ...prev,
-                        penanggungJawab: { ...prev.penanggungJawab, berlakuMulai: e.target.value },
-                      }))
-                    }
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border bg-card p-6 shadow-none lg:col-span-2 space-y-4">
-            <h3 className="font-bold text-sm border-b pb-2">Pola Penomoran Dokumen Otomatis</h3>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label className="text-xs">Pola Nomor Amprah Pembayaran Unit</Label>
+              <div className="space-y-1">
+                <Label className="text-xs">NIP *</Label>
                 <Input
-                  value={config.formatNomorAmprah}
+                  value={config.penanggungJawab.nip}
                   onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, formatNomorAmprah: e.target.value }))
+                    setConfig((prev) => ({
+                      ...prev,
+                      penanggungJawab: { ...prev.penanggungJawab, nip: e.target.value },
+                    }))
                   }
-                  className="font-mono text-xs"
                 />
-                <div className="rounded-lg border bg-primary/5 p-3 text-xs">
-                  <span className="text-muted-foreground">Pratinjau Nomor Amprah:</span>
-                  <p className="mt-1 font-mono font-bold text-primary">{previewNomorAmprah}</p>
-                </div>
               </div>
 
-              <div className="space-y-2">
-                <Label className="text-xs">Pola Nomor Rekapitulasi Universitas</Label>
+              <div className="space-y-1">
+                <Label className="text-xs">Jabatan Naskah Dinas *</Label>
                 <Input
-                  value={config.formatNomorRekap}
+                  value={config.penanggungJawab.jabatan}
                   onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, formatNomorRekap: e.target.value }))
+                    setConfig((prev) => ({
+                      ...prev,
+                      penanggungJawab: { ...prev.penanggungJawab, jabatan: e.target.value },
+                    }))
                   }
-                  className="font-mono text-xs"
                 />
-                <div className="rounded-lg border bg-primary/5 p-3 text-xs">
-                  <span className="text-muted-foreground">Pratinjau Nomor Rekap:</span>
-                  <p className="mt-1 font-mono font-bold text-primary">{previewNomorRekap}</p>
-                </div>
               </div>
             </div>
           </div>
@@ -408,7 +331,7 @@ export default function DokumenTemplatePage() {
       <PrintPreview
         open={previewModalOpen}
         onOpenChange={setPreviewModalOpen}
-        title="Pratinjau Format Pengesahan Amprah P1"
+        title="Pratinjau Format Tanda Tangan Rekapitulasi P1"
       >
         <div className="space-y-6 text-xs text-foreground">
           <div className="text-center space-y-1 border-b pb-4">
@@ -417,8 +340,8 @@ export default function DokumenTemplatePage() {
             <p className="text-[11px] text-muted-foreground">
               Kampus Limau Manis, Padang 25163 • Laman: www.unand.ac.id
             </p>
-            <p className="font-mono font-bold text-xs pt-2">LEMBAR PENGESAHAN AMPRAH PEMBAYARAN P1</p>
-            <p className="font-mono text-[11px] text-muted-foreground">Nomor: {previewNomorAmprah}</p>
+            <p className="font-mono font-bold text-xs pt-2">REKAPITULASI REMUNERASI P1 PER UNIT KERJA</p>
+            <p className="font-mono text-[11px] text-muted-foreground">Nomor: {previewNomorRekap}</p>
           </div>
 
           <p className="leading-relaxed">
@@ -429,25 +352,23 @@ export default function DokumenTemplatePage() {
           <div className="pt-8 grid grid-cols-2 gap-12 text-center">
             <div className="space-y-16">
               <p>
-                Mengetahui,<br />
-                <strong>{config.penanggungJawab.jabatan}</strong>
+                Menyetujui,<br />
+                <strong>{config.penanggungJawab.jabatan || "Wakil Rektor II (Bidang Keuangan & Umum)"}</strong>
               </p>
               <div>
-                <p className="font-bold underline">{config.penanggungJawab.nama}</p>
-                <p className="font-mono">NIP. {config.penanggungJawab.nip}</p>
-                <p className="text-muted-foreground">{config.penanggungJawab.pangkatGolongan}</p>
+                <p className="font-bold underline">{config.penanggungJawab.nama || "-"}</p>
+                <p className="font-mono">NIP. {config.penanggungJawab.nip || "-"}</p>
               </div>
             </div>
 
             <div className="space-y-16">
               <p>
-                {config.kotaTandaTangan}, {new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}<br />
-                <strong>{config.kepalaUpt.jabatan}</strong>
+                {config.kotaTandaTangan || "Padang"}, {new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}<br />
+                <strong>{config.kepalaUpt.jabatan || "Kepala UPT Remunerasi"}</strong>
               </p>
               <div>
-                <p className="font-bold underline">{config.kepalaUpt.nama}</p>
-                <p className="font-mono">NIP. {config.kepalaUpt.nip}</p>
-                <p className="text-muted-foreground">{config.kepalaUpt.pangkatGolongan}</p>
+                <p className="font-bold underline">{config.kepalaUpt.nama || "-"}</p>
+                <p className="font-mono">NIP. {config.kepalaUpt.nip || "-"}</p>
               </div>
             </div>
           </div>

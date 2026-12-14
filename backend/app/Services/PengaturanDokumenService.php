@@ -5,6 +5,14 @@ namespace App\Services;
 use App\Models\Akun;
 use App\Models\KonfigurasiSistem;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Carbon;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class PengaturanDokumenService
 {
@@ -126,12 +134,20 @@ class PengaturanDokumenService
     {
         return [
             [
-                'kode' => 'TPL-PRESENSI-CSV',
-                'nama' => 'Template Impor Rekap Presensi Bulanan (CSV)',
-                'tipe' => 'CSV',
+                'kode' => 'TPL-PRESENSI-DOSEN',
+                'nama' => 'Template Impor Rekap Presensi Dosen (Excel)',
+                'tipe' => 'XLSX',
                 'revisi' => 'v2.0',
-                'ukuran' => '2 KB',
-                'tanggal' => '2026-01-15',
+                'ukuran' => '8 KB',
+                'tanggal' => '2026-02-01',
+            ],
+            [
+                'kode' => 'TPL-PRESENSI-TENDIK',
+                'nama' => 'Template Impor Rekap Presensi Tendik (Excel)',
+                'tipe' => 'XLSX',
+                'revisi' => 'v2.0',
+                'ukuran' => '9 KB',
+                'tanggal' => '2026-02-01',
             ],
             [
                 'kode' => 'TPL-VERIF-PDF',
@@ -173,16 +189,92 @@ class PengaturanDokumenService
         $contohAmprah = self::formatNomorAmprah($periode, 'FTI', 1);
         $contohRekap = self::formatNomorRekap($periode, 1);
 
-        if ($kode === 'TPL-PRESENSI-CSV') {
-            $csv = implode("\n", [
-                'NIP,Nama,Hari_Kerja,Hadir,Tidak_Hadir,Cuti_Izin,Terlambat_Menit,Pulang_Cepat_Menit',
-                '199001012020121001,Contoh Nama Pegawai,22,22,0,0,0,0',
-            ])."\n";
+        if ($kode === 'TPL-PRESENSI-DOSEN' || $kode === 'TPL-PRESENSI-TENDIK') {
+            $isTendik = $kode === 'TPL-PRESENSI-TENDIK';
+            $bulanAbsensi = Carbon::createFromFormat('Y-m-d', $periode.'-01');
+            $year = (int) $bulanAbsensi->year;
+            $month = (int) $bulanAbsensi->month;
+            $monthName = $bulanAbsensi->copy()->locale('id')->translatedFormat('M');
+            $daysInMonth = $bulanAbsensi->daysInMonth;
+
+            $spreadsheet = new Spreadsheet;
+            $spreadsheet->getProperties()
+                ->setCreator('SIREMUN-P1 Universitas Andalas')
+                ->setTitle('Template Presensi '.($isTendik ? 'Tendik' : 'Dosen'));
+
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheet->setTitle($isTendik ? 'Presensi Tendik' : 'Presensi Dosen');
+            $sheet->getColumnDimension('A')->setWidth(20);
+            $sheet->getColumnDimension('B')->setWidth(32);
+            $sheet->getColumnDimension('C')->setWidth(28);
+            $sheet->getColumnDimension('D')->setWidth(20);
+
+            $sheet->setCellValue('A1', 'Nomor Pegawai');
+            $sheet->setCellValue('B1', 'Nama Pegawai');
+            $sheet->setCellValue('C1', 'Unit');
+            $sheet->setCellValue('D1', 'Status Kepegawaian');
+
+            for ($day = 1; $day <= $daysInMonth; $day++) {
+                $col = Coordinate::stringFromColumnIndex(4 + $day);
+                $sheet->getColumnDimension($col)->setWidth($isTendik ? 15 : 8);
+                $sheet->setCellValue($col.'1', sprintf('%02d %s', $day, $monthName));
+            }
+
+            $lastCol = Coordinate::stringFromColumnIndex(4 + $daysInMonth);
+            $sheet->getStyle('A1:'.$lastCol.'1')->applyFromArray([
+                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '000000']]],
+            ]);
+
+            $sheet->setCellValueExplicit('A2', '199001012020121001', DataType::TYPE_STRING);
+            $sheet->setCellValue('B2', $isTendik ? 'Contoh Tendik, S.Kom.' : 'Contoh Dosen, M.T.');
+            $sheet->setCellValue('C2', 'Fakultas Teknologi Informasi');
+            $sheet->setCellValue('D2', 'PNS');
+
+            $weekdayNo = 0;
+            for ($day = 1; $day <= $daysInMonth; $day++) {
+                $col = Coordinate::stringFromColumnIndex(4 + $day);
+                $dayOfWeek = Carbon::create($year, $month, $day)->dayOfWeek;
+                if ($dayOfWeek === 0 || $dayOfWeek === 6) {
+                    $sheet->setCellValue($col.'2', 'OFF');
+                } else {
+                    $weekdayNo++;
+                    if ($isTendik) {
+                        $val = match ($weekdayNo) {
+                            3 => "H(3X)\nWFH\nIN 07:30\nOUT 16:00",
+                            5 => 'C',
+                            7 => 'DL',
+                            9 => 'TD',
+                            default => "H(4X)\nWFO\nIN 07:30\nOUT 16:00",
+                        };
+                    } else {
+                        $val = match ($weekdayNo) {
+                            5 => 'C',
+                            7 => 'DL',
+                            9 => 'TD',
+                            default => 'H(4X)',
+                        };
+                    }
+                    $sheet->setCellValue($col.'2', $val);
+                }
+                $sheet->getStyle($col.'2')->getAlignment()->setWrapText(true)->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            }
+            if ($isTendik) {
+                $sheet->getRowDimension(2)->setRowHeight(60);
+            }
+
+            ob_start();
+            (new Xlsx($spreadsheet))->save('php://output');
+            $binary = (string) ob_get_clean();
 
             return [
-                'filename' => 'Template_Impor_Presensi_SIREMUN_P1.csv',
-                'content' => $csv,
-                'mime' => 'text/csv; charset=UTF-8',
+                'filename' => $isTendik
+                    ? 'Template_Impor_Presensi_Tendik_SIREMUN_P1.xlsx'
+                    : 'Template_Impor_Presensi_Dosen_SIREMUN_P1.xlsx',
+                'content' => $binary,
+                'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ];
         }
 
@@ -231,19 +323,17 @@ class PengaturanDokumenService
         if ($kode === 'TPL-AMPRAH-PDF') {
             $html = sprintf(
                 '<html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif;font-size:12px;line-height:1.5;margin:28px;}h2{margin:0 0 6px;color:#065f46;}table{width:100%%;border-collapse:collapse;margin-top:14px;}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;}th{background:#f1f5f9;}</style></head><body>'
-                .'<h2>Panduan Penomoran & Format Resmi Dokumen P1</h2>'
+                .'<h2>Panduan Format Resmi Dokumen P1 Bruto</h2>'
                 .'<p>Universitas Andalas — SIREMUN-P1</p>'
                 .'<table>'
-                .'<tr><th>Pengaturan</th><th>Nilai Aktif</th></tr>'
-                .'<tr><td>Pola Nomor Amprah</td><td>%s (Contoh: %s)</td></tr>'
-                .'<tr><td>Pola Nomor Rekap</td><td>%s (Contoh: %s)</td></tr>'
+                .'<tr><th>Pengaturan Aktif</th><th>Nilai</th></tr>'
+                .'<tr><td>Pola Nomor Rekapitulasi</td><td>%s (Contoh: %s)</td></tr>'
                 .'<tr><td>Kota Tanda Tangan</td><td>%s</td></tr>'
-                .'<tr><td>Kepala UPT Remunerasi</td><td>%s (NIP. %s) — %s</td></tr>'
-                .'<tr><td>Penanggung Jawab</td><td>%s (NIP. %s) — %s</td></tr>'
+                .'<tr><td>Penandatangan 1 (Kepala UPT Remunerasi)</td><td>%s (NIP. %s) — %s</td></tr>'
+                .'<tr><td>Penandatangan 2 (Rekapitulasi)</td><td>%s (NIP. %s) — %s</td></tr>'
+                .'<tr><td>Dokumen Terbit Otomatis</td><td>Lembar Verifikasi Resmi (PDF), Amprah P1 Bruto (PDF/Excel SAKU), Slip P1 Bruto (PDF)</td></tr>'
                 .'</table>'
                 .'</body></html>',
-                e($cfg['formatNomorAmprah']),
-                e($contohAmprah),
                 e($cfg['formatNomorRekap']),
                 e($contohRekap),
                 e($kota),
@@ -256,7 +346,7 @@ class PengaturanDokumenService
             );
 
             return [
-                'filename' => 'Panduan_Format_Amprah_dan_Penomoran_P1.pdf',
+                'filename' => 'Panduan_Format_Dokumen_P1.pdf',
                 'content' => Pdf::loadHTML($html)->setPaper('a4', 'portrait')->output(),
                 'mime' => 'application/pdf',
             ];
