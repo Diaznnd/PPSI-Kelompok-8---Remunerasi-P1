@@ -339,6 +339,7 @@ class KonfigurasiController extends Controller
 
         return response()->json([
             'periode_aktif' => $this->getPeriodeAktif(),
+            'jadwal_default' => PeriodeLockService::jadwalDefaultDariParameter(),
             'data' => $data,
         ]);
     }
@@ -521,29 +522,31 @@ class KonfigurasiController extends Controller
         $pencairan = $carbonPeriode->copy()->addMonthNoOverflow();
         $pencairanBulanSingkat = mb_substr($statusInfo['bulan_pencairan'] ?? $pencairan->format('M Y'), 0, 3).' '.$pencairan->format('Y');
         $pencairanYm = $pencairan->format('Y-m');
+        $jp = PeriodeLockService::jadwalDefaultDariParameter();
+        $fmtTgl = fn (int $d) => $pencairanYm.'-'.str_pad((string) min($d, $pencairan->daysInMonth), 2, '0', STR_PAD_LEFT);
 
         $defaultTahapan = [
             [
                 'nama' => 'Tahap 1: Rekap Absensi & Pengajuan Unit',
-                'jadwalDefault' => "1 - 5 {$pencairanBulanSingkat}",
-                'tanggalMulai' => "{$pencairanYm}-01",
-                'tanggalSelesai' => "{$pencairanYm}-05",
+                'jadwalDefault' => "{$jp['absensi_mulai']} - {$jp['absensi_selesai']} {$pencairanBulanSingkat}",
+                'tanggalMulai' => $fmtTgl($jp['absensi_mulai']),
+                'tanggalSelesai' => $fmtTgl($jp['absensi_selesai']),
                 'status' => $terkunci ? 'selesai' : ($totalPengajuan > 0 ? 'selesai' : 'berjalan'),
-                'penanggungJawab' => 'Bendahara & Kepegawaian Unit',
+                'penanggungJawab' => 'Kepegawaian, PJ Unit, & Bendahara Unit',
             ],
             [
-                'nama' => 'Tahap 2: Verifikasi & SK Penetapan Rektor',
-                'jadwalDefault' => "6 - 8 {$pencairanBulanSingkat}",
-                'tanggalMulai' => "{$pencairanYm}-06",
-                'tanggalSelesai' => "{$pencairanYm}-08",
+                'nama' => 'Tahap 2: Verifikasi Pengajuan P1 Bruto',
+                'jadwalDefault' => "{$jp['perhitungan_mulai']} - {$jp['perhitungan_selesai']} {$pencairanBulanSingkat}",
+                'tanggalMulai' => $fmtTgl($jp['perhitungan_mulai']),
+                'tanggalSelesai' => $fmtTgl($jp['perhitungan_selesai']),
                 'status' => $terkunci ? 'selesai' : ($totalPengajuan > 0 ? 'berjalan' : 'menunggu'),
-                'penanggungJawab' => 'Verifikator & Rektorat',
+                'penanggungJawab' => 'Tim Verifikator Universitas',
             ],
             [
-                'nama' => 'Tahap 3: Pengesahan Bruto, Amprah, & Pencairan',
-                'jadwalDefault' => "9 - 13 {$pencairanBulanSingkat}",
-                'tanggalMulai' => "{$pencairanYm}-09",
-                'tanggalSelesai' => "{$pencairanYm}-13",
+                'nama' => 'Tahap 3: Pengesahan Bruto & Penerbitan Amprah',
+                'jadwalDefault' => "{$jp['pengesahan_mulai']} - {$jp['pengesahan_selesai']} {$pencairanBulanSingkat}",
+                'tanggalMulai' => $fmtTgl($jp['pengesahan_mulai']),
+                'tanggalSelesai' => $fmtTgl($jp['pengesahan_selesai']),
                 'status' => $terkunci ? 'selesai' : ($unitSelesai > 0 ? 'berjalan' : 'menunggu'),
                 'penanggungJawab' => 'UPT Remunerasi & Bendahara (SAKU)',
             ],

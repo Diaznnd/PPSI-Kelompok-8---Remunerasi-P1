@@ -70,7 +70,7 @@ class ManajemenAkunController extends Controller
                 'username' => $acc->username,
                 'NIP' => $acc->NIP,
                 'nama' => $pegawai?->nama ?? $acc->username,
-                'email' => $acc->username . '@unand.ac.id',
+                'email' => $pegawai?->email ?: ($acc->username . '@unand.ac.id'),
                 'peran' => $peranUtama,
                 'peran_utama' => $peranUtama,
                 'unit_asal' => $pegawai?->unitKerja?->nama ?? '-',
@@ -109,7 +109,8 @@ class ManajemenAkunController extends Controller
 
         $validated = $request->validate([
             'username' => 'required|string|max:50|unique:akun,username',
-            'NIP' => 'nullable|string|max:30',
+            'NIP' => 'nullable|string|max:30|unique:akun,NIP',
+            'email' => 'nullable|email|max:255',
             'password' => 'nullable|string|min:4',
             'peran' => 'required|string|max:50',
             'unit_id' => 'nullable|exists:unit_kerja,id',
@@ -123,10 +124,18 @@ class ManajemenAkunController extends Controller
             $akun = Akun::create([
                 'username' => $validated['username'],
                 'NIP' => $validated['NIP'] ?? null,
-                'password' => Hash::make($validated['password'] ?? 'password'),
+                'password' => Hash::make($validated['password'] ?? 'password123'),
                 'peran' => $peran,
                 'aktif' => true,
             ]);
+
+            if (!empty($validated['NIP']) && !empty($validated['email'])) {
+                $pegForEmail = Pegawai::where('NIP', $validated['NIP'])->first();
+                if ($pegForEmail && empty($pegForEmail->email)) {
+                    $pegForEmail->email = trim((string) $validated['email']);
+                    $pegForEmail->save();
+                }
+            }
 
             if ($peran !== 'pegawai') {
                 RoleUnit::create([
@@ -268,7 +277,7 @@ class ManajemenAkunController extends Controller
         $this->authorizeUpt($request);
 
         $akun = Akun::findOrFail($id);
-        $newPass = $request->input('password', 'password');
+        $newPass = $request->input('password', 'password123');
         $akun->password = Hash::make($newPass);
         $akun->save();
 
@@ -292,6 +301,10 @@ class ManajemenAkunController extends Controller
 
         $pegawai = Pegawai::where('NIP', $validated['nip'])->firstOrFail();
 
+        if ((int) $pegawai->unit_id !== (int) $validated['unit_id']) {
+            abort(422, 'Pegawai yang ditugaskan sebagai pejabat unit wajib berasal dari unit kerja yang bersangkutan.');
+        }
+
         return DB::transaction(function () use ($validated, $pegawai, $request) {
             $actor = $request->user();
             $peran = $validated['peran'];
@@ -308,7 +321,7 @@ class ManajemenAkunController extends Controller
                 $akun = Akun::create([
                     'username' => $username,
                     'NIP' => $pegawai->NIP,
-                    'password' => Hash::make('password'),
+                    'password' => Hash::make('password123'),
                     'peran' => $peran,
                     'aktif' => true,
                 ]);
@@ -390,7 +403,15 @@ class ManajemenAkunController extends Controller
             'alasan' => 'nullable|string|max:255',
         ]);
 
-        $pegawai = Pegawai::where('NIP', $validated['nip'])->firstOrFail();
+        $pegawai = Pegawai::with('unitKerja')->where('NIP', $validated['nip'])->firstOrFail();
+
+        if ($validated['peran'] === 'verifikator' && $validated['aksi'] === 'assign') {
+            $kodeUnit = strtoupper((string) ($pegawai->unitKerja?->kode ?? ''));
+            $namaUnit = (string) ($pegawai->unitKerja?->nama ?? '');
+            if ($kodeUnit !== 'UPT-REMUN' && stripos($namaUnit, 'UPT Remunerasi') === false) {
+                abort(422, 'Personil Tim Verifikator hanya dapat dipilih dari pegawai unit UPT Remunerasi.');
+            }
+        }
 
         return DB::transaction(function () use ($validated, $pegawai, $request) {
             $actor = $request->user();
@@ -408,7 +429,7 @@ class ManajemenAkunController extends Controller
                     $akun = Akun::create([
                         'username' => $username,
                         'NIP' => $pegawai->NIP,
-                        'password' => Hash::make('password'),
+                        'password' => Hash::make('password123'),
                         'peran' => $peran,
                         'aktif' => true,
                     ]);

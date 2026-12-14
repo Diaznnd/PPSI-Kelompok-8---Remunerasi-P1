@@ -9,6 +9,7 @@ use App\Models\PegawaiJabatanPengelola;
 use App\Models\RiwayatStatusKepegawaian;
 use App\Models\RoleUnit;
 use App\Services\JabatanP1Service;
+use App\Services\NotifikasiService;
 use App\Services\StatusKepegawaianService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -558,12 +559,14 @@ class StatusPegawaiController extends Controller
             ], 403);
         }
 
+        $jenisTersimpan = $validated['jenis'] === 'Tenaga Kependidikan' ? 'Tendik' : $validated['jenis'];
+
         $pegawai = Pegawai::create([
             'NIP' => $validated['NIP'],
             'unit_id' => $unitId,
             'nama' => trim($validated['nama']),
             'email' => $validated['email'] ?? null,
-            'jenis' => $validated['jenis'],
+            'jenis' => $jenisTersimpan,
             'status_kepegawaian' => $validated['status_kepegawaian'] ?? $validated['status'] ?? 'PNS',
             'status_tugas_belajar' => 'aktif',
             'pangkat_golongan' => $validated['pangkat_golongan'] ?? $validated['golongan'] ?? 'III/a',
@@ -593,6 +596,14 @@ class StatusPegawaiController extends Controller
         ]);
 
         $pegawai->load('unitKerja');
+
+        $unitNama = $pegawai->unitKerja?->nama ?? 'Unit Kerja';
+        NotifikasiService::kirimKeRole(
+            'upt_remunerasi',
+            null,
+            'Pegawai Baru Menunggu Pembuatan Akun',
+            "Bidang Kepegawaian ({$unitNama}) menambahkan pegawai baru: {$pegawai->nama} (NIP {$pegawai->NIP}). Silakan buat akun login pada menu Akun & Hak Akses."
+        );
 
         return response()->json([
             'message' => 'Data pegawai berhasil ditambahkan.',
@@ -656,7 +667,7 @@ class StatusPegawaiController extends Controller
             $pegawai->email = $validated['email'];
         }
         if (isset($validated['jenis'])) {
-            $pegawai->jenis = $validated['jenis'];
+            $pegawai->jenis = $validated['jenis'] === 'Tenaga Kependidikan' ? 'Tendik' : $validated['jenis'];
         }
         if (isset($validated['status_kepegawaian']) || isset($validated['status'])) {
             $pegawai->status_kepegawaian = $validated['status_kepegawaian'] ?? $validated['status'];
@@ -708,6 +719,14 @@ class StatusPegawaiController extends Controller
 
         $pegawai->load('unitKerja');
 
+        $unitNama = $pegawai->unitKerja?->nama ?? 'Unit Kerja';
+        NotifikasiService::kirimKeRole(
+            'upt_remunerasi',
+            null,
+            'Pegawai Baru Menunggu Pembuatan Akun',
+            "Bidang Kepegawaian ({$unitNama}) menambahkan pegawai baru: {$pegawai->nama} (NIP {$pegawai->NIP}). Silakan buat akun login pada menu Akun & Hak Akses."
+        );
+
         return response()->json([
             'message' => 'Perubahan identitas pegawai berhasil disimpan.',
             'data' => $this->formatPegawai($pegawai),
@@ -758,6 +777,14 @@ class StatusPegawaiController extends Controller
 
         $pegawai->load('unitKerja');
 
+        $unitNama = $pegawai->unitKerja?->nama ?? 'Unit Kerja';
+        NotifikasiService::kirimKeRole(
+            'upt_remunerasi',
+            null,
+            'Pegawai Baru Menunggu Pembuatan Akun',
+            "Bidang Kepegawaian ({$unitNama}) menambahkan pegawai baru: {$pegawai->nama} (NIP {$pegawai->NIP}). Silakan buat akun login pada menu Akun & Hak Akses."
+        );
+
         return response()->json([
             'message' => "Pegawai {$pegawai->nama} berhasil dinonaktifkan dan tidak akan diikutsertakan pada perhitungan P1.",
             'data' => $this->formatPegawai($pegawai),
@@ -796,6 +823,14 @@ class StatusPegawaiController extends Controller
         ]);
 
         $pegawai->load('unitKerja');
+
+        $unitNama = $pegawai->unitKerja?->nama ?? 'Unit Kerja';
+        NotifikasiService::kirimKeRole(
+            'upt_remunerasi',
+            null,
+            'Pegawai Baru Menunggu Pembuatan Akun',
+            "Bidang Kepegawaian ({$unitNama}) menambahkan pegawai baru: {$pegawai->nama} (NIP {$pegawai->NIP}). Silakan buat akun login pada menu Akun & Hak Akses."
+        );
 
         return response()->json([
             'message' => "Pegawai {$pegawai->nama} berhasil diaktifkan kembali.",

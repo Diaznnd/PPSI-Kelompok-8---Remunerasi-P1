@@ -42,6 +42,8 @@ interface PegawaiOption {
   nip: string
   nama: string
   unit: string
+  unit_id?: number | null
+  jabatan?: string
   statusAktif: StatusEntitas
 }
 
@@ -64,6 +66,7 @@ export function PenugasanPeranSection() {
   const [currentOfficial, setCurrentOfficial] = useState<PenugasanPejabat | null>(null)
   
   const [newPegawaiNip, setNewPegawaiNip] = useState("")
+  const [assignPegawaiSearch, setAssignPegawaiSearch] = useState("")
   const [newTanggalMulai, setNewTanggalMulai] = useState("2026-11-01")
   const [newNomorSk, setNewNomorSk] = useState("")
   const [newCatatan, setNewCatatan] = useState("")
@@ -71,6 +74,7 @@ export function PenugasanPeranSection() {
 
   const [isNonUnitDialogOpen, setIsNonUnitDialogOpen] = useState(false)
   const [nonUnitPegawaiNip, setNonUnitPegawaiNip] = useState("")
+  const [verifPegawaiSearch, setVerifPegawaiSearch] = useState("")
   const [nonUnitNomorSk, setNonUnitNomorSk] = useState("")
   const [nonUnitTanggalMulai, setNonUnitTanggalMulai] = useState("2026-11-01")
   const [nonUnitLingkup, setNonUnitLingkup] = useState("")
@@ -95,6 +99,8 @@ export function PenugasanPeranSection() {
           nip: String(p.nip),
           nama: p.nama,
           unit: p.unit || "-",
+          unit_id: p.unit_id ?? null,
+          jabatan: p.jabatan || "-",
           statusAktif: (p.statusAktif === "aktif" ? "aktif" : "nonaktif") as StatusEntitas,
         }))
       )
@@ -181,6 +187,24 @@ export function PenugasanPeranSection() {
     )
   }, [unitList, searchUnit])
 
+  const unitCandidatePegawai = useMemo(() => {
+    if (!selectedUnitForAssign) return []
+    const q = assignPegawaiSearch.trim().toLowerCase()
+    const targetUnitId = Number(selectedUnitForAssign.id)
+    return pegawaiList
+      .filter((p) => p.statusAktif === "aktif" && Number(p.unit_id) === targetUnitId)
+      .filter((p) => !q || p.nama.toLowerCase().includes(q) || p.nip.includes(q))
+  }, [pegawaiList, selectedUnitForAssign, assignPegawaiSearch])
+
+  const verifCandidatePegawai = useMemo(() => {
+    const q = verifPegawaiSearch.trim().toLowerCase()
+    const activeVerifNips = new Set(nonUnitList.filter((v) => v.status === "aktif").map((v) => v.nip))
+    return pegawaiList
+      .filter((p) => p.statusAktif === "aktif" && p.unit.toLowerCase().includes("upt remunerasi"))
+      .filter((p) => !activeVerifNips.has(p.nip))
+      .filter((p) => !q || p.nama.toLowerCase().includes(q) || p.nip.includes(q))
+  }, [pegawaiList, nonUnitList, verifPegawaiSearch])
+
   const handleOpenAssign = (
     unit: PenugasanUnitDetail,
     roleKey: "bendahara" | "kepegawaian" | "penanggungJawab"
@@ -189,6 +213,7 @@ export function PenugasanPeranSection() {
     setSelectedRoleForAssign(roleKey)
     setCurrentOfficial(unit[roleKey])
     setNewPegawaiNip("")
+    setAssignPegawaiSearch("")
     setNewTanggalMulai(new Date().toISOString().split("T")[0])
     setNewNomorSk(`SK/R/${Math.floor(100 + Math.random() * 900)}/2026`)
     setNewCatatan("")
@@ -631,6 +656,7 @@ export function PenugasanPeranSection() {
               className="gap-2 shrink-0 mb-4"
               onClick={() => {
                 setNonUnitPegawaiNip("")
+                setVerifPegawaiSearch("")
                 setNonUnitNomorSk(`SK/R/${Math.floor(100 + Math.random() * 900)}/2026`)
                 setNonUnitTanggalMulai(new Date().toISOString().split("T")[0])
                 setNonUnitLingkup("")
@@ -700,27 +726,54 @@ export function PenugasanPeranSection() {
             </div>
           )}
 
-          <div>
+          <div className="space-y-2">
             <label className="text-xs font-semibold text-foreground">
-              Pilih Pegawai Baru <span className="text-rose-500">*</span>
+              Pilih Pegawai Baru (Unit {selectedUnitForAssign?.unitNama}) <span className="text-rose-500">*</span>
             </label>
-            <select
-              value={newPegawaiNip}
-              onChange={(e) => {
-                setNewPegawaiNip(e.target.value)
-                setAssignError("")
-              }}
-              className="mt-1 w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-            >
-              <option value="">-- Pilih Pegawai dari Direktori --</option>
-              {pegawaiList
-                .filter((p) => p.statusAktif === "aktif")
-                .map((p) => (
-                  <option key={p.id} value={p.nip}>
-                    {p.nama} ({p.nip}) - {p.unit}
-                  </option>
-                ))}
-            </select>
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+              <Input
+                placeholder="Ketik nama atau NIP pegawai unit ini..."
+                value={assignPegawaiSearch}
+                onChange={(e) => setAssignPegawaiSearch(e.target.value)}
+                className="pl-9 h-9 text-xs"
+              />
+            </div>
+            <div className="max-h-48 overflow-y-auto rounded-lg border divide-y bg-card">
+              {unitCandidatePegawai.length === 0 ? (
+                <div className="p-4 text-center text-muted-foreground text-[11px]">
+                  Tidak ada pegawai aktif pada unit {selectedUnitForAssign?.unitNama} yang sesuai pencarian.
+                </div>
+              ) : (
+                unitCandidatePegawai.map((p) => {
+                  const isSelected = newPegawaiNip === p.nip
+                  return (
+                    <div
+                      key={p.id}
+                      onClick={() => {
+                        setNewPegawaiNip(p.nip)
+                        setAssignError("")
+                      }}
+                      className={`p-2.5 flex items-center justify-between cursor-pointer transition-colors ${
+                        isSelected ? "bg-primary/10 border-l-4 border-l-primary" : "hover:bg-muted/50"
+                      }`}
+                    >
+                      <div>
+                        <p className="font-semibold text-foreground">{p.nama}</p>
+                        <p className="text-[11px] text-muted-foreground font-mono">
+                          NIP: {p.nip} • {p.jabatan && p.jabatan !== "-" ? p.jabatan : p.unit}
+                        </p>
+                      </div>
+                      {isSelected ? (
+                        <Badge className="text-[10px] bg-primary text-primary-foreground">Terpilih</Badge>
+                      ) : (
+                        <span className="text-[11px] text-primary font-medium">Pilih</span>
+                      )}
+                    </div>
+                  )
+                })
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -789,27 +842,59 @@ export function PenugasanPeranSection() {
             <Badge className="text-xs bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200 border-sky-200 dark:border-sky-800/60">Verifikator</Badge>
           </div>
 
-          <div>
+          <div className="space-y-2">
             <label className="text-xs font-semibold text-foreground">
-              Pilih Pegawai <span className="text-rose-500">*</span>
+              Pilih Pegawai (Unit UPT Remunerasi) <span className="text-rose-500">*</span>
             </label>
-            <select
-              value={nonUnitPegawaiNip}
-              onChange={(e) => {
-                setNonUnitPegawaiNip(e.target.value)
-                setNonUnitError("")
-              }}
-              className="mt-1 w-full h-9 rounded-md border border-input bg-background px-3 text-xs"
-            >
-              <option value="">-- Pilih Pegawai --</option>
-              {pegawaiList
-                .filter((p) => p.statusAktif === "aktif")
-                .map((p) => (
-                  <option key={p.id} value={p.nip}>
-                    {p.nama} ({p.nip}) - {p.unit}
-                  </option>
-                ))}
-            </select>
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+              <Input
+                placeholder="Ketik nama atau NIP pegawai UPT Remunerasi..."
+                value={verifPegawaiSearch}
+                onChange={(e) => setVerifPegawaiSearch(e.target.value)}
+                className="pl-9 h-9 text-xs"
+              />
+            </div>
+            <div className="max-h-48 overflow-y-auto rounded-lg border divide-y bg-card">
+              {verifCandidatePegawai.length === 0 ? (
+                <div className="p-4 text-center text-muted-foreground text-[11px]">
+                  Tidak ada pegawai aktif unit UPT Remunerasi yang tersedia atau sesuai pencarian.
+                </div>
+              ) : (
+                verifCandidatePegawai.map((p) => {
+                  const isSelected = nonUnitPegawaiNip === p.nip
+                  const isBlockedUpt = uptNips.has(p.nip)
+                  return (
+                    <div
+                      key={p.id}
+                      onClick={() => {
+                        setNonUnitPegawaiNip(p.nip)
+                        setNonUnitError("")
+                      }}
+                      className={`p-2.5 flex items-center justify-between cursor-pointer transition-colors ${
+                        isSelected ? "bg-primary/10 border-l-4 border-l-primary" : "hover:bg-muted/50"
+                      }`}
+                    >
+                      <div>
+                        <p className="font-semibold text-foreground">{p.nama}</p>
+                        <p className="text-[11px] text-muted-foreground font-mono">
+                          NIP: {p.nip} • {p.unit}
+                        </p>
+                      </div>
+                      {isBlockedUpt ? (
+                        <Badge variant="outline" className="text-[10px] text-amber-700 dark:text-amber-300">
+                          Admin UPT Aktif
+                        </Badge>
+                      ) : isSelected ? (
+                        <Badge className="text-[10px] bg-primary text-primary-foreground">Terpilih</Badge>
+                      ) : (
+                        <span className="text-[11px] text-primary font-medium">Pilih</span>
+                      )}
+                    </div>
+                  )
+                })
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

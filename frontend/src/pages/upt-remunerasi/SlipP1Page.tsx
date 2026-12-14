@@ -204,7 +204,6 @@ export default function SlipP1Page() {
                       <p className={`text-sm font-semibold ${!brutoDisahkan ? "text-muted-foreground" : "text-foreground"}`}>
                         {item.unit}
                       </p>
-                      <p className="text-[11px] font-mono text-muted-foreground">{item.id}</p>
                     </td>
                     <td className="px-4 py-3 text-xs">{item.periode}</td>
                     <td className="px-4 py-3">

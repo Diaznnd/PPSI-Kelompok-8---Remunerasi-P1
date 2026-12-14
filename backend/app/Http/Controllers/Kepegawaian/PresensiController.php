@@ -995,7 +995,8 @@ class PresensiController extends Controller
                 }
             }
 
-            $jenisPegawai = $jenisPegawai ?? 'tendik';
+            $jenisRaw = strtolower(trim((string) ($jenisPegawai ?? 'tendik')));
+            $jenisPegawai = $jenisRaw === 'dosen' ? 'dosen' : 'tendik';
 
             $report = PresensiReport::updateOrCreate(
                 ['unit_id' => $unitId, 'periode' => $periodeKode],

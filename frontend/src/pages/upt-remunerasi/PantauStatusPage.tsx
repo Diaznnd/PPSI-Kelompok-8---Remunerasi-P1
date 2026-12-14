@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react"
-import { ArrowRight, History, Info } from "lucide-react"
+import { ArrowRight, History, Info, Loader2 } from "lucide-react"
 import {
   PageHeader,
   StatusBadge,
@@ -62,6 +62,7 @@ export default function PantauStatusUPTPage() {
 
   const periodeUPT = useMemo(() => buatDaftarPeriode(12), [])
 
+  const [loading, setLoading] = useState(true)
   const [pengajuanList, setPengajuanList] = useState<MonitoringRow[]>([])
   const [usulanList, setUsulanList] = useState<UsulanJabatanDetailItem[]>([])
 
@@ -74,6 +75,7 @@ export default function PantauStatusUPTPage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
+        setLoading(true)
         const [monitoringRes, usulanRes] = await Promise.all([
           uptRemunerasiService.getMonitoringStatus(periodeFilter),
           uptRemunerasiService.getUsulanJabatanMonitoring(),
@@ -130,6 +132,8 @@ export default function PantauStatusUPTPage() {
         setUsulanList(mappedUsulan)
       } catch (err) {
         console.error("Gagal memuat monitoring:", err)
+      } finally {
+        setLoading(false)
       }
     }
     fetchData()
@@ -413,7 +417,11 @@ export default function PantauStatusUPTPage() {
             className="h-9 rounded-md border border-input bg-background px-3 text-xs"
           >
             <option value="semua">Semua Status</option>
-            {activeTab === "pengajuan" ? (
+            {loading ? (
+        <div className="flex min-h-[240px] items-center justify-center rounded-xl border bg-card">
+          <Loader2 className="size-8 animate-spin text-primary" />
+        </div>
+      ) : activeTab === "pengajuan" ? (
               <>
                 <option value="belum_mengajukan">Belum Mengajukan</option>
                 <option value="draft">Draft</option>
@@ -433,7 +441,11 @@ export default function PantauStatusUPTPage() {
         </div>
       </div>
 
-      {activeTab === "pengajuan" ? (
+      {loading ? (
+        <div className="flex min-h-[240px] items-center justify-center rounded-xl border bg-card">
+          <Loader2 className="size-8 animate-spin text-primary" />
+        </div>
+      ) : activeTab === "pengajuan" ? (
         <div className="space-y-4">
           {activePengajuan && (
             <div className="rounded-xl border bg-card p-4">

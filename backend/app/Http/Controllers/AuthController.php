@@ -17,13 +17,26 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        $akun = Akun::where('username', $request->username)
-            ->where('aktif', true)
+        $identitas = trim((string) $request->username);
+
+        $akun = Akun::where('aktif', true)
+            ->where(function ($q) use ($identitas) {
+                $q->where('username', $identitas)
+                    ->orWhere('NIP', $identitas)
+                    ->orWhereHas('pegawai', fn ($pq) => $pq->where('email', $identitas));
+
+                if (str_ends_with(strtolower($identitas), '@unand.ac.id')) {
+                    $localPart = substr($identitas, 0, -strlen('@unand.ac.id'));
+                    if ($localPart !== '') {
+                        $q->orWhere('username', $localPart);
+                    }
+                }
+            })
             ->first();
 
         if (! $akun || ! Hash::check($request->password, $akun->password)) {
             throw ValidationException::withMessages([
-                'username' => ['Username atau password salah.'],
+                'username' => ['Username, email, NIP, atau kata sandi salah.'],
             ]);
         }
 

@@ -53,7 +53,7 @@ class PenerbitanSlipController extends Controller
                     $statusSlip = 'gagal_sebagian';
                 }
 
-                $pegawaiList = $hasilList->map(function ($h) {
+                $pegawaiList = $hasilList->map(function ($h) use ($p) {
                     $rincian = is_array($h->rincian_potongan) ? $h->rincian_potongan : [];
                     $jabatanObj = $h->usulanJabatan?->jabatan ?? $h->pegawai?->jabatan;
                     $kodeGrade = $jabatanObj?->grade?->kode_grade ?? ($rincian['grade_kode'] ?? null);
@@ -62,27 +62,43 @@ class PenerbitanSlipController extends Controller
                     $rincianHukdis = $h->hukumanDisiplin
                         ? trim(($h->hukumanDisiplin->tingkat ?? '').' — '.($h->hukumanDisiplin->jenis ?? 'Hukuman Disiplin'), ' —')
                         : ($potHukdis > 0 ? 'Hukuman Disiplin Aktif' : 'Tidak ada hukuman disiplin');
-                    $rek = $h->pegawai?->no_rekening;
-                    $rekMasked = $rek ? ('•••• '.substr($rek, -4)) : ('•••• '.substr($h->NIP, -4));
+                    $potAbsenRp = (float) ($rincian['potong_absen_rp'] ?? max(0, (float) $h->p1_gross - (float) $h->p1_setelah_potongan - $potHukdis));
+                    $potAbsenPersen = (float) ($rincian['persen_potong_absen'] ?? $h->persen_potongan_hadir ?? 0);
+                    $rincianKehadiranItems = [];
+                    if ($potAbsenPersen > 0 || $potAbsenRp > 0) {
+                        $rincianKehadiranItems[] = [
+                            'jenis' => 'Potongan Kehadiran (TL/PSW/Cuti/Alpa)',
+                            'jumlah' => (string) ($rincian['ringkasan_kehadiran'] ?? 'Sesuai rekap'),
+                            'persenPotongan' => round($potAbsenPersen, 2),
+                            'nominal' => $potAbsenRp,
+                        ];
+                    }
 
                     return [
+                        'id' => $h->id,
                         'nip' => $h->NIP,
                         'NIP' => $h->NIP,
                         'nama' => $h->pegawai?->nama ?? $h->NIP,
+                        'pangkat' => $h->pegawai?->pangkat_golongan ?? '-',
+                        'npwp' => $h->pegawai?->npwp ?? '-',
                         'grade' => $gradeNum,
+                        'kode_grade' => $kodeGrade ?? ($gradeNum ? 'Grade '.$gradeNum : '-'),
                         'jabatan' => $jabatanObj?->nama_jabatan ?? '-',
                         'status_kepegawaian' => $h->pegawai?->status_kepegawaian ?? 'PNS',
                         'pengali_status' => (int) round((float) ($h->persen_status ?? 100)),
+                        'persen_p1' => (int) round((float) ($rincian['persen_p1'] ?? 40)),
                         'p1_bruto' => (float) $h->p1_gross,
                         'p1_setelah_potongan' => (float) $h->p1_setelah_potongan,
                         'slip_terbit' => $h->slip_terbit_at !== null,
                         'slip_gagal' => false,
-                        'rekening_masked' => $rekMasked,
                         'nilai_jabatan' => (float) ($h->nilai_jabatan ?? 0),
-                        'remun_per_jabatan' => (float) ($h->p1_pertimbang ?? $h->p1_gross ?? 0),
-                        'rincian_kehadiran' => $rincian,
+                        'remun_per_jabatan' => (float) ($h->nilai_jabatan ?? $h->p1_gross ?? 0),
+                        'total_persen_potongan' => round((float) ($h->persen_potongan_hadir ?? 0) + (float) ($rincian['persen_potong_disiplin'] ?? 0), 2),
+                        'total_potongan_rp' => max(0, (float) $h->p1_gross - (float) $h->p1_setelah_potongan),
+                        'rincian_kehadiran' => $rincianKehadiranItems,
                         'rincian_hukdis' => $rincianHukdis,
                         'potongan_hukdis' => $potHukdis,
+                        'periode_kode' => (string) $p->periode,
                     ];
                 })->values();
 
@@ -93,7 +109,9 @@ class PenerbitanSlipController extends Controller
                     'unit_id' => $p->unit_id,
                     'unit' => $p->unitKerja?->nama ?? 'Unit',
                     'periode' => $this->formatPeriodeLabel((string) $p->periode),
+                    'periode_kode' => (string) $p->periode,
                     'status' => $p->status,
+                    'bruto' => (float) ($p->total_bruto ?: $hasilList->sum('p1_setelah_potongan')),
                     'pegawai' => $totalPegawai,
                     'total_pegawai' => $totalPegawai,
                     'slip_terbit' => $slipTerbitCount,

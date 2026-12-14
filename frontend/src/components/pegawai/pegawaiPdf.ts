@@ -130,9 +130,6 @@ export async function downloadSlipP1Pdf(slip: any) {
   const statusPegawai = String(pegawai.StatusPegawai || "-")
   const jabatan = String(pegawai.NamaJabatan || "-")
   const grade = String(pegawai.KodeGrade || "-")
-  const rekening = pegawai.NamaBank
-    ? `${pegawai.NamaBank} ${pegawai.NoRekening || "-"}`
-    : String(pegawai.NoRekening || "-")
 
   const remGrade = Number(slip?.RemunerasiGrade || 0)
   const persenP1 = Number(slip?.PersenP1 || 40)
@@ -346,7 +343,7 @@ export async function downloadSlipP1Pdf(slip: any) {
   doc.setFillColor(248, 250, 252)
   doc.setDrawColor(51, 65, 85)
   doc.setLineWidth(0.45)
-  doc.roundedRect(14, y, pageWidth - 28, 18, 1.5, 1.5, "FD")
+  doc.roundedRect(14, y, pageWidth - 28, 15, 1.5, 1.5, "FD")
 
   doc.setFont("helvetica", "bold")
   doc.setFontSize(9)
@@ -359,14 +356,9 @@ export async function downloadSlipP1Pdf(slip: any) {
   doc.setFont("helvetica", "italic")
   doc.setFontSize(7.5)
   doc.setTextColor(51, 65, 85)
-  doc.text(`Terbilang: # ${angkaKeTerbilang(Math.round(bruto))} Rupiah #`, 18, y + 11)
+  doc.text(`Terbilang: # ${angkaKeTerbilang(Math.round(bruto))} Rupiah #`, 18, y + 11.5)
 
-  doc.setFont("helvetica", "normal")
-  doc.setFontSize(7.8)
-  doc.setTextColor(55, 65, 81)
-  doc.text(`Rekening Tujuan: ${rekening}`, 18, y + 15.2)
-
-  y += 23
+  y += 19
 
   const waktuCetak = new Date().toLocaleString("id-ID")
   const tanggalSurat = new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Amprah;
 use App\Models\KonfigurasiSistem;
+use App\Models\ParameterRemunerasi;
 use App\Models\PengajuanP1;
 use Illuminate\Support\Carbon;
 
@@ -35,6 +36,30 @@ class PeriodeLockService
         return Carbon::now()->startOfMonth()->subMonthNoOverflow()->format('Y-m');
     }
 
+    /**
+     * @return array{absensi_mulai: int, absensi_selesai: int, perhitungan_mulai: int, perhitungan_selesai: int, pengesahan_mulai: int, pengesahan_selesai: int}
+     */
+    public static function jadwalDefaultDariParameter(): array
+    {
+        $map = ParameterRemunerasi::whereIn('kode', [
+            'JADWAL_ABSENSI_MULAI',
+            'JADWAL_ABSENSI_SELESAI',
+            'JADWAL_PERHITUNGAN_MULAI',
+            'JADWAL_PERHITUNGAN_SELESAI',
+            'JADWAL_PENGESAHAN_MULAI',
+            'JADWAL_PENGESAHAN_SELESAI',
+        ])->pluck('nilai', 'kode');
+
+        return [
+            'absensi_mulai' => max(1, min(31, (int) ($map['JADWAL_ABSENSI_MULAI'] ?? 1))),
+            'absensi_selesai' => max(1, min(31, (int) ($map['JADWAL_ABSENSI_SELESAI'] ?? 5))),
+            'perhitungan_mulai' => max(1, min(31, (int) ($map['JADWAL_PERHITUNGAN_MULAI'] ?? 6))),
+            'perhitungan_selesai' => max(1, min(31, (int) ($map['JADWAL_PERHITUNGAN_SELESAI'] ?? 8))),
+            'pengesahan_mulai' => max(1, min(31, (int) ($map['JADWAL_PENGESAHAN_MULAI'] ?? 9))),
+            'pengesahan_selesai' => max(1, min(31, (int) ($map['JADWAL_PENGESAHAN_SELESAI'] ?? 13))),
+        ];
+    }
+
     public static function bulanPencairan(string $kodePeriode): Carbon
     {
         return Carbon::createFromFormat('Y-m-d', $kodePeriode.'-01')->startOfMonth()->addMonthNoOverflow();
@@ -50,7 +75,8 @@ class PeriodeLockService
         $carbonPeriode = Carbon::createFromDate($tahun ?: (int) date('Y'), $bulan ?: (int) date('n'), 1);
         $pencairan = (clone $carbonPeriode)->addMonthNoOverflow();
         $labelPencairan = (self::NAMA_BULAN[(int) $pencairan->format('n')] ?? 'Desember').' '.$pencairan->format('Y');
-        $jadwalInput = "Rekap absensi {$label} diinput pada 1–5 {$labelPencairan} (pencairan {$labelPencairan})";
+        $jadwalParam = self::jadwalDefaultDariParameter();
+        $jadwalInput = "Rekap absensi {$label} diinput pada {$jadwalParam['absensi_mulai']}–{$jadwalParam['absensi_selesai']} {$labelPencairan} (pencairan {$labelPencairan})";
 
         $overrides = KonfigurasiSistem::ambil(self::CONFIG_KEY_OVERRIDE, []);
         $override = is_array($overrides) ? ($overrides[$kodePeriode] ?? null) : null;
@@ -110,15 +136,30 @@ class PeriodeLockService
 
     public function getDaftarPeriodeStatus(int $jumlahBulan = 6): array
     {
-        $hasil = [];
+        $codes = [];
         $sekarang = Carbon::createFromFormat('Y-m-d', self::periodeBerjalan().'-01')->startOfMonth();
 
         for ($i = 0; $i < $jumlahBulan; $i++) {
-            $kode = (clone $sekarang)->subMonths($i)->format('Y-m');
-            $hasil[] = $this->getStatusPeriode($kode);
+            $codes[] = (clone $sekarang)->subMonths($i)->format('Y-m');
         }
 
-        return $hasil;
+        $overrides = KonfigurasiSistem::ambil(self::CONFIG_KEY_OVERRIDE, []);
+        if (is_array($overrides)) {
+            foreach ($overrides as $kode => $val) {
+                if ($val === 'terbuka' && is_string($kode) && preg_match('/^\d{4}-\d{2}$/', $kode)) {
+                    $codes[] = $kode;
+                }
+            }
+        }
+
+        foreach ($this->getRegisteredPeriodes() as $kode) {
+            $codes[] = $kode;
+        }
+
+        $codes = array_values(array_unique($codes));
+        rsort($codes);
+
+        return array_map(fn (string $kode) => $this->getStatusPeriode($kode), $codes);
     }
 
     public function setOverride(string $kodePeriode, string $aksi, ?string $diubahOleh = null): array
