@@ -37,7 +37,7 @@ class AlurP1TerintegrasiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Carbon::setTestNow('2026-12-11 09:00:00');
+        Carbon::setTestNow('2026-12-03 09:00:00');
 
         $this->unit = UnitKerja::create(['nama' => 'Fakultas Uji Integrasi '.uniqid(), 'jenis' => 'Fakultas', 'aktif' => true]);
 
